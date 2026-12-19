@@ -1,0 +1,15 @@
+{
+  "about": "Career seasons (milestone 12, docs/rules/SEASONS.md), read by src/game/calendar.ts. Career day 0 is startMonth/startDay of year 1; years are 365 days (no leap years). After every well that isn't a pad's next well, the calendar moves on by a lull of lullDays (low, high) days, drawn from the career's seed and well count. Spring breakup closes the land regions (breakup.regions) from breakup.from to breakup.to (month, day), each end moved by up to breakup.spreadDays either way, drawn once a year from the career's seed. The dispatcher calls it noticeDays ahead. Waiting it out costs standbyShare of the rig's day rate for each day. The board offers templates whose months include the career's month, widening one month either side at a time (up to widenMonths) until it has the board's offers.",
+  "startMonth": 9,
+  "startDay": 1,
+  "lullDays": [6, 12],
+  "breakup": {
+    "regions": ["esker", "coldspring", "fireweed"],
+    "from": [3, 15],
+    "to": [5, 15],
+    "spreadDays": 7,
+    "noticeDays": 7,
+    "standbyShare": 0.1
+  },
+  "widenMonths": 3
+}
