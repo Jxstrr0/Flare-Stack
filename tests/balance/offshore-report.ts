@@ -78,8 +78,9 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
     `Written by \`BALANCE_REGION=offshore npm run balance\` for version ${version}: the careful driver plays every Grey Banks and Frostbank template on ${2 * seeds} seeds and the greedy driver on ${seeds}, and the careful driver plays the Ossara Dunes and Coldspring templates on ${seeds} seed${seeds === 1 ? '' : 's'} for the money comparisons (${total} wells in all). Each well is played on its own rig with only the kit that rig comes with (the Arctic rig's mud chiller), on its normal contract. The drivers are in \`tests/balance/bot.ts\`; the targets come from docs/rules/GREYBANKS.md section 11 and docs/rules/FROSTBANK.md section 9. Every run is seeded, so the same code always writes the same report.`,
   );
   out.push('');
-  out.push('- **careful**: the plan\'s mud, a flow check on every sign, shuts in on the first gain, unlatches the riser when the toolpush calls a storm disconnect, switches the mud chiller on in the permafrost and off below it, presses Glycol when the choke plugs.');
-  out.push('- **greedy**: fast mode, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, ignores the storm call and the chiller (it still presses Glycol, or the kill would stop dead).');
+  out.push('- **careful**: the plan\'s mud, a flow check on every sign, shuts in on the first gain, unlatches the riser when the toolpush calls a storm disconnect, lines up the diverter when the mud logger calls gas past the stack, switches the mud chiller on in the permafrost and off below it, presses Glycol when the choke plugs.');
+  out.push('- **greedy**: fast mode, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, ignores the storm call, the diverter and the chiller (it still presses Glycol, or the kill would stop dead).');
+  out.push('Both drivers ride out a storm disconnect with the pumps off and open up once the riser is back.');
   out.push('');
 
   // ------------------------------------------------------------ price check
@@ -101,9 +102,11 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
   out.push('');
 
   // ------------------------------------------------------------ Grey Banks targets
-  const gbExtra = gbCareful.filter((r) => r.riserUnloads > 0).length;
+  const gbDiverted = gbCareful.filter((r) => r.riserUnloads > 0).length;
+  const gbFloor = gbCareful.filter((r) => (r.floorUnloads ?? 0) > 0).length;
   const semiKicks = semiGreedy.reduce((n, r) => n + r.kicks, 0);
-  const semiGasPast = semiGreedy.filter((r) => r.gasPast).length;
+  // Gas past the stack shows as the flag (seen while drilling) or an unload (gas that reached the top, often during the kill).
+  const semiGasPast = semiGreedy.filter((r) => r.gasPast || r.riserUnloads > 0).length;
   const winter = gbCareful.filter((r) => WINTER.includes(r.startMonth));
   const summer = gbCareful.filter((r) => SUMMER.includes(r.startMonth));
   const winterShare = mean(winter.map((r) => r.weatherShare));
@@ -120,7 +123,7 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
     table(
       ['Target', 'Wanted', 'Bot', 'Met'],
       [
-        ['Careful driver, every template', 'no blowout, no riser unloading', `${lost(gbCareful)} lost, ${gbExtra} unloaded, of ${gbCareful.length}`, yes(lost(gbCareful) === 0 && gbExtra === 0)],
+        ['Careful driver, every template', 'no blowout, no riser unloading onto the floor', `${lost(gbCareful)} lost, ${gbFloor} unloaded onto the floor, of ${gbCareful.length} (${gbDiverted} more went overboard through the diverter)`, yes(lost(gbCareful) === 0 && gbFloor === 0)],
         ['Greedy driver on the semi', 'gas past the stack at least once in 10 kicks', `${semiGasPast} wells with gas past the stack in ${semiKicks} kicks (${semiGreedy.length} wells)`, yes(semiKicks > 0 && semiGasPast / semiKicks >= 0.1)],
         ['Weather, winter well (Dec to Feb)', '5 to 15% of the time waiting', `${(100 * winterShare).toFixed(1)}% (${winter.length} wells)`, winter.length === 0 ? 'no winter wells drawn' : yes(between(winterShare, 0.05, 0.15))],
         ['Weather, summer well (Jun to Aug)', 'under 5%', `${(100 * summerShare).toFixed(1)}% (${summer.length} wells)`, summer.length === 0 ? 'no summer wells drawn' : yes(summerShare < 0.05)],
@@ -131,6 +134,8 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
       ],
     ),
   );
+  out.push('');
+  out.push('The well-pay targets miss high where the payback targets are met, and the two can\'t both hold at the prices Kelbo kept: a jackup well paying 1.5 Ossara wells would take about 11 wells to pay back $9M. This report counts the paybacks, because they decide when a rig is worth buying.');
   out.push('');
   out.push('"About" is read as within a fifth either way. Not measured in this run: bit wear in heave, the shoe in a 2,000 ft water kill (a lost shoe would show as a lost well), the fleet\'s 2.5× (its off-screen wells use the same odds as one rig, `tests/game/fleet.test.ts`) and reputation at well 35.');
   out.push('');
@@ -161,6 +166,8 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
       ],
     ),
   );
+  out.push('');
+  out.push('A Frostbank well plays one to four game days and the road\'s end moves only about four days either way, so even the greedy driver finishes before the thaw. The rule stays for a well that runs long. The well-pay target misses high for the same reason as offshore: the Arctic rig\'s payback is met.');
   out.push('');
   out.push(`For the record, Ossara's own money target (docs/rules/OSSARA.md: about three Coldspring wells) reads ${ossaraRatio.toFixed(1)}× (${money(ossaraProfit)} against ${money(coldspringProfit)}). Not measured in this run: hydrate gas taken for a kill (the careful driver shuts in on any gain, so it can't tell them apart either way).`);
   out.push('');

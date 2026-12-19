@@ -73,6 +73,12 @@ export interface RigSpec {
   comesWith?: string[];
   /** The top drive's torque limit, kft-lb (path.json's default if not set; docs/rules/FIREWEED.md section 5). */
   torqueLimitKftLb?: number;
+  /**
+   * A scale on the contract markups for wells on this rig, on top of the
+   * region's (docs/ECONOMY.md). The semi's day rate is so big that full
+   * markup paid it back in four wells; 1 if not set.
+   */
+  markupScale?: number;
   /** An offshore rig (docs/rules/GREYBANKS.md section 2): it drills only offshore wells, land rigs only land wells. */
   offshore?: RigOffshore;
   /**

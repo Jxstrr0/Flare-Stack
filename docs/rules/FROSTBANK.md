@@ -295,6 +295,12 @@ Arctic wind layer and the enclosure's heaters (synth, free).
 | Money | a Frostbank well pays about two Coldspring wells' profit; the Arctic rig pays back in 5 to 8 wells |
 | Time | a 10,000 ft well plays in 25 to 40 real minutes for a careful driver |
 
+As run (19 Dec 2026, `docs/BALANCE-OFFSHORE.md`): the careful driver hands
+over every well inside the season with the permafrost unthawed, the Arctic
+rig pays back in 7 wells and a 10,000 ft well plays in 27 minutes. A
+Frostbank well pays about 3 Coldspring wells, not 2 (the payback wins), and
+no greedy well missed the road: wells are too short to meet the thaw.
+
 ## 10. Save
 
 As built: save version 18 (`docs/SAVES.md`). The saved well gains the

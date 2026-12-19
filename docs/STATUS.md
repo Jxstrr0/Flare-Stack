@@ -308,7 +308,14 @@ lands after those.
       on the career screen (save version 19)
 - [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
       to the crew (save version 19: `career.callout`, `tour.chair`)
-- [ ] The balance bot on Grey Banks
+- [x] The balance bot on Grey Banks and Frostbank (`docs/BALANCE-OFFSHORE.md`,
+      `BALANCE_REGION=offshore npm run balance`): the bot unlatches for a
+      storm, rides it out pumps off, lines up the diverter, works the Chill
+      switch and Glycol. Kelbo's price check: the heavy rig to $3.2M (it paid
+      back in 4.7 Ossara wells), the jackup stays $9M (5.4 wells), the
+      autodriller to $140k. My own picks eased: a calmer winter sea (11 ft
+      midwinter), the crane to 12 ft, jacking 6 hours' wait, at most 36, and
+      the semi at half markup (it paid back in 4 wells; now 8)
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and

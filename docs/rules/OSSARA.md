@@ -53,7 +53,7 @@ The fourth rig, from Toolpush (plan v2: "heavy and offshore rigs").
 | `bopPsi` | 15,000 | 15k BOP |
 | `torqueLimitKftLb` | 50 | |
 | `dayRate` | $48,000 | |
-| `price` | $2,600,000 | traded in like the triple |
+| `price` | $3,200,000 (Kelbo, 19 Dec 2026; was $2.6M, which paid back in 4.7 Ossara wells) | traded in like the triple |
 | `comesWith` | `autodriller` | top drive and autodriller, as the triple |
 
 It gets its own `hookload.json` row (heavier collars and block), as the
@@ -277,7 +277,7 @@ an older save loads with open salt untouched and the tool alive.
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2". The ones that
-change how the game feels: the heavy rig's $2.6M price and $48,000 a day;
+change how the game feels: the heavy rig's $3.2M price (Kelbo, 19 Dec 2026; was $2.6M) and $48,000 a day;
 the salt holding weight (14.5 ppg at 200 °F) and how fast it creeps; crew
 heat (×1.25 incidents over 104 °F), which plan v2 doesn't ask for; the
 crew star effects and wages; Toolpush's reputation 70 bar; turnkey moved

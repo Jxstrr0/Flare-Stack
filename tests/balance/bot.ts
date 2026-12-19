@@ -116,6 +116,8 @@ export interface WellRun {
   riserUnloads: number;
   /** The semi: gas got past the subsea stack into the riser at least once. */
   gasPast: boolean;
+  /** The semi: riser unloads with the diverter not lined up (mud and gas onto the floor). */
+  floorUnloads: number;
   /** Frostbank: how far the permafrost thawed (%), the hydrate plugs in the choke. */
   thawPct: number;
   chokePlugs: number;
@@ -146,8 +148,21 @@ function mudFor(tour: TourState, well: WellSpec, style: Style, killMud: number |
   return Math.max(well.startMudPpg - 0.2, Math.round((planned + style.mudOverPlanPpg) * 10) / 10);
 }
 
+/**
+ * The semi's riser each step: a careful hand lines up the diverter as soon as
+ * the mud logger calls gas past the stack (GREYBANKS.md section 6), and an
+ * unload with the diverter open counts as one onto the floor.
+ */
+function riserStep(tour: TourState, style: Style, floor: { unloads: number }, go: () => void): void {
+  if (style.heedsCalls && tour.riser?.gas && !tour.riser.diverting) act(tour, 'divert');
+  const before = tour.riser?.unloads ?? 0;
+  const diverting = tour.riser?.diverting ?? false;
+  go();
+  if ((tour.riser?.unloads ?? 0) > before && !diverting) floor.unloads += 1;
+}
+
 /** Runs a kill by the book from a fresh shut-in. Returns the kill mud weight it ended on. */
-function kill(tour: TourState, style: Style, mud: number, clock: Clock): number {
+function kill(tour: TourState, style: Style, mud: number, clock: Clock, floor: { unloads: number }): number {
   const still = (mudPpg: number, chokeOpen = 0): Inputs => ({ wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mudPpg, chokeOpen });
   const tick = (inputs: Inputs): void => {
     const real = 1 / timeScale(tour, style.speed);
@@ -155,7 +170,7 @@ function kill(tour: TourState, style: Style, mud: number, clock: Clock): number 
     tally(clock, tour, real);
     // Frostbank: gas through a cold choke plugs it with hydrate; glycol clears it.
     if (glycolOffered(tour)) act(tour, 'glycol');
-    step(tour, inputs, 1);
+    riserStep(tour, style, floor, () => step(tour, inputs, 1));
   };
   // Wait for the pressures to settle and this shut-in's kill sheet (an old
   // sheet from an earlier kick doesn't count: its mud is the old mud).
@@ -240,6 +255,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
   let stormShut = false; // shut in for a storm disconnect, to open up once the riser is back
   let chokePlugs = 0;
   let gasPast = false;
+  const floor = { unloads: 0 };
 
   while (!ended(tour) && tour.seconds < limitHours * 3600) {
     // Buttons first, as a player reads the cab.
@@ -272,9 +288,15 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
       stormShut = true;
     }
     if (disconnected(tour)) stormShut = true;
-    else if (stormShut && tour.mode === 'shutIn' && tour.kill === null) {
-      act(tour, 'openUp');
-      stormShut = false;
+    else if (stormShut && tour.mode === 'shutIn' && tour.kill === null && act(tour, 'openUp')) stormShut = false;
+    // Riding out the storm shut in: pumps off and the choke shut (pumping
+    // into a shut well would only build pressure on the stack).
+    if (stormShut && tour.mode === 'shutIn') {
+      const hold: Inputs = { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mudFor(tour, well, style, killMud), chokeOpen: 0 };
+      clock.real += TICK;
+      tally(clock, tour, TICK);
+      riserStep(tour, style, floor, () => advance(tour, hold, TICK, style.speed));
+      continue;
     }
 
     // Signs: watch for them, and react after the driver's reaction time.
@@ -294,7 +316,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     if (tour.mode !== 'shutIn' && reacting && (tour.pit.shownBbl >= style.shutInBbl || (style.shutInOnLamp && kickLamp) || flowing)) {
       act(tour, 'shutIn');
       timer = { state: 'done', from: 0 };
-      killMud = kill(tour, style, mudFor(tour, well, style, killMud), clock);
+      killMud = kill(tour, style, mudFor(tour, well, style, killMud), clock, floor);
       continue;
     }
     if (style.flowChecks && reacting && tour.mode === 'drilling' && tour.radio.calls.some((c) => c.atSeconds > tour.seconds - 120 && (c.key === 'radio.drillingBreak' || c.key === 'radio.gas'))) {
@@ -314,7 +336,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     };
     clock.real += TICK;
     tally(clock, tour, TICK);
-    advance(tour, inputs, TICK, style.speed);
+    riserStep(tour, style, floor, () => advance(tour, inputs, TICK, style.speed));
     if (tour.h2s.stopped && !wasStopped) {
       h2sStops += 1;
       if (h2sStops === 1 && !treated) treatedBeforeStop = false;
@@ -351,6 +373,7 @@ export function playWell(well: WellSpec, seed: string, driver: Driver, kit: read
     weatherShare: tour.seconds > 0 ? (tour.sea?.waitSeconds ?? 0) / tour.seconds : 0,
     riserUnloads: tour.riser?.unloads ?? 0,
     gasPast,
+    floorUnloads: floor.unloads,
     thawPct: tour.arctic?.thawPct ?? 0,
     chokePlugs,
     settlement,

@@ -90,7 +90,7 @@ two taps on the career screen) costs `quitReputation` (5).
   hand only, never the bank line. Second-hand kit can be replaced with new.
 - Rigs (`buyRig`): from Driller, the double ($600k); from Senior driller,
   the triple pad rig ($1.2M) for Coldspring Foothills; from Toolpush, the
-  heavy desert rig ($2.6M) for Ossara Dunes. The old rig is traded
+  heavy desert rig ($3.2M) for Ossara Dunes. The old rig is traded
   in for half of what was spent on it (its price plus its rig kit); kit
   marked "rig" goes with it, kit that travels comes along. The triple and
   the heavy rig come with their own autodriller, new (`comesWith` in

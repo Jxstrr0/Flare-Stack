@@ -8,7 +8,7 @@
 // docs/BALANCE-OFFSHORE.md.
 
 import { describe, expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { LEGENDS, TEMPLATES, generateWell } from '../../src/sim/templates';
 import type { KitId } from '../../src/sim/kit';
 import { forgetSavedWells } from '../../src/sim/data';
@@ -133,16 +133,30 @@ describe.runIf(FULL && REGION === 'offshore')('balance bot Grey Banks and Frostb
   it('writes docs/BALANCE-OFFSHORE.md', () => {
     // Each well on its own rig with the kit that rig comes with (the Arctic rig's mud chiller).
     const kitFor = (well: WellSpec) => ((RIGS[well.rig].comesWith ?? []) as KitId[]).map((id) => ({ id, secondHand: false }));
+    // BALANCE_CACHE=<folder> keeps each template's runs as it finishes, so a
+    // run cut off part way picks up where it stopped (the whole run is long).
+    const cache = process.env.BALANCE_CACHE;
+    if (cache) mkdirSync(cache, { recursive: true });
     const play = (region: string, driver: Driver, seeds: number): WellRun[] => {
       const out: WellRun[] = [];
       for (const t of TEMPLATES[region] ?? []) {
+        const file = cache ? `${cache}/${t.id}-${driver}-${seeds}.json` : null;
+        if (file && existsSync(file)) {
+          out.push(...(JSON.parse(readFileSync(file, 'utf8')) as WellRun[]));
+          continue;
+        }
+        const runs: WellRun[] = [];
+        const started = Date.now();
         for (let i = 0; i < seeds; i++) {
           const seed = `bal-${i}`;
           const well = generateWell(t, seed);
           const run = playWell(well, seed, driver, kitFor(well));
-          out.push({ ...run, tour: undefined as never });
+          runs.push({ ...run, tour: undefined as never });
         }
         forgetSavedWells();
+        if (file) writeFileSync(file, JSON.stringify(runs));
+        console.log(`${t.id} ${driver}: ${seeds} wells in ${Math.round((Date.now() - started) / 1000)} s`);
+        out.push(...runs);
       }
       return out;
     };
