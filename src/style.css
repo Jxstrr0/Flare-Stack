@@ -3012,3 +3012,24 @@ a.studio__link {
     display: none;
   }
 }
+
+/* --- The finale (src/ui/finale.ts) ------------------------------------------ */
+.finale__body {
+  display: grid;
+  gap: 8px;
+}
+
+.finale__line {
+  margin: 0;
+}
+
+.finale__credits {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  /* A credit can be one long file name: let it break anywhere. */
+  overflow-wrap: anywhere;
+}
