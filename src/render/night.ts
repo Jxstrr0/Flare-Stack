@@ -8,8 +8,11 @@
 //   - The flare stack out past the lease keeps its pilot lit day and night,
 //     and the flame grows when gas comes out of the well: gas at the shakers,
 //     and above all gas sent to the flare through the gas buster while a kick
-//     is circulated out. At night it glows, and burning hard it washes the
-//     low sky orange.
+//     is circulated out (src/render/flareburn.ts says how hard it burns). The
+//     small pilot burns blue at the root; a growing flame turns yellow, then
+//     deep orange, licks harder, leans downwind and, burning hard, trails
+//     black smoke (src/render/plume.ts). At night it glows, and burning hard
+//     it washes the low sky orange.
 //   - Frost creeps in from the edges of the doghouse glass on cold nights and
 //     clears after sunrise; the heater keeps the middle clear for the driller.
 //
@@ -23,6 +26,8 @@
 import * as THREE from 'three';
 import tuning from '../data/tuning/night.json';
 import render from '../data/tuning/render.json';
+import { FlareMeter, flareBurn } from './flareburn';
+import { createPlume } from './plume';
 
 const N = tuning;
 
@@ -46,11 +51,33 @@ export function sodiumLevel(minutesOn: number | null): { level: number; warm: nu
  */
 export function flareHeight(ventBblMin: number, gasUnits: number): number {
   const F = N.flare;
-  const vent = Math.min(1, Math.max(0, ventBblMin) / F.ventBblMin);
-  const gas = Math.min(1, Math.max(0, gasUnits) / F.gasUnits) * F.gasShare;
-  const burn = Math.min(1, vent + gas);
-  return F.pilotM + (F.maxM - F.pilotM) * burn;
+  return F.pilotM + (F.maxM - F.pilotM) * flareBurn(ventBblMin, gasUnits);
 }
+
+/**
+ * The flame's colours for how hard it burns (0 pilot to 1 full): the root
+ * (core) and the body. The pilot's small lean flame is blue at the root;
+ * more gas burns yellow and sooty, and a big flare deep orange.
+ */
+export function flameColours(burn: number, core: THREE.Color, body: THREE.Color): void {
+  const F = N.flare;
+  const b = Math.min(1, Math.max(0, burn));
+  // Pilot to a full yellow flame over the first part of the range...
+  const lit = Math.min(1, b / F.yellowAt);
+  core.set(F.pilotCore).lerp(tmpColour.set(F.coreColour), lit);
+  body.set(F.pilotColour).lerp(tmpColour.set(F.flameColour), lit);
+  // ...then deeper orange as it burns harder and smokier.
+  const soot = Math.min(1, Math.max(0, (b - F.sootFrom) / (1 - F.sootFrom)));
+  body.lerp(tmpColour.set(F.sootColour), soot);
+}
+
+/** How much black smoke the flame trails (0 none to 1 thick), for how hard it burns. */
+export function flareSmoke(burn: number): number {
+  const F = N.flare;
+  return Math.min(1, Math.max(0, (burn - F.sootFrom) / (1 - F.sootFrom)));
+}
+
+const tmpColour = new THREE.Color();
 
 /** How hazy the night air is (how strongly the beams show), 0 to maxOpacity. */
 export function beamOpacity(snowfall: number, airTempF: number): number {
@@ -239,16 +266,21 @@ const FLAME_VERTEX = /* glsl */ `
 // A flame drawn in the shader: a teardrop that narrows to the top, its edge
 // licked by a few moving sines, hot white-yellow at the root, orange above,
 // fading out at the tip. uTime stands still with reduced motion.
+// uTurb (1 calm to 2 roaring) makes the edge lick harder and faster; uLean
+// bends the top downwind (in the flame's own width, across the view).
 const FLAME_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform vec3 uColour;
   uniform vec3 uCore;
   uniform float uStrength;
+  uniform float uTurb;
+  uniform float uLean;
   varying vec2 vUv;
   void main() {
     float y = vUv.y;
-    float lick = 0.08 * sin(y * 9.0 - uTime * 7.0) + 0.05 * sin(y * 17.0 - uTime * 11.3 + 1.7);
-    float x = (vUv.x - 0.5) * 2.0 + lick * y;
+    float tt = uTime * (0.7 + 0.3 * uTurb);
+    float lick = uTurb * (0.08 * sin(y * 9.0 - tt * 7.0) + 0.05 * sin(y * 17.0 - tt * 11.3 + 1.7));
+    float x = (vUv.x - 0.5) * 2.0 + lick * y - uLean * y * y;
     float width = mix(0.55, 0.05, pow(y, 0.8)) * (1.0 + 0.12 * sin(uTime * 5.3));
     float body = 1.0 - smoothstep(width * 0.55, width, abs(x));
     float fade = (1.0 - smoothstep(0.55, 1.0, y)) * smoothstep(0.0, 0.06, y);
@@ -315,6 +347,8 @@ export interface NightInput {
   flicker: number;
   /** Real seconds since the last drawn frame. */
   dt: number;
+  /** The wind over the lease, m/s along x and z (src/render/plume.ts windOver); still air when left out. */
+  wind?: { x: number; z: number };
   /**
    * The sky's hour is pinned (photo mode's Sky button, ?at=): the floods and
    * frost show as settled at that hour instead of warming up over game
@@ -426,6 +460,8 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
     uColour: { value: new THREE.Color(F.flameColour) },
     uCore: { value: new THREE.Color(F.coreColour) },
     uStrength: { value: 1 },
+    uTurb: { value: 1 },
+    uLean: { value: 0 },
   };
   const flameGeometry = own(new THREE.PlaneGeometry(1, 1));
   flameGeometry.translate(0, 0.5, 0); // the root at the stack's tip
@@ -439,7 +475,12 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
+        // Drawn over what's behind it (the shader gives colour times alpha),
+        // so a big flame keeps its orange against a bright day sky instead
+        // of washing out to white; at night it shines the same as before.
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
       }),
     ),
   );
@@ -457,6 +498,11 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
   const skyMaterial = own(
     new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(F.flameColour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
   );
+  // Black smoke off the top of a hard-burning flame, drifting downwind.
+  const smoke = createPlume([{ x: 0, y: 0, z: 0 }], F.smoke, 4401);
+  owned.push(smoke);
+  group.add(smoke.mesh);
+  const smokeGlow = new THREE.Color();
   const skyGlow = new THREE.Sprite(skyMaterial);
   skyGlow.position.set(fx, tipM + F.skyGlowM * 0.15, fz);
   skyGlow.scale.setScalar(F.skyGlowM);
@@ -501,8 +547,7 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
   /** Game seconds when the floods struck; null while off. */
   let floodsSince: number | null = null;
   let lastSeconds: number | null = null;
-  let lastVented = 0;
-  let ventRate = 0;
+  const meter = new FlareMeter();
   let flameM: number = F.pilotM;
   let frost = 0;
   let floodLevel = 0;
@@ -539,24 +584,35 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
       beamUniforms.uOpacity.value = beamOpacity(input.snowfall, input.airTempF) * floodLevel;
       beamUniforms.uColour.value.copy(floodColour);
 
-      // Flare: how fast gas is going to the flare, bbl a minute, eased.
-      if (first || input.ventedBbl < lastVented) lastVented = input.ventedBbl;
-      if (gameDt > 0) {
-        const rate = ((input.ventedBbl - lastVented) / gameDt) * 60;
-        // Gas comes in slugs from one sim step to the next: smooth the rate over about a game minute.
-        const k = Math.min(1, gameDt / 60);
-        ventRate += (rate - ventRate) * k;
-        lastVented = input.ventedBbl;
-      }
-      const want = flareHeight(ventRate, input.gasUnits);
+      // Flare: how hard it burns (src/render/flareburn.ts), eased.
+      const want = F.pilotM + (F.maxM - F.pilotM) * meter.read(input);
       flameM = first ? want : flameM + (want - flameM) * Math.min(1, input.dt * F.easePerSecond);
       const burn = (flameM - F.pilotM) / (F.maxM - F.pilotM);
       flame.scale.set(flameM * 0.42, flameM, 1);
       // Face the camera, turning about the upright only.
-      flame.rotation.y = Math.atan2(input.camera.position.x - fx, input.camera.position.z - fz);
+      const facing = Math.atan2(input.camera.position.x - fx, input.camera.position.z - fz);
+      flame.rotation.y = facing;
       flameUniforms.uTime.value = input.flicker;
       // By day the flame is pale against the sky; at night it shines.
       flameUniforms.uStrength.value = 0.55 + 0.45 * input.dark;
+      flameColours(burn, flameUniforms.uCore.value, flameUniforms.uColour.value);
+      flameUniforms.uTurb.value = 1 + 0.6 * burn;
+      // The wind across the view bends the flame's top (the plane's +x is the view's right).
+      const wind = input.wind ?? { x: 0, z: 0 };
+      const across = wind.x * Math.cos(facing) - wind.z * Math.sin(facing);
+      flameUniforms.uLean.value = Math.max(-0.6, Math.min(0.6, across * F.leanPerMps));
+      haloMaterial.color.copy(flameUniforms.uColour.value);
+      skyMaterial.color.copy(flameUniforms.uColour.value);
+      // Smoke off the tip of a big flame, lit from below by it at night.
+      smokeGlow.copy(flameUniforms.uColour.value).multiplyScalar(0.18 * input.dark * burn);
+      smoke.update({
+        time: input.flicker,
+        strength: flareSmoke(burn),
+        wind,
+        lit: input.lit,
+        glow: smokeGlow,
+        origin: { x: fx, y: tipM + flameM * 0.75, z: fz },
+      });
       const flick = 1 + 0.08 * Math.sin(input.flicker * 9.1) + 0.05 * Math.sin(input.flicker * 23.3);
       halo.scale.setScalar(F.glowM * (0.35 + 0.65 * burn + 0.3) * flick);
       haloMaterial.opacity = (0.15 + 0.85 * input.dark) * (0.5 + 0.5 * burn);
