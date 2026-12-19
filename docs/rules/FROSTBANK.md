@@ -89,35 +89,45 @@ only exists in deep winter. Every Frostbank well must reach TD and have the
 rig off the island before the road goes soft.
 
 ```
-road opens  = seasonOpen  (5 Jan) + N(0, seasonSpreadDays) days      (seasonSpreadDays 4, clamped ±7)
+road opens  = seasonOpen  (5 Jan) + N(0, seasonSpreadDays) days      (seasonSpreadDays 2, clamped ±4)
 road soft   = seasonClose (15 Apr) + N(0, seasonSpreadDays) days     (drawn on the well's `season` stream)
 rigOffDays  = 3                                                       (rig down and out over the road)
 deadline    = road soft − rigOffDays
 ```
 
 **The job's start date.** A Frostbank offer on the job board starts on a
-date inside the season, drawn so that the days left are between
-`slackMin` (1.4) and `slackMax` (3) times the plan's par days. Early-season
-offers are relaxed; late ones are a race.
+date inside the season. As built: a well plays in one to four game days
+and the road is open for about a hundred, so most offers start early or
+mid season with road to spare (the cold is the trouble then), and
+`lateShare` (40%) start late, with forecast days left of `slackMin` (1.4)
+to `slackMax` (3) times par plus `seasonClampDays`. So even the earliest
+true thaw leaves 1.4 times par: a well drilled near par always makes it,
+and trouble (a long kill, stuck pipe, a broken shoe) can cost the road. No
+offer starts before the forecast open day plus the clamp. The date and
+the true season are drawn with the well (`src/sim/templates.ts`, their own
+stream), so every well of a template and seed has them, on the job board
+or not.
 
 **Forecast and truth, again.** The plan screen shows the forecast close
-(15 Apr) and the days left against par. The true close is drawn on the
-seed and may come a week either side. A warm spell shows it early: from
-`warnDays` (10) before the true soft date, the radio says the road is
-softening ("haul trucks are running light"), and the plan's outlook turns
-amber.
+(15 Apr), the day the rig must be out, and the days left against par, with
+a line when the start is a late one. The true close is drawn on the seed
+and may come four days either side (as built; a week either side swamped
+wells of one to four days). From `warnDays` (2) before the true deadline
+the radio says the road is softening ("haul trucks are running light").
 
 **When the road goes soft first.** If TD isn't reached by the deadline,
 the toolpush calls it: the well is suspended where it stands (the hole is
-cemented back to the last shoe, the crew task rolls as a casing job) and the
-rig races out. The well is paid as an unfinished one (`settle()` as now:
-daywork hours paid, footage paid for the feet drilled, turnkey nothing),
-and on top:
+cemented back to the last shoe) and the rig races out. As built, a well
+shut in on a kick is killed first: the call waits until it is open again.
+The well is paid as an unfinished one (`settle()`, outcome `suspended`:
+daywork hours paid with no bonus, footage paid for the feet drilled,
+turnkey nothing), the report says "Well suspended" and the career logs it
+as suspended (not a well drilled), and on top, on any contract:
 
 | Item | Value | Why |
 | --- | --- | --- |
-| `strandedDollars` | $400,000 | the rig comes out by barge in the summer instead |
-| reputation | `seasonMissed`, −8 | the operator waits a year for the well |
+| `strandedDollars` | $400,000 | the rig comes out by barge in the summer instead (Sundog pays, as rig repairs are paid) |
+| reputation | `seasonMissed`, −8 (`economy.json`) | the operator waits a year for the well |
 
 Pushing on past the deadline isn't offered: the trucks won't wait. The
 season makes trouble time count twice: a stuck pipe or a long kill early in
@@ -142,9 +152,18 @@ about 8% an hour. `thawPct` (0 to 100) does three things:
   does (`docs/rules/OSSARA.md` section 3);
 - it raises the poor-cement chance for the surface casing by
   `× (1 + thawPct / 40)`;
-- past `settleAtPct` (70) the ground under the cellar settles: the crew
+- past `settleAtPct` (50) the ground under the cellar settles: the crew
   stops to re-level the substructure (`relevelHours` 8, a crew task rolling
   `struckByEquipment` or `slipOnFloor`).
+
+As built: the derrickhand calls the washout at `thawWarnPct` (25%), "Want
+the chiller on?", so a driller who forgot the switch hears about it before
+the ground goes. Warm mud thaws about 5 to 6% an hour of surface hole
+(connections stop the pumps), so a surface hole drilled warm in six hours
+ends near 35% (the cement odds nearly double) and a slower one settles.
+The re-level rolls the casing-joint task (outside, under the cold rule).
+The settle point was 70 in this page's first draft; at 70 a warm surface
+hole never got there.
 
 **The mud chiller** (`mudChiller`, standard on the Arctic rig) cools the
 mud going down. It is a switch on the panel, **Chill**: on, the flowline is
@@ -152,6 +171,13 @@ held at `chilledF` (28 °F) after a lag of 20 game minutes, which stops the
 thaw; it costs `chillerDollarsPerHour` ($400) and makes the mud thicker
 (annular friction `× chilledFriction` 1.15, so ECD rises). Casing set below
 the permafrost ends the thaw.
+
+As built: **Chill** is the casing button while the permafrost or a hydrate
+is still above the next casing and it isn't time to run casing (it reads
+**Chill off** while on). The chiller bills only while the pumps run, and
+switches itself off once casing covers everything it was for. The
+flowline cools from 45 °F with a 20-minute lag, so it is worth switching
+on before drilling out of the surface shoe.
 
 So the surface hole is a choice: chill it and pay in money and ECD, or
 drill it warm and fast and hope the cement holds.
@@ -193,6 +219,18 @@ screen, **Glycol**: the crew injects glycol at the choke (a crew task,
 subsea BOP and choke line in Grey Banks, where the seabed is 38 °F
 (`docs/rules/GREYBANKS.md` section 6).
 
+As built: hydrate gas goes into the column as gas slugs squeezed to the
+pressure where they enter (cuttings gas at the bit, wall gas at the open
+layer's middle), so it expands on the way up like any gas. On
+frostbank-03 drilled with warm mud, the hydrate shows as about 1.3 bbl of
+pit gain and gas units of 30 to 55 (background about 10), and nothing comes
+in with the pumps off, so a flow check sees no flow. Chilled mud stops the
+wall gas but not the cuttings gas. **Glycol** is the flow check button
+while shut in with ice in the choke (it reads **Glycol in** while the
+glycol goes in); the floorhand calls the plug at 15%. The plug clears
+whenever the well is open. On the semi the subsea choke isn't built yet
+(the rule above is for a later pass).
+
 ## 6. Cold starts and the cold
 
 **Cold-gelled mud.** Mud standing still in the cold sets like jelly. After
@@ -213,19 +251,26 @@ with the pumps off at −25 °F, `gelPsi` is about 290 psi, enough to break
 down a weak shoe. The toolpush teaches it on the first Frostbank well
 ("break circulation easy, she's been sitting").
 
+As built: the toolpush says it once the pumps have been off 30 minutes (at
+most once a game day). The gel is a pressure on bottom in the same sum as
+annular friction, so ECD, the shoe check and losses all see it.
+
 **The cold on the crew.** Outside the enclosure, under `coldBelowF`
 (−22 °F, −30 °C), every crew task's incident chance is `× cold` (1.3),
-with a new kind, `coldExposure` (frostbite, a recordable). The crew works
-outside on the cellar, the camp and steaming lines; the enclosed floor is
-spared. The radio says when the cold rule starts and ends.
+with a new kind, `coldExposure` (frostbite). The crew works outside on the
+cellar, the camp and steaming lines; the enclosed floor is spared. As
+built, the outside tasks are steaming lines and running casing (the joints
+come off the pipe rack outside the windwalls); when the cold is the
+biggest multiplier the card names it and the injury is frostbite. The
+radio says when the cold rule starts and ends.
 
 ## 7. Voices and sound
 
 New radio lines: the road's state and the days left, the road going soft,
 the chiller on and off, gas from the hydrates, the choke plugging and the
-glycol, breaking circulation easy, the cold rule. They go on a script sheet
-with an ElevenLabs quote for Kelbo's yes before anything is generated;
-until then the radio shows the words with the crackle. Frostbank gets an
+glycol, breaking circulation easy, the cold rule. As built they stay radio
+text with the crackle (Kelbo's rule of 18 Dec: recorded voice only for key
+callouts, danger, tutorial and prep), listed in `NOT_VOICED`. Frostbank gets an
 Arctic wind layer and the enclosure's heaters (synth, free).
 
 ## 8. The 3D window
@@ -252,18 +297,22 @@ Arctic wind layer and the enclosure's heaters (synth, free).
 
 ## 10. Save
 
-Frostbank comes in the same save change as Grey Banks, version 14. The
-saved well gains the season (start date, true soft date) and the
-permafrost base and hydrate layers. The tour gains `tour.arctic`: the
-permafrost's `thawPct`, the chiller and its lag, the choke's hydrate plug,
-and the minutes the pumps have been off for the gel. A version 13 save is
-on a warm well, so it loads with no season, no permafrost and no plug.
+As built: save version 18 (`docs/SAVES.md`). The saved well gains the
+season (`season`: this winter's true open and soft days) and the
+permafrost base (`permafrostBaseFt`), and a layer may be a `hydrate`. The
+tour gains `tour.arctic` (`src/sim/arctictour.ts`): the permafrost's
+`thawPct`, the Chill switch and the flowline temperature, the choke's
+hydrate plug and any glycol, the minutes the pumps have been off and any
+gel breaking, the settled ground, the road-softening call, the cold rule,
+a stranded well and what the Arctic cost. Part 2 (thaw, chiller, hydrates,
+plugs, gel) fills these in with no second save change, as built. Older saves can't be
+on the Arctic rig, so they load with none.
 
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2.1". The ones that
 change how the game feels: the Arctic rig's $4M and $60,000 a day; the ice
-road's dates (5 Jan to 15 Apr, a week either way) and the start dates
+road's dates (5 Jan to 15 Apr, four days either way) and the start dates
 drawn at 1.4 to 3 times par; the stranded rig's $400,000 and −8
 reputation; the chiller as a live switch on the panel rather than a plan
 choice; hydrate gas that looks like a kick; the Glycol button; cold-gelled

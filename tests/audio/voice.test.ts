@@ -21,6 +21,21 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // Frostbank (milestone 11): the ice road and the cold rule, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
+  'radio.roadSoftening',
+  'radio.roadGone',
+  'radio.coldOn',
+  'radio.coldOff',
+  'radio.chillOn',
+  'radio.chillOff',
+  'radio.thawWarn',
+  'radio.groundSettled',
+  'radio.hydrateGas',
+  'radio.chokePlugging',
+  'radio.glycol',
+  'radio.glycolDone',
+  'radio.breakEasy',
+  'radio.nearMiss.coldExposure',
   // Grey Banks (milestone 11): routine radio, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
   'radio.nearMiss.struckByLoad',
   'radio.gasPastStack',

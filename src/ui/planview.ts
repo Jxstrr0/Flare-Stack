@@ -14,6 +14,9 @@ import seaTuning from '../data/tuning/sea.json';
 import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
 import { hasRiserMargin, mudlineFt } from '../sim/offshore';
 import { seaNowFt, seaOutlook } from '../sim/seatour';
+import arcticTuning from '../data/tuning/arctic.json';
+import { deadlineDay, forecastSeason, monthDay } from '../sim/arctic';
+import { forecastDaysLeft } from '../sim/arctictour';
 import type { TourState } from '../sim/tour';
 import {
   casingRange,
@@ -295,5 +298,28 @@ export function seaLines(tour: TourState, well: WellSpec, units: Units): string[
         : t('plan.jackCalm'),
     );
   }
+  return lines;
+}
+
+/**
+ * The ice road on the plan screen for a Frostbank well (docs/rules/FROSTBANK.md,
+ * section 3): when the road is forecast to go soft, when the rig must be off
+ * the island, and the days of road left from the start against par. A late
+ * start (under slackMax times par plus the season's spread) says so. Null off
+ * the ice road.
+ */
+export function iceRoadLines(tour: TourState, well: WellSpec): string[] | null {
+  const left = forecastDaysLeft(well, 0);
+  if (left === null || !tour.arctic) return null;
+  const forecast = forecastSeason();
+  const date = (day: number): string => {
+    const d = monthDay(Math.floor(day));
+    return t('plan.date', { month: tDynamic(`month.${d.month}`), day: String(d.day) });
+  };
+  const parDays = tour.plan.parHours / 24;
+  const lines = [
+    t('plan.iceRoad', { soft: date(forecast.softDay), out: date(deadlineDay(forecast)), days: num(Math.floor(left)), par: num(parDays, 1) }),
+  ];
+  if (left < arcticTuning.slackMax * parDays + arcticTuning.seasonClampDays) lines.push(t('plan.iceRoadLate'));
   return lines;
 }

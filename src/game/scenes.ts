@@ -21,6 +21,10 @@
 //                      stack, rising in the riser: Divert on the button
 //   ?scene=disconnect  that well with a storm over the latch limit called:
 //                      Disconnect on the button
+//   ?scene=frostPlan   the plan screen for Frostbank's hardest well on a
+//                      late-season start (the ice road's line and warning)
+//   ?scene=roadGone    that well started an hour before this winter's
+//                      deadline: the road goes soft and the well is suspended
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //   ?scene=finale      the finale card over the cab, for a made-up career
@@ -43,7 +47,7 @@ import { act, createTour, step, type Inputs, type TourState } from '../sim/tour'
 import { newCareer, type Career, type CareerWell } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'finale'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'finale'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -159,8 +163,27 @@ function playSemi(id: SemiScene): { tour: TourState; inputs: Inputs } {
   return { tour, inputs: drill };
 }
 
+/**
+ * Frostbank on the Arctic winter rig. The plan scene opens a late-season
+ * start on the hardest well (the ice road's line and its warning). The
+ * road scene starts the well an hour of game time before this winter's
+ * deadline, so the toolpush calls it a few minutes in and the report shows
+ * a suspended well.
+ */
+function playFrost(id: 'frostPlan' | 'roadGone'): { tour: TourState; inputs: Inputs } {
+  const well = generateWell(templateById('frostbank-06')!, 'scene');
+  const season = { openDay: 6, softDay: 103 };
+  const start = id === 'frostPlan' ? { month: 3, day: 28, minute: 360 } : { month: 4, day: 9, minute: 1380 };
+  useSavedWell({ ...well, id: 'scene-frost', season, start });
+  const tour = createTour('scene-frost', 'scene');
+  const drill: Inputs = { wobKlb: 30, rpm: 140, gpm: 700, mudTargetPpg: 9.0, chokeOpen: 0 };
+  if (id === 'roadGone') runUntil(tour, () => drill, () => tour.mode === 'done');
+  return { tour, inputs: drill };
+}
+
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
+  if (id === 'frostPlan' || id === 'roadGone') return playFrost(id);
   if (id === 'lateral') return playLateral();
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
@@ -239,6 +262,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
+  const frost = id === 'frostPlan' || id === 'roadGone';
   const offshore = semi || id === 'seaPlan' || id === 'weather';
   return {
     tour,
@@ -249,13 +273,15 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
         ? { ...newCareer('scene'), rank: 'senior' }
         : offshore
           ? { ...newCareer('scene'), rank: semi ? 'manager' : 'toolpush', rig: semi ? 'semi' : 'jackup', reputation: semi ? 92 : 75 }
-          : null,
+          : frost
+            ? { ...newCareer('scene'), rank: 'manager', rig: 'arctic', reputation: 92 }
+            : null,
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
-      view: id === 'done' || id === 'lateral' || offshore ? settings.view : id === 'blowout' ? 'rig' : 'kill',
+      view: id === 'done' || id === 'lateral' || offshore || frost ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
-    planning: id === 'seaPlan' || id === 'semiPlan',
+    planning: id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan',
     guide: null,
     tips: null,
     scene: id,

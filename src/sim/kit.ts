@@ -13,7 +13,7 @@ import { RIGS, type RigId, type RigSpec } from './data';
  * choke, BOP upgrades and managed pressure drilling come with the regions
  * and cab views that need them.
  */
-export const KIT = ['pvt', 'gasDetector', 'ironRoughneck', 'heatedFloor', 'extraPump', 'shakers', 'autodriller', 'hiTempMwd'] as const;
+export const KIT = ['pvt', 'gasDetector', 'ironRoughneck', 'pipeHandler', 'heatedFloor', 'extraPump', 'shakers', 'autodriller', 'hiTempMwd'] as const;
 export type KitId = (typeof KIT)[number];
 
 /** Travels: moves with the player to a new rig. Rig: stays bolted to the rig it was bought for. */
@@ -26,7 +26,7 @@ export interface KitItem {
   secondHand: boolean;
 }
 
-export const KIT_DATA = upgrades.items as unknown as Record<KitId, { price: number; kind: KitKind; rigs?: RigId[] }>;
+export const KIT_DATA = upgrades.items as unknown as Record<KitId, { price: number; kind: KitKind; rigs?: RigId[]; incidentFactor?: number }>;
 export const SECOND_HAND_SHARE = upgrades.secondHandShare;
 
 /** True when the kit fits the rig: most fits any rig, some only the big ones (upgrades.json `rigs`). */
@@ -46,8 +46,9 @@ export function secondHandKit(kit: readonly KitItem[], id: KitId): boolean {
 }
 
 /**
- * The rig as the kit leaves it: the iron roughneck shortens connections and
- * an extra pump raises the top of the pump range.
+ * The rig as the kit leaves it: the iron roughneck and the pipe handler
+ * shorten connections (each by its own factor) and an extra pump raises the
+ * top of the pump range.
  */
 export function rigWithKit(rigId: RigId, kit: readonly KitItem[]): RigSpec {
   const rig = RIGS[rigId];
@@ -55,10 +56,23 @@ export function rigWithKit(rigId: RigId, kit: readonly KitItem[]): RigSpec {
   if (hasKit(kit, 'ironRoughneck')) {
     out = { ...out, connectionMinutes: out.connectionMinutes * upgrades.items.ironRoughneck.connectionFactor };
   }
+  if (hasKit(kit, 'pipeHandler')) {
+    out = { ...out, connectionMinutes: out.connectionMinutes * upgrades.items.pipeHandler.connectionFactor };
+  }
   if (hasKit(kit, 'extraPump')) {
     out = { ...out, gpm: [out.gpm[0], Math.round(out.gpm[1] * upgrades.items.extraPump.gpmFactor)] };
   }
   return out;
+}
+
+/** Trip time scale: the pipe handler racks and fetches the stands. */
+export function tripFactor(kit: readonly KitItem[]): number {
+  return hasKit(kit, 'pipeHandler') ? upgrades.items.pipeHandler.tripFactor : 1;
+}
+
+/** Casing run time scale (the run, not the cement): the pipe handler brings each joint up. */
+export function casingRunFactor(kit: readonly KitItem[]): number {
+  return hasKit(kit, 'pipeHandler') ? upgrades.items.pipeHandler.casingFactor : 1;
 }
 
 /** How fast drilled solids creep the mud weight, ppg per 1,000 ft: better shakers slow it. */

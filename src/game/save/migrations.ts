@@ -329,6 +329,17 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 17, riser } };
     },
   },
+  {
+    // 0.10.0.0: Frostbank and the Arctic winter rig. No tour before this
+    // version could be on the Arctic rig, so every one gets none.
+    from: 17,
+    to: 18,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v17 tour');
+      return { ...raw, tour: { ...tour, version: 18, arctic: null } };
+    },
+  },
 ];
 
 /**
@@ -440,6 +451,21 @@ function check(raw: Raw): SaveData {
         (!isRecord(riser.eds) || (riser.eds.phase !== 'unlatching' && riser.eds.phase !== 'off' && riser.eds.phase !== 'relatching') || !isNumber(riser.eds.secondsLeft)))
     ) {
       throw new SaveFormatError('tour riser');
+    }
+  }
+  // The Arctic winter rig: the season clock, the cold, the ground, the chiller, the choke and the gel.
+  const arctic = tour.arctic;
+  if (arctic !== null) {
+    const gel = isRecord(arctic) ? arctic.gel : null;
+    const flags = ['chill', 'settled', 'softWarned', 'coldOn', 'stranded'];
+    const numbers = ['thawPct', 'mudF', 'plugPct', 'glycolLeft', 'offSeconds', 'dollars'];
+    if (
+      !isRecord(arctic) ||
+      flags.some((k) => typeof arctic[k] !== 'boolean') ||
+      numbers.some((k) => !isNumber(arctic[k])) ||
+      (gel !== null && (!isRecord(gel) || !isNumber(gel.fullPsi) || !isNumber(gel.pumpedBbl) || typeof gel.slow !== 'boolean' || !isNumber(gel.startedAt)))
+    ) {
+      throw new SaveFormatError('tour arctic');
     }
   }
   if (career !== null && career !== undefined) {

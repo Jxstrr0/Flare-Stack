@@ -41,4 +41,12 @@ screen uses those variables and no new hex values.
   its order and its gaps don't change. A new card joins in with the
   `overlay__card--wide split` classes and two or three groups.
 
+- **The pause card** (`src/ui/menu.ts`, 19 Dec 2026): a short menu page
+  (Resume, then rows for Career, Daily tour, New tour, Saves and Settings,
+  each with a chevron and a short detail line) and a page per row with a Back
+  button and a title that stays at the top while the page scrolls. Settings
+  has tabs (Game, Sound, Display, About): a segmented row on a phone, a column
+  down the left on a wide screen. Escape on a page goes back to the menu. A new
+  switch goes in the tab that fits; a new place to go gets a row.
+
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

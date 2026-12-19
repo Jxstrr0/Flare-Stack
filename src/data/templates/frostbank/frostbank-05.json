@@ -1,0 +1,126 @@
+{
+  "about": "A deep, overpressured gas well: 11.5 ppg gas at 12,000 ft, under a hard dolomite. The intermediate casing is set in the pressure ramp's shale so the deep section can carry heavy mud. Long enough that the season clock matters: an early kill or trouble eats the margin.",
+  "id": "frostbank-05",
+  "region": "frostbank",
+  "operator": "copperline",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 12500,
+  "shoeFt": 500,
+  "startDepthFt": 500,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 1500,
+  "casingAboveLayer": [
+    3,
+    7
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 90
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.5,
+      "fracPpg": 10.7,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1300,
+      "porePpg": 8.5,
+      "fracPpg": 10.9,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 1300,
+      "baseFt": 2300,
+      "porePpg": 8.6,
+      "fracPpg": 11.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2300,
+      "baseFt": 2400,
+      "porePpg": 8.9,
+      "fracPpg": 11.8,
+      "cPerm": 0.012,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2400,
+      "baseFt": 8600,
+      "porePpg": 9.2,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 8600,
+      "baseFt": 9400,
+      "porePpg": 9.4,
+      "fracPpg": 15.6,
+      "cPerm": 0,
+      "hard": [
+        1.2,
+        1.5
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 9400,
+      "baseFt": 10000,
+      "porePpg": 10.4,
+      "fracPpg": 15.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10000,
+      "baseFt": 11900,
+      "porePpg": 11.2,
+      "fracPpg": 16.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 11900,
+      "baseFt": 12200,
+      "porePpg": 11.5,
+      "fracPpg": 16.2,
+      "cPerm": 0.018,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 12200,
+      "baseFt": 13000,
+      "porePpg": 11.4,
+      "fracPpg": 16.4,
+      "cPerm": 0
+    }
+  ]
+}

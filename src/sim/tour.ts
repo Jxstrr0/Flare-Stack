@@ -41,6 +41,7 @@ import {
 } from './data';
 import {
   addAtBottom,
+  addAtDepth,
   annulusLayout,
   cutAtBottom,
   annulusPsiAt,
@@ -59,6 +60,7 @@ import {
   overflowTop,
   pump,
   solveClosedWell,
+  stringCapacityBbl,
   stringHydrostaticPsi,
   takeTop,
   type Column,
@@ -66,6 +68,21 @@ import {
   type Slug,
 } from './column';
 import { chokeLineFrictionPsi, killRateShare, mudlineFt, riserAnnulusBblPerFt } from './offshore';
+import {
+  chillFriction,
+  chokeWithPlug,
+  injectGlycol,
+  newArcticTour,
+  setChill,
+  strand,
+  thawCleaningFactor,
+  updateArctic,
+  updateChoke,
+  updateGel,
+  updateGround,
+  type ArcticTour,
+} from './arctictour';
+import { thawCementFactor } from './arctic';
 import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
 import {
   annularVelocityFtMin,
@@ -79,7 +96,7 @@ import {
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
-import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import { bounceFactor, casingRunFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
 import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
@@ -196,7 +213,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 17; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser)
+export const TOUR_STATE_VERSION = 18; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud)
 
 /** What the rig is doing. */
 export type Mode =
@@ -260,7 +277,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish' | 'divert' | 'disconnect';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish' | 'divert' | 'disconnect' | 'chill' | 'glycol';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -381,6 +398,8 @@ export interface TourState {
   sea: SeaTour | null;
   /** The semi-submersible's riser and subsea BOP (docs/rules/GREYBANKS.md, section 6; src/sim/riser.ts). Null on every other rig. */
   riser: RiserState | null;
+  /** The Arctic winter rig on Frostbank (docs/rules/FROSTBANK.md; src/sim/arctictour.ts). Null on every other rig. */
+  arctic: ArcticTour | null;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -565,6 +584,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     // Offshore: the sea from its own stream, so the weather never depends on play.
     sea: newSeaTour(well, regionOf(well), streams.sea),
     riser: newRiser(well, rig),
+    arctic: newArcticTour(well),
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -701,6 +721,14 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const heave = heaveNowFt(state, well, region);
   const airF = airTempF(state, well, region);
   updateFreeze(state, well, airF, gpm, minutes);
+  // Frostbank: the cold rule, and the ice road going soft (docs/rules/FROSTBANK.md, sections 3 and 6).
+  if (updateArctic(state, well, region, airF) === 'stranded') {
+    strand(state);
+    state.mode = 'done';
+    logDepth(state);
+    state.rng = saveStreams(streams);
+    return;
+  }
 
   // 2. The hopper mixes the pits toward the mud fader's weight.
   mixMud(state, target, rig.pumps, minutes);
@@ -729,7 +757,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     heave > 0 && state.mode === 'connection'
       ? surgeAt(surgeAmplitudePsi(state.mud.ppg, heave, depth, holeNow(state).holeIn, rig.pipeOdIn), state.seconds)
       : 0;
-  const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth) + surge;
+  // Frostbank: chilled mud is thicker, and cold-gelled mud pushes on the
+  // hole on the first strokes after the pumps were off (FROSTBANK.md, sections 4 and 6).
+  const gel = updateGel(state, { gpm, maxGpm: rig.gpm[1], pumpedBbl, stringBbl: stringCapacityBbl(geo), depthFt: depth, airF, dt });
+  const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth) * chillFriction(state) + surge + gel;
   // On the semi, shut in and pumping, the kill comes up the choke line: its
   // friction is on everything below the seabed (rules page, section 6).
   const line = shut && state.riser?.isolated ? geo.riser ?? null : null;
@@ -738,7 +769,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   let surfacePsi = 0;
   if (shut) {
     // The riser off in a storm: the choke is out of reach, shut.
-    const choke = disconnected(state) ? 0 : clamp(inputs.chokeOpen, 0, 1);
+    // Frostbank: a hydrate plug in the choke closes it down (FROSTBANK.md, section 5).
+    const choke = chokeWithPlug(state, disconnected(state) ? 0 : clamp(inputs.chokeOpen, 0, 1));
     const r = solveClosedWell(col, geo, friction + clf, (psi, ppg) => (chokeGpm(psi, ppg, choke) / 42) * minutes);
     surfacePsi = r.surfacePsi;
     out = takeTop(col, r.outBbl);
@@ -747,6 +779,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     expandGas(col, geo, 0, friction);
     out = overflowTop(col, geo);
   }
+  updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
   state.surfacePsi = surfacePsi;
   const outBbl = takeReturns(state, out, pumpedBbl, region);
 
@@ -853,6 +886,19 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding, wear: heaveWearFactor(heave) }, dt);
   }
   const saltDrilledFt = rock === 'salt' ? state.holeDepthFt - depthBefore : 0;
+  // Frostbank: the mud thaws open permafrost, and hydrate layers let out gas
+  // (FROSTBANK.md, sections 4 and 5). Each lot goes in where it comes out,
+  // squeezed to the pressure there.
+  const hydrateDrilledFt = here.hydrate ? state.holeDepthFt - depthBefore : 0;
+  for (const g of updateGround(state, well, { gpm, minutes, hydrateDrilledFt, psiAt, rng: streams.incident })) {
+    const atm = wellTuning.fluids.atmosphericPsi;
+    const at = g.atFt === null ? depth : Math.min(g.atFt, depth);
+    const psi = psiAt(at);
+    const slug = influxSlug('gas', (g.surfaceBbl * atm) / (psi + atm), psi);
+    if (g.atFt === null) addAtBottom(col, slug);
+    else addAtDepth(col, geometryNow(state, rig), at, slug);
+    state.pit.influxBbl += slug.bbl;
+  }
   directionalDriller(state, well, { sliding, setKlb: wob, bitKlb: bitWob });
   // Torque while rotating; past the top drive's limit it stalls, and starts
   // again once the torque at the rotary's setting is back under the limit.
@@ -1064,7 +1110,7 @@ export function act(state: TourState, action: Action): boolean {
     case 'bitTrip':
       if (state.mode !== 'drilling' && state.mode !== 'td' && state.mode !== 'casingPoint') return false;
       state.mode = 'trip';
-      state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
+      state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) * 3600;
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
 
@@ -1106,6 +1152,18 @@ export function act(state: TourState, action: Action): boolean {
     case 'divert':
       return divert(state);
 
+    case 'chill':
+      // Frostbank: the Chill switch, on or off (FROSTBANK.md, section 4).
+      return setChill(state, well, !state.arctic?.chill);
+
+    case 'glycol': {
+      // Frostbank: glycol at the plugged choke (section 5).
+      const streams = loadStreams(state.rng);
+      const done = injectGlycol(state, well, streams.incident);
+      state.rng = saveStreams(streams);
+      return done;
+    }
+
     case 'disconnect':
       // The storm call: hang off, shut the BOP and unlatch (it can't be undone).
       if (!disconnectOffered(state)) return false;
@@ -1135,7 +1193,7 @@ export function act(state: TourState, action: Action): boolean {
 
 /** What the tour has cost so far, dollars. */
 export function spent(state: TourState): number {
-  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars + (state.riser?.dollars ?? 0);
+  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars + (state.riser?.dollars ?? 0) + (state.arctic?.dollars ?? 0);
 }
 
 /** The plan's budget minus what's spent, dollars. */
@@ -1501,7 +1559,7 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
  */
 function cleaningVelocity(state: TourState): number {
   const base = state.path ? minAnnularVelocity(state.path.incDeg) : drill.hole.minAnnularVelocityFtMin;
-  return base / washoutFlowFactor(state.salt);
+  return (base / washoutFlowFactor(state.salt)) * thawCleaningFactor(state, getWell(state.wellId));
 }
 
 /** Bottoms-up at the current flow, game seconds (an hour if the pumps are off). */
@@ -2083,7 +2141,10 @@ function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const c = casingTuning;
   const ft = nextCasingFt(state, well);
   // Cement over washed-out salt fills a wider, ragged hole: a poor job is likelier.
-  const poor = streams.rock.next() < c.poorCementChance * washoutCementFactor(state.salt);
+  // Frostbank: cement across thawed permafrost is likelier poor too (FROSTBANK.md, section 4).
+  const acrossThaw = state.arctic && well.permafrostBaseFt !== undefined && state.shoe.ft < well.permafrostBaseFt && ft >= well.permafrostBaseFt;
+  const thaw = acrossThaw ? thawCementFactor(state.arctic?.thawPct ?? 0) : 1;
+  const poor = streams.rock.next() < c.poorCementChance * washoutCementFactor(state.salt) * thaw;
   const [minPpg, maxPpg] = c.poorCementPpg as [number, number];
   const weaker = poor ? streams.rock.range(minPpg, maxPpg) : 0;
   state.shoe = {
@@ -2479,7 +2540,8 @@ function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, st
     state.casing.paid = true;
   }
   craneLift(state, well, region, streams.incident);
-  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+  // The pipe handler speeds the trips and the run; the cement sets in its own time.
+  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
   state.mode = 'casing';
   state.modeSecondsLeft = hours * 3600;
   say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);

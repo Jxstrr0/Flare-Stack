@@ -157,6 +157,9 @@ const SCENES = [
   // The semi's riser: gas past the stack (Divert), and a storm called (Disconnect).
   { name: 'gas in the riser', query: '?scene=riserGas', open: async () => {} },
   { name: 'disconnect called', query: '?scene=disconnect', open: async () => {} },
+  // Frostbank: the plan's ice-road line on a late start, and a well suspended when the road went soft.
+  { name: 'frostbank plan', query: '?scene=frostPlan', root: '.plan', open: async () => {} },
+  { name: 'road gone soft', query: '?scene=roadGone', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   {
     name: 'lamps, page 2',
     open: async (page) => {
@@ -165,6 +168,21 @@ const SCENES = [
   },
   { name: 'radio log open', layer: '.radio-log', open: async (page) => page.click('.radio') },
   { name: 'pause card', root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.icon-button') },
+  // The pause card's pages and the Settings tabs (src/ui/menu.ts).
+  ...['Saves', 'New tour', 'Daily tour'].map((row) => ({
+    name: `pause card, ${row.toLowerCase()}`,
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => pausePage(page, row),
+  })),
+  ...['game', 'sound', 'display', 'about'].map((tab, i) => ({
+    name: `settings, ${tab}`,
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => {
+      await pausePage(page, 'Settings');
+      await page.click(`.menu-tab >> nth=${i}`);
+    },
+  })),
+  { name: 'settings, game, metric', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Settings') },
   // The plan screen opens a new tour on any well but the guided one.
   { name: 'plan screen', well: 'practice', root: '.plan', open: async () => {} },
   { name: 'plan screen, metric', well: 'practice', units: 'metric', root: '.plan', open: async () => {} },
@@ -175,6 +193,11 @@ const SCENES = [
     open: async (page) => page.locator('.plan button', { hasText: 'No casing' }).click(),
   },
 ];
+
+async function pausePage(page, row) {
+  await page.click('.icon-button');
+  await page.click(`.menu-item:has-text("${row}")`);
+}
 
 async function gaugePage(page, index) {
   await page.$eval(

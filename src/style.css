@@ -3033,3 +3033,203 @@ a.studio__link {
   /* A credit can be one long file name: let it break anywhere. */
   overflow-wrap: anywhere;
 }
+
+/* --- The pause card's pages (src/ui/menu.ts) -------------------------------------
+ * A short menu page (Resume and a list of rows), and a page for each row with a
+ * Back button. Settings has tabs: a row of them on a phone, a column down the
+ * left on a wide screen. One page shows at a time; the card scrolls.
+ */
+.menu {
+  align-content: start;
+}
+
+.menu-page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.menu-page__foot {
+  padding-top: 4px;
+}
+
+/* The page's title bar stays at the top of the card while its page scrolls. */
+.menu-page__head {
+  position: sticky;
+  top: -20px; /* the card's own padding */
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -20px -20px 0;
+  padding: 12px 20px 10px 8px;
+  background: var(--cab-1);
+  border-bottom: 1px solid var(--cab-line);
+}
+
+.menu-page__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-page__title:focus {
+  outline: none;
+}
+
+.menu-page__body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.menu-back {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+}
+
+/* Chevrons drawn with two borders, so they follow the text colour and size. */
+.menu-back__chevron,
+.menu-item__chevron {
+  width: 0.55em;
+  height: 0.55em;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+
+.menu-back__chevron {
+  transform: translateX(0.15em) rotate(-135deg);
+}
+
+.menu-item__chevron {
+  flex: none;
+  transform: rotate(45deg);
+  color: var(--text-dim);
+}
+
+.menu-list {
+  display: grid;
+  gap: 6px;
+}
+
+.menu-item {
+  min-height: calc(var(--tap) + 4px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 8px 16px 8px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  text-align: left;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.menu-item__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.menu-item__detail {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+/* The Settings tabs: a segmented row on a phone; long names wrap to a second row. */
+.menu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--cab-0);
+}
+
+.menu-tab {
+  flex: 1 1 auto;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.menu-tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.menu-panels,
+.menu-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* The tab already says Sound, and the page Daily tour: no second heading under it. */
+.menu-panel--sound > .choices:first-child > .choices__label:first-child,
+.menu-page--daily .menu-page__body > .choices:first-child > .choices__label:first-child {
+  display: none;
+}
+
+@media (hover: hover) {
+  .menu-item:hover,
+  .menu-back:hover {
+    background: var(--cab-3);
+  }
+
+  .menu-tab:not([aria-selected='true']):hover {
+    background: var(--cab-2);
+    color: var(--text);
+  }
+}
+
+/* A wide screen: Settings and Saves open the card up; the tabs stand down the left. */
+@media (min-width: 60em) {
+  .menu[data-page='settings'],
+  .menu[data-page='saves'] {
+    width: min(100%, 820px);
+  }
+
+  .menu-page--settings {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .menu-page--settings > .menu-page__head {
+    grid-column: 1 / -1;
+  }
+
+  .menu-page--settings .menu-tabs {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-self: start;
+  }
+
+  .menu-page--settings .menu-tab {
+    flex: none;
+    text-align: left;
+    padding: 0 14px;
+  }
+
+  .menu-page--saves .menu-page__body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}

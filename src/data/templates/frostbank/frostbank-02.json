@@ -1,0 +1,114 @@
+{
+  "about": "A hydrate layer near the base of an 1,800 ft permafrost, and a shallow gas sand under it at 2,100 ft: gas-cut mud from the hydrate lightens the column just as the bit reaches a sand that can kick for real. The casing goes under the sand.",
+  "id": "frostbank-02",
+  "region": "frostbank",
+  "operator": "skarholt",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 8500,
+  "shoeFt": 500,
+  "startDepthFt": 500,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 1800,
+  "casingAboveLayer": [
+    6
+  ],
+  "contracts": [
+    "daywork",
+    "footage",
+    "turnkey"
+  ],
+  "needs": {
+    "reputation": 82
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1450,
+      "porePpg": 8.5,
+      "fracPpg": 10.7,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1450,
+      "baseFt": 1650,
+      "porePpg": 8.6,
+      "fracPpg": 11.0,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 1650,
+      "baseFt": 2100,
+      "porePpg": 8.6,
+      "fracPpg": 11.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2100,
+      "baseFt": 2200,
+      "porePpg": 8.9,
+      "fracPpg": 11.6,
+      "cPerm": 0.012,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2200,
+      "baseFt": 3000,
+      "porePpg": 8.8,
+      "fracPpg": 12.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 3000,
+      "baseFt": 3400,
+      "porePpg": 8.8,
+      "fracPpg": 13.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 3400,
+      "baseFt": 7800,
+      "porePpg": 9.0,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 7800,
+      "baseFt": 8100,
+      "porePpg": 9.6,
+      "fracPpg": 14.4,
+      "cPerm": 0.016,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 8100,
+      "baseFt": 9000,
+      "porePpg": 9.6,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    }
+  ]
+}

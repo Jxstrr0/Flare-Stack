@@ -109,13 +109,13 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
       rig: tDynamic(`report.rig.${report.rig}`),
     }),
     title: tDynamic(`report.title.${report.verdict}`),
-    level: lost ? 'danger' : report.verdict === 'writeUp' ? 'warn' : 'ok',
+    level: lost ? 'danger' : report.verdict === 'writeUp' || report.verdict === 'suspended' ? 'warn' : 'ok',
     assisted: report.assisted ? t('report.assisted') : null,
     inZone:
       report.inZonePct === null || report.inZonePct === undefined
         ? null
         : { chip: t('report.inZoneChip', { pct: num(report.inZonePct) }), level: report.inZonePct < economy.reputation.outOfZoneUnderPct ? 'warn' : 'ok' },
-    note: report.lostReason ? tDynamic(`done.lost.${report.lostReason}`) : null,
+    note: report.lostReason ? tDynamic(`done.lost.${report.lostReason}`) : report.verdict === 'suspended' ? t('done.suspended') : null,
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
@@ -194,7 +194,7 @@ function moneyView(s: Settlement, f: Formatter): ReportView['money'] {
   const rows: [string, string][] = [[tDynamic(`report.fee.${s.contract}`), f.money(s.fee)]];
   if (s.bonus !== 0) rows.push([t('report.bonus'), f.money(s.bonus)]);
   rows.push([t('report.cost.rig'), f.money(-s.costs.rig)]);
-  if (s.costs.repairs !== 0) rows.push([t('report.cost.repairs'), f.money(-s.costs.repairs)]);
+  if (s.costs.repairs !== 0) rows.push([t(s.outcome === 'suspended' ? 'report.cost.stranded' : 'report.cost.repairs'), f.money(-s.costs.repairs)]);
   if (s.consumablesPaidBy === 'operator') {
     rows.push([t('report.cost.consumables'), t('report.operatorPays')]);
   } else {
@@ -251,7 +251,8 @@ function clamp01(x: number): number {
 
 function heroNote(report: WellReport): string {
   const hours = t('report.hours', { hours: num(report.hours, 1) });
-  if (report.verdict === 'lost') return hours;
+  // A lost or suspended well never reached TD, so par says nothing about it.
+  if (report.verdict === 'lost' || report.verdict === 'suspended') return hours;
   const off = Math.abs(report.vsPar);
   const par =
     off < 0.05

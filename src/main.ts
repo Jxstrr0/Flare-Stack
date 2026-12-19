@@ -98,7 +98,7 @@ import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
-import { createScreen } from './ui/screen';
+import { createScreen, type PauseExtras } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
@@ -372,16 +372,18 @@ async function boot(): Promise<void> {
     onReloadSave(): void {
       location.reload();
     },
-    pauseExtras(holdButton: (id: string, onFire: () => void) => HTMLButtonElement): HTMLElement[] {
-      if (session.scene) return [];
-      const groups: HTMLElement[] = [];
+    pauseExtras(holdButton: (id: string, onFire: () => void) => HTMLButtonElement): PauseExtras {
+      if (session.scene) return {};
+      const saves: HTMLElement[] = [];
       if (CLOUD_LIVE) {
         cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
-        groups.push(cloudControls.root);
+        saves.push(cloudControls.root);
       }
-      groups.push(createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }));
-      groups.push(createStudioControls(() => session).root);
-      return groups;
+      return {
+        saves,
+        daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
+        about: [createStudioControls(() => session).root],
+      };
     },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.
