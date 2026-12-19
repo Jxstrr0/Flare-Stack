@@ -323,8 +323,8 @@ Blender by script, CC0 only, with an automatic pipe handler as an upgrade,
 night lighting, a photo mode and rig names and paint. Rig v2 is in
 `docs/RIG.md`.
 
-- [ ] The Esker single in the rig kit, behind `?rig=v2`
-- [ ] Crew v2 (Kelbo's pick of models)
+- [x] The Esker single in the rig kit, behind `?rig=v2`
+- [x] Crew v2: Rocketbox people (Kelbo's pick), behind `?rig=v2`
 - [ ] The pipe handler upgrade: the catwalk machine and racker in 3D,
       fewer floor incidents, faster trips and connections
 - [ ] Night-shift lighting: floods, flare glow, frost on the cab glass

@@ -24,12 +24,20 @@
 //
 // With no --out, it writes to tools/blender/rigkit/packs/<rig>-<hash>/,
 // ready to copy into Jxstrr0/longlight-assets files/flarestack/rigkit/.
+//
+//   node scripts/rigkit-pack.mjs --crew [--in tools/blender/rigkit/out/crew] [--out <folder>]
+//
+// packs the crew (tools/blender/rigkit/crew.py, Rocketbox people): each
+// hand's glb quantized with its moves thinned (keys that a straight line
+// between their neighbours already gives are dropped), its colour maps
+// copied, and crew.json. The folder is crew-<hash of the files>.
 
+import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, quantize } from '@gltf-transform/functions';
+import { dedup, prune, quantize, resample } from '@gltf-transform/functions';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 
@@ -38,7 +46,8 @@ const opt = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const inDir = opt('--in', 'tools/blender/rigkit/out/single');
+const crew = args.includes('--crew');
+const inDir = opt('--in', crew ? 'tools/blender/rigkit/out/crew' : 'tools/blender/rigkit/out/single');
 /** JPEG quality for the lightmaps: smooth light needs little to look clean. */
 const LIGHTMAP_QUALITY = 90;
 
@@ -84,7 +93,113 @@ async function packGlb(outDir) {
   return file;
 }
 
+const ROCKETBOX_LICENCE = `The people in this folder are from Microsoft Rocketbox
+(https://github.com/microsoft/Microsoft-Rocketbox), shrunk and repacked for
+Flare Stack by tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs.
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`;
+
+/** One hand: quantized, moves thinned, pictures left out (the game adds them). */
+async function packHand(src, dst) {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const doc = await io.read(src);
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR));
+  // A Biped's bones only turn: keep each bone's rotation, and position only
+  // for the pelvis (the body's bob and sway). Scale never changes.
+  for (const anim of doc.getRoot().listAnimations()) {
+    for (const ch of anim.listChannels()) {
+      const keep = ch.getTargetPath() === 'rotation' || (ch.getTargetPath() === 'translation' && /Pelvis$/.test(ch.getTargetNode()?.getName() ?? ''));
+      if (!keep) {
+        const sampler = ch.getSampler();
+        ch.dispose();
+        sampler?.dispose();
+      }
+    }
+  }
+  await doc.transform(
+    dedup({ keepUniqueNames: true }),
+    prune({ keepAttributes: true }),
+    // Drop keys a straight line between their neighbours already gives.
+    resample({ tolerance: 2e-4 }),
+    quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8 }),
+  );
+  // Rotations as 16-bit numbers instead of 32-bit floats: glTF allows it for
+  // rotations, and three.js reads them as they are. Half the size, no visible change.
+  const done = new Set();
+  for (const anim of doc.getRoot().listAnimations()) {
+    for (const ch of anim.listChannels()) {
+      const out = ch.getSampler()?.getOutput();
+      if (ch.getTargetPath() !== 'rotation' || !out || done.has(out) || out.getComponentType() !== 5126) continue;
+      const src = out.getArray();
+      const q = new Int16Array(src.length);
+      for (let i = 0; i < src.length; i++) q[i] = Math.round(Math.max(-1, Math.min(1, src[i])) * 32767);
+      out.setArray(q).setNormalized(true);
+      done.add(out);
+    }
+  }
+  await io.write(dst, doc);
+}
+
+async function packCrew() {
+  const manifest = JSON.parse(await readFile(path.join(inDir, 'crew.json'), 'utf8'));
+  const files = [...manifest.hands.map((h) => h.glb), ...new Set(manifest.hands.flatMap((h) => Object.values(h.materials)))].sort();
+  // The folder is named after what goes in it, so a new build is a new folder.
+  const hash = createHash('sha256');
+  for (const f of files) hash.update(await readFile(path.join(inDir, f)));
+  const outDir = opt('--out', path.join('tools/blender/rigkit/packs', `crew-${hash.digest('hex').slice(0, 16)}`));
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const written = [];
+  for (const f of files) {
+    const dst = path.join(outDir, f);
+    if (f.endsWith('.glb')) await packHand(path.join(inDir, f), dst);
+    else await copyFile(path.join(inDir, f), dst);
+    written.push(dst);
+  }
+  await writeFile(path.join(outDir, 'crew.json'), JSON.stringify(manifest, null, 2) + '\n');
+  // MIT asks for its notice to travel with the files.
+  const licence = path.join(outDir, 'LICENSE-rocketbox.txt');
+  await writeFile(licence, ROCKETBOX_LICENCE);
+  written.push(licence);
+  return { outDir, written };
+}
+
+async function report(outDir, written) {
+  let total = 0;
+  for (const f of written) {
+    const kb = (await stat(f)).size / 1024;
+    total += kb;
+    console.log(`[pack] ${f}: ${kb.toFixed(0)} KB`);
+  }
+  console.log(`[pack] total ${(total / 1024).toFixed(2)} MB in ${outDir}`);
+}
+
 async function main() {
+  if (crew) {
+    const { outDir, written } = await packCrew();
+    return report(outDir, written);
+  }
   const bake = JSON.parse(await readFile(path.join(inDir, 'rig_bake.json'), 'utf8'));
   if (!bake.baked) throw new Error('rig_bake.json says nothing was baked (a --no-bake run?)');
   const outDir = opt('--out', path.join('tools/blender/rigkit/packs', `${bake.rig}-${bake.inputHash}`));
@@ -124,13 +239,7 @@ async function main() {
     files: { glb: 'rig.glb', lightmaps, textures },
   };
   await writeFile(path.join(outDir, 'rig.json'), JSON.stringify(manifest, null, 2) + '\n');
-  let total = 0;
-  for (const f of written) {
-    const kb = (await stat(f)).size / 1024;
-    total += kb;
-    console.log(`[pack] ${f}: ${kb.toFixed(0)} KB`);
-  }
-  console.log(`[pack] total ${(total / 1024).toFixed(2)} MB in ${outDir}`);
+  await report(outDir, written);
 }
 
 main().catch((err) => {
