@@ -11,6 +11,8 @@ import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport } from '../game/report';
+import { dailyDateOf, dailyScore } from '../game/daily';
+import { dayLabel } from './daily';
 import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
 import { el, setData, setText, svg } from './dom';
@@ -66,6 +68,8 @@ export interface ReportView {
    */
   safety: { title: string; summary: string; lines: string[]; chip: string; level: ReportLevel };
   kicks: { text: string; grade: string; level: ReportLevel }[];
+  /** On a daily tour (docs/DAILY.md): the day's score, part by part. Null on any other well. */
+  daily: { title: string; rows: [string, string][]; total: [string, string] } | null;
 }
 
 /** One kick in words: size, method, casing against MAASP and how it ended (the grade is its own chip). */
@@ -132,7 +136,18 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
       grade: tDynamic(`kill.grade.${k.grade}`),
       level: GRADE_LEVEL[k.grade],
     })),
+    daily: dailyView(report),
   };
+}
+
+/** The daily tour's score box, or null for any other well. */
+export function dailyView(report: WellReport): ReportView['daily'] {
+  const date = dailyDateOf(report.wellId);
+  if (!date) return null;
+  const score = dailyScore(report);
+  const rows: [string, string][] =
+    report.verdict === 'lost' ? [[t('daily.lostScore'), '']] : score.parts.map((p) => [tDynamic(`daily.part.${p.part}`), signedNum(p.points)]);
+  return { title: t('daily.report', { day: dayLabel(date) }), rows, total: [t('daily.total'), num(score.total)] };
 }
 
 /** The safety section: counts by kind, worst first, and the injuries in a line each. */
@@ -297,6 +312,10 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
     ]),
   ]);
   const list = el('dl', { class: 'summary' });
+  // The daily tour's score, above the money (hidden on other wells).
+  const dailyTitle = el('h3', { class: 'overlay__subtitle' });
+  const dailyList = el('dl', { class: 'summary report__money' });
+  const dailyBox = el('div', { hidden: true }, [dailyTitle, dailyList]);
   const moneyTitle = el('h3', { class: 'overlay__subtitle' });
   const moneyList = el('dl', { class: 'summary report__money' });
   const repTitle = el('h3', { class: 'overlay__subtitle' });
@@ -338,6 +357,7 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
         el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'report__head' }, [kicker, assisted]), title, note]),
         el('div', { class: 'split__col' }, [heroBox, curve, list]),
         el('div', { class: 'split__col split__col--right' }, [
+          dailyBox,
           moneyTitle,
           moneyList,
           repTitle,
@@ -385,6 +405,13 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
         setText(topLabel, view.curve.topLabel);
         setText(bottomLabel, view.curve.bottomLabel);
         setText(hoursLabel, view.curve.hoursLabel);
+      }
+
+      dailyBox.hidden = !view.daily;
+      if (view.daily) {
+        setText(dailyTitle, view.daily.title);
+        const [dk, dv] = view.daily.total;
+        dailyList.replaceChildren(...pairs(view.daily.rows), el('dt', { class: 'report__total' }, [dk]), el('dd', { class: 'report__total' }, [dv]));
       }
 
       setText(moneyTitle, view.money.title);
