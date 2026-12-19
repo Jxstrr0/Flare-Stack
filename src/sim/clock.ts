@@ -53,6 +53,15 @@ export function steadyFastDrops(state: TourState, speed: Speed): boolean {
 }
 
 /** Game seconds per real second right now. */
+/**
+ * The crew's pace for routine work, sped up by the Fast button: fastCrew
+ * times (4x, as drilling), but never past fastCrewMax, the most sim steps a
+ * phone can run (a casing run would otherwise ask for 5,760 a second).
+ */
+function crewPace(base: number, speed: Speed): number {
+  return speed === 'fast' ? Math.min(base * time.fastCrew, Math.max(base, time.fastCrewMax)) : base;
+}
+
 export function timeScale(state: TourState, speed: Speed): number {
   // A lost-time stop: the clock runs on to the next crew change at the
   // crew's casing pace, unless the well shows a sign.
@@ -77,11 +86,11 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (state.flowCheck.thenConnection && !warningSign(state)) return time.crew.connection;
       return time.flowCheck;
     case 'connection':
-      return warningSign(state) ? time.playedConnection : time.crew.connection;
+      return warningSign(state) ? time.playedConnection : crewPace(time.crew.connection, speed);
     case 'trip':
-      return warningSign(state) ? time.played : time.crew.trip;
+      return warningSign(state) ? time.played : crewPace(time.crew.trip, speed);
     case 'casing':
-      return warningSign(state) ? time.played : time.crew.casing;
+      return warningSign(state) ? time.played : crewPace(time.crew.casing, speed);
     case 'casingPoint':
       // Offshore, waiting on weather to bring the casing aboard: a day in a minute.
       // DRAG doesn't count here: waiting on weather to run casing, nobody
@@ -92,7 +101,7 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
     case 'leakOff':
-      return warningSign(state) ? time.played : time.crew.leakOff;
+      return warningSign(state) ? time.played : crewPace(time.crew.leakOff, speed);
     default: {
       // The semi waiting on weather with the bit off bottom: a day in a minute.
       if (state.sea?.waitingFor === 'drill' && !warningSign(state)) return time.crew.waitOnWeather;
