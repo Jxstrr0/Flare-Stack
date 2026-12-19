@@ -262,7 +262,7 @@ export function openPhoto(options: PhotoOptions): () => void {
         setText(status, t('photo.saved'));
       }
     } catch (err) {
-      console.warn('Flare Stack: the photo failed.', err);
+      console.warn('photo:', err); // for whoever opens the console; the player reads the status line
       setText(status, t('photo.failed'));
     } finally {
       busy = false;
