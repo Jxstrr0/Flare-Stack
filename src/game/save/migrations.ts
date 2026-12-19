@@ -22,6 +22,7 @@ import type { GuideState } from '../guide';
 import careerTuning from '../../data/tuning/career.json';
 import drillingTuning from '../../data/tuning/drilling.json';
 import type { Career } from '../career';
+import { isRigLooks } from '../rigLook';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
 import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
@@ -353,6 +354,18 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 19, chair: null } };
     },
   },
+  {
+    // Rig names and paint: an older career's rigs all show the stock paint
+    // and their default names ("Sundog 11"...). The tour doesn't change.
+    from: 19,
+    to: 20,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v19 tour');
+      const moved = isRecord(career) ? { ...career, looks: {} } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 20 } };
+    },
+  },
 ];
 
 /**
@@ -522,6 +535,8 @@ function check(raw: Raw): SaveData {
     if (callout !== null && (!isRecord(callout) || !isNumber(callout.uid) || !isRecord(callout.job) || !isNumber(callout.depthFt) || typeof callout.seed !== 'string')) {
       throw new SaveFormatError('career callout');
     }
+    // Rig names and paint (save version 20): looks only, but a bent one is refused like any other field.
+    if (!isRigLooks(career.looks)) throw new SaveFormatError('career looks');
   }
   const log = tour.log;
   if (

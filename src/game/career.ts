@@ -9,6 +9,7 @@
 // src/data/tuning/career.json and economy.json, prices in rigs.json and
 // upgrades.json.
 
+import type { RigLooks } from './rigLook';
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
@@ -118,6 +119,8 @@ export interface Career {
   fleet: FleetRig[];
   /** A call-out waiting between wells, or null. */
   callout: Callout | null;
+  /** Each rig's name and paint, by rig number (src/game/rigLook.ts; save version 20). Looks only. */
+  looks: RigLooks;
 }
 
 /** A new career: plan v2's starting money, reputation 20, a relief driller on the starter single. */
@@ -142,6 +145,7 @@ export function newCareer(seed = 'career'): Career {
     nextRigUid: 2,
     fleet: [],
     callout: null,
+    looks: {},
   };
 }
 

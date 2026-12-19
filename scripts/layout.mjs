@@ -149,6 +149,17 @@ const SCENES = [
       await page.click('.overlay--cover button:has-text("Career")');
     },
   },
+  {
+    // The Name and paint card (src/ui/rigLook.ts), from a Rig manager's Fleet card.
+    name: 'career screen, name and paint',
+    query: '?scene=fleet',
+    root: '.rig-look',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
+      await page.click('.career button:has-text("Name and paint") >> nth=1');
+    },
+  },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   // The section page shows only on a directional well (a Fireweed horizontal, mid-slide).
