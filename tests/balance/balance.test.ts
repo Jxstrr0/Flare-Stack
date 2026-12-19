@@ -20,6 +20,8 @@ import { offshoreReport } from './offshore-report';
 import { RIGS } from '../../src/sim/data';
 import type { WellSpec } from '../../src/sim/data';
 import legendTuning from '../../src/data/tuning/legends.json';
+import { playWholeCareer } from './career-run';
+import { careerReport } from './career-report';
 
 const FULL = process.env.BALANCE === 'full';
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 25);
@@ -164,5 +166,15 @@ describe.runIf(FULL && REGION === 'offshore')('balance bot Grey Banks and Frostb
     const both = (region: string): WellRun[] => [...play(region, 'careful', 2 * SEEDS), ...play(region, 'greedy', SEEDS)];
     const runs = { greybanks: both('greyBanks'), frostbank: both('frostbank'), ossara: play('ossara', 'careful', SEEDS), coldspring: play('coldspring', 'careful', SEEDS) };
     writeFileSync('docs/BALANCE-OFFSHORE.md', offshoreReport(runs, SEEDS));
+  }, 6 * 3600_000);
+});
+
+describe.runIf(FULL && REGION === 'career')('balance bot whole-career run', () => {
+  it('writes docs/BALANCE-CAREER.md', () => {
+    // BALANCE_CAREERS careers (default 3), each up to BALANCE_CAREER_STEPS steps (default 160).
+    const careers = Number(process.env.BALANCE_CAREERS ?? 3);
+    const steps = Number(process.env.BALANCE_CAREER_STEPS ?? 160);
+    const runs = Array.from({ length: careers }, (_, i) => playWholeCareer(`whole-${i}`, steps));
+    writeFileSync('docs/BALANCE-CAREER.md', careerReport(runs, steps));
   }, 6 * 3600_000);
 });

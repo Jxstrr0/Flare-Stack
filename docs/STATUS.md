@@ -397,7 +397,16 @@ milestone 11 come first.
       19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
       milestone 11's semi-submersible
 - [ ] Polish pass
-- [ ] The balance bot across the whole career, once milestone 11 lands
+- [x] The balance bot across the whole career (`BALANCE_REGION=career npm
+      run balance`, report in `docs/BALANCE-CAREER.md`): a careful player
+      from relief driller to the finale. First run (19 Dec 2026, 3 careers):
+      Rig manager in 12 to 15 months, the finale in 3 and 5 years on two
+      careers; the third lost Long Reach three times (about $5M each, a
+      turnkey overrun) and never got there. Its fix along the way: the Arctic
+      rig's Wait for the ice road (PR 144). Open for Kelbo: wells a year (24
+      in year 1, 32 to 44 later, because a pad's wells take no lull), what a
+      lost legend should cost, the heavy rig's long payback, reputation at
+      100 from the first year
 - [ ] Public listing: Kelbo's call
 - [ ] Release 1.0.0.0
 
