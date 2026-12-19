@@ -1,9 +1,32 @@
 {
-  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver). Presentation only: nothing here changes the well. The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind). Starting values, tuned by eye.",
+  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver) and the mud over the shakers (src/render/mudflow.ts). Presentation only: nothing here changes the well. Lengths in metres in the rig's frame (the well centre at x 0, z 0 on the rig floor, y up), heights above the pad where they say so. Starting values, tuned by eye.",
   "wind": {
     "dirDeg": -20,
     "calmMps": 1.2,
     "cloudMps": 2.5,
-    "snowMps": 3.5
+    "snowMps": 3.5,
+    "about": "The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind)."
+  },
+  "shaker": {
+    "about": "Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank (tools/blender/rigkit/land.py mud_system: the same spot on every rig style; heights are above the pad, which is floorHeight under the rig floor). The screens run across x0 to x1 and slope down from feedZ (feedUpM above the pad) to endZ (endUpM up), where the cuttings drop dropM onto the tank deck. The mud pool reaches reachIdle of the way down the screens at a trickle and reachFull at fullBblMin coming back (bbl a minute); on a kick, every percent of returns over 100 pushes it surgePerPct further, and past the end (1) it spills off. It flows at speedMin plus speedFull at full flow (screen lengths a second), eases toward its reach at easePerSecond (real seconds), and froths with gas at the shakers up to full at foamUnits. Cuttings walk off the end while the bit makes hole (fullAtFtHr of ROP is the most). mud is water-based mud's colour, oilMud oil-based mud's, cuttings the shale's.",
+    "x0": -11.35,
+    "x1": -9.85,
+    "feedZ": 5.85,
+    "endZ": 8.1,
+    "feedUpM": 4.03,
+    "endUpM": 3.78,
+    "dropM": 1.0,
+    "reachIdle": 0.25,
+    "reachFull": 0.6,
+    "fullBblMin": 16,
+    "surgePerPct": 0.012,
+    "speedMin": 0.15,
+    "speedFull": 0.5,
+    "easePerSecond": 0.8,
+    "foamUnits": 500,
+    "fullAtFtHr": 120,
+    "mud": "#6e5a46",
+    "oilMud": "#3b3029",
+    "cuttings": "#8a8172"
   }
 }

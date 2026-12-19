@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
-import { gasUnits, type TourState } from '../sim/tour';
+import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { followQuill, rigPose, shownPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
@@ -33,6 +33,7 @@ import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
 import { windOver } from './plume';
+import { createMudFlow } from './mudflow';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -562,6 +563,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   frame.add(night.frostView);
   cabin.group.add(night.frostCab);
   owned.push(night);
+  // Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank.
+  const mudFlow = createMudFlow(R.floorHeight);
+  scene.add(mudFlow.mesh);
+  owned.push(mudFlow);
   // The rig's paint and its name banner (src/render/paint.ts), following the
   // look of the rig being drilled (src/game/rigLook.ts).
   const painter = createRigPaint();
@@ -730,6 +735,19 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       wind: windOver(w.cloud, w.snowfall),
       settled: pinnedHour !== null,
     });
+    // The shaker is part of rig v2's bake: no mud before it has loaded, or on the first rig.
+    if (useKit() && rigKind === 'baked') {
+      mudFlow.update({
+        flowOutBblMin: state.live.flowOutBblMin,
+        returnsPct: state.live.returnsPct,
+        gasUnits: shot?.gasUnits ?? gasUnits(state),
+        ropFtHr: state.live.ropFtHr,
+        oilMud: oilMud(state),
+        lit,
+        time: flickerClock,
+        dt,
+      });
+    } else mudFlow.mesh.visible = false;
     for (const f of floods) {
       f.visible = look.floods;
       f.intensity = tuning.floods.intensity * sodium.floodLevel;
