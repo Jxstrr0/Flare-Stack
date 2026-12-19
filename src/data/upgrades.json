@@ -23,6 +23,15 @@
       "connectionFactor": 0.5,
       "incidentFactor": 0.5
     },
+    "pipeHandler": {
+      "about": "Automatic pipe handler (Kelbo, 19 Dec 2026: an upgrade, so incidents hurt fewer people, and faster): a machine on the catwalk brings each joint up to the floor and a racker in the mast moves the stands, so nobody handles swinging pipe by hand. Trips take tripFactor of the time, the casing run (not the cement) casingFactor, connections connectionFactor (on top of the iron roughneck), and incidents on trip stands and casing joints happen incidentFactor as often. Starting values, not yet reviewed.",
+      "price": 130000,
+      "kind": "rig",
+      "tripFactor": 0.75,
+      "casingFactor": 0.75,
+      "connectionFactor": 0.85,
+      "incidentFactor": 0.4
+    },
     "heatedFloor": {
       "about": "Heated, winterized floor: freeze-ups build freezeFactor as fast, and slips on the floor happen incidentFactor as often.",
       "price": 70000,

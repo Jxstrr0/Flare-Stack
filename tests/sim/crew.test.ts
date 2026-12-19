@@ -8,6 +8,7 @@ import { timeScale } from '../../src/sim/clock';
 import { airTempF, crewHour, nextCrewChange, rollTask } from '../../src/sim/crew';
 import { forgetSavedWells, REGIONS, useSavedWell, WELLS, type WellSpec } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
+import type { CrewTask } from '../../src/sim/incidents';
 import { generateWell, templateById } from '../../src/sim/templates';
 import { act, createTour, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle } from '../../src/game/economy';
@@ -96,13 +97,13 @@ describe('freeze-ups', () => {
 
 describe('crew incidents', () => {
   /** How many of n rolls of a task come up as each kind, on a fresh stream. */
-  function rolls(state: TourState, n: number): Record<string, number> {
+  function rolls(state: TourState, n: number, task: CrewTask = 'connection'): Record<string, number> {
     const well = getWell(state.wellId);
     const rng = Rng.fromSeed('rolls');
     const out: Record<string, number> = { nearMiss: 0, recordable: 0, lostTime: 0 };
     for (let i = 0; i < n; i++) {
       const before = { downUntil: state.crew.downUntil, stopUntil: state.crew.stopUntil };
-      const hit = rollTask(state, well, 'connection', rng);
+      const hit = rollTask(state, well, task, rng);
       if (hit) out[hit.kind] = (out[hit.kind] ?? 0) + 1;
       Object.assign(state.crew, before);
       state.crew.incidents.length = 0;
@@ -120,6 +121,17 @@ describe('crew incidents', () => {
     expect(rolls(fast, n).nearMiss! / base.nearMiss!).toBeCloseTo(2, 0);
     const rn = createTour('practice', 'r', undefined, [{ id: 'ironRoughneck', secondHand: false }]);
     expect(rolls(rn, n).nearMiss! / base.nearMiss!).toBeCloseTo(0.5, 1);
+  });
+
+  it('the pipe handler cuts trip and casing incidents to 0.4, not connections', () => {
+    const n = 200000;
+    const handler = (): TourState => createTour('practice', 'r', undefined, [{ id: 'pipeHandler', secondHand: false }]);
+    for (const task of ['tripStand', 'casingJoint'] as const) {
+      const base = rolls(createTour('practice', 'r'), n, task);
+      expect(rolls(handler(), n, task).nearMiss! / base.nearMiss!, task).toBeCloseTo(0.4, 1);
+    }
+    const base = rolls(createTour('practice', 'r'), n);
+    expect(rolls(handler(), n).nearMiss! / base.nearMiss!).toBeCloseTo(1, 1);
   });
 
   it('name the biggest multiplier as the cause', () => {
