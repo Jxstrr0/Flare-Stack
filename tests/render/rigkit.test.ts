@@ -1,0 +1,81 @@
+// Rig v2 (the rig kit, tools/blender/rigkit/): its data files are read by the
+// Blender script and by the game's loader (src/render/rigkit/kitRig.ts), so
+// a slip in one breaks both. These checks keep them sound and in line with
+// the parts of the game that move on the rig.
+
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import kitMaterials from '../../src/data/rig/kit-materials.json';
+import kit from '../../src/data/rig/kit.json';
+import packs from '../../src/data/rig/kit-packs.json';
+import render from '../../src/data/tuning/render.json';
+import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
+
+type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
+const root = join(import.meta.dirname, '..', '..');
+const specs = kitMaterials.materials as Record<string, Spec>;
+
+describe('rig kit (rig v2)', () => {
+  it('switches on only with ?rig=v2', () => {
+    expect(useKit('?rig=v2')).toBe(true);
+    expect(useKit('?gfx=full&rig=v2')).toBe(true);
+    expect(useKit('')).toBe(false);
+    expect(useKit('?rig=v1')).toBe(false);
+  });
+
+  it('loads packs from this game\'s folder on the assets host only', () => {
+    // The page security policy allows nothing else (vite.config.ts).
+    expect(packs.base).toBe('https://assets.longlight.games/flarestack/rigkit/');
+    expect(packUrl('single')).toMatch(/^https:\/\/assets\.longlight\.games\/flarestack\/rigkit\/single-[0-9a-z]+\/$/);
+  });
+
+  it('lines the single up with the parts the game moves', () => {
+    // The top drive, block, pipe and slips are drawn from render.json's rig
+    // block; the kit's mast and floor have to match it.
+    const s = kit.rigs.single;
+    const r = render.rig;
+    for (const key of ['floorHalf', 'floorHeight', 'mastHeight', 'mastBaseHalf', 'mastTopHalf', 'mastPanel'] as const) {
+      expect(s[key], key).toBe(r[key]);
+    }
+    expect(s.floods).toEqual(render.floods.lights);
+  });
+
+  it('gives every material a colour, a kind, snow and grime', () => {
+    for (const [name, m] of Object.entries(specs)) {
+      expect(m.colour, `${name}.colour`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(['baked', 'grating', 'lamp'], `${name}.kind`).toContain(m.kind);
+      for (const k of ['snow', 'grime'] as const) {
+        expect(m[k], `${name}.${k}`).toBeGreaterThanOrEqual(0);
+        expect(m[k], `${name}.${k}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('points textures at files that exist, with a tile size', () => {
+    for (const [name, m] of Object.entries(specs)) {
+      if (!m.texture) continue;
+      const file = (kitMaterials.textures as Record<string, string>)[m.texture];
+      expect(file, `${name}: texture ${m.texture} listed`).toBeTruthy();
+      expect(existsSync(join(root, file!)), `${name}: ${file} exists`).toBe(true);
+      expect(m.tile, `${name}.tile`).toBeGreaterThan(0);
+    }
+  });
+
+  it('has every material the kit scripts paint with', () => {
+    const dir = join(root, 'tools', 'blender', 'rigkit');
+    const used = new Set<string>();
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.py'))) {
+      const src = readFileSync(join(dir, f), 'utf8');
+      // Builder calls end with the material name as a quoted string argument.
+      for (const call of src.matchAll(/\b(?:lm|vl|lamps|b)\.[a-z_]+\(([^\n]*)/g)) {
+        for (const m of call[1]!.matchAll(/(?<![=[])"([a-z][A-Za-z]*)"(?=\s*[,)])/g)) used.add(m[1]!);
+      }
+    }
+    // Keyword values that are not materials (axis="x", along="z" ...).
+    for (const word of ['x', 'y', 'z']) used.delete(word);
+    expect(used.size).toBeGreaterThan(10);
+    const missing = [...used].filter((n) => !(n in specs));
+    expect(missing, 'materials the scripts use that kit-materials.json lacks').toEqual([]);
+  });
+});
