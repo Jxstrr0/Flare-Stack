@@ -20,18 +20,11 @@
 // its recorded sound (src/audio/handlersounds.ts).
 
 import * as THREE from 'three';
-import kit from '../../data/rig/kit.json';
 import tuning from '../../data/tuning/handler.json';
 import { postHandlerSound } from '../../audio/handlersounds';
 import type { RigPose } from '../pose';
+import { kitSizes, rampRun, type KitStyle } from './style';
 
-const S = kit.rigs.single;
-const FLOOR_HALF = S.floorHalf;
-const GROUND = -S.floorHeight;
-/** Top of the catwalk deck (tools/blender/rigkit/land.py catwalk: ground + 1.05). */
-const CATWALK_TOP = GROUND + 1.05;
-/** The V-door ramp runs from the floor's edge this far out to the catwalk. */
-const RAMP_RUN = 11;
 /** Trough length, m: a joint of drill pipe (about 9.4 m) and some. */
 const TROUGH = 12.5;
 const JOINT = 9.4;
@@ -57,10 +50,25 @@ export interface Handler {
   dispose(): void;
 }
 
-/** Height of the V-door ramp at a distance `z` out from the floor's edge (z < -FLOOR_HALF). */
-export function rampY(z: number): number {
-  const t = Math.min(1, Math.max(0, (-FLOOR_HALF - z) / RAMP_RUN));
-  return -0.05 + (CATWALK_TOP + 0.05 - -0.05) * t;
+/** Where the catwalk machine sits for a rig style: the floor's edge, the catwalk's top, the ramp. */
+interface Site {
+  floorHalf: number;
+  /** Top of the catwalk deck (tools/blender/rigkit/land.py catwalk: ground + 1.05). */
+  catwalkTop: number;
+  /** The V-door ramp runs from the floor's edge this far out to the catwalk. */
+  rampRun: number;
+}
+
+function siteOf(style: KitStyle): Site {
+  const k = kitSizes(style);
+  return { floorHalf: k.floorHalf, catwalkTop: -k.floorHeight + 1.05, rampRun: rampRun(style) };
+}
+
+/** Height of the V-door ramp at a distance `z` out from the floor's edge (z < -floorHalf). */
+export function rampY(z: number, style: KitStyle = 'single'): number {
+  const s = siteOf(style);
+  const t = Math.min(1, Math.max(0, (-s.floorHalf - z) / s.rampRun));
+  return -0.05 + (s.catwalkTop + 0.05 - -0.05) * t;
 }
 
 /**
@@ -83,18 +91,23 @@ export function crossed(from: number, to: number, mark: number): boolean {
   return from <= to ? from < mark && mark <= to : from < mark || mark <= to;
 }
 
-export function troughAt(t: number): { frontZ: number; frontY: number; tilt: number } {
-  const restZ = -FLOOR_HALF - RAMP_RUN - 0.4;
-  const upZ = -FLOOR_HALF - 0.4;
+export function troughAt(t: number, style: KitStyle = 'single'): { frontZ: number; frontY: number; tilt: number } {
+  const s = siteOf(style);
+  const restZ = -s.floorHalf - s.rampRun - 0.4;
+  const upZ = -s.floorHalf - 0.4;
   const frontZ = restZ + (upZ - restZ) * t;
-  const frontY = Math.max(CATWALK_TOP + 0.25, rampY(frontZ) + 0.35);
-  const rise = frontY - (CATWALK_TOP + 0.25);
+  const frontY = Math.max(s.catwalkTop + 0.25, rampY(frontZ, style) + 0.35);
+  const rise = frontY - (s.catwalkTop + 0.25);
   return { frontZ, frontY, tilt: Math.asin(Math.min(0.9, rise / TROUGH)) };
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
-export function createHandler(): Handler {
+export function createHandler(style: KitStyle = 'single'): Handler {
+  const site = siteOf(style);
+  const FLOOR_HALF = site.floorHalf;
+  const CATWALK_TOP = site.catwalkTop;
+  const RAMP_RUN = site.rampRun;
   const group = new THREE.Group();
   group.name = 'pipe-handler';
   group.visible = false;
@@ -135,7 +148,7 @@ export function createHandler(): Handler {
   group.add(trough, base, arm);
 
   // --- The racker in the mast ----------------------------------------------
-  const boardY = S.rackingBoardY;
+  const boardY = kitSizes(style).rackingBoardY;
   const bridge = box(4.6, 0.3, 0.3, paint);
   bridge.position.set(0, boardY + 0.9, -1.4);
   const carriage = new THREE.Group();
@@ -165,7 +178,7 @@ export function createHandler(): Handler {
   let busy = false;
 
   function placeTrough(t: number): void {
-    const { frontZ, frontY, tilt } = troughAt(ease(t));
+    const { frontZ, frontY, tilt } = troughAt(ease(t), style);
     trough.position.set(0, frontY, frontZ);
     trough.rotation.x = -tilt; // the back end is lower (further out, -z)
     // The lifting arm from the base up under the trough's front.

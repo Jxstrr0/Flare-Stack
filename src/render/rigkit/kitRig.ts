@@ -22,9 +22,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../../data/rig/kit-materials.json';
-import kit from '../../data/rig/kit.json';
 import packs from '../../data/rig/kit-packs.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
+import { kitSizes, type KitStyle } from './style';
 
 export interface KitManifest extends RigManifest {
   rig: string;
@@ -50,8 +50,9 @@ export function useKit(search: string = typeof location === 'undefined' ? '' : l
 }
 
 /** Where a rig's pack lives (the folder ends in a slash). */
-export function packUrl(rig: keyof typeof packs.packs = 'single'): string {
-  return `${packs.base}${packs.packs[rig]}/`;
+export function packUrl(rig: KitStyle = 'single'): string {
+  const folder = (packs.packs as Partial<Record<KitStyle, string>>)[rig] ?? packs.packs.single;
+  return `${packs.base}${folder}/`;
 }
 
 const FRAGMENT_HEAD = `uniform vec3 uDay;
@@ -73,13 +74,14 @@ const SURFACE = `
 \tdiffuseColor.rgb = mix( diffuseColor.rgb, uGrimeColour, uGrime * ( 1.0 - smoothstep( 0.05, 1.1, vHeight ) ) );
 \tdiffuseColor.rgb = mix( diffuseColor.rgb, uSnowColour, uSnow * uSnowable * smoothstep( 0.55, 0.85, vUp ) );`;
 
-export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean): Promise<BakedRig> {
-  const pack = packUrl('single');
+/** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
+export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): Promise<BakedRig> {
+  const pack = packUrl(style);
   const res = await fetch(`${pack}rig.json`, { mode: 'cors' });
   if (!res.ok) throw new Error(`no rig v2 pack (${res.status})`);
   const manifest = (await res.json()) as KitManifest;
   const pick = (m: Partial<Record<'1k' | '2k', string>>): string => (small ? (m['1k'] ?? m['2k']) : (m['2k'] ?? m['1k'])) ?? '';
-  const ground = -kit.rigs.single.floorHeight;
+  const ground = -kitSizes(style).floorHeight;
 
   const gltfLoader = new GLTFLoader();
   const images = new THREE.TextureLoader();
