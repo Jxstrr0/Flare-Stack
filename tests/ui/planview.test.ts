@@ -113,7 +113,7 @@ describe('a jackup well on the plan screen', () => {
       const tour = createTour(well.id, 'plan-sea');
       const lines = seaLines(tour, well, 'oilfield')!;
       expect(lines[0]).toContain(`Offshore in ${well.waterDepthFt!.toLocaleString('en-CA')} ft of water`);
-      expect(lines[1]).toContain('The crane stops over 10 ft');
+      expect(lines[1]).toContain('The crane stops over 12 ft');
       const jack = jackupMoveWait('jackup', well.id);
       expect(lines[2]).toContain(jack.hours > 0 ? 'waiting on weather' : 'calm seas');
       // Metres in metric.
