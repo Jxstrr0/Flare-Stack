@@ -333,6 +333,15 @@ lands after those.
       paint, photo mode) and the polish (the new start screen, the pause card
       menu, the app icon); those keep their own releases where they have one.
 
+## Between milestones: 0.10.0.1 (19 Dec 2026)
+
+- [x] Fast ×4 speeds up the crew's work too (Kelbo, 19 Dec 2026: "fast 4x
+      might be broken when tripping / casing"). It used to change nothing on
+      a trip, connection or casing run while still making the crew's tasks
+      riskier. Now trips and connections go 960x, casing runs 2,880x (capped
+      for phones), and any warning sign still drops to the played clock
+- [x] Release 0.10.0.1
+
 ## Between milestones: 0.9.1.0 (18 Dec 2026)
 
 Kelbo's calls on the two missed Coldspring targets, and stuck pipe brought

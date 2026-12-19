@@ -515,7 +515,7 @@ describe('game clock (plan v2 speeds)', () => {
     s.mode = 'drilling';
     expect(timeScale(s, 'normal')).toBe(150);
     s.killSheet = { strokesToBit: 3000, strokesBitToSurface: 9000, scrSpm: 40 } as typeof s.killSheet;
-    expect(killCirculationScale(s)).toBeCloseTo((300 * 60) / (3 * 60), 6); // a 300-minute circulation in 3 real minutes
+    expect(killCirculationScale(s)).toBeCloseTo((300 * 60) / (2 * 60), 6); // a 300-minute circulation in 2 real minutes
     forgetSavedWells();
   });
 
