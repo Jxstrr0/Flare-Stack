@@ -126,6 +126,8 @@ export interface CareerView {
   finale: string | null;
   /** The career's date: "12 March, year 2". */
   date: string;
+  /** Between wells: the crew's days off after the last well, or null. */
+  daysOff: string | null;
   /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
   breakup: { line: string; wait: ShopButton | null } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
@@ -236,6 +238,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     legends: legendCards(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
     date: t('career.date', { date: dateText(career.day) }),
+    daysOff: change?.lull ? t('career.between.daysOff', { days: num(Math.round(change.lull)) }) : null,
     breakup: breakupCard(career, f),
   };
 }

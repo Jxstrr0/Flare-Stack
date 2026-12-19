@@ -1025,6 +1025,13 @@ export const en = {
   // The career screen (milestone 6): src/ui/career.ts and careerview.ts.
   'career.button': 'Career',
   'career.close': 'Back',
+  'career.between': 'Between wells',
+  'career.between.daysOff': 'The crew had {days} days off after the rig move.',
+  'career.jump': 'Jump to',
+  'career.jump.shop': 'Shop',
+  'career.jump.rigs': 'Rigs',
+  'career.jump.hands': 'Hands',
+  'career.jump.job': 'Next job',
   'career.start.title': 'Sundog Drilling Ltd.',
   'career.start.text': 'Sundog runs a single rig out of Tallgrass and needs a relief driller. Pick wells off the job board, hand them over at TD and keep the crew safe. Three wells handed over and you\u2019re a driller.',
   'career.start.note': 'Your tour on screen carries on as free play; a career starts with its first well off the board.',
