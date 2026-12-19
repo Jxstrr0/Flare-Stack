@@ -152,9 +152,18 @@ about 8% an hour. `thawPct` (0 to 100) does three things:
   does (`docs/rules/OSSARA.md` section 3);
 - it raises the poor-cement chance for the surface casing by
   `× (1 + thawPct / 40)`;
-- past `settleAtPct` (70) the ground under the cellar settles: the crew
+- past `settleAtPct` (50) the ground under the cellar settles: the crew
   stops to re-level the substructure (`relevelHours` 8, a crew task rolling
   `struckByEquipment` or `slipOnFloor`).
+
+As built: the derrickhand calls the washout at `thawWarnPct` (25%), "Want
+the chiller on?", so a driller who forgot the switch hears about it before
+the ground goes. Warm mud thaws about 5 to 6% an hour of surface hole
+(connections stop the pumps), so a surface hole drilled warm in six hours
+ends near 35% (the cement odds nearly double) and a slower one settles.
+The re-level rolls the casing-joint task (outside, under the cold rule).
+The settle point was 70 in this page's first draft; at 70 a warm surface
+hole never got there.
 
 **The mud chiller** (`mudChiller`, standard on the Arctic rig) cools the
 mud going down. It is a switch on the panel, **Chill**: on, the flowline is
@@ -162,6 +171,13 @@ held at `chilledF` (28 °F) after a lag of 20 game minutes, which stops the
 thaw; it costs `chillerDollarsPerHour` ($400) and makes the mud thicker
 (annular friction `× chilledFriction` 1.15, so ECD rises). Casing set below
 the permafrost ends the thaw.
+
+As built: **Chill** is the casing button while the permafrost or a hydrate
+is still above the next casing and it isn't time to run casing (it reads
+**Chill off** while on). The chiller bills only while the pumps run, and
+switches itself off once casing covers everything it was for. The
+flowline cools from 45 °F with a 20-minute lag, so it is worth switching
+on before drilling out of the surface shoe.
 
 So the surface hole is a choice: chill it and pay in money and ECD, or
 drill it warm and fast and hope the cement holds.
@@ -203,6 +219,18 @@ screen, **Glycol**: the crew injects glycol at the choke (a crew task,
 subsea BOP and choke line in Grey Banks, where the seabed is 38 °F
 (`docs/rules/GREYBANKS.md` section 6).
 
+As built: hydrate gas goes into the column as gas slugs squeezed to the
+pressure where they enter (cuttings gas at the bit, wall gas at the open
+layer's middle), so it expands on the way up like any gas. On
+frostbank-03 drilled with warm mud, the hydrate shows as about 1.3 bbl of
+pit gain and gas units of 30 to 55 (background about 10), and nothing comes
+in with the pumps off, so a flow check sees no flow. Chilled mud stops the
+wall gas but not the cuttings gas. **Glycol** is the flow check button
+while shut in with ice in the choke (it reads **Glycol in** while the
+glycol goes in); the floorhand calls the plug at 15%. The plug clears
+whenever the well is open. On the semi the subsea choke isn't built yet
+(the rule above is for a later pass).
+
 ## 6. Cold starts and the cold
 
 **Cold-gelled mud.** Mud standing still in the cold sets like jelly. After
@@ -223,6 +251,10 @@ with the pumps off at −25 °F, `gelPsi` is about 290 psi, enough to break
 down a weak shoe. The toolpush teaches it on the first Frostbank well
 ("break circulation easy, she's been sitting").
 
+As built: the toolpush says it once the pumps have been off 30 minutes (at
+most once a game day). The gel is a pressure on bottom in the same sum as
+annular friction, so ECD, the shoe check and losses all see it.
+
 **The cold on the crew.** Outside the enclosure, under `coldBelowF`
 (−22 °F, −30 °C), every crew task's incident chance is `× cold` (1.3),
 with a new kind, `coldExposure` (frostbite). The crew works outside on the
@@ -236,9 +268,9 @@ radio says when the cold rule starts and ends.
 
 New radio lines: the road's state and the days left, the road going soft,
 the chiller on and off, gas from the hydrates, the choke plugging and the
-glycol, breaking circulation easy, the cold rule. They go on a script sheet
-with an ElevenLabs quote for Kelbo's yes before anything is generated;
-until then the radio shows the words with the crackle. Frostbank gets an
+glycol, breaking circulation easy, the cold rule. As built they stay radio
+text with the crackle (Kelbo's rule of 18 Dec: recorded voice only for key
+callouts, danger, tutorial and prep), listed in `NOT_VOICED`. Frostbank gets an
 Arctic wind layer and the enclosure's heaters (synth, free).
 
 ## 8. The 3D window
@@ -273,14 +305,14 @@ tour gains `tour.arctic` (`src/sim/arctictour.ts`): the permafrost's
 hydrate plug and any glycol, the minutes the pumps have been off and any
 gel breaking, the settled ground, the road-softening call, the cold rule,
 a stranded well and what the Arctic cost. Part 2 (thaw, chiller, hydrates,
-plugs, gel) fills these in with no second save change. Older saves can't be
+plugs, gel) fills these in with no second save change, as built. Older saves can't be
 on the Arctic rig, so they load with none.
 
 ## Picks for Kelbo to check
 
 Every number above is my pick unless it says "plan v2.1". The ones that
 change how the game feels: the Arctic rig's $4M and $60,000 a day; the ice
-road's dates (5 Jan to 15 Apr, a week either way) and the start dates
+road's dates (5 Jan to 15 Apr, four days either way) and the start dates
 drawn at 1.4 to 3 times par; the stranded rig's $400,000 and −8
 reputation; the chiller as a live switch on the panel rather than a plan
 choice; hydrate gas that looks like a kick; the Glycol button; cold-gelled
