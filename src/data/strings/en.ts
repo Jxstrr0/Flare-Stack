@@ -1079,6 +1079,38 @@ export const en = {
   'explain.incident.title': 'Near misses and stop work',
   'explain.incident.body':
     'Most serious accidents on a rig follow a string of smaller ones nobody wrote down. That is why crews report near misses, the times nothing happened but nearly did, and why every hand has the right to stop work they think is unsafe. Fatigue, rushing, cold and unfamiliar jobs all raise the odds; good kit and a steady pace lower them. A lost-time incident means someone cannot come back for their next shift.',
+  // Crew personalities (milestone 12, docs/rules/CREW.md, src/game/hands.ts).
+  // Names checked against the studio catalogue's taken list (19 Dec 2026).
+  'hand.gord': 'Gord Brandvold',
+  'hand.noor': 'Noor Haddad',
+  'hand.shay': 'Shay Lindqvist',
+  'hand.mitch': 'Mitch Kowalczyk',
+  'hand.priya': 'Priya Sandhu',
+  'hand.rowan': 'Rowan Petrie',
+  'hand.farah': 'Farah Reyes',
+  'hand.kurt': 'Kurt Brekke',
+  'hand.lena': 'Lena Marchand',
+  'hand.amos': 'Amos Varga',
+  'hand.tomas': 'Tomas Ferreira',
+  'hand.jess': 'Jess Dumont',
+  'hand.wade': 'Wade Nakamura',
+  'hand.trait.steady': 'Steady: calls stop work a little sooner',
+  'hand.trait.sharp': 'Sharp eyes: reads the gas a little more often',
+  'hand.trait.feel': 'Feel for the bit: calls a worn bit a little earlier',
+  'hand.trait.keen': 'Keen: quick connections, a few more near misses',
+  'hand.word.wary': 'Wary',
+  'hand.word.steady': 'Steady',
+  'hand.word.trusts': 'Trusts you',
+  'hand.say.trusts.1': 'Good to be on your tour again, driller.',
+  'hand.say.trusts.2': 'Clean run going. Let us not jinx it.',
+  'hand.say.trusts.3': 'Whatever this one throws at us, we have seen worse with you.',
+  'hand.say.steady.1': 'Morning. Let us make some hole.',
+  'hand.say.steady.2': 'Ready when you are.',
+  'hand.say.steady.3': 'Another day, another well.',
+  'hand.say.wary.1': 'After last time, I am watching everything twice.',
+  'hand.say.wary.2': 'Easy does it today, all right?',
+  'hand.say.wary.3': 'I would like to go home in one piece, driller.',
+  'hand.quit': '{name} has moved on. {replacement} joins the crew.',
 } as const;
 
 export type StringKey = keyof typeof en;
