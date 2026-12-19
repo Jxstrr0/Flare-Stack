@@ -3,6 +3,7 @@
 // ground's temperature, the enclosure against freeze-ups, the ice road's
 // season clock and the suspended well, and the cold rule for the crew.
 
+import { careerDayOf } from '../../src/game/calendar';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dayOfYear, deadlineDay } from '../../src/sim/arctic';
 import { dayNow } from '../../src/sim/arctictour';
@@ -165,7 +166,8 @@ describe('the cold rule', () => {
 
 describe('the Arctic rig in the career', () => {
   it('sees only Frostbank on the board, and no other rig sees Frostbank', () => {
-    const manager = { ...newCareer('board'), rank: 'manager' as const, reputation: 95 };
+    // In January, with the ice road open (the board follows the calendar).
+    const manager = { ...newCareer('board'), rank: 'manager' as const, reputation: 95, day: careerDayOf({ year: 2, month: 1, day: 20 }) };
     const onArctic = jobBoard({ ...manager, rig: 'arctic' });
     expect(onArctic.length).toBeGreaterThan(0);
     expect(onArctic.every((o) => o.templateId.startsWith('frostbank-'))).toBe(true);

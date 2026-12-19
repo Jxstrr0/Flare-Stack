@@ -152,7 +152,7 @@
       "warmestHour": 15
     },
     "sea": {
-      "monthMeanHsFt": [13, 12, 11, 9, 7, 6, 5, 6, 8, 10, 12, 13],
+      "monthMeanHsFt": [11, 10.5, 10, 8.5, 7, 6, 5, 6, 7.5, 9, 10.5, 11],
       "spread": 0.35,
       "persistence": 0.8,
       "seabedF": 38
