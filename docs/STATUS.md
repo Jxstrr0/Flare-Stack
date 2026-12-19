@@ -310,7 +310,11 @@ lands after those.
 - [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
       to the crew (save version 19: `career.callout`, `tour.chair`)
 - [ ] The balance bot on Grey Banks
-- [ ] The 3D window offshore and in the Arctic
+- [x] The 3D window offshore and in the Arctic: the sea (waves from the
+      sim's sea state, the semi's heave), the jackup's hull and legs, the
+      semi's deck and columns, the Arctic windwalls and the sky at each
+      region's latitude. Not built yet: the supply boat in a crane lift,
+      storm spray, the ice road's truck lights
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
       rarely in the cab (docs/MUSIC.md)
@@ -341,9 +345,15 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       connections, fewer floor incidents (PR 116)
 - [x] The pipe handler in 3D on rig v2 (catwalk machine, racker in the
       mast, the crew stands clear) with its six recorded sounds
-- [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
-- [ ] Photo mode
-- [ ] Rig names and paint (save version 21)
+- [x] Night-shift lighting: sodium floods that warm up, beams, the flare
+      growing with gas sent to it, frost on the cab glass (PR 118,
+      `docs/NIGHT.md`)
+- [x] Photo mode: a free camera round the rig, a few sky hours, a shot to
+      share with the rig's name stamped on it (PR 128, `docs/PHOTO.md`)
+- [x] Rig names and paint: three parts in nine colours plus Longlight
+      purple for Supporters (Kelbo, 19 Dec), a name banner on the rail
+      (PR 123); kept in the career per rig, save version 20 (PR 131); the
+      name on the well report and share card (PR 134). `docs/PAINT.md`
 - [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
 
 ## Milestone 12: version 1.0 (in progress)
