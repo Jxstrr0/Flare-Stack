@@ -9,6 +9,7 @@ import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
   breakupWait,
+  iceRoadWait,
   jobBoard,
   legendBoard,
   kitPrice,
@@ -124,7 +125,7 @@ export interface CareerView {
   /** The career's date: "12 March, year 2". */
   date: string;
   /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
-  breakup: { line: string; wait: ShopButton | null } | null;
+  breakup: { line: string; wait: ShopButton | null; waited?: string } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
   rig: { uid: number; name: string; title: string; paint: RigPaintButton };
 }
@@ -197,7 +198,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
-    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : 'career.board.empty') : null,
+    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
     locked: lockedLines(career),
     crew: crewCard(career, f),
     pad: career.pad
@@ -239,6 +240,15 @@ function breakupCard(career: Career, f: Formatter): CareerView['breakup'] {
     return {
       line: t('career.breakup.on', { date: dateText(on.to) }),
       wait: wait ? { label: t('career.breakup.wait', { days: num(wait.days), money: f.money(wait.dollars) }), price: wait.dollars, affordable: true } : null,
+    };
+  }
+  // The Arctic rig with the ice road shut: the same wait, for the road's next opening.
+  const ice = iceRoadWait(career);
+  if (ice) {
+    return {
+      line: t('career.iceRoad.shut', { date: dateText(career.day + ice.days) }),
+      wait: { label: t('career.iceRoad.wait', { days: num(ice.days), money: f.money(ice.dollars) }), price: ice.dollars, affordable: true },
+      waited: t('career.iceRoad.waited'),
     };
   }
   const soon = breakupSoon(career.seed, career.day);
@@ -520,7 +530,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
   if (change.breakup) {
     const others = change.fleet.filter((r) => r.well).length;
     return [
-      t('career.change.breakup', { days: num(change.breakup.days), money: f.money(change.breakup.dollars) }),
+      t(change.breakup.iceRoad ? 'career.change.iceRoad' : 'career.change.breakup', { days: num(change.breakup.days), money: f.money(change.breakup.dollars) }),
       ...(change.interest > 0 ? [t('career.change.interest', { money: f.money(change.interest) })] : []),
       ...(others > 0 ? [t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) })] : []),
     ].join(' ');
