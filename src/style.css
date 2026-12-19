@@ -31,6 +31,13 @@
   --sky-top: #070b12;
   --sky-low: #1a2433;
   --ground: #10161e;
+  /* The start screen's night sky (src/ui/titleScene.svg's own colours, horizon at 79.1%). */
+  --title-sky: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
+  --title-ink-soft: #c9ced3; /* a step lighter than --text-dim: words over the sky */
+  --title-fine: #9aa0a6;     /* the start screen's fine print */
+  --title-panel: rgba(30, 33, 36, 0.9); /* the menu's dark panel over the drawing */
+  --title-shade: rgba(0, 0, 0, 0.6);    /* the wordmark's shadow on the sky */
+  --accent-hover: #ffffff;   /* the main button under a mouse */
   --ok: #e6e8ea;         /* normal: white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
@@ -115,6 +122,8 @@ button {
 /* --- Boot splash ---------------------------------------------------------- */
 .boot {
   min-height: 100dvh;
+  /* The start screen's night sky, so the page opens on the same colours. */
+  background: var(--title-sky);
   display: grid;
   place-content: center;
   text-align: center;
@@ -125,7 +134,8 @@ button {
   margin: 0;
   font-size: 2.5rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--text);
 }
 
@@ -3319,5 +3329,297 @@ a.studio__link {
   .menu-page--saves .menu-page__body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 24px;
+  }
+}
+
+/* --- The start screen (src/ui/title.ts) ---------------------------------------
+ * The night rig drawing fills the screen; the wordmark sits in the sky and the
+ * menu on a dark panel at the foot (on a wide screen, down the right side).
+ * The sky colours here carry the drawing's own out to the edges when it is
+ * letterboxed on a wide screen; the horizon is at 79.1% in both.
+ */
+.title {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--title-sky);
+  color: var(--text);
+}
+
+.title__scene,
+.title__live {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.title__art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible; /* the drawing's sky and ground run past its frame on wide screens */
+}
+
+/* The live 3D rig, once it has drawn, fades in over the drawing. */
+.title__live {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.title__live[data-live='true'] {
+  opacity: 1;
+}
+
+.title__live canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.title__head {
+  position: relative;
+  padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem 1rem;
+  display: grid;
+  gap: 0.3rem;
+  text-shadow: 0 1px 12px var(--title-shade);
+}
+
+.title__studio {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.title__wordmark {
+  margin: 0;
+  font-size: clamp(2rem, min(12vw, 14vh), 4.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.title__tagline {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: var(--title-ink-soft);
+}
+
+.title__menu {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--title-panel);
+  border-top: 1px solid var(--cab-line);
+  backdrop-filter: blur(6px);
+}
+
+.title__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 8px;
+}
+
+.title__button {
+  min-height: calc(var(--tap) + 4px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  text-align: left;
+}
+
+.title__words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.title__name {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.title__detail {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.title__button--continue {
+  min-height: 60px;
+  padding: 10px 16px 10px 14px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.title__button--continue .title__name {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.title__button--continue .title__detail {
+  color: var(--accent-ink);
+}
+
+.title__chevron {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-top: 2.5px solid currentColor;
+  border-right: 2.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.title__fine {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.4em;
+  font-size: 0.75rem;
+  color: var(--title-fine);
+}
+
+.title__copy {
+  margin-left: auto;
+}
+
+.title__made {
+  margin-top: 0;
+  gap: 0.35em;
+}
+
+.title__link {
+  min-height: var(--tap);
+  padding: 0 0.2em;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+  .title__button:not(.title__button--continue):hover {
+    background: var(--cab-3);
+  }
+
+  .title__button--continue:hover {
+    background: var(--accent-hover);
+  }
+}
+
+/* The flare breathes and the derrick's beacon blinks (never with reduced motion). */
+.title__flame {
+  transform-box: fill-box;
+  transform-origin: 30% 100%;
+  animation: title-flame 2.6s ease-in-out infinite alternate;
+}
+
+.title__glow {
+  animation: title-glow 2.6s ease-in-out infinite alternate;
+}
+
+.title__beacon {
+  animation: title-beacon 1.6s steps(1, end) infinite;
+}
+
+@keyframes title-flame {
+  from {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  50% {
+    transform: scale(1.04, 1.08) skewX(-3deg);
+  }
+  to {
+    transform: scale(0.97, 0.95) skewX(2deg);
+  }
+}
+
+@keyframes title-glow {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.82;
+  }
+}
+
+@keyframes title-beacon {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title__flame,
+  .title__glow,
+  .title__beacon {
+    animation: none;
+  }
+
+  .title__live {
+    transition: none;
+  }
+}
+
+/* A wide screen or a phone on its side: the menu stands down the right side,
+   the rig fills the rest. */
+@media (min-width: 40em) and (min-aspect-ratio: 1/1) {
+  .title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
+    grid-template-rows: 1fr;
+  }
+
+  .title__head {
+    grid-column: 1;
+    align-self: start;
+    padding: 3rem 3rem 1rem;
+  }
+
+  .title__menu {
+    grid-column: 2;
+    align-self: end;
+    margin: 0 max(2rem, env(safe-area-inset-right)) 2rem 0;
+    border: 1px solid var(--cab-line);
+    border-radius: var(--radius);
+  }
+}
+
+/* A phone on its side is short: less air round the wordmark and the menu. */
+@media (min-width: 40em) and (min-aspect-ratio: 1/1) and (max-height: 30em) {
+  .title__head {
+    padding: 1.25rem 1.5rem 0.5rem;
+  }
+
+  .title__menu {
+    margin: 0.5rem max(0.5rem, env(safe-area-inset-right)) 0.5rem 0;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .title__button--continue {
+    min-height: var(--tap);
   }
 }
