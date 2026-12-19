@@ -325,7 +325,9 @@ describe('losses, bits and TD', () => {
     expect(real / 60).toBeGreaterThan(3);
     expect(real / 60).toBeLessThan(20);
     expect(budgetLeft(s)).toBeGreaterThan(0);
-  });
+    // A whole well, second by second: about 2 s here, but a busy CI runner
+    // has taken over 5 s (Vitest's default limit), so give it room.
+  }, 60_000);
 });
 
 describe('forecast, truth and casing (plan v2)', () => {
