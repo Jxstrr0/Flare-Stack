@@ -107,7 +107,7 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
-import { lookOf, showLook, type RigLook } from './game/rigLook';
+import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
@@ -408,6 +408,16 @@ async function boot(): Promise<void> {
         daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
         about: [createStudioControls(() => session).root],
       };
+    },
+    onPhoto(back: () => void): void {
+      // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
+      // it is open; it loads on first use so the first load stays small.
+      const view = stage;
+      if (!view) return;
+      void import('./ui/photo').then(({ openPhoto }) => {
+        openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
+        count('photo_open', {});
+      });
     },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.

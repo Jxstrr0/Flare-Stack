@@ -315,6 +315,12 @@ export interface NightInput {
   flicker: number;
   /** Real seconds since the last drawn frame. */
   dt: number;
+  /**
+   * The sky's hour is pinned (photo mode's Sky button, ?at=): the floods and
+   * frost show as settled at that hour instead of warming up over game
+   * minutes, since the tour's clock may be standing still.
+   */
+  settled?: boolean;
 }
 
 export interface NightFx {
@@ -510,7 +516,7 @@ export function createNightFx(): NightFx {
 
       // Floods: a tour that opens after dark finds them already warm.
       if (!input.floods) floodsSince = null;
-      else if (floodsSince === null) floodsSince = first ? s - N.sodium.warmMinutes * 60 : s;
+      else if (floodsSince === null || input.settled) floodsSince = first || input.settled ? s - N.sodium.warmMinutes * 60 : s;
       const sodium = sodiumLevel(floodsSince === null ? null : (s - floodsSince) / 60);
       floodLevel = sodium.level;
       floodColour.copy(startColour).lerp(fullColour, sodium.warm);
@@ -546,7 +552,7 @@ export function createNightFx(): NightFx {
 
       // Frost: grows over game minutes toward what the air wants.
       const target = frostTarget(input.airTempF, input.dark);
-      frost = first ? target : stepFrost(frost, target, gameDt / 60);
+      frost = first || input.settled ? target : stepFrost(frost, target, gameDt / 60);
       frostUniforms.uAmount.value = frost;
       // Lit by what's outside plus the doghouse's own glow from behind.
       colour.set(R.colour).multiply(input.lit).multiplyScalar(0.9).add(glassGlow);
