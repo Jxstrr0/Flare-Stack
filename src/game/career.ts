@@ -267,6 +267,8 @@ export interface CareerChange {
   legend: string | null;
   /** Set when this change was waiting out spring breakup, not a well: the days and the standby paid. */
   breakup?: { days: number; dollars: number };
+  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); 0 on a pad's walk. */
+  lull?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
   quit?: HandsChange['quit'];
 }
@@ -366,7 +368,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull };
 }
 
 /** The well as the named hands see it: from the tour's incidents, or only the counts. */
