@@ -407,7 +407,7 @@ milestone 11 come first.
       milestone 11's semi-submersible
 - [ ] Polish pass
 - [ ] The balance bot across the whole career, once milestone 11 lands
-- [ ] Public listing: Kelbo's call
+- [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
 - [ ] Release 1.0.0.0
 
 ## Next milestones (plan v2)
