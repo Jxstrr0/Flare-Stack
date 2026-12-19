@@ -1151,7 +1151,7 @@ export const en = {
   'rigLook.stock': 'Stock paint',
   'rigLook.save': 'Save',
   'rigLook.cancel': 'Cancel',
-  'rigLook.note': 'Looks only: paint and names never change the well. Everyone gets every colour.',
+  'rigLook.note': 'Looks only: paint and names never change the well.',
   'rigLook.saved': '{name} repainted.',
   'paint.swatch.safetyYellow': 'Safety yellow',
   'paint.swatch.signalOrange': 'Signal orange',
@@ -1162,6 +1162,7 @@ export const en = {
   'paint.swatch.wheatGold': 'Wheat gold',
   'paint.swatch.charcoal': 'Charcoal',
   'paint.swatch.gunmetal': 'Gunmetal',
+  'paint.swatch.longlightPurple': 'Longlight purple (Supporters)',
 } as const;
 
 export type StringKey = keyof typeof en;

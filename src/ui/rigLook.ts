@@ -9,7 +9,8 @@
 // it was. "Stock paint" puts Sundog's colours back.
 
 import { t, tDynamic } from '../data/strings';
-import { NAME_MAX, PAINT_PARTS, SWATCHES, cleanName, defaultRigName, stockPaint, swatchHex, type PaintPart, type RigLook, type SwatchId } from '../game/rigLook';
+import { NAME_MAX, PAINT_PARTS, SWATCHES, cleanName, defaultRigName, paintShown, stockPaint, supporterOnly, swatchHex, type PaintPart, type RigLook, type SwatchId } from '../game/rigLook';
+import { isSupporter } from '../game/supporter';
 import { el, svg, setText } from './dom';
 
 export interface RigLookRequest {
@@ -151,12 +152,15 @@ export function createRigLookCard(): RigLookCard {
     root,
     show(r) {
       request = r;
-      paint = { ...stockPaint(), ...r.look.paint };
+      paint = paintShown({ ...stockPaint(), ...r.look.paint }, isSupporter());
       name.value = r.look.name;
       const fallback = defaultRigName(r.uid);
       name.placeholder = fallback;
       setText(rigLine, t('rigLook.rigLine', { name: r.look.name || fallback, rig: r.rigLabel }));
       setText(hint, t('rigLook.nameHint', { max: NAME_MAX, name: fallback }));
+      // Supporter-only colours show only for a Supporter.
+      const supporter = isSupporter();
+      for (const row of rows.values()) for (const [id, b] of row.buttons) b.hidden = supporterOnly(id) && !supporter;
       refresh();
       root.hidden = false;
       // The title, not the name box: focusing a text box would pop the phone's keyboard over the colours.

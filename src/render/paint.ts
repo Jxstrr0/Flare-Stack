@@ -21,7 +21,8 @@ import * as THREE from 'three';
 import paint from '../data/rig/paint.json';
 import render from '../data/tuning/render.json';
 import { t } from '../data/strings';
-import { PAINT_PARTS, defaultRigName, stockLook, swatchHex, type PaintPart, type RigLook } from '../game/rigLook';
+import { PAINT_PARTS, defaultRigName, paintShown, stockLook, swatchHex, type PaintPart, type RigLook } from '../game/rigLook';
+import { isSupporter, onSupporter } from '../game/supporter';
 
 /** One paintable material: what it looked like in Sundog's stock paint. */
 interface Painted {
@@ -98,7 +99,7 @@ export function createRigPaint(): RigPaint {
     g.fillStyle = B.background;
     g.fillRect(0, 0, w, h);
     // A stripe in the mast's colour along the top and bottom.
-    g.fillStyle = swatchHex(look.paint.mast);
+    g.fillStyle = swatchHex(paintShown(look.paint, isSupporter()).mast);
     g.fillRect(0, 0, w, h * 0.08);
     g.fillRect(0, h * 0.92, w, h * 0.08);
     const font = '"IBM Plex Sans Condensed", "Arial Narrow", sans-serif';
@@ -119,14 +120,18 @@ export function createRigPaint(): RigPaint {
   }
 
   function apply(): void {
+    const shown = paintShown(look.paint, isSupporter());
     for (const p of found.values()) {
-      const target = new THREE.Color(swatchHex(look.paint[p.part]));
+      const target = new THREE.Color(swatchHex(shown[p.part]));
       // Keep the material's own brightness against the part's stock swatch.
       p.material.color.copy(target).multiplyScalar(p.gain);
     }
     // Redrawn every time: its stripe wears the mast's colour.
     drawBoard(look.name || defaultRigName(uid));
   }
+
+  // A Supporter-only colour comes and goes with the Supporter check.
+  const stopSupporter = onSupporter(() => apply());
 
   // Redraw once the page's font has loaded, so the banner uses it.
   if (typeof document !== 'undefined' && document.fonts?.ready) {
@@ -160,6 +165,7 @@ export function createRigPaint(): RigPaint {
       boardMaterial.color.copy(lit).multiplyScalar(B.litGain);
     },
     dispose() {
+      stopSupporter();
       // Put the stock colours back (materials may outlive this, e.g. a cached rig).
       for (const p of found.values()) p.material.color.copy(p.stock);
       found.clear();

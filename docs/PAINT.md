@@ -1,15 +1,14 @@
 # Rig names and paint
 
 Added 19 Dec 2026 (Kelbo's visual push). Looks only: a rig's name and
-colours never change the well, the money or the rig's limits, and every
-colour is free for everyone.
+colours never change the well, the money or the rig's limits.
 
 ## What the player gets
 
 - A **name** for each of Sundog's rigs (up to 20 letters). Blank keeps the
   default: rig 1 is "Sundog 11", rig 2 "Sundog 12", and so on.
 - **Paint** for three parts: mast and rails, drawworks and pumps, and the
-  shacks, from nine colours (`src/data/rig/paint.json`).
+  shacks, from nine colours (`src/data/rig/paint.json`), plus Longlight purple for Longlight Supporters (shown only while the phone knows the player is a Supporter; otherwise that part shows its stock colour).
 - In the 3D window, the rig wears its paint, and a **name banner** hangs on
   the rig floor's front rail facing the doghouse ("Sundog Drilling Ltd." over
   the rig's name), lit by the sky and the floods.

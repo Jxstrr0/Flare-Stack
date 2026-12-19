@@ -15,6 +15,8 @@ import {
   isRigLooks,
   lookOf,
   onShownLook,
+  paintShown,
+  supporterOnly,
   rigName,
   showLook,
   stockLook,
@@ -108,6 +110,16 @@ describe('paint data', () => {
       for (const m of paint.parts[part].baked) expect(Object.keys(bakedMaterials.materials), `${part}: ${m}`).toContain(m);
       if (kitMaterials) for (const m of paint.parts[part].kit) expect(Object.keys(kitMaterials.materials), `${part}: ${m}`).toContain(m);
     }
+  });
+});
+
+describe('Supporter colours', () => {
+  it('shows Longlight purple only for a Supporter, stock otherwise', () => {
+    expect(supporterOnly('longlightPurple')).toBe(true);
+    expect(supporterOnly('fireRed')).toBe(false);
+    const p = { ...stockPaint(), mast: 'longlightPurple' as const, buildings: 'charcoal' as const };
+    expect(paintShown(p, true)).toEqual(p);
+    expect(paintShown(p, false)).toEqual({ ...p, mast: stockPaint().mast });
   });
 });
 

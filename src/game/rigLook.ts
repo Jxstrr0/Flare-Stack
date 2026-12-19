@@ -88,6 +88,24 @@ export function withLook(looks: RigLooks | undefined, uid: number, look: RigLook
   return out;
 }
 
+/** True for a colour only Longlight Supporters can pick (paint.json supporterOnly). */
+export function supporterOnly(id: SwatchId): boolean {
+  return (paint.supporterOnly as string[]).includes(id);
+}
+
+/**
+ * The paint as it shows: a Supporter-only colour shows only for a Supporter,
+ * and falls back to the part's stock colour otherwise (the save keeps it, so
+ * it comes back when the phone knows again).
+ */
+export function paintShown(p: Record<PaintPart, SwatchId>, supporter: boolean): Record<PaintPart, SwatchId> {
+  if (supporter) return p;
+  const stock = stockPaint();
+  const out = { ...p };
+  for (const part of PAINT_PARTS) if (supporterOnly(out[part])) out[part] = stock[part];
+  return out;
+}
+
 /** The colour of a swatch, as hex. */
 export function swatchHex(id: SwatchId): string {
   return paint.swatches[id];
