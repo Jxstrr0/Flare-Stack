@@ -279,5 +279,46 @@
       "lampDanger": "#ff4433",
       "radio": "#9fd8ff"
     }
+  },
+  "sea": {
+    "about": "The sea round an offshore rig (src/render/sea.ts, docs/rules/GREYBANKS.md section 10). sizeM is the water plane's width, cells its grid (cellsSmall on phones). The waves are the sim's significant wave height (crest to trough) times heightScale. colour, specular and shininess paint the water; the sky and the floods light it, and skyShare of the horizon's colour comes back off it. heavePeriodS: how long the semi takes to rise and fall once.",
+    "sizeM": 1200,
+    "cells": 96,
+    "cellsSmall": 56,
+    "colour": "#1d3c4f",
+    "specular": "#56656f",
+    "shininess": 40,
+    "heightScale": 1,
+    "skyShare": 0.3,
+    "heavePeriodS": 11
+  },
+  "site": {
+    "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck and four columns, the helideck; the Arctic rig's windwalls (windwallM high) round the floor. hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the baked lease is 52 m square, its flare stack at z -40) and how deep it goes (depthM jackup, semiDepthM semi). Colours by eye; no green.",
+    "hull": { "minX": -34, "maxX": 34, "minZ": -52, "maxZ": 32, "depthM": 7, "semiDepthM": 9 },
+    "jackupLegs": [
+      { "x": -29, "z": 26 },
+      { "x": 29, "z": 26 },
+      { "x": 0, "z": -48 }
+    ],
+    "legSideM": 5,
+    "legAboveDeckM": 42,
+    "bayM": 4,
+    "chordM": 0.35,
+    "braceM": 0.12,
+    "semiColumns": [
+      { "x": -28, "z": 24 },
+      { "x": 28, "z": 24 },
+      { "x": 28, "z": -44 },
+      { "x": -28, "z": -44 }
+    ],
+    "columnR": 6,
+    "heli": { "x": -22, "z": 30 },
+    "heliR": 11,
+    "windwallM": 9,
+    "hullColour": "#6f767e",
+    "legColour": "#c79f3b",
+    "columnColour": "#a8442f",
+    "trimColour": "#d9d3c5",
+    "windwallColour": "#4e6a86"
   }
 }

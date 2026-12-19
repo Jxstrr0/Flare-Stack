@@ -310,7 +310,11 @@ lands after those.
 - [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
       to the crew (save version 19: `career.callout`, `tour.chair`)
 - [ ] The balance bot on Grey Banks
-- [ ] The 3D window offshore and in the Arctic
+- [x] The 3D window offshore and in the Arctic: the sea (waves from the
+      sim's sea state, the semi's heave), the jackup's hull and legs, the
+      semi's deck and columns, the Arctic windwalls and the sky at each
+      region's latitude. Not built yet: the supply boat in a crane lift,
+      storm spray, the ice road's truck lights
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
       rarely in the cab (docs/MUSIC.md)
