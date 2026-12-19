@@ -230,12 +230,47 @@ the hole is still circulated. The PDC bounce rule is the one already in
 
 ## 6. The riser, the subsea BOP and gas in the riser
 
-*As built so far (19 Dec 2026):* the riser's shape is in the column
-(`Geometry.riser`, from `riserOf` in `tour.ts`): above the seabed the
-annulus is the riser's, so bottoms up on the semi takes far longer and the
-hole volume on the kill sheet counts it. The plan screen warns where a
-section has no riser margin. The subsea BOP, gas in the riser, Divert, the
-choke line and the disconnect come in the next part (save version 17).
+*As built (19 Dec 2026, save version 17; `src/sim/riser.ts`):*
+
+- **The riser in the column.** Latched with the BOP open, the annulus
+  above the seabed is the riser's (`Geometry.riser`), so bottoms up on the
+  semi takes far longer. Shutting in cuts the riser off: its contents come
+  out of the column and the annulus above the seabed becomes the choke
+  line (0.0087 bbl/ft), full of the riser's mud. Opening up puts the riser
+  back, refilled with the pits' mud (the crew circulates it with the
+  booster line while the BOP is shut, so the riser never holds old light
+  mud over a kill).
+- **Gas past the stack.** Gas above the seabed at the shut-in is tracked on
+  its own: it rises at `riserGasRiseFtPerMin` (60 game ft a minute) and
+  grows by Boyle's law at the riser's pressure. The mud logger calls it at
+  once ("Gas past the stack!"), the flow check button turns into
+  **Divert**, and the shut-in clock stays at 10x until it's out. Over 10 bbl
+  within 1,000 ft of the top it unloads: the riser's mud above it is lost
+  (paid as new mud, in the report's Other), and without the diverter it is
+  a crew task roll at 8 times the chance (`riserUnload`, "hit by mud and
+  gas from the rotary table"). Less than that just breaks out at the bell
+  nipple.
+- **Choke line friction.** While pumping with the BOP shut, CLF is added
+  in full to everything below the seabed (a share of it up the line). The
+  kill sheet shows CLF at the kill rate and "Casing as pumps come up"
+  (SICP − CLF), and the toolpush says both after the shut-in read and
+  coaches the start-up against it. When CLF at the slow rate would be more
+  than SICP, the sheet slows the kill until they match (never below half
+  the slow rate; `minKillRateShare`), and ICP, FCP and the strokes' time
+  follow the slower rate.
+- **The emergency disconnect.** When the sea now or in the next forecast
+  block is over the latch limit (30 ft), the toolpush calls it and the flow
+  check button turns into **Unlatch** (held). It shuts the well in, hangs
+  off and unlatches over `disconnectHours` (1); the riser's mud is lost
+  overboard. With the riser off the pumps and choke are out of reach and
+  the clock runs at the weather pace. The BOP holds the bottomhole pressure
+  as it was, so no kick comes in under it, but any gas already in the hole
+  keeps migrating, and the gauges show it after re-latching
+  (`relatchHours`, 4, once the sea is back under the drilling limit). Still
+  latched when the sea passes the limit an hour or more after the call:
+  the riser bends (5% of the rig's price, reputation −10, "Bent riser" on
+  the report) and the stack lets go of it. A storm that comes up too fast
+  to call just gets the riser off, with no damage.
 
 The semi's wells (`greybanks-06` to `09`, Rig manager, reputation 85 to
 92) sit in 800 to 3,000 ft of water. Their surface casing is set under the

@@ -62,6 +62,10 @@ export function timeScale(state: TourState, speed: Speed): number {
   if (fishing(state.stuck) && !warningSign(state)) return time.crew.casing;
   switch (state.mode) {
     case 'shutIn':
+      // The semi with its riser off in a storm: a day in a minute, as any weather wait.
+      if (state.riser?.eds && !warningSign(state)) return time.crew.waitOnWeather;
+      // Gas past the stack on its way up the riser: slow, so there's time to divert.
+      if (state.riser?.gas && !state.riser.diverting) return time.shutIn;
       // Circulating a kill at 30x; waiting on kill mud at 60x once the
       // pressures are read (back to 10x if the shoe is getting close).
       if (state.live.gpm > 0) return killCirculationScale(state);
@@ -118,7 +122,7 @@ export function killCirculationScale(state: TourState): number {
 
 /** True while the crew is running the clock fast (for the screen to say so). */
 export function crewClock(state: TourState): boolean {
-  const crewWork = fishing(state.stuck) || state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor;
+  const crewWork = fishing(state.stuck) || state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor || !!state.riser?.eds;
   return crewWork && !warningSign(state);
 }
 

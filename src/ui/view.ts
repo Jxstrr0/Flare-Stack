@@ -262,6 +262,7 @@ function modeKey(state: TourState): StringKey {
     if (live.wobKlb > 0 && live.ropFtHr > 0) return 'mode.drilling';
     return live.gpm > 0 ? 'mode.offBottom' : 'mode.still';
   }
+  if (state.mode === 'shutIn' && state.riser?.eds) return 'mode.riserOff';
   return `mode.${state.mode}`;
 }
 
@@ -477,6 +478,8 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
             ? ([[t('kill.row.md'), f.full(f.depth, sheet.depthFt)]] as [string, string][])
             : []),
           [t('kill.row.scr'), t('kill.scrValue', { psi: p(sheet.scrPsi), spm: num(sheet.scrSpm), depth: f.full(f.depth, sheet.scrDepthFt) })],
+          // The semi: the crew measured the choke line's friction too.
+          ...(sheet.clfPsi !== undefined ? ([[t('kill.row.clf'), p(sheet.clfPsi)]] as [string, string][]) : []),
           [t('kill.row.string'), f.full(f.volume, sheet.strokesToBit * bblPerStroke)],
           [t('kill.row.annulus'), f.full(f.volume, sheet.strokesBitToSurface * bblPerStroke)],
           [t('kill.row.pump'), t('kill.pumpValue', { volume: f.full(f.pumpOutput, bblPerStroke) })],
@@ -497,6 +500,12 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
     [t('kill.row.icp'), p(sheet.icpPsi)],
     [t('kill.row.fcp'), p(sheet.fcpPsi)],
     [t('kill.row.kmw'), t('kill.kmwValue', { kmw: f.full(f.density, sheet.killPpg), mix: f.full(f.density, sheet.mixPpg) })],
+    ...(sheet.clfPsi !== undefined
+      ? ([
+          [t('kill.row.startCasing'), p(sheet.startCasingPsi ?? 0)],
+          [t('kill.row.clf'), p(sheet.clfPsi)],
+        ] as [string, string][])
+      : []),
     [t('kill.row.toBit'), num(sheet.strokesToBit)],
     [t('kill.row.toSurface'), num(sheet.strokesBitToSurface)],
     [t('kill.row.maasp'), t('kill.maaspValue', { now: p(sheet.maaspPsi), kill: p(sheet.maaspKillPsi) })],
@@ -650,6 +659,32 @@ export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar
   return 'runCasing';
 }
 
+/**
+ * What the flow check button does now on the semi (docs/rules/GREYBANKS.md,
+ * section 6): Disconnect when a storm is called, Divert with gas in the
+ * riser, else a flow check.
+ */
+export function flowCheckAction(state: TourState): 'disconnect' | 'divert' | 'flowCheck' {
+  const r = state.riser;
+  if (r && r.calledAt !== null && !r.eds) return 'disconnect';
+  if (r?.gas) return 'divert';
+  return 'flowCheck';
+}
+
+/** The flow check button on the semi: Disconnect (held, it can't be undone), the disconnect under way, or Divert. */
+function riserAction(state: TourState): ActionView | null {
+  const r = state.riser;
+  if (!r) return null;
+  const over = state.mode === 'done' || state.mode === 'lost';
+  if (r.eds) {
+    const key = r.eds.phase === 'unlatching' ? 'action.unlatching' : r.eds.phase === 'off' ? 'action.riserOff' : 'action.relatching';
+    return { label: t(key), enabled: false, hold: false };
+  }
+  if (r.calledAt !== null) return { label: t('action.disconnect'), enabled: !over, hold: true };
+  if (r.gas) return { label: t(r.diverting ? 'action.diverting' : 'action.divert'), enabled: !r.diverting && !over, hold: false };
+  return null;
+}
+
 /** What the bit trip button does now: fish for stuck pipe, else a bit trip. */
 export function tripAction(state: TourState): 'fish' | 'bitTrip' {
   return state.stuck.pipe ? 'fish' : 'bitTrip';
@@ -669,11 +704,13 @@ function stuckActions(state: TourState): Pick<CabView['actions'], 'casing' | 'bi
 function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
-  return {
-    flowCheck: { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
+  // The riser off in a storm: nothing to do but wait for it to latch back up.
+  const off = !!state.riser?.eds;
+  const views: CabView['actions'] = {
+    flowCheck: riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
     shutIn:
       m === 'shutIn'
-        ? { label: t('action.openUp'), enabled: true, hold: true }
+        ? { label: t('action.openUp'), enabled: !off, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
     // A freeze-up turns the casing button into Steam lines until the lines
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
@@ -691,6 +728,11 @@ function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['act
     // Stuck pipe takes over both (after steaming and treating, which still come first).
     ...stuckActions(state),
   };
+  if (off) {
+    views.casing = { ...views.casing, enabled: false };
+    views.bitTrip = { ...views.bitTrip, enabled: false };
+  }
+  return views;
 }
 
 /**

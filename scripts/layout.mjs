@@ -152,6 +152,9 @@ const SCENES = [
   // The semi-submersible: its plan (sea lines with the drilling limit, riser margin) and the cab waiting on weather while drilling.
   { name: 'semi plan', query: '?scene=semiPlan', root: '.plan', open: async () => {} },
   { name: 'semi in a storm', query: '?scene=semiStorm', open: async () => {} },
+  // The semi's riser: gas past the stack (Divert), and a storm called (Disconnect).
+  { name: 'gas in the riser', query: '?scene=riserGas', open: async () => {} },
+  { name: 'disconnect called', query: '?scene=disconnect', open: async () => {} },
   {
     name: 'lamps, page 2',
     open: async (page) => {

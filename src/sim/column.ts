@@ -265,6 +265,13 @@ export function addAtBottom(col: Column, slug: Slug): void {
   normalize(col.annulus);
 }
 
+/** Puts a slug in at the top of the annulus (the semi's choke line filled from the rig, rules page section 6). */
+export function addAtTop(col: Column, slug: Slug): void {
+  if (slug.bbl <= 0) return;
+  col.annulus.push(slug);
+  normalize(col.annulus);
+}
+
 /**
  * Oil or water coming in while the pumps run mixes into the mud passing the
  * bit (cut mud) instead of riding up as its own slug: the mud gets lighter
