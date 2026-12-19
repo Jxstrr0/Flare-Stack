@@ -57,11 +57,18 @@ async function open(browser, query = '', viewport = { width: 360, height: 560 })
   });
   // The rig v2 packs: fetched here and handed over with an open CORS header,
   // since the assets host only answers the game's own address.
+  // Fetched with Node's own fetch, not the test browser's (its headless
+  // name can be turned away by the host's bot screening).
   await context.route(`${PACK_BASE}**`, async (route) => {
+    const url = route.request().url();
     try {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': '*' } });
-    } catch {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = Buffer.from(await res.arrayBuffer());
+      const type = res.headers.get('content-type') ?? 'application/octet-stream';
+      await route.fulfill({ status: 200, body, headers: { 'content-type': type, 'access-control-allow-origin': '*' } });
+    } catch (err) {
+      if (!packsUnreachable) console.log(`rig v2 pack: ${url.slice(PACK_BASE.length)} could not be fetched from here (${err?.message ?? err})`);
       packsUnreachable = true;
       await route.abort();
     }
