@@ -23,6 +23,7 @@
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import reportTuning from '../data/tuning/report.json';
+import seaTuning from '../data/tuning/sea.json';
 import wellTuning from '../data/tuning/well.json';
 import {
   REGIONS,
@@ -44,6 +45,7 @@ import {
   cutAtBottom,
   annulusPsiAt,
   averagePpg,
+  annulusCapacityBbl,
   createColumn,
   deepen,
   expandGas,
@@ -62,6 +64,7 @@ import {
   type Geometry,
   type Slug,
 } from './column';
+import { mudlineFt, riserAnnulusBblPerFt } from './offshore';
 import {
   annularVelocityFtMin,
   annulusBbl,
@@ -137,7 +140,8 @@ import {
   type StringState,
 } from './hookload';
 import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
-import { casingMayStart, craneLift, mudAboard, newSeaTour, updateSea, wellTempF, type SeaTour } from './seatour';
+import { casingMayStart, craneLift, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
+import { heaveWearFactor, surgeAmplitudePsi, surgeAt, wobSwingKlb } from './sea';
 import {
   bitLayerTvd,
   bitRpm,
@@ -580,7 +584,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     shoe,
     string: { offBottomFt: 0, wobKlb: 0 },
     casing: { next: 0, paid: false },
-    column: createColumn(geometry(rig, well.startDepthFt, holeInFor(rig, 0, planned.casingPoints)), well.startMudPpg),
+    column: createColumn(geometry(rig, well.startDepthFt, holeInFor(rig, 0, planned.casingPoints), null, riserOf(well, rig)), well.startMudPpg),
     surfacePsi: 0,
     dpPsi: 0,
     pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0 },
@@ -681,6 +685,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   // Frozen lines: the pumps can't move mud until the crew steams them.
   if (linesFrozen(state)) gpm = 0;
+  // The semi waiting on weather: off bottom, the pumps circulating.
+  if (drillingOnHold(state)) wob = 0;
+  // The semi's heave (docs/rules/GREYBANKS.md, section 5).
+  const heave = heaveNowFt(state, well, region);
   const airF = airTempF(state, well, region);
   updateFreeze(state, well, airF, gpm, minutes);
 
@@ -705,7 +713,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 5. The surface: shut in, fluid only leaves through the choke and the
   // closed well squeezes up; open, whatever no longer fits flows out.
-  const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth);
+  // On the semi, the string in the slips rides the heave: every swell surges
+  // and swabs the bottom of the hole (section 5).
+  const surge =
+    heave > 0 && state.mode === 'connection'
+      ? surgeAt(surgeAmplitudePsi(state.mud.ppg, heave, depth, holeNow(state).holeIn, rig.pipeOdIn), state.seconds)
+      : 0;
+  const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth) + surge;
   let out: Slug[];
   let surfacePsi = 0;
   if (shut) {
@@ -795,7 +809,10 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const overPsi = bhp - trueLayerAt(state.truth.layers, layerTvd).porePpg * wellTuning.psiPerFtPerPpg * tvd;
   const weights = stringWeights(state, rig, averagePpg(col.annulus), profile);
   const loss = wobLossKlb(weights.frictionKlb, rpm > 0);
-  const atBit = (w: number): number => Math.max(0, w - loss);
+  // The heave compensator holds the bit nearly still: what it misses swings
+  // the weight on bit either way on the swell's cycle.
+  const swing = heave > 0 ? wobSwingKlb(heave) * Math.sin((2 * Math.PI * state.seconds) / seaTuning.heavePeriodS) : 0;
+  const atBit = (w: number): number => (w > 0 ? Math.max(0, w - loss + swing) : 0);
   const ropAt = (w: number): number =>
     cutting
       ? ropFtPerHr({
@@ -816,7 +833,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const depthBefore = state.holeDepthFt;
   if (cutting) {
     rop = ropAt(wob);
-    if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding }, dt);
+    if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding, wear: heaveWearFactor(heave) }, dt);
   }
   const saltDrilledFt = rock === 'salt' ? state.holeDepthFt - depthBefore : 0;
   directionalDriller(state, well, { sliding, setKlb: wob, bitKlb: bitWob });
@@ -1039,7 +1056,7 @@ export function act(state: TourState, action: Action): boolean {
     case 'treatMud': {
       // Scavenger for the pits and everything in the hole (string and annulus).
       const geo = geometryNow(state);
-      const holeBbl = geo.depthFt * (geo.stringBblPerFt + geo.annulusBblPerFt);
+      const holeBbl = geo.depthFt * geo.stringBblPerFt + annulusCapacityBbl(geo);
       const streams = loadStreams(state.rng);
       const started = startTreating(state, well, holeBbl, streams.incident);
       state.rng = saveStreams(streams);
@@ -1300,7 +1317,7 @@ function drillAhead(
   state: TourState,
   well: WellSpec,
   rop: number,
-  c: { wob: number; rpm: number; gpm: number; founder: number; sliding?: boolean },
+  c: { wob: number; rpm: number; gpm: number; founder: number; sliding?: boolean; wear?: number },
   dt: number,
 ): void {
   let stop = Math.min(state.nextConnectionFt, well.tdFt, nextCasingFt(state, well));
@@ -1321,7 +1338,7 @@ function drillAhead(
   state.bit.lifePct = Math.max(
     0,
     state.bit.lifePct -
-      bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit), hard }) -
+      bitWearPct({ rock, bit: state.bit.type, wobKlb: c.wob, rpm: c.rpm, feet: ft, bounceScale: bounceFactor(state.kit), hard }) * (c.wear ?? 1) -
       overloadWearPct(c.wob, c.founder, ft),
   );
   // Drilled solids creep the mud weight up (less with better shakers).
@@ -1867,7 +1884,7 @@ function fillKillSheet(state: TourState, sizeBbl: number): void {
     mudPpg: stringPpgOf(state.column),
     scr: state.scr,
     stringBbl: geo.stringBblPerFt * geo.depthFt,
-    annulusBbl: geo.annulusBblPerFt * geo.depthFt,
+    annulusBbl: annulusCapacityBbl(geo),
     shoeFt: state.shoe.ft,
     shoePpg: state.shoe.testedPpg ?? state.shoe.forecastPpg,
     ...(state.path ? { tvdFt: state.path.tvdFt, bends: bendsOf(state) } : {}),
@@ -2073,24 +2090,38 @@ function forecastWindow(well: WellSpec, shoe: Shoe, depthFt: number): { windowPo
   }
   return { windowPorePpg: pore, windowFracPpg: frac };
 }
-function geometry(rig: RigSpec, depthFt: number, holeIn = rig.holeIn, profile: Profile | null = null): Geometry {
+function geometry(rig: RigSpec, depthFt: number, holeIn = rig.holeIn, profile: Profile | null = null, riser: Riser | null = null): Geometry {
   return {
     depthFt,
     stringBblPerFt: pipeCapacityBblPerFt(rig.pipeIdIn),
     annulusBblPerFt: annulusCapacityBblPerFt(holeIn, rig.pipeOdIn),
     profile,
+    riser,
   };
+}
+
+type Riser = { bottomFt: number; bblPerFt: number };
+
+/**
+ * The semi's riser, from the rig floor down to the BOP on the seabed
+ * (docs/rules/GREYBANKS.md, section 6); null on every other rig.
+ */
+export function riserOf(well: WellSpec, rig: RigSpec = RIGS[well.rig]): Riser | null {
+  const off = rig.offshore;
+  if (!off || off.bop !== 'subsea' || well.waterDepthFt === undefined) return null;
+  return { bottomFt: mudlineFt(off.airGapFt, well.waterDepthFt), bblPerFt: riserAnnulusBblPerFt(rig.pipeOdIn) };
 }
 
 /** The hole and pipe sizes at the bit now, for annular velocity and bottoms-up. */
 export function holeNow(state: TourState): HoleGeometry {
-  const rig = RIGS[getWell(state.wellId).rig];
-  return { holeIn: holeInFor(rig, state.casing.next, state.plan.casingPoints), pipeOdIn: rig.pipeOdIn };
+  const well = getWell(state.wellId);
+  const rig = RIGS[well.rig];
+  return { holeIn: holeInFor(rig, state.casing.next, state.plan.casingPoints), pipeOdIn: rig.pipeOdIn, riser: riserOf(well, rig) };
 }
 
 /** The hole's shape for the tour now: the bit's depth and the size of hole it is in. */
 function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
-  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state));
+  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state), riserOf(getWell(state.wellId), rig));
 }
 
 // ---------------------------------------------------------------------------

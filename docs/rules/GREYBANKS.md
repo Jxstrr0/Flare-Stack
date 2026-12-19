@@ -219,7 +219,29 @@ shoe, so in a big sea the connection gas lamp tells the truth.
 waits on weather (section 4). Reduced motion stops the camera's heave, as
 plan v2.1 says; the gauges still show it.
 
+*As built (19 Dec 2026):* heave, the WOB swing, the wear and the surge on
+connections are in `tour.ts` (from `sea.ts`), on the semi only (the jackup
+stands on the seabed). Over 20 ft the bit comes off bottom by itself: the
+toolpush calls the wait, the mode reads "Weather wait", the clock runs at
+the crew's weather-wait speed, and when the sea drops back under the limit
+he sends the bit back to bottom. Pumps and rotary stay the driller's, so
+the hole is still circulated. The PDC bounce rule is the one already in
+`drilling.json`; heave doesn't add a new one.
+
 ## 6. The riser, the subsea BOP and gas in the riser
+
+*As built so far (19 Dec 2026):* the riser's shape is in the column
+(`Geometry.riser`, from `riserOf` in `tour.ts`): above the seabed the
+annulus is the riser's, so bottoms up on the semi takes far longer and the
+hole volume on the kill sheet counts it. The plan screen warns where a
+section has no riser margin. The subsea BOP, gas in the riser, Divert, the
+choke line and the disconnect come in the next part (save version 17).
+
+The semi's wells (`greybanks-06` to `09`, Rig manager, reputation 85 to
+92) sit in 800 to 3,000 ft of water. Their surface casing is set under the
+seabed, not under the rig floor, so the template checker allows a shoe up
+to 2,500 ft below the mudline on offshore wells
+(`wells.json` `offshoreShoeMaxBelowSeabedFt`) instead of the land range.
 
 On the semi, the hole from the seabed up is the riser. The sim's column
 (`src/sim/column.ts`) gains its shape:
@@ -299,6 +321,12 @@ riser: `riserDamageShare` (0.05) of the rig's price and a reputation hit
 (`riserDamage`, −10).
 
 ## 7. Shallow gas
+
+*As built (19 Dec 2026): cut.* Every well in the game picks up below the
+surface casing (the top hole is the crew's, before the tour starts), so
+there is no section of the well where the player could meet shallow gas.
+Building it would mean playing the top hole too. The rules below stay as
+the plan in case that ever changes; no template carries `shallowGas`.
 
 The top hole on both rigs is drilled before there is a BOP: the jackup
 drills it on a diverter, the semi drills it with no riser at all, the mud

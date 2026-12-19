@@ -91,6 +91,8 @@ export function isBitBouncing(p: { rock: RockType; bit: BitType; wobKlb: number;
 export interface HoleGeometry {
   holeIn: number;
   pipeOdIn: number;
+  /** The semi's riser above the seabed (docs/rules/GREYBANKS.md, section 6), if there is one. */
+  riser?: { bottomFt: number; bblPerFt: number } | null;
 }
 
 /**
@@ -103,7 +105,10 @@ export function annularVelocityFtMin(gpm: number, g: HoleGeometry): number {
 
 /** Mud volume in the annulus from bit to surface, bbl. */
 export function annulusBbl(depthFt: number, g: HoleGeometry): number {
-  return annulusCapacityBblPerFt(g.holeIn, g.pipeOdIn) * depthFt;
+  const hole = annulusCapacityBblPerFt(g.holeIn, g.pipeOdIn);
+  if (!g.riser) return hole * depthFt;
+  const riserFt = Math.min(depthFt, g.riser.bottomFt);
+  return riserFt * g.riser.bblPerFt + (depthFt - riserFt) * hole;
 }
 
 /** Bottom-hole temperature, °F, from the region's gradient (°F per 100 ft). */

@@ -149,6 +149,9 @@ const SCENES = [
   { name: 'offshore plan', query: '?scene=seaPlan', root: '.plan', open: async () => {} },
   { name: 'offshore plan, metric', query: '?scene=seaPlan', units: 'metric', root: '.plan', open: async () => {} },
   { name: 'weather wait', query: '?scene=weather', open: async () => {} },
+  // The semi-submersible: its plan (sea lines with the drilling limit, riser margin) and the cab waiting on weather while drilling.
+  { name: 'semi plan', query: '?scene=semiPlan', root: '.plan', open: async () => {} },
+  { name: 'semi in a storm', query: '?scene=semiStorm', open: async () => {} },
   {
     name: 'lamps, page 2',
     open: async (page) => {

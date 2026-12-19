@@ -25,6 +25,8 @@ const NOT_VOICED = [
   'radio.nearMiss.struckByLoad',
   'radio.weatherWait',
   'radio.weatherWaitLong',
+  'radio.weatherWaitDrill',
+  'radio.weatherClearDrill',
   'radio.weatherClear',
   'radio.pitCallSteady',
   'radio.pitCallUp',

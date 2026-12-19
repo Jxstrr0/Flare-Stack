@@ -1,0 +1,143 @@
+{
+  "about": "Skarholt's first deep-water well from the semi: 800 to 1,200 ft of sea, a riser down to the stack on the seabed and a quiet shelf-edge section. The rock is Grey Banks' usual; the new things are the heave, the riser and the choke line.",
+  "id": "greybanks-06",
+  "region": "greyBanks",
+  "operator": "skarholt",
+  "rig": "semi",
+  "bit": "pdc",
+  "tdFt": 16000,
+  "shoeFt": 2200,
+  "startDepthFt": 2200,
+  "startMudPpg": 9.0,
+  "casingAboveLayer": [
+    6
+  ],
+  "contracts": [
+    "daywork",
+    "footage",
+    "turnkey"
+  ],
+  "needs": {
+    "reputation": 85
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ]
+  },
+  "waterDepthFt": [
+    800,
+    1200
+  ],
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 2500,
+      "porePpg": 8.6,
+      "fracPpg": 11.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2500,
+      "baseFt": 2700,
+      "porePpg": 8.7,
+      "fracPpg": 11.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2700,
+      "baseFt": 7000,
+      "porePpg": 8.9,
+      "fracPpg": 12.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 7000,
+      "baseFt": 7300,
+      "porePpg": 9.0,
+      "fracPpg": 12.8,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 7300,
+      "baseFt": 10400,
+      "porePpg": 9.2,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 10400,
+      "baseFt": 11000,
+      "porePpg": 9.3,
+      "fracPpg": 16.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 11000,
+      "baseFt": 13000,
+      "porePpg": 11.2,
+      "fracPpg": 15.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 13000,
+      "baseFt": 13200,
+      "porePpg": 11.8,
+      "fracPpg": 15.6,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 13200,
+      "baseFt": 14600,
+      "porePpg": 12.2,
+      "fracPpg": 15.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 14600,
+      "baseFt": 15000,
+      "porePpg": 12.8,
+      "fracPpg": 16.0,
+      "cPerm": 0.018,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 15000,
+      "baseFt": 16800,
+      "porePpg": 12.6,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    }
+  ]
+}

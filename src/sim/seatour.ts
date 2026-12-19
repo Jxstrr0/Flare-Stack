@@ -11,7 +11,7 @@ import { rollTask } from './crew';
 import { mudlineFt, offshoreTempF } from './offshore';
 import { say } from './radio';
 import type { Rng } from './rng';
-import { advanceSea, casingAllowed, casingLimitFt, craneFactor, hoursUntilUnder, hsFt, newSea, outlook, type SeaState } from './sea';
+import { advanceSea, casingAllowed, casingLimitFt, craneFactor, heaveFt, hoursUntilUnder, hsFt, limitFt, newSea, outlook, seaAllows, type SeaState } from './sea';
 import { temperatureF } from './drilling';
 import safety from '../data/tuning/safety.json';
 import type { TourState } from './tour';
@@ -20,8 +20,12 @@ import type { TourState } from './tour';
 export interface SeaTour {
   /** The wave blocks and the outlook drawn ahead. */
   sea: SeaState;
-  /** What the crew is waiting on weather for, if anything (the jackup waits only to bring casing aboard). */
-  waitingFor: 'casing' | null;
+  /**
+   * What the crew is waiting on weather for, if anything: casing to come
+   * aboard (both rigs), or the semi's drilling, past its heave compensator's
+   * stroke (rules page, section 4).
+   */
+  waitingFor: 'casing' | 'drill' | null;
   /** Game seconds spent waiting on weather this tour (daywork pays them at cost; rules page, section 4). */
   waitSeconds: number;
   /** New mud brought aboard since the last crane lift, bbl. */
@@ -81,7 +85,30 @@ export function updateSea(state: TourState, well: WellSpec, region: RegionSpec, 
   const s = state.sea;
   if (!s || !region.sea) return false;
   advanceSea(s.sea, region.sea, clockMinutes(well, state.seconds), rng);
-  if (s.waitingFor !== 'casing') return false;
+  if (s.waitingFor === null) {
+    // The semi stops drilling over its limit: the bit comes off bottom and
+    // the crew circulates until the sea drops.
+    const hs = seaNowFt(state, well, region);
+    if (state.mode === 'drilling' && !seaAllows(well.rig, 'drill', hs)) {
+      s.waitingFor = 'drill';
+      say(state.radio, state.seconds, 'toolpush', 'radio.weatherWaitDrill', 'warn', { hsFt: Math.round(hs), limitFt: limitFt(well.rig, 'drill') ?? 0 }, 0);
+    }
+    return false;
+  }
+  if (s.waitingFor === 'drill') {
+    // A flow check, a shut-in or anything else that takes over ends the wait.
+    if (state.mode !== 'drilling') {
+      s.waitingFor = null;
+      return false;
+    }
+    s.waitSeconds += dtSeconds;
+    const hs = seaNowFt(state, well, region);
+    if (seaAllows(well.rig, 'drill', hs)) {
+      s.waitingFor = null;
+      say(state.radio, state.seconds, 'toolpush', 'radio.weatherClearDrill', 'info', { hsFt: Math.round(hs) }, 0);
+    }
+    return false;
+  }
   // Anything but sitting at the casing point (a shut-in, say) ends the wait;
   // asking for the casing again starts a new one if the sea is still up.
   if (state.mode !== 'casingPoint') {
@@ -94,6 +121,16 @@ export function updateSea(state: TourState, well: WellSpec, region: RegionSpec, 
   s.waitingFor = null;
   say(state.radio, state.seconds, 'toolpush', 'radio.weatherClear', 'info', { hsFt: Math.round(hs) }, 0);
   return true;
+}
+
+/** The rig's heave now, crest to trough, ft (0 but on the semi). */
+export function heaveNowFt(state: TourState, well: WellSpec, region: RegionSpec): number {
+  return state.sea ? heaveFt(well.rig, seaNowFt(state, well, region)) : 0;
+}
+
+/** True while the semi's drilling waits on weather: the bit stays off bottom. */
+export function drillingOnHold(state: TourState): boolean {
+  return state.sea?.waitingFor === 'drill';
 }
 
 /** A crane lift from the supply boat: a crew task whose chance climbs with the sea. */

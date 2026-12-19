@@ -11,7 +11,8 @@
     "double": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 },
     "triple": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
     "heavy": { "ft": 1500, "odIn": 6.75, "idIn": 2.8125 },
-    "jackup": { "ft": 900, "odIn": 8, "idIn": 2.8125 }
+    "jackup": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
+    "semi": { "ft": 900, "odIn": 8, "idIn": 2.8125 }
   },
   "blockKlb": {
     "default": 35,
@@ -19,7 +20,8 @@
     "double": 35,
     "triple": 60,
     "heavy": 75,
-    "jackup": 80
+    "jackup": 80,
+    "semi": 90
   },
   "brake": {
     "maxFeedFtPerMin": 60,

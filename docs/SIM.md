@@ -320,6 +320,19 @@ On land `tour.sea` is null and nothing below happens.
   bonus. The jackup's wait to jack up on a new location
   (`jackupMoveWait`, at most 72 hours, half the day rate) is paid by Sundog
   when the well is done, in `finishWell`.
+- **Heave (the semi).** `heaveNowFt` is `raoHeave × Hs` on the semi, 0 on
+  the jackup. While drilling, weight at the bit swings by
+  `wobSwingKlb(heave)` on a 12 s sine and bit wear is multiplied by
+  `heaveWearFactor`; while the slips are set the surge (`surgeAt`) is
+  added to the annular friction, so bottomhole pressure rocks with the sea.
+- **Drilling waits for the sea (the semi).** Over the semi's drilling limit
+  `updateSea` sets `sea.waitingFor = 'drill'`: weight on bit is held at
+  zero, the clock runs at the crew's weather-wait speed and the mode reads
+  "Weather wait". A mode change ends the wait; so does the sea dropping
+  back under the limit.
+- **The riser.** `riserOf(well, rig)` gives a subsea-BOP rig's riser (from
+  the seabed up, `riserAnnulusBblPerFt`); the column and the hole volumes
+  use it (`annulusBblBetween`, `annulusBblPerFtAt` in `column.ts`).
 
 ## Stuck pipe (`stuck.ts`)
 

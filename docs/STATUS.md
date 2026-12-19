@@ -284,16 +284,20 @@ lands after those.
       pays for them, crane lifts, the wait to jack up (save version 15)
 - [x] Grey Banks on the jackup: the rig ($9M, $150k a day, from Toolpush)
       and five shelf wells for Skarholt Offshore
-- [ ] The jackup and the semi-submersible: heave and the heave compensator,
-      the riser and subsea BOP, gas in the riser and the Divert button, the
-      choke line's friction on the kill sheet, riser margin and the
-      emergency disconnect, shallow gas
+- [x] The semi-submersible, part 1: the rig ($18M, $350k a day, Rig
+      manager), four deep-water wells (`greybanks-06` to `09`), heave and
+      the heave compensator, drilling that waits on weather, the riser in
+      the well model, riser margin on the plan screen (no save change).
+      Shallow gas is cut: the game starts below the surface casing
+- [ ] The semi-submersible, part 2: the subsea BOP, gas in the riser and
+      the Divert button, the choke line's friction on the kill sheet, the
+      emergency disconnect (save version 17)
 - [ ] The Arctic winter rig: the ice-road season clock, permafrost and the
       mud chiller, gas hydrates and the Glycol button, cold-gelled mud
       (Frostbank is built by the Coldspring thread after 0.8.0.0)
 - [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
       and call-outs (its own save version)
-- [ ] The semi-submersible's Grey Banks wells, the balance bot on Grey Banks
+- [ ] The balance bot on Grey Banks
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
