@@ -37,6 +37,12 @@ class Rig:
         self.panel = spec["mastPanel"]
         self.board_y = spec["rackingBoardY"]
         self.rail_z = spec["guideRailZ"]
+        # Bigger rigs: more rams in the BOP stack, more mud pumps and gen sets.
+        self.bop_rams = spec.get("bopRams", 2)
+        self.mud_pumps = spec.get("mudPumps", 2)
+        self.gen_sets = spec.get("genSets", 2)
+        # How far the V-door ramp runs out to the catwalk: longer on a high floor.
+        self.ramp_run = spec.get("rampRun", 11.0)
 
     def half_at(self, y: float) -> float:
         return self.base_half + (self.top_half - self.base_half) * (y / self.mast_h)
@@ -121,7 +127,7 @@ def mast(r: Rig, lm: Builder, vl: Builder) -> None:
         c0, c1 = r.corner(3, y), r.corner(3, y1)
         vl.ladder((c0[0] + c1[0]) / 2 - 0.5, y, y1, (c0[2] + c1[2]) / 2 + 0.2, math.pi / 2, "rail", cage=y1 - y > 3)
         y = y1
-    for yp in (9.0, 18.0):
+    for yp in [9.0 * k for k in range(1, int(H // 9.0) + 1)]:
         if yp < H - 2 and abs(yp - r.board_y) > 2:
             c = r.corner(3, yp)
             lm.box(1.0, 0.06, 1.0, c[0] - 0.55, yp, c[2] + 0.2, "grating")
@@ -309,6 +315,40 @@ def floor(r: Rig, lm: Builder, vl: Builder) -> None:
     vl.path([(0.0, -0.75, 0.0), (-2.0, -0.9, 0.6), (-h - 0.4, -1.2, 1.2), (-9.0, r.ground + 3.3, 1.4)], 0.13, "steel")
 
 
+def stairs(r: Rig, lm: Builder, vl: Builder) -> None:
+    """The crew's stairway from the pad up to the floor, down the left side
+    (the mud tanks' side) toward the V-door: flights at about 40 degrees with
+    a landing every 3.6 m or so of rise, treads of grating, rails both sides."""
+    h = r.floor_half
+    rise_total = r.floor_h
+    flights = max(1, math.ceil(rise_total / 3.6))
+    rise = rise_total / flights
+    run = rise / math.tan(math.radians(40))
+    x0, x1 = -h - 1.1, -h - 0.1  # the stair's width, just outside the floor's edge
+    z = h - 1.0  # top of the stair, near the floor's back corner
+    y = 0.0
+    lm.slab(x0, x1, -0.06, 0.0, z - 0.2, z + 0.8, "grating")  # top landing
+    for f in range(flights):
+        za, zb = z, z - run
+        ya, yb = y, y - rise
+        steps = max(2, round(rise / 0.2))
+        for k in range(steps):
+            t = (k + 0.5) / steps
+            lm.box(x1 - x0, 0.04, run / steps + 0.04, (x0 + x1) / 2, ya + (yb - ya) * t, za + (zb - za) * t, "grating")
+        for x in (x0, x1):
+            vl.sweep([(-0.03, -0.12), (0.03, -0.12), (0.03, 0.12), (-0.03, 0.12)], (x, ya, za), (x, yb, zb), "steel")
+            vl.handrail([(x, ya, za), (x, yb, zb)], "rail", heights=(0.9,), post_every=1.4)
+        # A post under the low end, down to the pad (or the next landing).
+        z, y = zb, yb
+        if f < flights - 1:
+            lm.slab(x0, x1, y - 0.06, y, z - 1.0, z, "grating")
+            vl.handrail([(x0, y, z), (x0, y, z - 1.0), (x1, y, z - 1.0)], "rail")
+            for x in (x0, x1):
+                vl.ibeam((x, r.ground + 0.1, z - 0.5), (x, y - 0.08, z - 0.5), 0.14, 0.14, "steel", up=(1, 0, 0))
+            z -= 1.0
+    lm.slab(x0 - 0.2, x1 + 0.2, r.ground, r.ground + 0.05, z - 1.0, z + 0.2, "steelDark")  # foot pad
+
+
 def substructure(r: Rig, lm: Builder, vl: Builder) -> None:
     """Box-on-box substructure: two side boxes of I-beams with X bracing,
     spreaders between them, the BOP stack and the cellar in the middle."""
@@ -323,12 +363,20 @@ def substructure(r: Rig, lm: Builder, vl: Builder) -> None:
             vl.ibeam((x, top - 0.2, zs[0]), (x, top - 0.2, zs[-1]), 0.4, 0.2, "steel")
             for z in zs:
                 vl.ibeam((x, g + 0.4, z), (x, top - 0.4, z), 0.3, 0.3, "steel", up=(1, 0, 0))
+            # A tall substructure (the triple's, the heavy's) is braced in
+            # tiers, with a belt of beams between them, so the X's stay squat.
+            tiers = max(1, round((top - g) / 4.5))
+            levels = [g + 0.4 + (top - 0.4 - (g + 0.4)) * t / tiers for t in range(tiers + 1)]
+            for t in range(1, tiers):
+                vl.ibeam((x, levels[t], zs[0]), (x, levels[t], zs[-1]), 0.3, 0.16, "steel")
             for k in range(5):
                 if x == xi and k in (2,):
                     continue  # leave the BOP bay open
                 a, b = zs[k], zs[k + 1]
-                vl.angle((x, g + 0.4, a), (x, top - 0.4, b), 0.12, "steel")
-                vl.angle((x, g + 0.4, b), (x, top - 0.4, a), 0.12, "steel")
+                for t in range(tiers):
+                    y0, y1 = levels[t], levels[t + 1]
+                    vl.angle((x, y0, a), (x, y1, b), 0.12, "steel")
+                    vl.angle((x, y0, b), (x, y1, a), 0.12, "steel")
         for z in zs:
             vl.ibeam((xo, top - 0.2, z), (xi, top - 0.2, z), 0.3, 0.16, "steel")
             vl.ibeam((xo, g + 0.2, z), (xi, g + 0.2, z), 0.3, 0.16, "steel")
@@ -338,6 +386,7 @@ def substructure(r: Rig, lm: Builder, vl: Builder) -> None:
     for z in (zs[0] + 0.2, zs[-1] - 0.2):
         vl.ibeam((-h + 1.8, top - 0.6, z), (h - 1.8, top - 0.6, z), 0.45, 0.22, "steel")
     bop_stack(r, lm, vl)
+    stairs(r, lm, vl)
     # Cellar: a steel ring in the pad round the wellhead.
     lm.cylinder(1.4, 0.4, 0, g - 0.05, 0, "steelDark", n=28)
     lm.cylinder(1.25, 0.42, 0, g - 0.04, 0, "dark", n=28)
@@ -362,15 +411,16 @@ def bop_stack(r: Rig, lm: Builder, vl: Builder) -> None:
     vl.path([(1.3, y + 0.28, 0), (2.4, y + 0.28, 0), (2.4, g + 0.3, 0.4), (6.0, g + 0.3, 2.2)], 0.06, "steel")
     vl.path([(-1.3, y + 0.28, 0), (-2.4, y + 0.28, 0), (-2.4, g + 0.3, -0.6), (-4.6, g + 0.3, -0.6)], 0.05, "steel")
     y += 0.56
-    # Double ram body with four ram operators (bonnets) sticking out each side.
-    for k in range(2):
+    # Ram bodies (a double on the single, more on the bigger rigs), their
+    # ram operators (bonnets) sticking out each side.
+    for k in range(r.bop_rams):
         yy = y + 0.3 + k * 0.6
         lm.box(1.0, 0.55, 0.8, 0, yy, 0, "red")
         for sx in (-1, 1):
             lm.cylinder(0.24, 0.65, sx * 0.82, yy, 0, "red", axis="x")
             lm.cylinder(0.12, 0.25, sx * 1.27, yy, 0, "steel", axis="x")
             vl.torus(0.16, 0.025, sx * 1.42, yy, 0, "steelDark", axis="x", n=10, m=4)
-    y += 1.2
+    y += 0.6 * r.bop_rams
     # Annular preventer: a rounded body.
     lm.cylinder(0.62, 0.55, 0, y + 0.28, 0, "red", n=24)
     lm.cylinder(0.5, 0.3, 0, y + 0.7, 0, "red", n=24, r2=0.32)
@@ -388,7 +438,7 @@ def bop_stack(r: Rig, lm: Builder, vl: Builder) -> None:
 def catwalk(r: Rig, lm: Builder, vl: Builder) -> None:
     h = r.floor_half
     g = r.ground
-    run = 11.0
+    run = r.ramp_run
     cw_top = g + 1.05
     # V-door ramp (the slide) from the floor edge down to the catwalk.
     z_a, z_b = -h, -h - run
@@ -511,9 +561,11 @@ def mud_system(r: Rig, lm: Builder, vl: Builder) -> None:
             vl.tube((-8.5, g + 6.0, 8.0), (-9.2, top + 0.2, 7.6), 0.05, "steel")
             # The flare line from the separator out to the flare stack.
             vl.path([(-8.5, g + 0.6, 8.4), (-6.0, r.ground + 0.25, 11.0), (14.0, r.ground + 0.25, 11.0), (20.0, r.ground + 0.25, -30.0), (r.s["flare"][0], r.ground + 0.25, r.s["flare"][1])], 0.09, "steel")
-    # Mud pumps: two triplexes on skids, their pulsation dampeners on top.
-    mats(lm, -24.0, -17.0, -8.0, 6.0, r.ground, along="z")
-    for z in (2.0, -4.5):
+    # Mud pumps: triplexes on skids (two, or three on the bigger rigs), their
+    # pulsation dampeners on top.
+    pump_z = (2.0, -4.5, -11.0)[: r.mud_pumps]
+    mats(lm, -24.0, -17.0, min(pump_z) - 3.5, max(pump_z) + 4.0, r.ground, along="z")
+    for z in pump_z:
         lm.slab(-23.6, -17.4, g, g + 0.3, z - 2.0, z + 2.0, "steelDark")
         lm.slab(-21.6, -18.4, g + 0.3, g + 1.9, z - 1.3, z + 1.3, "red")  # power end
         lm.slab(-23.2, -21.6, g + 0.3, g + 1.3, z - 1.0, z + 1.0, "steelDark")  # fluid end
@@ -532,8 +584,9 @@ def power(r: Rig, lm: Builder, vl: Builder) -> None:
     """Gen sets, the VFD house, the fuel tank, the boiler house and the water tank."""
     G = r.ground
     g = G + 0.2
-    mats(lm, -26.0, -6.0, -24.0, -15.0, G, along="x")
-    for i, x in enumerate((-22.5, -17.0)):
+    gen_x = (-22.5, -17.0, -28.0, -33.5)[: r.gen_sets]
+    mats(lm, min(gen_x) - 2.8, -6.0, -24.0, -15.0, G, along="x")
+    for i, x in enumerate(gen_x):
         x0, x1 = x - 2.4, x + 2.4
         lm.slab(x0, x1, g, g + 3.0, -22.5, -17.0, "white")
         lm.slab(x0 - 0.05, x1 + 0.05, g + 3.0, g + 3.15, -22.6, -16.9, "whitePlain")
@@ -617,19 +670,21 @@ def lease_kit(r: Rig, lm: Builder, vl: Builder) -> None:
     vl.pipe((fx + 0.3, G + 0.3, fz), (fx + 0.3, G + 10.3, fz), 0.02, "steel")
     for a in (0, 2.1, 4.2):
         vl.hose((fx, G + 9.0, fz), (fx + 7 * math.cos(a), G + 0.3, fz + 7 * math.sin(a)), 0.1, 0.01, "dark", steps=4)
-    # Power poles along the lease road.
+    # Power poles along the lease road, just outside the berm (d: how much
+    # bigger this rig's pad is than the single's).
+    d = r.s["padHalf"] - 30.0
     for k in range(6):
         z = 34.0 - k * 22.0
-        vl.pipe((36.0, G, z), (36.0, G + 9.5, z), 0.13, "dark")
-        vl.tube((34.8, G + 8.9, z), (37.2, G + 8.9, z), 0.12, "dark")
+        vl.pipe((36.0 + d, G, z), (36.0 + d, G + 9.5, z), 0.13, "dark")
+        vl.tube((34.8 + d, G + 8.9, z), (37.2 + d, G + 8.9, z), 0.12, "dark")
     for k in range(5):
         z0, z1 = 34.0 - k * 22.0, 34.0 - (k + 1) * 22.0
-        for x in (35.0, 37.0):
+        for x in (35.0 + d, 37.0 + d):
             vl.hose((x, G + 9.0, z0), (x, G + 9.0, z1), 0.6, 0.01, "dark", steps=6)
     # Lease sign at the entrance (blank board; the name is the game's to paint).
-    vl.pipe((32.0, G, 10.5), (32.0, G + 2.2, 10.5), 0.04, "steel")
-    vl.pipe((32.0, G, 12.5), (32.0, G + 2.2, 12.5), 0.04, "steel")
-    lm.slab(31.95, 32.05, G + 1.2, G + 2.2, 10.3, 12.7, "whitePlain")
+    vl.pipe((32.0 + d, G, 10.5), (32.0 + d, G + 2.2, 10.5), 0.04, "steel")
+    vl.pipe((32.0 + d, G, 12.5), (32.0 + d, G + 2.2, 12.5), 0.04, "steel")
+    lm.slab(31.95 + d, 32.05 + d, G + 1.2, G + 2.2, 10.3, 12.7, "whitePlain")
 
 
 def shack(lm: Builder, vl: Builder, x: float, g: float, z: float, w: float, d: float, h: float, facing: int) -> None:
