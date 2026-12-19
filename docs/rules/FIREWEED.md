@@ -282,7 +282,13 @@ crew's stars (`docs/rules/OSSARA.md`, section 10).
 - The DD gives up on a slide that hangs (the bit getting under 30% of the
   brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
   slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long
-  laterals need it; without it a hung slide stopped the well.
+  laterals need it; without it a hung slide stopped the well. If the slide
+  is dead (no weight at the bit, the pipe not moving at all), he calls it
+  off as soon as the pipe has sat still for the toolpush's sticking call
+  (`well.json` `sticking.stillMinutes`, 2 minutes): a hung slide is how
+  strings stick, and with "DD slides for you" on the driller can't turn the
+  pipe himself (19 Dec 2026; before this a dead slide sat for up to 10
+  minutes and Long Reach stuck the pipe 3 to 7 times a well).
 - The balance bot turns on "DD slides for you" on directional wells. Its
   first probe (2 drivers, 8 templates, one seed each): every well handed
   over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
@@ -305,7 +311,13 @@ crew's stars (`docs/rules/OSSARA.md`, section 10).
 - The DD gives up on a slide that hangs (the bit getting under 30% of the
   brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
   slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long
-  laterals need it; without it a hung slide stopped the well.
+  laterals need it; without it a hung slide stopped the well. If the slide
+  is dead (no weight at the bit, the pipe not moving at all), he calls it
+  off as soon as the pipe has sat still for the toolpush's sticking call
+  (`well.json` `sticking.stillMinutes`, 2 minutes): a hung slide is how
+  strings stick, and with "DD slides for you" on the driller can't turn the
+  pipe himself (19 Dec 2026; before this a dead slide sat for up to 10
+  minutes and Long Reach stuck the pipe 3 to 7 times a well).
 - The balance bot turns on "DD slides for you" on directional wells. Its
   first probe (2 drivers, 8 templates, one seed each): every well handed
   over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
