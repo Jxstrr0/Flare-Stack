@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/path.json';
+import wellTuning from '../../src/data/tuning/well.json';
 import { annulusHydrostaticPsi, annulusLayout, createColumn, stringHydrostaticPsi, type Geometry } from '../../src/sim/column';
 import { NO_ASSISTS, setAssists } from '../../src/sim/assists';
 import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
@@ -386,15 +387,39 @@ describe('the directional driller', () => {
     setAssists(t, { ...NO_ASSISTS, ddSlides: true });
     while (t.holeDepthFt < 7264 + 1125 + 5000) step(t, ROTATE, 1);
     setAssists(t, NO_ASSISTS);
-    // Far out the lateral, 30 klb on the brake sliding never reaches the bit.
+    // Far out the lateral, 38 klb on the brake sliding: only a little of it
+    // reaches the bit, so the slide crawls (the pipe isn't still).
     t.path!.call = { kind: 'slide', ft: 30, leftFt: 30, toolface: 'high', atSeconds: t.seconds, untilMd: t.holeDepthFt + 90 };
-    play(t, { ...ROTATE, rpm: 0, toolface: 'high' }, tuning.dd.giveUpSeconds - 60);
-    expect(t.live.bitWobKlb).toBeLessThan(tuning.dd.wontSlideShare * 30);
+    const slide = { ...ROTATE, wobKlb: 38, rpm: 0, toolface: 'high' as const };
+    play(t, slide, tuning.dd.giveUpSeconds - 60);
+    expect(t.live.bitWobKlb).toBeLessThan(tuning.dd.wontSlideShare * 38);
+    expect(t.live.ropFtHr).toBeGreaterThan(0);
     expect(ddKeys(t)).toContain('radio.ddWontSlide');
-    expect(t.path!.call!.leftFt).toBe(30);
-    play(t, { ...ROTATE, rpm: 0, toolface: 'high' }, 120);
+    expect(t.path!.call!.leftFt).toBeGreaterThan(0);
+    play(t, slide, 120);
     expect(t.path!.call!.leftFt).toBe(0);
     expect(ddKeys(t)).toContain('radio.ddGiveUp');
+  });
+
+  it('calls a dead hung slide off as soon as the pipe has sat still long enough to stick', () => {
+    useSavedWell({ ...LATERAL, tdFt: 7264 + 1125 + 9000, path: { ...LATERAL.path!, lateralFt: 9000 } });
+    const t = createTour('lateral-test', 'dd-give-up');
+    setAssists(t, { ...NO_ASSISTS, ddSlides: true });
+    while (t.holeDepthFt < 7264 + 1125 + 5000) step(t, ROTATE, 1);
+    // "DD slides for you" holds the rotary at zero for the slide. Far out
+    // the lateral 30 klb on the brake never reaches the bit: the pipe sits
+    // dead still, the way strings stick, so the DD calls it off at the
+    // toolpush's sticking call rather than after ten minutes.
+    t.path!.call = { kind: 'slide', ft: 30, leftFt: 30, toolface: 'high', atSeconds: t.seconds, untilMd: t.holeDepthFt + 90 };
+    play(t, ROTATE, wellTuning.sticking.stillMinutes * 60 - 30);
+    expect(t.live.ropFtHr).toBe(0);
+    expect(t.path!.call!.leftFt).toBe(30);
+    play(t, ROTATE, 60);
+    expect(t.path!.call!.leftFt).toBe(0);
+    expect(ddKeys(t)).toContain('radio.ddGiveUp');
+    // The crew hands the rotary back and the pipe turns again.
+    play(t, ROTATE, 5);
+    expect(t.stillSeconds).toBe(0);
   });
 
   it('says so when a slide runs with none called, or on the wrong toolface, and when it is done', () => {
