@@ -22,6 +22,8 @@ import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
+import { createHandler } from './rigkit/handler';
+import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
@@ -458,6 +460,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
   scene.add(crew.group);
+  // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
+  const handler = createHandler();
+  scene.add(handler.group);
+  own(handler);
   const snow = createSnow(small);
   scene.add(snow.points);
   const fx = createBlowoutFx(small);
@@ -687,7 +693,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     slips.visible = pose.slips;
 
     // The crew works the connection, or clears the rig.
-    crew.update(dt, realClock, pose.slips, lost ? { crew: lost.crew, t: sceneT } : null, still);
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: state.mode }, pose, dt, realClock, still);
+    // With the pipe handler working, the floorhands stay clear of the table.
+    crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.

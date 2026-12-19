@@ -340,6 +340,19 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 18, arctic: null } };
     },
   },
+  {
+    // 0.10.0.0: the Rig manager's fleet. An older career owns one rig, the
+    // one it sits in (rig number 1), with no fleet and no call-out, and an
+    // older tour is nobody's call-out (tour.chair null).
+    from: 18,
+    to: 19,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v18 tour');
+      const moved = isRecord(career) ? { ...career, rigUid: 1, nextRigUid: 2, fleet: [], callout: null } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 19, chair: null } };
+    },
+  },
 ];
 
 /**
@@ -468,6 +481,9 @@ function check(raw: Raw): SaveData {
       throw new SaveFormatError('tour arctic');
     }
   }
+  // A call-out tour names the fleet rig it was taken on.
+  const chair = tour.chair;
+  if (chair !== null && (!isRecord(chair) || !isNumber(chair.uid))) throw new SaveFormatError('tour chair');
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
       throw new SaveFormatError('career');
@@ -481,6 +497,31 @@ function check(raw: Raw): SaveData {
     }
     const crew = career.crew;
     if (!isRecord(crew) || !isNumber(crew.stars) || crew.stars < 1 || crew.stars > 5 || !isNumber(crew.cleanWells)) throw new SaveFormatError('career crew');
+    if (!isNumber(career.rigUid) || !isNumber(career.nextRigUid) || !Array.isArray(career.fleet)) throw new SaveFormatError('career fleet');
+    const uids = new Set<unknown>([career.rigUid]);
+    for (const rig of career.fleet) {
+      if (
+        !isRecord(rig) ||
+        !isNumber(rig.uid) ||
+        typeof rig.rig !== 'string' ||
+        !isNumber(rig.rigSpent) ||
+        !Array.isArray(rig.upgrades) ||
+        !isRecord(rig.crew) ||
+        !isNumber(rig.crew.stars) ||
+        rig.crew.stars < 1 ||
+        rig.crew.stars > 5 ||
+        (rig.job !== null && (!isRecord(rig.job) || typeof rig.job.templateId !== 'string' || typeof rig.job.wellSeed !== 'string' || typeof rig.job.contract !== 'string')) ||
+        uids.has(rig.uid) ||
+        rig.uid >= career.nextRigUid
+      ) {
+        throw new SaveFormatError('career fleet rig');
+      }
+      uids.add(rig.uid);
+    }
+    const callout = career.callout;
+    if (callout !== null && (!isRecord(callout) || !isNumber(callout.uid) || !isRecord(callout.job) || !isNumber(callout.depthFt) || typeof callout.seed !== 'string')) {
+      throw new SaveFormatError('career callout');
+    }
   }
   const log = tour.log;
   if (

@@ -22,6 +22,8 @@ import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
 import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
+import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
+import handlerTuning from '../data/tuning/handler.json';
 
 export type Bus = 'alarms' | 'radio' | 'machinery' | 'music';
 
@@ -100,6 +102,7 @@ export function createSound(): Sound {
     held.clear();
   };
   const voices = createVoices();
+  const handler = createHandlerSounds();
 
   // The first touch or key press lets the browser start sound; later ones
   // wake it up again if the phone put it to sleep.
@@ -196,6 +199,9 @@ export function createSound(): Sound {
   return {
     update(state, volumes, paused) {
       const snap = snapshot(state);
+      // The pipe handler's sounds posted since last frame (src/audio/handlersounds.ts);
+      // taken every frame so none pile up while paused or before sound starts.
+      const handlerSounds = takeHandlerSounds();
       // The music plays on the menus and plan screen too, where the rest is still.
       if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
       if (paused) {
@@ -220,6 +226,7 @@ export function createSound(): Sound {
       if (e.ctx.state === 'suspended') void e.ctx.resume().catch(() => undefined);
       setVolumes(e, volumes);
       for (const cue of cues) play(e, cue);
+      for (const sound of handlerSounds) handler.play(e, sound);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
       // With only H2S red, the reminder is one rise and fall of the siren.
       if (dangerLit(snap) && state.mode !== 'lost' && e.ctx.currentTime - lastHornAt >= t.horn.repeatSeconds) {
@@ -814,4 +821,51 @@ function softClip(amount: number): Float32Array<ArrayBuffer> {
     curve[i] = Math.tanh(amount * x) / norm;
   }
   return curve;
+}
+
+// ------------------------------------------------------ pipe handler sounds
+
+/**
+ * The pipe handler's recorded sounds (packs/handler/). Only rigs with the
+ * upgrade ever ask for them, so nothing loads until the first one is wanted;
+ * then all six load together. A sound that arrives a moment late (the very
+ * first one, while the files load) still plays; one later than that is let go.
+ */
+function createHandlerSounds(): { play(e: Engine, sound: HandlerSound): void } {
+  const buffers = new Map<HandlerSound, AudioBuffer>();
+  let loading = false;
+  const waiting: { sound: HandlerSound; at: number }[] = [];
+
+  function load(e: Engine): void {
+    loading = true;
+    for (const sound of Object.keys(handlerTuning.sound.files) as HandlerSound[]) {
+      fetch(handlerFile(sound))
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+        .then((bytes) => e.ctx.decodeAudioData(bytes))
+        .then((buffer) => {
+          buffers.set(sound, buffer);
+          // Play any that asked for this sound while it loaded, if not too late.
+          for (let i = waiting.length - 1; i >= 0; i--) {
+            const w = waiting[i]!;
+            if (w.sound !== sound) continue;
+            waiting.splice(i, 1);
+            if (e.ctx.currentTime - w.at <= handlerTuning.sound.lateSeconds) shot(e, buffer, e.ctx.currentTime, handlerLevel(sound));
+          }
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  return {
+    play(e, sound) {
+      const buffer = buffers.get(sound);
+      if (buffer) {
+        shot(e, buffer, e.ctx.currentTime, handlerLevel(sound));
+        return;
+      }
+      if (!loading) load(e);
+      waiting.push({ sound, at: e.ctx.currentTime });
+      if (waiting.length > handlerTuning.sound.maxQueued) waiting.shift();
+    },
+  };
 }

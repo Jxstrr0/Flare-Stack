@@ -115,7 +115,13 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
       report.inZonePct === null || report.inZonePct === undefined
         ? null
         : { chip: t('report.inZoneChip', { pct: num(report.inZonePct) }), level: report.inZonePct < economy.reputation.outOfZoneUnderPct ? 'warn' : 'ok' },
-    note: report.lostReason ? tDynamic(`done.lost.${report.lostReason}`) : report.verdict === 'suspended' ? t('done.suspended') : null,
+    note: report.lostReason
+      ? tDynamic(`done.lost.${report.lostReason}`)
+      : report.verdict === 'suspended'
+        ? t('done.suspended')
+        : report.verdict === 'handedBack'
+          ? t('done.handedBack')
+          : null,
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
@@ -252,7 +258,8 @@ function clamp01(x: number): number {
 function heroNote(report: WellReport): string {
   const hours = t('report.hours', { hours: num(report.hours, 1) });
   // A lost or suspended well never reached TD, so par says nothing about it.
-  if (report.verdict === 'lost' || report.verdict === 'suspended') return hours;
+  // A call-out handed back never went to TD either.
+  if (report.verdict === 'lost' || report.verdict === 'suspended' || report.verdict === 'handedBack') return hours;
   const off = Math.abs(report.vsPar);
   const par =
     off < 0.05

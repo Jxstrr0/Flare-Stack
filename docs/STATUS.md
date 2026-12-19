@@ -302,8 +302,12 @@ lands after those.
       button), hydrate gas into the column, ice in the choke and the Glycol
       button (the flow check button, shut in), cold-gelled mud on a pump
       start (no save change: part 1 keeps their state)
-- [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
-      and call-outs (its own save version)
+- [x] Rig manager: the rank (turnkey back), the fleet of up to three rigs
+      (buy, sell, move between them, send a well off the board to a stacked
+      rig), off-screen wells, the stacked rigs' cost and the fleet report
+      on the career screen (save version 19)
+- [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
+      to the crew (save version 19: `career.callout`, `tour.chair`)
 - [ ] The balance bot on Grey Banks
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
@@ -332,8 +336,10 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
 
 - [x] The Esker single in the rig kit, behind `?rig=v2`
 - [x] Crew v2: Rocketbox people (Kelbo's pick), behind `?rig=v2`
-- [ ] The pipe handler upgrade: the catwalk machine and racker in 3D,
-      fewer floor incidents, faster trips and connections
+- [x] The pipe handler upgrade: faster trips, casing runs and
+      connections, fewer floor incidents (PR 116)
+- [x] The pipe handler in 3D on rig v2 (catwalk machine, racker in the
+      mast, the crew stands clear) with its six recorded sounds
 - [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
 - [ ] Photo mode
 - [ ] Rig names and paint (save version 21)
