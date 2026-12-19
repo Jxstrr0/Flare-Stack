@@ -81,7 +81,7 @@ const MAPLE_LEAF =
   'm11.46 24 0.27-5.14a0.57 0.57 0 0 0-0.66-0.58l-5.12 0.9 0.69-1.91a0.39 0.39 0 0 0-0.12-0.43l-5.6-4.54 1.26-0.59a0.39 0.39 0 0 0 0.2-0.47l-1.11-3.41 3.23 0.68a0.39 0.39 0 0 0 0.43-0.23l0.63-1.47 2.52 2.7a0.39 0.39 0 0 0 0.66-0.34l-1.21-6.27 1.95 1.13a0.39 0.39 0 0 0 0.54-0.16l1.98-3.88 1.98 3.88a0.39 0.39 0 0 0 0.54 0.16l1.95-1.13-1.21 6.27a0.39 0.39 0 0 0 0.66 0.34l2.52-2.7 0.63 1.47a0.39 0.39 0 0 0 0.43 0.23l3.23-0.68-1.11 3.41a0.39 0.39 0 0 0 0.2 0.47l1.26 0.59-5.6 4.54a0.39 0.39 0 0 0-0.12 0.43l0.69 1.91-5.12-0.9a0.57 0.57 0 0 0-0.66 0.58l0.27 5.14z';
 
 /** The leaf as a small inline mark in the text colour. */
-function mapleLeaf(): SVGSVGElement {
+export function mapleLeaf(): SVGSVGElement {
   return svg('svg', { class: 'leaf', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [
     svg('path', { d: MAPLE_LEAF }),
   ]);
@@ -134,6 +134,8 @@ export interface ScreenHooks {
   onLeaveCallout: () => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
+  /** The pause card's Main menu row: back to the start screen. */
+  onMainMenu?: () => void;
   /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => PauseExtras;
 }
@@ -165,6 +167,10 @@ export interface Screen {
    * finger on the controls would. 'look' is the stage's, not the screen's.
    */
   command(c: Command): void;
+  /** Back to the pause card's menu page (the start screen is coming up). */
+  closePages(): void;
+  /** Opens a page of the pause card from the start screen; its Back calls `back`. */
+  openPage(id: 'settings' | 'saves', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -577,6 +583,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'));
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'));
+  const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.());
+  mainMenuItem.button.hidden = !hooks.onMainMenu;
   const menu = createMenuPages(
     {
       main: [
@@ -593,6 +601,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          mainMenuItem.button,
         ]),
       ],
       foot: [
@@ -785,6 +794,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   return {
     root,
     saveLoaded: (session) => saveCode.loaded(session),
+    openPage: (id, back) => menu.openFrom(id, back),
+    closePages: () => menu.show(null),
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
       savesItem.detail(t('slots.slot', { n: active }));
@@ -860,7 +871,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           return;
         case 'pause':
           // Escape on a page of the pause card goes back to its menu first.
-          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.show(null);
+          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.back();
           else hooks.onPause(pauseOverlay.hasAttribute('hidden'));
           return;
         case 'look':
