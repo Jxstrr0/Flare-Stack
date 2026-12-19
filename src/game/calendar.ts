@@ -105,9 +105,14 @@ export function seasonOf(seed: string, careerDay: number): Season {
   return 'summer';
 }
 
-/** The lull after a well (days off, waiting on the next licence), drawn from the career's seed and well count. */
-export function lullDays(seed: string, wellCount: number): number {
-  const [lo, hi] = tuning.lullDays as [number, number];
+/**
+ * The lull after a well (days off, waiting on the next licence), drawn from
+ * the career's seed and well count. Between a pad's wells the rig only walks
+ * over and the licence is already in hand, so the break is the crew's short
+ * days off (padLullDays; Kelbo, 19 Dec 2026).
+ */
+export function lullDays(seed: string, wellCount: number, pad = false): number {
+  const [lo, hi] = (pad ? tuning.padLullDays : tuning.lullDays) as [number, number];
   return Rng.fromSeed(`${seed}:${wellCount}:lull`).range(lo, hi);
 }
 

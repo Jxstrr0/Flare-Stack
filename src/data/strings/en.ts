@@ -1027,6 +1027,7 @@ export const en = {
   'career.close': 'Back',
   'career.between': 'Between wells',
   'career.between.daysOff': 'The crew had {days} days off after the rig move.',
+  'career.between.daysOffPad': 'The crew had {days} days off while the rig walked to the next pad well.',
   'career.jump': 'Jump to',
   'career.jump.shop': 'Shop',
   'career.jump.rigs': 'Rigs',
