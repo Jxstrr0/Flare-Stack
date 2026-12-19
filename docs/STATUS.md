@@ -377,6 +377,8 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       (PR 123); kept in the career per rig, save version 20 (PR 131); the
       name on the well report and share card (PR 134). `docs/PAINT.md`
 - [x] The double, triple and heavy rigs in the kit, each well on its own rig
+- [x] The rotary table: master bushing and three-piece slips set in the bowl
+- [ ] Floor tools: manual tongs, iron roughneck, elevators; crew hands-on work
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
 
@@ -411,7 +413,18 @@ milestone 11 come first.
       exhaust, heat shimmer in Ossara, lease lights at dusk and trucks at
       crew change
 - [ ] Polish pass
-- [ ] The balance bot across the whole career, once milestone 11 lands
+- [x] The balance bot across the whole career (`BALANCE_REGION=career npm
+      run balance`, report in `docs/BALANCE-CAREER.md`): a careful player
+      from relief driller to the finale. Fixes it led to: the Arctic rig's
+      Wait for the ice road (PR 144), a short break between pad wells
+      (PR 153) and a dead hung slide called off before the pipe sticks
+      (PR 156, what lost Long Reach for $5M a try). Rerun (19 Dec 2026, 3
+      careers): Rig manager in 12 to 15 months, all six legends and the
+      finale in every career at 3.2 to 3.5 years, 24 to 31 wells a year.
+      Open for Kelbo: reputation at 100 from the first year, the named
+      hands all trusting by day 40, money piling up late, a bare new semi
+      on a turnkey well (one lost $8M), fleet rigs that cost more than they
+      earn in one career
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
 - [ ] Release 1.0.0.0
 
