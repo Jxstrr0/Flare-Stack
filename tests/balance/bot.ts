@@ -22,7 +22,7 @@ import wellTuning from '../../src/data/tuning/well.json';
 import { lamps } from '../../src/sim/alarms';
 import { setAssists } from '../../src/sim/assists';
 import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
-import { freezeWarning, linesFrozen } from '../../src/sim/crew';
+import { freezeWarning, linesFrozen, type CrewTrait } from '../../src/sim/crew';
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
 import { chillUseful, glycolOffered } from '../../src/sim/arctictour';
 import { disconnected, disconnectOffered } from '../../src/sim/riser';
@@ -225,11 +225,19 @@ function ended(tour: TourState): boolean {
 }
 
 /** Plays one well with one driver, start to handover (or loss, or a time limit). */
-export function playWell(well: WellSpec, seed: string, driver: Driver, kit: readonly KitItem[] = [], contract?: ContractType): WellRun {
+export function playWell(
+  well: WellSpec,
+  seed: string,
+  driver: Driver,
+  kit: readonly KitItem[] = [],
+  contract?: ContractType,
+  crew: { stars?: number; traits?: readonly CrewTrait[] } = {},
+): WellRun {
   useSavedWell(well);
   const style = STYLES[driver];
   const choices = defaultChoices(well);
-  const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit);
+  // The crew's stars and the named hands' working traits (the whole-career run passes them; 3 stars and none otherwise).
+  const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit, crew.stars, crew.traits);
   // A horizontal well (Fireweed): every driver lets the crew take the DD's
   // slides, so the bot tests the well rather than its own steering.
   if (well.path) setAssists(tour, { ...tour.assists, ddSlides: true });

@@ -36,6 +36,7 @@
 // a Chromium somewhere else, point LAYOUT_CHROMIUM at it.
 
 import { mkdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -72,6 +73,13 @@ const SHOTS = process.env.LAYOUT_SHOTS === '1';
  * big-text layout takes over, 2 is 200% text. A size that isn't `strict`
  * only reports its problems (for trying out a new size before it counts).
  */
+/**
+ * How many pages to check at once: one per processor core, less one for the
+ * preview server, at most 4 (GitHub's runners have 4 cores). LAYOUT_PAGES
+ * sets it by hand (1 = one at a time, as before).
+ */
+const PAGES_AT_ONCE = Math.max(1, Number(process.env.LAYOUT_PAGES) || Math.min(4, Math.max(1, availableParallelism() - 1)));
+
 const TEXT_SIZES = [
   { scale: 1, strict: true },
   { scale: 1.5, strict: true },
@@ -380,6 +388,66 @@ function findProblems({ rootSelector, layerSelector, mustFit }) {
   return problems;
 }
 
+/**
+ * Opens one scene at one viewport and text size in a fresh browser profile
+ * and looks for clipped or overlapping words. Returns what it found, as the
+ * lines to print and the problem counts.
+ */
+async function checkPage(browser, { viewport, scale, strict, scene }) {
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: SHOTS ? 2 : 1,
+    hasTouch: !viewport.mouse,
+    isMobile: !viewport.mouse,
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // The browser's default text size: 16 px, or 32 px for 200% text.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * scale), fixed: Math.round(13 * scale) } });
+  // Each scene gets a new, empty browser profile, so a fresh tour loads.
+  // Play counts off, and the chosen units.
+  await page.addInitScript((settings) => {
+    localStorage.setItem('flarestack.analytics', 'off');
+    if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
+  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
+  // Flat graphics: this check is about the page's words and boxes, and a
+  // software-drawn 3D view (the start screen's is full-screen) only slows
+  // it down. The 3D window check (render-check.mjs) covers the 3D view.
+  const query = scene.query ?? '';
+  await page.goto(URL + query + (query.includes('?') ? '&' : '?') + 'gfx=flat');
+  await page.waitForSelector('.screen');
+  await page.evaluate(() => document.fonts.ready);
+  // Every visit opens on the start screen (src/ui/title.ts): Continue
+  // goes past it, except for the scenes that check it.
+  if (!scene.title && (await page.locator('.title:not([hidden])').count())) await page.click('.title__button--continue');
+  await page.waitForTimeout(400); // a few frames, so every readout has its words
+  if (viewport.landscape && !scene.name.startsWith('guide card')) {
+    const brakeMoment = page.locator('.guide:not([hidden])');
+    if (await brakeMoment.count()) await brakeMoment.click();
+  }
+  await scene.open(page);
+  await page.waitForTimeout(250);
+  const problems = await page.evaluate(findProblems, {
+    rootSelector: scene.root ?? '.screen',
+    layerSelector: scene.layer ?? null,
+    mustFit: scale === 1 && !scene.root,
+  });
+  problems.push(...errors.map((e) => `page error: ${e}`));
+  const label = `${viewport.name}: ${scene.name}, ${scale * 100}% text`;
+  if (SHOTS) {
+    const file = `layout-shots/${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
+    await page.screenshot({ path: file, fullPage: true });
+  }
+  await context.close();
+  const out = [...new Set(problems)].map((p) => `    ${p}`);
+  if (problems.length && !strict) return { reported: problems.length, failures: 0, lines: [`! ${label} (report only)`, ...out] };
+  if (problems.length) return { reported: 0, failures: problems.length, lines: [`✗ ${label}`, ...out] };
+  return { reported: 0, failures: 0, lines: [`✓ ${label}`] };
+}
+
 async function main() {
   const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
   const launch = process.env.LAYOUT_CHROMIUM ? { executablePath: process.env.LAYOUT_CHROMIUM } : {};
@@ -388,7 +456,9 @@ async function main() {
   let failures = 0;
   let reported = 0;
   try {
+    // Every viewport, text size and scene to check, in order.
     const only = process.env.LAYOUT_ONLY;
+    const jobs = [];
     for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict } of TEXT_SIZES) {
       if (viewport.scales && !viewport.scales.includes(scale)) continue;
       for (const scene of SCENES) {
@@ -396,67 +466,31 @@ async function main() {
         if (viewport.only && !viewport.only.includes(scene.name)) continue;
         // LAYOUT_SCENE=section checks only the scenes whose name holds that word.
         if (process.env.LAYOUT_SCENE && !scene.name.includes(process.env.LAYOUT_SCENE)) continue;
-        const context = await browser.newContext({
-          viewport: { width: viewport.width, height: viewport.height },
-          deviceScaleFactor: SHOTS ? 2 : 1,
-          hasTouch: !viewport.mouse,
-          isMobile: !viewport.mouse,
-          reducedMotion: 'reduce',
-        });
-        const page = await context.newPage();
-        const errors = [];
-        page.on('pageerror', (e) => errors.push(e.message));
-        // The browser's default text size: 16 px, or 32 px for 200% text.
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * scale), fixed: Math.round(13 * scale) } });
-        // Each scene gets a new, empty browser profile, so a fresh tour loads.
-        // Play counts off, and the chosen units.
-        await page.addInitScript((settings) => {
-          localStorage.setItem('flarestack.analytics', 'off');
-          if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-        }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
-        // Flat graphics: this check is about the page's words and boxes, and a
-        // software-drawn 3D view (the start screen's is full-screen) only slows
-        // it down. The 3D window check (render-check.mjs) covers the 3D view.
-        const query = scene.query ?? '';
-        await page.goto(URL + query + (query.includes('?') ? '&' : '?') + 'gfx=flat');
-        await page.waitForSelector('.screen');
-        await page.evaluate(() => document.fonts.ready);
-        // Every visit opens on the start screen (src/ui/title.ts): Continue
-        // goes past it, except for the scenes that check it.
-        if (!scene.title && (await page.locator('.title:not([hidden])').count())) await page.click('.title__button--continue');
-        await page.waitForTimeout(400); // a few frames, so every readout has its words
-        if (viewport.landscape && !scene.name.startsWith('guide card')) {
-          const brakeMoment = page.locator('.guide:not([hidden])');
-          if (await brakeMoment.count()) await brakeMoment.click();
-        }
-        await scene.open(page);
-        await page.waitForTimeout(250);
-        const problems = await page.evaluate(findProblems, {
-          rootSelector: scene.root ?? '.screen',
-          layerSelector: scene.layer ?? null,
-          mustFit: scale === 1 && !scene.root,
-        });
-        problems.push(...errors.map((e) => `page error: ${e}`));
-        const label = `${viewport.name}: ${scene.name}, ${scale * 100}% text`;
-        if (SHOTS) {
-          const file = `layout-shots/${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
-          await page.screenshot({ path: file, fullPage: true });
-        }
-        if (problems.length && !strict) {
-          reported += problems.length;
-          console.log(`! ${label} (report only)`);
-          for (const p of [...new Set(problems)]) console.log(`    ${p}`);
-        } else if (problems.length) {
-          failures += problems.length;
-          console.log(`✗ ${label}`);
-          for (const p of [...new Set(problems)]) console.log(`    ${p}`);
-        } else {
-          console.log(`✓ ${label}`);
-        }
-        await context.close();
+        jobs.push({ viewport, scale, strict, scene });
       }
     }
+    // Several pages at once (each in its own fresh browser profile, so they
+    // can't see each other): the check used to take most of the PR check's
+    // 15 minutes one page at a time. Results print in the order above.
+    const results = new Array(jobs.length);
+    let next = 0;
+    let printed = 0;
+    const flush = () => {
+      while (printed < jobs.length && results[printed]) {
+        for (const line of results[printed].lines) console.log(line);
+        printed++;
+      }
+    };
+    const worker = async () => {
+      while (next < jobs.length) {
+        const i = next++;
+        results[i] = await checkPage(browser, jobs[i]);
+        failures += results[i].failures;
+        reported += results[i].reported;
+        flush();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PAGES_AT_ONCE, jobs.length) }, worker));
   } finally {
     await browser.close();
     server.httpServer.close();
