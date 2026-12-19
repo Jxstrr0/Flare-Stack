@@ -271,7 +271,7 @@ slides (rotary at zero, a Toolface switch) and keeps the bit in the zone.
       merged by then (the jackup and Grey Banks, save version 15) and the
       new bar gauges; those keep their own releases.
 
-## Milestone 11: Grey Banks and Frostbank (in progress)
+## Milestone 11: Grey Banks and Frostbank (done, 0.10.0.0)
 
 The rules pages come first: `docs/rules/GREYBANKS.md` (the jackup, the
 semi-submersible and Rig manager) and `docs/rules/FROSTBANK.md` (the Arctic
@@ -325,7 +325,13 @@ lands after those.
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
       rarely in the cab (docs/MUSIC.md)
-- [ ] Release 0.10.0.0
+- [x] Release 0.10.0.0 (19 Dec 2026). It also carries the milestone 12
+      work merged by then (the daily tour, legend wells and the finale card,
+      career calendar and crew personalities, phone buzz, "How it really
+      works" cards, save versions 20 and 21), the visual push (rig v2 and crew
+      v2 behind `?rig=v2`, the pipe handler, night lighting, rig names and
+      paint, photo mode) and the polish (the new start screen, the pause card
+      menu, the app icon); those keep their own releases where they have one.
 
 ## Between milestones: 0.9.1.0 (18 Dec 2026)
 
@@ -361,7 +367,8 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       purple for Supporters (Kelbo, 19 Dec), a name banner on the rail
       (PR 123); kept in the career per rig, save version 20 (PR 131); the
       name on the well report and share card (PR 134). `docs/PAINT.md`
-- [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
+- [x] The double, triple and heavy rigs in the kit, each well on its own rig
+- [ ] Rig v2 for everyone (needs phone numbers from `?perf=1`)
 
 ## Milestone 12: version 1.0 (in progress)
 

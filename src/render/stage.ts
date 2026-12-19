@@ -21,7 +21,8 @@ import * as THREE from 'three';
 import type { TourState } from '../sim/tour';
 import { blowoutTimes } from './blowout';
 import { isSupporter, onSupporter } from '../game/supporter';
-import { createRigScene, type RigScene } from './rig';
+import { createRigScene, rigStyleFor, type RigScene } from './rig';
+import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
@@ -96,6 +97,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   let width = 0;
   let height = 0;
   let shot: Shot | null = null;
+  /** The rig style the scene is built for, and whether it uses the small (1k) lightmaps. */
+  let style: KitStyle = 'single';
+  let small = false;
 
   const overlay = perf ? document.createElement('div') : null;
   if (overlay) {
@@ -152,13 +156,20 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     c.addEventListener('webglcontextrestored', onRestored);
     host.prepend(c);
     // Phones and Lite get the 1k lightmaps, the rest the 2k ones (plan v2).
-    if (!rig) {
-      rig = createRigScene(renderer, next === 'lite' || window.matchMedia('(pointer: coarse)').matches);
-      // A Supporter's crew kit (looks only), kept in step if the answer changes.
-      rig.setSupporter(isSupporter());
-      rig.setShot(shot);
-    }
+    small = next === 'lite' || window.matchMedia('(pointer: coarse)').matches;
+    if (!rig) makeRig(style);
     sizeTo(width, height);
+  }
+
+  /** Builds the rig scene for a rig style (rig v2 gives each rig its own; otherwise the single). */
+  function makeRig(next: KitStyle): void {
+    if (!renderer) return;
+    rig?.dispose();
+    style = next;
+    rig = createRigScene(renderer, small, next);
+    // A Supporter's crew kit (looks only), kept in step if the answer changes.
+    rig.setSupporter(isSupporter());
+    rig.setShot(shot);
   }
 
   /** The part of the window not under the chips (top) and tabs (bottom), as -1 to 1. */
@@ -309,6 +320,13 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     },
     frame(input, nowMs) {
       applyChoice(input.graphics);
+      // Rig v2: a well on a different rig (a triple after a double) gets that
+      // rig's scene, with its own floor, mast and bake.
+      const wantStyle = rigStyleFor(input.state);
+      if (rig && wantStyle !== style) {
+        makeRig(wantStyle);
+        sizeTo(width, height);
+      } else if (!rig) style = wantStyle;
       lastView = input.view;
       if (!input.state.lost) sceneT = null;
       const visible = document.visibilityState === 'visible';

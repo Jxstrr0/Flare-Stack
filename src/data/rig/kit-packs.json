@@ -1,8 +1,11 @@
 {
-  "about": "Which rig kit bake (rig v2) the game loads, read by src/render/rigkit/kitRig.ts. The packs live on the studio's assets host under base (Jxstrr0/longlight-assets files/flarestack/rigkit/), one folder per bake named <rig>-<input hash> by scripts/rigkit-pack.mjs. Files there are never replaced: a new bake is a new folder, and this file moves to it. crew is the crew v2 folder (Rocketbox people, tools/blender/rigkit/crew.py), named crew-<hash of its files>.",
+  "about": "Which rig kit bake (rig v2) the game loads for each rig style (src/render/rigkit/style.ts maps the game's rigs to styles; a style without a folder here draws as the single), read by src/render/rigkit/kitRig.ts. The packs live on the studio's assets host under base (Jxstrr0/longlight-assets files/flarestack/rigkit/), one folder per bake named <rig>-<input hash> by scripts/rigkit-pack.mjs. Files there are never replaced: a new bake is a new folder, and this file moves to it. crew is the crew v2 folder (Rocketbox people, tools/blender/rigkit/crew.py), named crew-<hash of its files>.",
   "base": "https://assets.longlight.games/flarestack/rigkit/",
   "packs": {
-    "single": "single-bb9eee786f374b02"
+    "single": "single-bb9eee786f374b02",
+    "double": "double-562ba8db8f7c07b1",
+    "triple": "triple-562ba8db8f7c07b1",
+    "heavy": "heavy-562ba8db8f7c07b1"
   },
   "crew": "crew-f403f2d9ef81b55c"
 }
