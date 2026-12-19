@@ -35,6 +35,7 @@ import { createNightFx } from './night';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createExhaust } from './exhaust';
+import { createLease } from './lease';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -393,6 +394,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (sea) scene.add(sea.group);
     ground.visible = !offshore;
     baked?.setSite?.(offshore);
+    // Offshore crews come and go by helicopter: no trucks.
+    lease.setTrucks(!offshore);
   }
 
   // --- Static rig ----------------------------------------------------------------
@@ -572,6 +575,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
   scene.add(exhaust.group);
   owned.push(exhaust);
+  // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
+  const lease = createLease(R.floorHeight, kitSizes(style).padHalf);
+  lease.group.visible = false;
+  scene.add(lease.group);
+  owned.push(lease);
+  /** The window's height in device pixels (the lease's glows are sized by it). */
+  let pixelHeight = 600;
   // The rig's paint and its name banner (src/render/paint.ts), following the
   // look of the rig being drilled (src/game/rigLook.ts).
   const painter = createRigPaint();
@@ -755,6 +765,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       });
     } else mudFlow.mesh.visible = false;
     // The gen sets and boiler are rig v2's: wait for its bake (the first rig has only the rotary's steam).
+    lease.group.visible = useKit() && rigKind === 'baked';
+    if (lease.group.visible) {
+      lease.resize(pixelHeight, camera.fov);
+      lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
+    }
     exhaust.group.visible = !useKit() || rigKind === 'baked';
     if (exhaust.group.visible) {
       exhaust.update({
@@ -874,6 +889,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   }
 
   function resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void {
+    pixelHeight = height * pixelRatio;
     clearBand = clear.top - clear.bottom > 0.2 ? clear : { bottom: -1, top: 1 };
     const aspect = width / Math.max(1, height);
     camera.aspect = aspect;
