@@ -67,11 +67,12 @@ describe('the career calendar', () => {
     expect(waitOutCost('c', w.to + 1, 12_000)).toEqual({ days: 0, dollars: 0 });
   });
 
-  it('draws a lull of 6 to 12 days, the same for the same well', () => {
+  it('draws a lull from the tuning range (about 24 wells a year), the same for the same well', () => {
+    const [lo, hi] = tuning.lullDays as [number, number];
     for (let i = 0; i < 50; i++) {
       const d = lullDays('c', i);
-      expect(d).toBeGreaterThanOrEqual(6);
-      expect(d).toBeLessThanOrEqual(12);
+      expect(d).toBeGreaterThanOrEqual(lo);
+      expect(d).toBeLessThanOrEqual(hi);
     }
     expect(lullDays('c', 3)).toBe(lullDays('c', 3));
   });

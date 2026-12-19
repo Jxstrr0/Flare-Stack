@@ -16,11 +16,11 @@ are starting values.
 - **Time between wells.** Today a well moves the calendar by its rig days
   plus a one-day rig move, about 3 days for an Esker well. At that pace a
   year would take more than 100 wells, so a player would never see a
-  season turn. A **lull between jobs** of 6 to 12 days is added after every
+  season turn. A **lull between jobs** of 8 to 14 days is added after every
   well: the crew's days off, and waiting on the operator's next licence.
   It costs nothing and is drawn from the career's seed. Then **a career
-  year is about 30 wells**, and a career to Rig manager sees two or three
-  springs. A pad's later wells skip the lull, because the rig just walks
+  year is about 24 wells** (Kelbo, 19 Dec 2026), and a career to Rig
+  manager sees two or three springs. A pad's later wells skip the lull, because the rig just walks
   over.
 - **The well's month is the calendar's.** A well taken off the board starts
   on the career's date, so its weather, its freeze-ups, its sea (Grey Banks)
@@ -89,12 +89,13 @@ its Rig manager PR merges. They come after that, by agreement.
 | Target | Value |
 | --- | --- |
 | Board size | never fewer offers than today, in any month, at any rank |
-| A career year | 25 to 35 wells for a careful driver |
+| A career year | 20 to 28 wells for a careful driver |
 | Waiting out breakup | under 3 average wells' profit on the starter single, under 2 on the triple |
 
 ## Picks for Kelbo to check
 
 - Day 0 is 1 September, year 1
-- A free 6 to 12 day lull between wells, so a career year is about 30 wells
+- A free 8 to 14 day lull between wells, so a career year is about 24 wells
+  (Kelbo picked 24, 19 Dec 2026)
 - Breakup from 15 March to 15 May, ±7 days a year, with no land wells in Tallgrass
 - Standby at 10% of the day rate while waiting it out
