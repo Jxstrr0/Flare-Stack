@@ -19,6 +19,7 @@ import {
   supporterOnly,
   rigName,
   showLook,
+  shownRigName,
   stockLook,
   stockPaint,
   withLook,
@@ -132,5 +133,16 @@ describe('the look on show', () => {
     stop();
     showLook(stockLook());
     expect(seen).toEqual([null, '2:fireRed', null]);
+  });
+});
+
+describe('the name on show', () => {
+  it('is the shown rig\u2019s name, its default name when unnamed, and none off the career', () => {
+    showLook({ name: 'Northern Lass', paint: stockPaint() }, 2);
+    expect(shownRigName()).toBe('Northern Lass');
+    showLook(stockLook(), 3);
+    expect(shownRigName()).toBe('Sundog 13');
+    showLook(null);
+    expect(shownRigName()).toBeNull();
   });
 });

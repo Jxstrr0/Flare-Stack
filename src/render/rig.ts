@@ -568,7 +568,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
     // A shot's hour (the start screen's dusk, photo mode) wins over ?at=.
-    const hour = shotHour(shot) ?? atPin ?? clock.hour + clock.minute / 60;
+    const pinnedHour = shotHour(shot) ?? atPin;
+    const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
     const elev = sunElevationDeg(n, hour);
     const look = skyAt(elev);
@@ -630,6 +631,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       camera,
       flicker: flickerClock,
       dt,
+      settled: pinnedHour !== null,
     });
     for (const f of floods) {
       f.visible = look.floods;
