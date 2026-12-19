@@ -1,0 +1,7 @@
+{
+  "about": "Which rig kit bake (rig v2) the game loads, read by src/render/rigkit/kitRig.ts. The packs live on the studio's assets host under base (Jxstrr0/longlight-assets files/flarestack/rigkit/), one folder per bake named <rig>-<input hash> by scripts/rigkit-pack.mjs. Files there are never replaced: a new bake is a new folder, and this file moves to it.",
+  "base": "https://assets.longlight.games/flarestack/rigkit/",
+  "packs": {
+    "single": "single-bb9eee786f374b02"
+  }
+}

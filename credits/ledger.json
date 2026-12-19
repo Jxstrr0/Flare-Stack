@@ -46,6 +46,39 @@
       "used_in": "derrick, steel, tanks and buildings (worn paint)"
     },
     {
+      "id": "tex-004",
+      "file": "tools/blender/rigkit/textures/planks.jpg",
+      "title": "Planks 012",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=Planks012",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG colour map turned into a 512 px grey detail map by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: timber rig mats"
+    },
+    {
+      "id": "tex-005",
+      "file": "tools/blender/rigkit/textures/siding.jpg",
+      "title": "Corrugated Steel 007 A",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=CorrugatedSteel007A",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG normal and colour maps turned into a 512 px grey detail map of the ribs by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: ribbed siding on the lease shacks"
+    },
+    {
+      "id": "tex-006",
+      "file": "tools/blender/rigkit/textures/grime.jpg",
+      "title": "Rust 004",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=Rust004",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG colour map turned into a 512 px grey detail map by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: worn dark steel and pipe"
+    },
+    {
       "id": "lib-001",
       "file": "npm:three",
       "title": "three.js",

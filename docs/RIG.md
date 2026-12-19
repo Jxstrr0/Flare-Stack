@@ -92,3 +92,50 @@ first-load budget (`npm run size` checks it against its own 8 MB budget).
 - Textures: `tools/blender/textures/`, made from CC0 ambientCG photos by
   `tools/blender/prepare_textures.py`; each has a row in
   `credits/ledger.json`, and the credits test checks the pack's copies.
+
+## Rig v2: the rig kit (in progress, behind `?rig=v2`)
+
+Kelbo asked for a much more real rig and crew (19 Dec 2026): built in
+Blender by script, CC0 sources only. Rig v2 is a second, far more detailed
+build of the lease, made by `tools/blender/rigkit/`. Until it replaces the
+first rig, add `?rig=v2` to the address to see it.
+
+- `geo.py` is a small toolkit for steel: beams with real profiles (I-beam,
+  channel, angle), pipe, hoses that sag, handrails with toe boards, ladders
+  with cages, stairs, valves. `land.py` uses it to build a land rig: the
+  mast with its lattice, crown and monkeyboard, racked stands, the rig
+  floor with tongs, drawworks and mousehole, the substructure, the BOP stack
+  in the cellar, the catwalk and pipe racks, the mud tanks, shaker and gas
+  buster, two triplex pumps, gen sets, the accumulator, choke manifold,
+  shacks, light towers and the flare stack. `textures.py` makes the extra
+  detail maps (planks, ribbed siding, grime from ambientCG; the grating and
+  safety stripes are drawn by the script). `build.py` puts it together,
+  bakes it and exports it.
+- Sizes are in `src/data/rig/kit.json` (one entry per rig style; the
+  single's mast and floor match `render.json`, which the moving parts use,
+  and a test keeps them in line). Paint is in `src/data/rig/kit-materials.json`.
+- Two kinds of surface. Broad ones (decks, walls, the pad) get lightmaps
+  as before. Thin steel (lattice, rails, pipe, hoses) would waste most of a
+  lightmap, so its light is baked into each corner of the mesh instead:
+  day light as a colour, the floods as a strength (tinted sodium orange in
+  the game). The game mixes day and night by the hour, as before.
+- Grating has see-through holes, and ground dirt creeps up the lowest
+  metre of anything on the pad (`grime`).
+- The pack is several megabytes, so it lives on the studio's assets host,
+  not in the game's files: `https://assets.longlight.games/flarestack/rigkit/<rig>-<hash>/`
+  (Jxstrr0/longlight-assets `files/flarestack/rigkit/`). Files there are
+  never replaced; a new bake gets a new folder and
+  `src/data/rig/kit-packs.json` moves to it.
+- The game's loader is `src/render/rigkit/kitRig.ts`. It hands `rig.ts` the
+  same object as the first rig, so the moving parts, weather and lamps work
+  on it unchanged.
+
+To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
+
+    cd tools/blender/rigkit
+    blender -b --factory-startup --python build.py -- --rig single --quality full
+    cd ../../.. && node scripts/rigkit-pack.mjs
+
+`--look picture.png --look-at seat|floor|lease` renders a quick view
+without baking, for checking the build by eye. A full bake takes about
+half an hour on four cores; `--quality preview` takes about two minutes.

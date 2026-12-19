@@ -322,6 +322,22 @@ forward from the backlog (Kelbo, 18 Dec 2026).
       sidetrack (save version 16, `docs/SIM.md`)
 - [x] Release 0.9.1.0
 
+## Visual push: rig v2 and crew v2 (in progress)
+
+Kelbo asked for much more real rigs and people (19 Dec 2026): built in
+Blender by script, CC0 only, with an automatic pipe handler as an upgrade,
+night lighting, a photo mode and rig names and paint. Rig v2 is in
+`docs/RIG.md`.
+
+- [ ] The Esker single in the rig kit, behind `?rig=v2`
+- [ ] Crew v2 (Kelbo's pick of models)
+- [ ] The pipe handler upgrade: the catwalk machine and racker in 3D,
+      fewer floor incidents, faster trips and connections
+- [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
+- [ ] Photo mode
+- [ ] Rig names and paint (save version 21)
+- [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
+
 ## Milestone 12: version 1.0 (in progress)
 
 Plan v2.1: balance across the whole career, the endgame, a daily tour on a
@@ -338,9 +354,10 @@ milestone 11 come first.
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
-- [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026)
+- [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026). Rules page
+      `docs/rules/SEASONS.md`
 - [ ] Crew personalities: named hands who remember your record (Kelbo,
-      19 Dec 2026)
+      19 Dec 2026). Rules page `docs/rules/CREW.md`
 - [x] "How it really works" cards after each new hazard (Kelbo,
       19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
       milestone 11's semi-submersible

@@ -1,0 +1,24 @@
+{
+  "about": "The rig kit (rig v2, tools/blender/rigkit/): one entry per rig style. Lengths in metres in the game's frame (y up, the well centre at x 0 z 0 on the rig floor, the doghouse toward +z, the V-door toward -z). floorHalf, floorHeight, mastHeight, mastBaseHalf, mastTopHalf and mastPanel match src/data/tuning/render.json's rig block for the single, so the parts the game moves (top drive, block, pipe, slips) still line up. rackingBoardY is the monkeyboard's height (a stand's length plus a little), guideRailZ where the top drive's rails run, standpipeTop the gooseneck's height, doghouseGap the walkway from the floor's edge to the driller's cabin, padHalf the lease pad's half-width, flare where the flare stack stands (x, z), floods the floodlights (the same as render.json's floods).",
+  "rigs": {
+    "single": {
+      "floorHalf": 5,
+      "floorHeight": 4.2,
+      "mastHeight": 26,
+      "mastBaseHalf": 2.9,
+      "mastTopHalf": 0.9,
+      "mastPanel": 3.2,
+      "rackingBoardY": 10.2,
+      "guideRailZ": -0.75,
+      "standpipeTop": 13.5,
+      "doghouseGap": 5.4,
+      "padHalf": 30,
+      "flare": [24, -44],
+      "floods": [
+        { "x": -2.6, "y": 5.5, "z": 2.6 },
+        { "x": 2.6, "y": 5.5, "z": 2.6 },
+        { "x": 0, "y": 13, "z": -2.0 }
+      ]
+    }
+  }
+}

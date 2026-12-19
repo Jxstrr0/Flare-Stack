@@ -20,6 +20,7 @@ import type { TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
+import { loadKitRig, useKit } from './rigkit/kitRig';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
@@ -343,7 +344,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     scene.add(standIn);
     lampGroup.add(...lampBoxes);
   }
-  loadBakedRig(renderer, small).then(
+  (useKit() ? loadKitRig : loadBakedRig)(renderer, small).then(
     (rig) => {
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
