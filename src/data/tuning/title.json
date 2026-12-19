@@ -1,0 +1,35 @@
+{
+  "about": "The start screen's live view of the rig (src/render/titleShot.ts). Two framings in metres around the rotary table (x right, y up from the rig floor, +z toward the doghouse): portrait for a tall phone, wide for a wide or sideways screen, blended between portraitBelow and wideAbove (width over height). The camera drifts sideways round the target by driftDeg over periodS seconds, never with reduced motion. The sky is set to dusk: the first evening hour the sun is duskSunDeg below the horizon on the tour's date (fallbackHour where it never gets that low).",
+  "portrait": {
+    "position": [
+      4,
+      -2.4,
+      66
+    ],
+    "target": [
+      0,
+      6.8,
+      -4
+    ],
+    "fovDeg": 52
+  },
+  "wide": {
+    "position": [
+      2,
+      -2.2,
+      58
+    ],
+    "target": [
+      9.5,
+      11.8,
+      -6
+    ],
+    "fovDeg": 40
+  },
+  "portraitBelow": 0.8,
+  "wideAbove": 1.3,
+  "driftDeg": 4,
+  "periodS": 90,
+  "duskSunDeg": -6,
+  "fallbackHour": 22
+}

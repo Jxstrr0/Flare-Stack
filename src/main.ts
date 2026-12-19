@@ -553,6 +553,13 @@ async function boot(): Promise<void> {
     });
   }
   let stage: Stage | null = null;
+  /** The start screen's camera (src/render/titleShot.ts), loaded with the stage. */
+  let titleShotOf: (typeof import('./render/titleShot'))['titleShot'] | null = null;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** True while the 3D view is drawing behind the start screen instead of in the cab window. */
+  let stageOnTitle = false;
+  /** Seconds the start screen has been showing, for its camera's slow drift. */
+  let titleSeconds = 0;
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
@@ -561,7 +568,8 @@ async function boot(): Promise<void> {
     incidentsSeen = session.tour.crew.incidents.length;
     screen.setElsewhere(elsewhere);
     app.replaceChildren(screen.root);
-    stage?.attach(cabOf());
+    // (While the start screen shows, the 3D view stays on it.)
+    if (!stageOnTitle) stage?.attach(cabOf());
     void refreshSlots();
   }
   app.classList.remove('boot');
@@ -625,6 +633,28 @@ async function boot(): Promise<void> {
   function hideTitle(): void {
     title.hide();
     app.inert = false;
+  }
+  /**
+   * Moves the 3D view between the start screen (a camera out on the lease at
+   * dusk) and the cab window (the driller's seat). On Flat graphics or a
+   * phone without 3D nothing draws and the start screen keeps its drawing.
+   */
+  function placeStage(dt: number): void {
+    if (!stage || !titleShotOf) return;
+    const onTitle = title.shown;
+    if (onTitle !== stageOnTitle) {
+      stageOnTitle = onTitle;
+      titleSeconds = 0;
+      if (onTitle) stage.attach(title.sceneHost);
+      else {
+        stage.setShot(null);
+        stage.attach(cabOf());
+      }
+    }
+    if (!onTitle) return;
+    titleSeconds += dt;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    stage.setShot(titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches));
   }
   if (!scene) {
     paused = true;
@@ -819,6 +849,7 @@ async function boot(): Promise<void> {
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
+    placeStage(dt);
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);
     requestAnimationFrame(frame);
   }
@@ -826,7 +857,8 @@ async function boot(): Promise<void> {
 
   // The 3D window after the first frame. Auto's step-downs are remembered.
   requestAnimationFrame(() => {
-    void import('./render/stage').then(({ createStage }) => {
+    void Promise.all([import('./render/stage'), import('./render/titleShot')]).then(([{ createStage }, { titleShot }]) => {
+      titleShotOf = titleShot;
       stage = createStage(cabOf(), {
         onAutoTier(tier) {
           session.settings.graphics.autoTier = tier;

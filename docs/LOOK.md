@@ -58,7 +58,12 @@ screen uses those variables and no new hex values.
   the pause card's own pages with Back returning to the start screen. The
   pause card's Main menu row comes back here. The flare breathes and the
   beacon blinks, both still with reduced motion. Its colours are the
-  `--title-*` variables. `.title__live` is where the live 3D view of the rig
-  (a camera shot, `src/render/shot.ts`) fades in over the drawing.
+  `--title-*` variables. Once the 3D view has loaded it fades in over the
+  drawing (`.title__live`): the cab window's own canvas moves onto the start
+  screen with a camera out on the lease (`src/render/titleShot.ts`, numbers in
+  `src/data/tuning/title.json`), framed for a tall phone or a wide screen,
+  at blue hour on the tour's date, drifting a few degrees round the rig (still
+  with reduced motion). On Flat graphics, or a phone without 3D, the drawing
+  stays. Leaving the start screen hands the canvas back to the cab window.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
