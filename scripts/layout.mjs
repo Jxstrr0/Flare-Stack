@@ -148,6 +148,8 @@ const SCENES = [
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
   { name: 'stuck pipe', query: '?scene=stuck', open: async () => {} },
+  { name: 'finale, story', query: '?scene=finale', root: '[aria-labelledby="finale-title"]', open: async (page) => page.waitForSelector('.finale') },
+  { name: 'finale, credits', query: '?scene=finale', root: '[aria-labelledby="finale-title"]', open: async (page) => { await page.waitForSelector('.finale'); for (let i = 0; i < 2; i++) await page.click('.finale .big-button'); } },
   {
     // The career screen with a fresh career's job board, from the pause card.
     name: 'career screen',
