@@ -3,7 +3,9 @@
 // template on one seed with no blowout. The full report (four drivers, many
 // seeds, careers) runs with `npm run balance`, which sets BALANCE=full and
 // writes docs/BALANCE.md; with BALANCE_REGION=coldspring it writes the
-// Coldspring Foothills report, docs/BALANCE-COLDSPRING.md, instead.
+// Coldspring Foothills report, docs/BALANCE-COLDSPRING.md, instead, and
+// with BALANCE_REGION=offshore the Grey Banks and Frostbank report,
+// docs/BALANCE-OFFSHORE.md.
 
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -14,6 +16,9 @@ import { DRIVERS, playCareer, playWell, type CareerStep, type Driver, type WellR
 import { report } from './report';
 import { coldspringReport } from './coldspring-report';
 import { legendsReport, type LegendRuns } from './legends-report';
+import { offshoreReport } from './offshore-report';
+import { RIGS } from '../../src/sim/data';
+import type { WellSpec } from '../../src/sim/data';
 import legendTuning from '../../src/data/tuning/legends.json';
 
 const FULL = process.env.BALANCE === 'full';
@@ -121,5 +126,29 @@ describe.runIf(FULL && REGION === 'legends')('balance bot legend wells run', () 
       out.push({ id: t.id, careful: play(t, 'careful', SEEDS), greedy: play(t, 'greedy', SEEDS), normal: play(normalTemplate, 'careful', SEEDS) });
     }
     writeFileSync('docs/BALANCE-LEGENDS.md', legendsReport(out, SEEDS, legendTuning.feeScale));
+  }, 6 * 3600_000);
+});
+
+describe.runIf(FULL && REGION === 'offshore')('balance bot Grey Banks and Frostbank run', () => {
+  it('writes docs/BALANCE-OFFSHORE.md', () => {
+    // Each well on its own rig with the kit that rig comes with (the Arctic rig's mud chiller).
+    const kitFor = (well: WellSpec) => ((RIGS[well.rig].comesWith ?? []) as KitId[]).map((id) => ({ id, secondHand: false }));
+    const play = (region: string, driver: Driver, seeds: number): WellRun[] => {
+      const out: WellRun[] = [];
+      for (const t of TEMPLATES[region] ?? []) {
+        for (let i = 0; i < seeds; i++) {
+          const seed = `bal-${i}`;
+          const well = generateWell(t, seed);
+          const run = playWell(well, seed, driver, kitFor(well));
+          out.push({ ...run, tour: undefined as never });
+        }
+        forgetSavedWells();
+      }
+      return out;
+    };
+    // The careful driver plays twice the seeds, as in the other runs.
+    const both = (region: string): WellRun[] => [...play(region, 'careful', 2 * SEEDS), ...play(region, 'greedy', SEEDS)];
+    const runs = { greybanks: both('greyBanks'), frostbank: both('frostbank'), ossara: play('ossara', 'careful', SEEDS), coldspring: play('coldspring', 'careful', SEEDS) };
+    writeFileSync('docs/BALANCE-OFFSHORE.md', offshoreReport(runs, SEEDS));
   }, 6 * 3600_000);
 });

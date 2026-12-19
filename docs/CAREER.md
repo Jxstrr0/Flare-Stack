@@ -107,7 +107,7 @@ two taps on the career screen) costs `quitReputation` (5).
 | Heated floor | $70k | rig | freeze-ups build half as fast, half the slips |
 | Extra mud pump | $110k | rig | pump range top ×1.5 |
 | Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
-| Autodriller | $150k | rig | bit bounce chips half as fast |
+| Autodriller | $140k (Kelbo, 19 Dec 2026) | rig | bit bounce chips half as fast |
 | High-temperature MWD | $120k | rig (triple and heavy only) | the MWD keeps working to 350 °F instead of 300 °F |
 
 ## In the session (`src/game/session.ts`)
