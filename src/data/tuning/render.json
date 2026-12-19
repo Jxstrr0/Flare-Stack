@@ -90,7 +90,7 @@
     ]
   },
   "rig": {
-    "about": "The starter single rig. tools/blender/rig.py builds the static parts from these numbers (rebake after changing them, see docs/RIG.md); the game builds the moving parts from them every frame. The well centre is at x 0, z 0, on the rig floor (y 0).",
+    "about": "The starter single rig. tools/blender/rig.py builds the static parts from these numbers (rebake after changing them, see docs/RIG.md); the game builds the moving parts from them every frame. topDriveMps is the fastest the top drive moves on screen, m/s, about a real rig hoisting fast: the game clock runs 60 to 240 times real time, so the 3D view eases the top drive along at this speed and lets the sim run ahead (Kelbo, 19 Dec 2026: it looked too quick on the double and triple). tripSecondsPerMetre sets how long one stand takes up the derrick and back down while tripping: a triple's 93 ft stand takes three times a single's 31 ft one. The well centre is at x 0, z 0, on the rig floor (y 0).",
     "floorHalf": 5,
     "floorHeight": 4.2,
     "mastHeight": 26,
@@ -99,7 +99,9 @@
     "mastPanel": 3.2,
     "stickUp": 0.9,
     "topDriveLength": 2.4,
-    "blockLength": 1.6
+    "blockLength": 1.6,
+    "topDriveMps": 1.5,
+    "tripSecondsPerMetre": 2
   },
   "camera": {
     "about": "The driller's seat in the doghouse, looking out at the rotary table. The driller's eyes follow the top drive: with it at the table, the view tilts so the table sits tableAt of the way up the clear part of the window (between the chips and the tabs, 0 its bottom, 1 its top); with it at the top of its travel, so the travelling block sits blockAt up. The tilt eases at followPerSecond; with reduced motion it holds halfway. hfovDeg is kept as the window's shape changes; vfov stays between the two limits.",

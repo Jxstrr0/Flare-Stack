@@ -24,6 +24,8 @@ export interface RigPose {
   gpm: number;
   /** Height of the quill at the top of its travel, m (one stand above the table). */
   topM: number;
+  /** Seconds for one stand up the derrick and back down while tripping. */
+  cycleS: number;
 }
 
 const r = tuning.rig;
@@ -32,6 +34,45 @@ const r = tuning.rig;
 const span = (p: number, a: number, b: number): number => Math.min(1, Math.max(0, (p - a) / (b - a)));
 /** Eases in and out, so the top drive starts and stops gently. */
 const ease = (t: number): number => t * t * (3 - 2 * t);
+
+/**
+ * Real seconds for one stand up the derrick and back down while tripping:
+ * longer stands take longer, so the top drive moves at the same speed on a
+ * single's 31 ft stand as on a triple's 93 ft one. With the easing, its top
+ * speed is 3 x stand length / cycle, which tripSecondsPerMetre keeps near
+ * topDriveMps.
+ */
+export function tripCycleSeconds(standFt: number): number {
+  return standFt * FT * r.tripSecondsPerMetre;
+}
+
+/**
+ * Moves the top drive shown on screen towards where the sim puts it, never
+ * faster than `maxMps`. The game clock runs 60 to 240 times real time, so a
+ * routine connection is over in under a second; drawn as is, the top drive
+ * would leap up the mast. The view catches up at a believable speed instead.
+ */
+export function followQuill(shownM: number, wantM: number, dt: number, maxMps: number = r.topDriveMps): number {
+  const step = Math.max(0, dt) * maxMps;
+  return shownM + Math.max(-step, Math.min(step, wantM - shownM));
+}
+
+/**
+ * The pose the 3D window draws while its top drive (`shownM`) catches up
+ * with the sim's: still rising to the top, it is mid-connection on screen,
+ * so the slips stay set and the new joint waits until it gets there.
+ */
+export function shownPose(pose: RigPose, shownM: number): RigPose & { catchingUp: boolean } {
+  const catchingUp = shownM < pose.quillM - 0.3;
+  return {
+    ...pose,
+    quillM: shownM,
+    slips: pose.slips || catchingUp,
+    newJoint: pose.newJoint && !catchingUp,
+    rpm: catchingUp ? 0 : pose.rpm,
+    catchingUp,
+  };
+}
 
 /**
  * The rig floor's pose for a tour. `realSeconds` is a running real-time
@@ -65,17 +106,18 @@ export function rigPose(state: TourState, realSeconds: number): RigPose {
         rpm: p >= 0.15 && p < 0.25 ? -30 : p >= 0.8 && p < 0.9 ? 40 : 0,
         gpm: 0,
         topM: high,
+        cycleS: tripCycleSeconds(rig.standFt),
       };
     }
     case 'trip':
     case 'casing': {
       // Stand after stand: up the derrick and back down, slips set at the bottom.
-      const cycle = 9;
+      const cycle = tripCycleSeconds(rig.standFt);
       const p = (((realSeconds % cycle) + cycle) % cycle) / cycle;
       const h = p < 0.5 ? ease(p / 0.5) : ease(1 - (p - 0.5) / 0.5);
-      return { quillM: low + (high - low) * h, slips: h < 0.08, newJoint: false, rpm: 0, gpm: 0, topM: high };
+      return { quillM: low + (high - low) * h, slips: h < 0.08, newJoint: false, rpm: 0, gpm: 0, topM: high, cycleS: cycle };
     }
     default:
-      return { quillM: quillDrilling, slips: false, newJoint: false, rpm: live.rpm, gpm: live.gpm, topM: high };
+      return { quillM: quillDrilling, slips: false, newJoint: false, rpm: live.rpm, gpm: live.gpm, topM: high, cycleS: tripCycleSeconds(rig.standFt) };
   }
 }

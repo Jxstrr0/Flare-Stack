@@ -74,6 +74,22 @@ These are built in code, not baked, because they change while you watch.
   end-of-tour card waits for the scene while the 3D window shows it.
   `?scene=blowout` opens a tour just before the well goes.
 
+## How fast the top drive moves on screen
+
+The game clock runs 60 times real time while drilling and 240 times for
+routine connections and trips (`time.json`), so a connection is over in
+under a second. Drawn as the sim has it, the top drive would leap up the
+mast, which shows most on the double's and triple's 62 and 93 ft stands
+(Kelbo, 19 Dec 2026). The 3D view only ever draws it moving at up to
+`topDriveMps` (1.5 m/s, about a real rig hoisting fast, in `render.json`
+`rig`): `followQuill` in `src/render/pose.ts` eases it after the sim's,
+and while it is still climbing to the top `shownPose` keeps the slips set
+and the new joint back, so it reads as the crew making the connection.
+Trips run one stand per `tripCycleSeconds` (stand length x
+`tripSecondsPerMetre`), so a triple's stand takes three times a single's.
+The sim is untouched; with reduced motion the top drive goes straight to
+its place.
+
 ## Why no Draco or KTX2
 
 Those compressed formats need a decoder that builds code at run time, which
@@ -208,9 +224,8 @@ shows two machines on rig v2, built in code in
   then goes back down once the joint hangs in the derrick.
 - **The racker:** a column hung from a bridge at the racking board. On a
   trip it meets each stand at the top of the derrick and carries it to the
-  setback, one stand per trip-pose cycle (`tripCycleSeconds` in
-  `src/data/tuning/handler.json`, kept equal to the 9 s cycle in
-  `src/render/pose.ts` by a test).
+  setback, one stand per trip-pose cycle (`pose.cycleS`, from
+  `tripCycleSeconds` in `src/render/pose.ts`).
 
 While the handler works, the floorhands stay at their spots instead of
 working the table (`handsOff()`), which is the point of the upgrade: fewer
