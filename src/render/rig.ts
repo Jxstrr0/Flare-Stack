@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
-import type { TourState } from '../sim/tour';
+import { gasUnits, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
@@ -28,6 +28,7 @@ import { createBlowoutFx, createSnow } from './effects';
 import { weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
+import { createNightFx } from './night';
 
 const R = tuning.rig;
 const C = tuning.colours;
@@ -351,6 +352,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       if (disposed) return rig.dispose();
       baked = rig;
       scene.add(rig.group);
+      night.showStack(rig.group.name !== 'kit-rig');
       rigKind = 'baked';
       ready = true;
     },
@@ -358,6 +360,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       if (disposed) return;
       console.warn('Flare Stack: the baked rig did not load; showing the stand-in.', err);
       buildStandIn();
+      night.showStack(true);
       rigKind = 'stand-in';
       ready = true;
     },
@@ -447,6 +450,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const fx = createBlowoutFx(small);
   scene.add(fx.group);
   owned.push(crew, snow, fx);
+  // Night shift lighting (src/render/night.ts): the sodium floods warming up,
+  // their beams, the flare and frost on the glass.
+  const night = createNightFx();
+  scene.add(night.group);
+  frame.add(night.frostView);
+  cabin.group.add(night.frostCab);
+  owned.push(night);
 
   // --- The Supporter pennant on the derrick (render.json supporter) ----------
   // A short staff clamped to the front left leg, in the driller's view, with
@@ -490,11 +500,20 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   scene.add(pennant);
   // ?weather=clear, cloud or snow forces the weather, for testing.
   const weatherPin = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('weather');
+  // ?at=21.5 (or 21:30) pins the sky to that hour of the tour's day, for
+  // previewing dusk and night; looks only, the tour's clock runs on.
+  const atText = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('at');
+  const [atH, atM] = (atText ?? '').split(':').map(Number);
+  const atPin = atText && Number.isFinite(atH) ? (atH! + (Number.isFinite(atM) ? atM! / 60 : 0)) % 24 : null;
   const W = tuning.weather;
   const overcast = colour(W.overcast);
   const snowColour = colour(W.snowColour);
   const fireColour = colour(tuning.blowout.fireColour);
   const floodLight = colour(tuning.floods.colour).multiplyScalar(0.45);
+  // The baked night map already carries the floods' orange: tint it only by
+  // how far a warming lamp's colour is from that (white once fully warm).
+  const floodBase = colour(tuning.floods.colour);
+  const floodWhite = new THREE.Color(1 / floodBase.r, 1 / floodBase.g, 1 / floodBase.b);
 
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
@@ -503,6 +522,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const bakedDay = new THREE.Color();
   const nightTint = new THREE.Color();
   const lit = new THREE.Color();
+  const floodNow = new THREE.Color();
   const forward = new THREE.Vector3();
   const setColour = (c: THREE.Color, rgb: RGB): THREE.Color => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
   const mixRGB = (a: RGB, b: THREE.Color, t: number): RGB => {
@@ -519,9 +539,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   /** The clock flames flicker by; it stands still with reduced motion. */
   let flickerClock = 0;
 
-  function light(state: TourState): void {
+  function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
-    const hour = clock.hour + clock.minute / 60;
+    const hour = atPin ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
     const elev = sunElevationDeg(n, hour);
     const look = skyAt(elev);
@@ -567,18 +587,42 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     }
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
-    for (const f of floods) f.visible = look.floods;
+    // Night shift: the sodium floods strike dim and warm up to full orange
+    // (src/render/night.ts), which also moves the beams, flare and frost on.
+    lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
+    if (look.floods) lit.add(floodLight);
+    const sodium = night.update({
+      seconds: state.seconds,
+      floods: look.floods,
+      dark: 1 - skyLight,
+      airTempF: state.live.airTempF,
+      snowfall: w.snowfall,
+      ventedBbl: state.pit.ventedBbl,
+      gasUnits: gasUnits(state),
+      lit,
+      camera,
+      flicker: flickerClock,
+      dt,
+    });
+    for (const f of floods) {
+      f.visible = look.floods;
+      f.intensity = tuning.floods.intensity * sodium.floodLevel;
+      f.color.copy(sodium.floodColour);
+    }
     lampGroup.visible = look.floods;
+    glowMaterial.color.copy(sodium.floodColour);
+    glowMaterial.opacity = sodium.floodLevel;
     // The baked rig: the day map tinted by the sky, the night map by the
     // floods, turning orange and stronger while the rig burns.
     bakedDay.copy(hemi.color).multiplyScalar(look.hemi);
-    const floodsOn = look.floods ? 1 : 0;
+    const floodsOn = sodium.floodLevel;
     const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
-    nightTint.setRGB(1, 1, 1).lerp(fireColour, Math.min(1, fire));
+    nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
-    // What lights a snowflake or the spray: the sky, plus the floods at night.
+    // What lights a snowflake or the spray: the sky, plus the floods at night
+    // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
-    if (look.floods) lit.add(floodLight);
+    if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
     snow.points.visible = w.snowfall > 0.01;
     snow.uniforms.uAmount!.value = w.snowfall;
     // Flakes catch the light brightly (they are lit from every side).
@@ -601,7 +645,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     fire = blow?.fire ?? 0;
     flickerClock = still ? 1.7 : realClock;
 
-    light(state);
+    light(state, dt);
     const pose = rigPose(state, realClock);
     const q = pose.quillM;
     hoist.position.y = q;

@@ -1,0 +1,54 @@
+{
+  "about": "Night shift lighting in the 3D window (src/render/night.ts). Presentation only: nothing here changes the well. Lengths in metres, times in game minutes unless they say real seconds, colours as hex. Starting values, tuned by eye.",
+  "sodium": {
+    "about": "The floods are high-pressure sodium lamps: switched on at dusk, they strike a dim pinkish glow and take warmMinutes of game time to reach full orange (startLevel is how bright they are when they strike, startColour their colour then). A tour that loads after dark finds them already warm.",
+    "warmMinutes": 6,
+    "startLevel": 0.15,
+    "startColour": "#ff8f8a",
+    "fullColour": "#ffad5c"
+  },
+  "beams": {
+    "about": "Soft light beams under each flood (render.json floods.lights): a cone lengthM long, radiusM wide at its foot, aimed at aimAt (the rig floor round the table). The beams show in the air in proportion to haze: clearHaze on a clear night, plus snowHaze in falling snow and coldHaze in frosty air (below coldF), up to maxOpacity.",
+    "lengthM": 9,
+    "radiusM": 3.2,
+    "aimAt": [
+      0,
+      0,
+      0
+    ],
+    "clearHaze": 0.06,
+    "snowHaze": 0.3,
+    "coldHaze": 0.06,
+    "coldF": 10,
+    "maxOpacity": 0.4
+  },
+  "flare": {
+    "about": "The flare stack out past the lease (kit.json flare, the same spot on both rigs). at is its foot (x, z); tipM how high the flame sits above the rig floor. The pilot burns day and night (pilotM tall). Gas at the shakers and gas sent to the flare (vented through the gas buster during a kill) grow the flame toward maxM: ventBblMin of vented gas a minute is full size, and gasUnits of gas at the shakers adds up to gasShare of it. The flame eases toward its size at easePerSecond (real seconds). glowM is the halo round it at night; skyGlowM the orange wash on the low sky behind it while it burns hard. stackColour is the old rig's code-built stack (rig v2 has its own).",
+    "at": [
+      24,
+      -44
+    ],
+    "tipM": 6.4,
+    "pilotM": 0.9,
+    "maxM": 9,
+    "ventBblMin": 1.5,
+    "gasUnits": 600,
+    "gasShare": 0.35,
+    "easePerSecond": 1.2,
+    "glowM": 6,
+    "skyGlowM": 60,
+    "stackColour": "#2c3036",
+    "flameColour": "#ff9a3c",
+    "coreColour": "#fff1c4"
+  },
+  "frost": {
+    "about": "Frost on the doghouse glass on cold nights. It grows from the edges of the pane when the air is colder than startF and the sky is dark, fullest at fullF and below, taking growMinutes of game time to come in fully and clearMinutes to go once the sun is up or the air warms. The heater keeps clearCentre of the pane (a share of its height, centred low where the driller looks) clear. maxOpacity caps how white it gets.",
+    "startF": 28,
+    "fullF": -4,
+    "growMinutes": 90,
+    "clearMinutes": 40,
+    "clearCentre": 0.45,
+    "maxOpacity": 0.7,
+    "colour": "#e8f1fa"
+  }
+}
