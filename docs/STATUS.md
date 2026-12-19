@@ -349,9 +349,10 @@ milestone 11 come first.
 - [x] Daily tour on a shared seed (`docs/DAILY.md`)
 - [x] Endgame picked by Kelbo (19 Dec 2026): legend wells, then a finale.
       Rules page `docs/rules/LEGENDS.md`
-- [ ] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
-      Black Dune Deep), the finale card, and the Legend wells board (after
-      milestone 11's Rig manager)
+- [x] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
+      Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
+- [ ] The finale card
+- [ ] The Legend wells board (after milestone 11's Rig manager)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)

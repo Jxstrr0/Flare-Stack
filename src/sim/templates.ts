@@ -73,6 +73,10 @@ import frostbank03 from '../data/templates/frostbank/frostbank-03.json';
 import frostbank04 from '../data/templates/frostbank/frostbank-04.json';
 import frostbank05 from '../data/templates/frostbank/frostbank-05.json';
 import frostbank06 from '../data/templates/frostbank/frostbank-06.json';
+import legendEsker from '../data/templates/legend/legend-esker.json';
+import legendColdspring from '../data/templates/legend/legend-coldspring.json';
+import legendFireweed from '../data/templates/legend/legend-fireweed.json';
+import legendOssara from '../data/templates/legend/legend-ossara.json';
 import { drawSeason, drawStartDay, monthDay } from './arctic';
 import { REGIONS, type WellLayer, type WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
@@ -117,6 +121,8 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
   start: { minute: number };
   /** What the career needs before the job board offers this well. */
   needs: { reputation: number };
+  /** A legend well (docs/rules/LEGENDS.md): hand-made, fixed forecast, never on the regular job board. */
+  legend?: boolean;
 }
 
 /** Every template, by region. */
@@ -148,9 +154,16 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
   frostbank: [frostbank01, frostbank02, frostbank03, frostbank04, frostbank05, frostbank06] as WellTemplate[],
 };
 
-/** One template by id. */
+/**
+ * The legend wells (milestone 12, docs/rules/LEGENDS.md), one per region, in
+ * board order. Kept apart from TEMPLATES so the regular job board never
+ * offers them; the career's Legend wells section does.
+ */
+export const LEGENDS: readonly WellTemplate[] = [legendEsker, legendColdspring, legendFireweed, legendOssara] as WellTemplate[];
+
+/** One template by id (a legend well's too). */
 export function templateById(id: string): WellTemplate | undefined {
-  for (const list of Object.values(TEMPLATES)) {
+  for (const list of [...Object.values(TEMPLATES), LEGENDS]) {
     const found = list.find((t) => t.id === id);
     if (found) return found;
   }
@@ -217,7 +230,7 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
-  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, ...spec } = template;
+  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, legend: _legend, ...spec } = template;
   const well: WellSpec = {
     ...spec,
     id: `${template.id}~${seed}`,

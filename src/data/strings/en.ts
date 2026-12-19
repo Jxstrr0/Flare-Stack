@@ -1160,6 +1160,15 @@ export const en = {
   'hand.say.wary.2': 'Easy does it today, all right?',
   'hand.say.wary.3': 'I would like to go home in one piece, driller.',
   'hand.quit': '{name} has moved on. {replacement} joins the crew.',
+  // Legend wells (milestone 12, docs/rules/LEGENDS.md): one per region,
+  // named by their template id. A legend well's name on every screen.
+  'legend.legend-esker': 'Old Nine',
+  'legend.legend-coldspring': 'Thunderhead Deep',
+  'legend.legend-fireweed': 'Long Reach',
+  'legend.legend-ossara': 'Black Dune Deep',
+  'legend.legend-greybanks': 'Storm Gate',
+  'legend.legend-frostbank': 'Last Road',
+  'well.legend': '{name}, {operator}',
 } as const;
 
 export type StringKey = keyof typeof en;
