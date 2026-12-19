@@ -19,6 +19,7 @@ import { wallClock } from '../sim/clock';
 import { gasUnits, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { followQuill, rigPose, shownPose } from './pose';
+import { createRotary } from './rotary';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -32,6 +33,7 @@ import { weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
+import { windOver } from './plume';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -534,13 +536,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   pipeGroup.add(pipe, stripe, toolJoint);
   scene.add(pipeGroup);
 
-  // Rotary table and slips.
-  const table = new THREE.Mesh(own(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 24)), lambert(C.steel));
-  table.position.y = 0.06;
-  scene.add(table);
-  const slips = new THREE.Mesh(own(new THREE.CylinderGeometry(0.2, 0.14, 0.45, 12)), lambert(C.toolJoint));
-  slips.position.y = 0.3;
-  scene.add(slips);
+  // Rotary table, master bushing and slips (rotary.ts).
+  const rotary = own(createRotary(C));
+  scene.add(rotary.group);
 
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
@@ -726,6 +724,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       camera,
       flicker: flickerClock,
       dt,
+      wind: windOver(w.cloud, w.snowfall),
       settled: pinnedHour !== null,
     });
     for (const f of floods) {
@@ -798,7 +797,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     pipe.scale.y = pipeTop;
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
-    slips.visible = pose.slips;
+    rotary.update(pose.slips, dt, still);
 
     // The crew works the connection, or clears the rig.
     handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt, realClock, still);

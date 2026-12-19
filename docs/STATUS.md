@@ -377,6 +377,8 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       (PR 123); kept in the career per rig, save version 20 (PR 131); the
       name on the well report and share card (PR 134). `docs/PAINT.md`
 - [x] The double, triple and heavy rigs in the kit, each well on its own rig
+- [x] The rotary table: master bushing and three-piece slips set in the bowl
+- [ ] Floor tools: manual tongs, iron roughneck, elevators; crew hands-on work
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
 
@@ -406,6 +408,10 @@ milestone 11 come first.
 - [x] "How it really works" cards after each new hazard (Kelbo,
       19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
       milestone 11's semi-submersible
+- [ ] Life round the lease (Kelbo, 19 Dec 2026): the flare's colour and
+      smoke with gas (`docs/NIGHT.md`), mud over the shakers, steam and
+      exhaust, heat shimmer in Ossara, lease lights at dusk and trucks at
+      crew change
 - [ ] Polish pass
 - [x] The balance bot across the whole career (`BALANCE_REGION=career npm
       run balance`, report in `docs/BALANCE-CAREER.md`): a careful player

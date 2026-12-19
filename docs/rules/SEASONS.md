@@ -20,8 +20,10 @@ are starting values.
   well: the crew's days off, and waiting on the operator's next licence.
   It costs nothing and is drawn from the career's seed. Then **a career
   year is about 24 wells** (Kelbo, 19 Dec 2026), and a career to Rig
-  manager sees two or three springs. A pad's later wells skip the lull, because the rig just walks
-  over.
+  manager sees two or three springs. Between a pad's wells the rig just
+  walks over and the licence is already in hand, so the lull is the crew's
+  short days off, 3 to 5 days (Kelbo, 19 Dec 2026). Without it Fireweed
+  pads ran back to back and a year on them reached 40 wells.
 - **The well's month is the calendar's.** A well taken off the board starts
   on the career's date, so its weather, its freeze-ups, its sea (Grey Banks)
   and its ice road (Frostbank) are the season's. Today each template draws
@@ -78,8 +80,8 @@ change: save version 21 (swapped with rig names and paint, which took 20), toget
 
 ## As built (19 Dec 2026)
 
-- `finishWell` adds the lull after every well except a pad's walk to its
-  next well. The well's own days (and bank line interest) end on the day it
+- `finishWell` adds the lull after every well: 8 to 14 days, or 3 to 5
+  days for a pad's walk to its next well (`padLullDays`). The well's own days (and bank line interest) end on the day it
   finished; the lull is free, and the fleet's rigs keep working through it.
   The log, the safety record and the legend ticks carry the day the well
   finished.
@@ -128,6 +130,6 @@ its Rig manager PR merges. They come after that, by agreement.
 
 - Day 0 is 1 September, year 1
 - A free 8 to 14 day lull between wells, so a career year is about 24 wells
-  (Kelbo picked 24, 19 Dec 2026)
+  (Kelbo picked 24, 19 Dec 2026), and 3 to 5 days between a pad's wells
 - Breakup from 15 March to 15 May, ±7 days a year, with no land wells in Tallgrass
 - Standby at 10% of the day rate while waiting it out

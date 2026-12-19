@@ -1,0 +1,9 @@
+{
+  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver). Presentation only: nothing here changes the well. The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind). Starting values, tuned by eye.",
+  "wind": {
+    "dirDeg": -20,
+    "calmMps": 1.2,
+    "cloudMps": 2.5,
+    "snowMps": 3.5
+  }
+}
