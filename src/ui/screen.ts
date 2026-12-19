@@ -125,6 +125,8 @@ export interface ScreenHooks {
   onHireCrew: (index: number) => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
+  /** The pause card's Main menu row: back to the start screen. */
+  onMainMenu?: () => void;
   /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => PauseExtras;
 }
@@ -156,6 +158,10 @@ export interface Screen {
    * finger on the controls would. 'look' is the stage's, not the screen's.
    */
   command(c: Command): void;
+  /** Back to the pause card's menu page (the start screen is coming up). */
+  closePages(): void;
+  /** Opens a page of the pause card from the start screen; its Back calls `back`. */
+  openPage(id: 'settings' | 'saves', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -568,6 +574,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'));
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'));
+  const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.());
+  mainMenuItem.button.hidden = !hooks.onMainMenu;
   const menu = createMenuPages(
     {
       main: [
@@ -584,6 +592,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          mainMenuItem.button,
         ]),
       ],
       foot: [
@@ -770,6 +779,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   return {
     root,
     saveLoaded: (session) => saveCode.loaded(session),
+    openPage: (id, back) => menu.openFrom(id, back),
+    closePages: () => menu.show(null),
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
       savesItem.detail(t('slots.slot', { n: active }));
@@ -845,7 +856,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           return;
         case 'pause':
           // Escape on a page of the pause card goes back to its menu first.
-          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.show(null);
+          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.back();
           else hooks.onPause(pauseOverlay.hasAttribute('hidden'));
           return;
         case 'look':
