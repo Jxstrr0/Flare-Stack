@@ -312,6 +312,20 @@ forward from the backlog (Kelbo, 18 Dec 2026).
       sidetrack (save version 16, `docs/SIM.md`)
 - [x] Release 0.9.1.0
 
+## Milestone 12: version 1.0 (in progress)
+
+Plan v2.1: balance across the whole career, the endgame, a daily tour on a
+shared seed, polish, and the question of a public listing. Kelbo said to
+finish through the end (19 Dec 2026). The parts that don't wait on
+milestone 11 come first.
+
+- [x] Daily tour on a shared seed (`docs/DAILY.md`)
+- [ ] Endgame (Kelbo's pick)
+- [ ] Polish pass
+- [ ] The balance bot across the whole career, once milestone 11 lands
+- [ ] Public listing: Kelbo's call
+- [ ] Release 1.0.0.0
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,

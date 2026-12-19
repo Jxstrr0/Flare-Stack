@@ -1,0 +1,16 @@
+{
+  "about": "The daily tour (milestone 12, docs/DAILY.md): one well a day on a shared seed, the same for every player. The day turns over at midnight Saskatoon time (utcOffsetHours -6, no daylight time, so it never moves). Monday to Friday the well comes from weekdayPool (short Esker wells, about 10 real minutes); Saturday and Sunday from weekendPool (the two shallowest Coldspring wells, about 20 real minutes). Which template comes from the date alone. The score: a lost well scores 0; a handed-over well starts at handedOver, gains or loses perPctPar for every % under or over par (capped at parCap either way), gains or loses moneyPoints times the share of the budget left (or overspent, capped at moneyCap), and loses kick points by grade and incident points by kind. Never below 0. Only the first run each day counts; replays are practice. keepDays is how many days of results the phone keeps.",
+  "utcOffsetHours": -6,
+  "weekdayPool": ["esker-01", "esker-02", "esker-03", "esker-04", "esker-05", "esker-06", "esker-07", "esker-08"],
+  "weekendPool": ["coldspring-01", "coldspring-02"],
+  "score": {
+    "handedOver": 1000,
+    "perPctPar": 5,
+    "parCap": 300,
+    "moneyPoints": 500,
+    "moneyCap": 300,
+    "kick": { "good": 0, "fair": -50, "writeUp": -250 },
+    "incident": { "nearMiss": -10, "recordable": -100, "lostTime": -400 }
+  },
+  "keepDays": 60
+}

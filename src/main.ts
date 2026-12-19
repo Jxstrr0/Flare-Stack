@@ -64,6 +64,7 @@ import {
   TOUR_KEY,
   type Session,
   brakeInCharge,
+  dailyTour,
 } from './game/session';
 import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
 import { moveSavesIn } from './game/save/moved';
@@ -80,9 +81,11 @@ import {
   type FileResult,
 } from './game/save/safety';
 import { lamps } from './sim/alarms';
-import type { TourState } from './sim/tour';
+import { getWell, type TourState } from './sim/tour';
 import { t } from './data/strings';
-import type { SaveData } from './game/save/migrations';
+import { migrate, type SaveData } from './game/save/migrations';
+import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
+import { createDailyControls } from './ui/daily';
 import { sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
@@ -112,6 +115,11 @@ const AUTOSAVE_S = 5;
 /** Changes at each connection and each lamp change: the moments a save slot is written. */
 function momentKey(tour: TourState): string {
   return `${tour.mode}|${Object.values(lamps(tour)).join(',')}`;
+}
+
+/** True once a well is handed over or lost. */
+function ended(tour: TourState): boolean {
+  return tour.mode === 'done' || tour.mode === 'lost';
 }
 
 /** A copy of the tour as it is now (a slot write may finish a moment later, after the tour has moved on). */
@@ -169,6 +177,8 @@ async function boot(): Promise<void> {
   const resumed = paused;
   // A tour already handed over when the page loads was noted then, not now.
   let finishNoted = session.tour.mode === 'done';
+  // A daily tour finished when the page loads was scored then, not now.
+  let dailyNoted = ended(session.tour);
   // game_started goes once a visit: the first time a tour actually runs.
   let started = false;
   function noteStarted(how: string): void {
@@ -183,7 +193,8 @@ async function boot(): Promise<void> {
 
   /** Writes the tour into its save slot (in the background). */
   function storeSlot(): void {
-    if (!store || session.scene || elsewhere) return;
+    // A daily tour never goes in a slot: the slot keeps the tour the player left.
+    if (!store || session.scene || elsewhere || isDaily()) return;
     void store.put({ slot, savedAt: Date.now(), save: snapshot(session) });
     // Cloud backup (if switched on) sends every slot once the tour is paused.
     cloud.soon();
@@ -196,7 +207,10 @@ async function boot(): Promise<void> {
   let otherSlots: SlotRecord[] = [];
   /** Every slot's tour: the others as stored, the one being played as it is now. */
   function allSlots(): SlotRecord[] {
-    return [...otherSlots, { slot, savedAt: Date.now(), save: toSave(session) }].sort((a, b) => a.slot - b.slot);
+    // During a daily tour this slot's tour is the one the player left for it.
+    const mine = isDaily() ? keptSave(HOME_KEY) : toSave(session);
+    const current: SlotRecord[] = mine ? [{ slot, savedAt: Date.now(), save: mine }] : [];
+    return [...otherSlots, ...current].sort((a, b) => a.slot - b.slot);
   }
   /** Reads the slots and shows them, and the Backups group, on the pause card. */
   async function refreshSlots(): Promise<void> {
@@ -214,6 +228,7 @@ async function boot(): Promise<void> {
     sound.reset();
     paused = true;
     finishNoted = session.tour.mode === 'done';
+    dailyNoted = ended(session.tour);
     lastMoment = momentKey(session.tour);
     saveSession(session);
     storeSlot();
@@ -253,6 +268,12 @@ async function boot(): Promise<void> {
       saveSession(session);
     },
     onRestart(): void {
+      // On a daily tour, New tour goes back to the player's own tour (the
+      // daily can't be started over: it waits, part-way, if unfinished).
+      if (isDaily() && !session.scene) {
+        leaveDaily();
+        return;
+      }
       // A finished career well goes back to the job board, not to free play.
       if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) {
         payCareer();
@@ -285,6 +306,12 @@ async function boot(): Promise<void> {
       saveSession(session);
     },
     onLoadSave(save: SaveData): void {
+      // A code loaded during a daily tour replaces the player's own tour:
+      // the daily waits (if unfinished) and the left tour is let go.
+      if (isDaily() && !session.scene) {
+        keep(RUN_KEY, ended(session.tour) ? null : snapshot(session));
+        keep(HOME_KEY, null);
+      }
       // A loaded code replaces the tour, like starting a new one, but stays
       // paused so the player can look before carrying on. A test scene stays
       // a scene, so it still never writes the player's save.
@@ -309,6 +336,10 @@ async function boot(): Promise<void> {
     },
     async onSlot(target: SlotNo): Promise<void> {
       if (!store || session.scene || elsewhere) return;
+      if (isDaily()) {
+        screen.slotNote(t('daily.slotsWait'));
+        return;
+      }
       // This tour goes into its own slot first; if that fails, nothing moves.
       const result = await switchSlot(store, { slot, save: snapshot(session) }, target, Date.now());
       if (!result.ok) {
@@ -330,10 +361,13 @@ async function boot(): Promise<void> {
         cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
         groups.push(cloudControls.root);
       }
+      groups.push(createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }));
       groups.push(createStudioControls(() => session).root);
       return groups;
     },
     onCareer(open: boolean): void {
+      // The career belongs to the player's own tour: leave the daily first.
+      if (open && isDaily() && !session.scene) leaveDaily();
       openCareer(open);
     },
     onCareerStart(): void {
@@ -431,6 +465,52 @@ async function boot(): Promise<void> {
     saveSession(session);
     storeSlot();
   }
+  // --- The daily tour (milestone 12, docs/DAILY.md) ---------------------------
+  // The player's own tour waits in HOME_KEY (and stays in its slot) while a
+  // daily runs; an unfinished daily waits in RUN_KEY while they go back.
+  function isDaily(): boolean {
+    return dailyDateOf(session.tour.wellId) !== null;
+  }
+  /** A kept save, brought up to this version, or null if there's none that loads. */
+  function keptSave(key: typeof HOME_KEY | typeof RUN_KEY): SaveData | null {
+    const raw = loadKept(key);
+    if (raw === null) return null;
+    try {
+      return migrate(raw);
+    } catch {
+      return null;
+    }
+  }
+  function playDaily(): void {
+    if (session.scene || isDaily()) return;
+    const today = dailyDate(new Date());
+    keep(HOME_KEY, snapshot(session));
+    // Today's run part-way through carries on; otherwise today's well, fresh.
+    const run = keptSave(RUN_KEY);
+    keep(RUN_KEY, null);
+    const fresh = !run || dailyDateOf(run.tour.wellId) !== today;
+    replaceTour(fresh ? dailyTour(session.settings, today) : sessionFromSave(run, session.settings));
+    // Straight to the plan screen (a fresh daily) or the cab, like New tour; the clock waits on the plan screen.
+    paused = false;
+    if (fresh) count('daily_started', { weekend: [0, 6].includes(new Date(`${today}T12:00:00Z`).getUTCDay()) });
+  }
+  function leaveDaily(): void {
+    if (!isDaily()) return;
+    keep(RUN_KEY, ended(session.tour) ? null : snapshot(session));
+    const home = keptSave(HOME_KEY);
+    keep(HOME_KEY, null);
+    replaceTour(home ? sessionFromSave(home, session.settings) : newTour(session.settings));
+  }
+  /** A daily tour handed over or lost: its score goes in the record (the day's first finish only). */
+  function noteDaily(): void {
+    const date = dailyDateOf(session.tour.wellId);
+    if (!date || session.scene) return;
+    const report = buildReport(session.tour, settle(session.tour));
+    const score = dailyScore(report).total;
+    saveRecord(addResult(loadRecord(), { date, template: getWell(session.tour.wellId).template ?? '', score, verdict: report.verdict, assisted: report.assisted }));
+    count('daily_finished', { verdict: report.verdict, score });
+  }
+
   let screen = createScreen(() => session, hooks);
   // The incident card (milestone 6) stops the clock while it shows. Only
   // incidents that happen while playing get a card, not ones in a loaded save.
@@ -585,6 +665,10 @@ async function boot(): Promise<void> {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
       // A career well handed over or lost is paid into the career at once.
       if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) payCareer();
+      if (!dailyNoted && ended(session.tour) && isDaily()) {
+        dailyNoted = true;
+        noteDaily();
+      }
       // Someone hurt: the card says what happened and why, and the clock
       // waits until the player carries on. The worst new incident gets it.
       const incidents = session.tour.crew.incidents;
