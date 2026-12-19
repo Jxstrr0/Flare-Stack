@@ -1169,6 +1169,23 @@ export const en = {
   'legend.legend-greybanks': 'Storm Gate',
   'legend.legend-frostbank': 'Last Road',
   'well.legend': '{name}, {operator}',
+  // Photo mode (src/ui/photo.ts): looks only, the tour stays paused
+  'photo.open': 'Photo mode',
+  'photo.title': 'Photo mode',
+  'photo.done': 'Done',
+  'photo.take': 'Take photo',
+  'photo.hint': 'Drag to turn · pinch to move in · two fingers to slide',
+  'photo.hintKeys': 'Drag to turn · wheel to move in · right-drag to slide · arrows, W A S D, + and −',
+  'photo.sky': 'Sky: {time}',
+  'photo.skyNow': 'tour time',
+  'photo.skyAt': '{time}',
+  'photo.saved': 'Photo saved',
+  'photo.shared': 'Photo ready to share',
+  'photo.failed': 'The photo didn’t save. Try again.',
+  'photo.needs3d': 'Photo mode needs the 3D view. Turn graphics up from Flat under Settings, Display.',
+  'photo.loading': 'The 3D view is still loading.',
+  'photo.stamp': '{game} · {rig}',
+  'photo.file': 'flarestack-photo-{date}.jpg',
 } as const;
 
 export type StringKey = keyof typeof en;
