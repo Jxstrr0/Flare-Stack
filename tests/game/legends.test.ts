@@ -16,7 +16,9 @@ import {
   type WellResult,
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
-import { defaultChoices, makePlan } from '../../src/sim/plan';
+import { defaultChoices, makePlan, parFor } from '../../src/sim/plan';
+import { dayOfYear, deadlineDay, forecastSeason } from '../../src/sim/arctic';
+import arcticTuning from '../../src/data/tuning/arctic.json';
 import { generateWell, templateById } from '../../src/sim/templates';
 
 function manager(over: Partial<Career> = {}): Career {
@@ -48,10 +50,13 @@ describe('the Legend wells board', () => {
 
   it('offers each legend turnkey on the rig the player sits in, and Old Nine on the bare single', () => {
     const board = legendBoard(manager());
-    for (const slot of board) {
+    // The heavy desert rig takes the four land legends; Storm Gate wants the semi, Last Road the Arctic rig.
+    for (const slot of board.filter((s) => !['legend-greybanks', 'legend-frostbank'].includes(s.templateId))) {
       expect(slot.offer?.contracts, slot.templateId).toEqual(['turnkey']);
       expect(slot.needs, slot.templateId).toBeNull();
     }
+    expect(board.find((s) => s.templateId === 'legend-greybanks')!.needs).toEqual({ rig: 'semi' });
+    expect(board.find((s) => s.templateId === 'legend-frostbank')!.needs).toEqual({ rig: 'arctic' });
     const oldNine = board.find((s) => s.templateId === 'legend-esker')!.offer!;
     expect(offerIsBare(oldNine)).toBe(true);
     expect(wellForOffer(manager(), oldNine).rig).toBe('single');
@@ -112,5 +117,21 @@ describe('handing a legend over', () => {
     const plan = makePlan(well, { ...defaultChoices(well), contract: 'turnkey' });
     const plain = makePlan({ ...well, legend: false }, { ...defaultChoices(well), contract: 'turnkey' });
     expect(plan.rate / plain.rate).toBeCloseTo(legendTuning.feeScale, 6);
+  });
+
+  it('takes Storm Gate from the semi in January, and starts Last Road late in its season', () => {
+    const semi = legendBoard(manager({ rig: 'semi' })).find((s) => s.templateId === 'legend-greybanks')!;
+    expect(semi.needs).toBeNull();
+    const storm = wellForOffer(manager({ rig: 'semi' }), semi.offer!);
+    expect(storm.start.month).toBe(1);
+    expect(storm.waterDepthFt).toBe(3000);
+    const arctic = legendBoard(manager({ rig: 'arctic' })).find((s) => s.templateId === 'legend-frostbank')!;
+    expect(arctic.needs).toBeNull();
+    const road = wellForOffer(manager({ rig: 'arctic' }), arctic.offer!);
+    const parDays = parFor(road, defaultChoices(road)).hours / 24;
+    const left = deadlineDay(forecastSeason()) - dayOfYear(road.start.month, road.start.day);
+    // The least road an offer ever has: slackMin times par, plus the clamp (days of the month stop at 28).
+    expect(left).toBeLessThanOrEqual(arcticTuning.slackMin * parDays + arcticTuning.seasonClampDays + 4);
+    expect(left).toBeGreaterThan(0);
   });
 });

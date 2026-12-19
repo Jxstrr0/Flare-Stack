@@ -1,0 +1,157 @@
+{
+  "about": "Legend well, Frostbank (docs/rules/LEGENDS.md): Skarholt's Last Road, 13,800 ft, the Arctic rig's full reach, and always started late in the season, so the ice road may go soft before TD. The deepest permafrost on the island with a hydrate layer in it and another just under it, a flagged transition zone that is always real, and a gas sand near TD that comes in near 13.5 ppg once the transition is in.",
+  "id": "legend-frostbank",
+  "region": "frostbank",
+  "operator": "skarholt",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 13800,
+  "shoeFt": 600,
+  "startDepthFt": 600,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 2000,
+  "casingAboveLayer": [
+    7,
+    9
+  ],
+  "contracts": [
+    "turnkey"
+  ],
+  "needs": {
+    "reputation": 0
+  },
+  "legend": true,
+  "lateStart": true,
+  "possibleTransition": {
+    "topFt": 9400,
+    "baseFt": 10200
+  },
+  "transitionChance": 1,
+  "vary": {
+    "depthPct": 0,
+    "boundaryFt": 0,
+    "ppg": 0,
+    "months": [
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 950,
+      "porePpg": 8.5,
+      "fracPpg": 10.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 950,
+      "baseFt": 1050,
+      "porePpg": 8.5,
+      "fracPpg": 10.7,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 1050,
+      "baseFt": 2050,
+      "porePpg": 8.6,
+      "fracPpg": 11.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2050,
+      "baseFt": 2200,
+      "porePpg": 8.7,
+      "fracPpg": 11.2,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 2200,
+      "baseFt": 2500,
+      "porePpg": 8.8,
+      "fracPpg": 11.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2500,
+      "baseFt": 2600,
+      "porePpg": 9.1,
+      "fracPpg": 11.8,
+      "cPerm": 0.012,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2600,
+      "baseFt": 3300,
+      "porePpg": 9.0,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 3300,
+      "baseFt": 8900,
+      "porePpg": 9.4,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 8900,
+      "baseFt": 9400,
+      "porePpg": 9.6,
+      "fracPpg": 15.8,
+      "cPerm": 0,
+      "hard": [
+        1.4,
+        1.4
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 9400,
+      "baseFt": 10200,
+      "porePpg": 10.6,
+      "fracPpg": 15.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10200,
+      "baseFt": 12900,
+      "porePpg": 11.6,
+      "fracPpg": 15.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 12900,
+      "baseFt": 13200,
+      "porePpg": 12.2,
+      "fracPpg": 16.0,
+      "cPerm": 0.018,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 13200,
+      "baseFt": 14400,
+      "porePpg": 12.0,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    }
+  ],
+  "quietDrillingScale": 2,
+  "killCirculationMaxRealMinutes": 3
+}

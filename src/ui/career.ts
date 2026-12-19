@@ -341,7 +341,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     const wait = view.breakup?.wait;
     // Waiting out waits until the well on hand is finished; two taps, like a purchase.
     breakupBox.hidden = !wait || onWell;
-    breakupBox.replaceChildren(...(wait && !onWell ? [buyButton(wait, formatPrice(wait), () => (hooks.onWaitBreakup(), null), t('career.breakup.waited'))] : []));
+    breakupBox.replaceChildren(...(wait && !onWell ? [buyButton(wait, formatPrice(wait), () => (hooks.onWaitBreakup(), null), view.breakup?.waited ?? t('career.breakup.waited'))] : []));
     finaleButton.hidden = view.finale === null;
     setText(finaleButton, view.finale ?? '');
     offers = view.offers.map((card) => card.offer);
