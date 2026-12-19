@@ -11,21 +11,38 @@
  * bars showing. The cab window takes whatever height is left.
  */
 :root {
-  --cab-0: #2d3033;      /* page background */
-  --cab-1: #383c40;      /* panels */
-  --cab-2: #43484d;      /* raised panels, buttons, fader tracks */
-  --cab-3: #4f555b;      /* pressed and hover */
-  --cab-line: #565c62;   /* hairlines and panel edges */
-  --text: #e6e8ea;       /* normal text */
-  --text-dim: #b4bac0;   /* helper text */
-  --accent: #e6e8ea;     /* selected tab, main button: light grey, not a colour */
-  --accent-ink: #202325; /* words on --accent */
-  --lamp-off-ink: #8b9197; /* an unlit lamp's name */
-  --glass: rgba(45, 48, 51, 0.88); /* chips and buttons over the cab window */
-  --face: #383c40;       /* gauge face */
-  --face-ink: #e6e8ea;   /* ink on the face and the reading's arc */
-  --face-track: #25282b; /* empty arc on the face */
-  --face-band: #6a7178;  /* the safe window marked on the ECD gauge */
+  /* "Sodium night shift" (Kelbo, 19 Dec 2026): the driller's chair at night,
+   * warm dark panels lit by the floods, cream ink with a soft glow. */
+  --cab-0: #1a1816;      /* page background */
+  --cab-1: #24211d;      /* panels */
+  --cab-2: #2e2a25;      /* raised panels, buttons, fader tracks */
+  --cab-3: #3a342c;      /* pressed and hover */
+  --cab-line: #4a4236;   /* hairlines and panel edges */
+  --text: #f1e8d8;       /* normal text: warm white */
+  --text-dim: #bfb29c;   /* helper text */
+  --accent: #f1e3c6;     /* selected tab, main button: floodlit cream, not a colour */
+  --accent-ink: #241a0c; /* words on --accent */
+  --lamp-off-ink: #9a8e7a; /* an unlit lamp's name */
+  --glass: rgba(26, 24, 22, 0.84); /* chips and buttons over the cab window */
+  --face: #24211d;       /* gauge face */
+  --face-ink: #fff4e2;   /* ink on the face and the reading's arc */
+  --face-track: #12100e; /* empty arc on the face */
+  --face-band: #6b5f4d;  /* the safe window marked on the ECD gauge */
+  --page-glow: #2a2622;  /* the floods' warmth at the top of the page */
+  --lit-edge: rgba(255, 220, 170, 0.08); /* the top edge of a panel, catching the light */
+  --glow-ink: rgba(255, 214, 160, 0.35); /* the soft glow round a reading */
+  --glow-fill: rgba(246, 220, 170, 0.5); /* round a bar or a fader's cap */
+  --glow-window: rgba(255, 150, 60, 0.16); /* round the cab window */
+  --glow-danger: rgba(255, 74, 61, 0.4);   /* round the Shut in button */
+  --glow-warn: rgba(255, 176, 32, 0.3);    /* round a gauge in warning */
+  --lever-lo: rgba(138, 122, 98, 0.18);    /* a fader's or the brake's fill at its foot */
+  --lever-hi: rgba(246, 220, 170, 0.22);   /* and at the cap */
+  --scrim: rgba(22, 20, 18, 0.94);         /* behind a card over the cab */
+  --fill-lo: #8a7a62;    /* a bar's colour at its low end */
+  --fill-hi: #f6dcaa;    /* and at its high end */
+  --cap-hi: #fff4e2;     /* a fader cap's top */
+  --cap-lo: #d9c7a8;     /* and its foot */
+  --speaker-tint: #f6dcaa; /* the toolpush on the radio */
   --derrick: #f2c230;    /* safety yellow: the rig drawings, never UI chrome */
   --sodium: #ff9a3c;     /* floodlight orange: the rig drawings */
   --sky-top: #070b12;
@@ -33,17 +50,17 @@
   --ground: #10161e;
   /* The start screen's night sky (src/ui/titleScene.svg's own colours, horizon at 79.1%). */
   --title-sky: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
-  --title-ink-soft: #c9ced3; /* a step lighter than --text-dim: words over the sky */
-  --title-fine: #9aa0a6;     /* the start screen's fine print */
-  --title-panel: rgba(30, 33, 36, 0.9); /* the menu's dark panel over the drawing */
+  --title-ink-soft: #d8cdb9; /* a step lighter than --text-dim: words over the sky */
+  --title-fine: #a89c87;     /* the start screen's fine print */
+  --title-panel: rgba(26, 24, 22, 0.9); /* the menu's dark panel over the drawing */
   --title-shade: rgba(0, 0, 0, 0.6);    /* the wordmark's shadow on the sky */
-  --accent-hover: #ffffff;   /* the main button under a mouse */
-  --ok: #e6e8ea;         /* normal: white */
+  --accent-hover: #fff4e2;   /* the main button under a mouse */
+  --ok: #f1e8d8;         /* normal: warm white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
   --warn-ink: #241500;
   --danger-ink: #2a0503;
-  --band: rgba(230, 232, 234, 0.16); /* the mud window on the hole view */
+  --band: rgba(246, 220, 170, 0.16); /* the mud window on the hole view */
   --focus: #7cc4ff;      /* keyboard focus ring: the one blue, so it never hides */
   --ll-purple: #7b3fc4;  /* Longlight purple: the Supporter badge */
   --ll-ivory: #faf9f5;   /* Longlight ivory: words on the badge */
@@ -59,7 +76,7 @@
 
   /* Radio speakers. */
   /* Radio speakers: soft tints, never amber or red (those mean trouble). */
-  --speaker-toolpush: #e6e8ea;
+  --speaker-toolpush: var(--speaker-tint);
   --speaker-mudLogger: #a9d4f5;
   --speaker-derrickhand: #cdbff5;
   --speaker-floorhand: #c9d6c2;
@@ -68,7 +85,7 @@
   --font: 'IBM Plex Sans Condensed', system-ui, sans-serif;
   --font-digits: var(--font); /* plain figures, all one width (tabular-nums on body) */
   --gap: 6px;
-  --radius: 3px;
+  --radius: 6px;
   --tap: 44px;
   color-scheme: dark;
 }
@@ -1275,7 +1292,7 @@ button {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(30, 32, 34, 0.94);
+  background: var(--scrim);
 }
 
 /* The pause cover is solid: nothing on the panel shows through it. */
@@ -2894,7 +2911,7 @@ a.studio__link {
   /* --brake (0 to 1) is set by brake.ts; the grip travels inside the slot. */
   height: calc(15px + (100% - 30px) * var(--brake, 0));
   border-radius: 0 0 9px 9px;
-  background: linear-gradient(to top, rgba(230, 232, 234, 0.08), rgba(230, 232, 234, 0.24));
+  background: linear-gradient(to top, var(--lever-lo), var(--lever-hi));
 }
 
 .brake__grip {
@@ -3777,5 +3794,88 @@ a.studio__link {
 
   .title__button--continue {
     min-height: var(--tap);
+  }
+}
+
+/* --- Sodium night shift (Kelbo, 19 Dec 2026) -----------------------------------
+ * The light layer over the driller's chair: the page warms toward the top as if
+ * the floods were overhead, panels catch the light on their top edge, readings
+ * and bars glow softly, the fader caps are lit cream and the window gives off a
+ * little orange. Amber and red still only ever mean trouble.
+ */
+html,
+body {
+  background: radial-gradient(120% 70% at 50% 0%, var(--page-glow) 0%, var(--cab-0) 60%) fixed, var(--cab-0);
+}
+
+.readout,
+.gauge,
+.radio,
+.action,
+.chip,
+.overlay__card {
+  box-shadow: inset 0 1px 0 var(--lit-edge);
+}
+
+.readout__value,
+.gauge__value,
+.fader__readout {
+  color: var(--face-ink);
+  text-shadow: 0 0 10px var(--glow-ink);
+}
+
+.gauge__fill {
+  fill: var(--fill-hi);
+  opacity: 0.7;
+}
+
+.gauge__bar {
+  filter: drop-shadow(0 0 3px var(--glow-fill));
+}
+
+.gauge[data-level='warn'] {
+  box-shadow: inset 0 1px 0 var(--lit-edge), 0 0 10px var(--glow-warn);
+}
+
+.gauge[data-level='danger'] {
+  box-shadow: inset 0 1px 0 var(--lit-edge), 0 0 12px var(--glow-danger);
+}
+
+.cab {
+  box-shadow: 0 0 24px var(--glow-window);
+}
+
+.fader__track {
+  background: var(--face-track);
+}
+
+.fader__fill {
+  background: linear-gradient(to top, var(--lever-lo), var(--lever-hi));
+}
+
+.fader__thumb {
+  background: linear-gradient(var(--cap-hi), var(--cap-lo));
+  box-shadow: 0 0 10px var(--glow-fill);
+}
+
+.action[data-kind='danger']:not(:disabled) {
+  box-shadow: 0 0 14px var(--glow-danger);
+}
+
+.radio__speaker {
+  text-shadow: 0 0 8px var(--glow-ink);
+}
+
+@media (prefers-contrast: more) {
+  /* Glows off when the player asks for more contrast. */
+  .readout__value,
+  .gauge__value,
+  .fader__readout,
+  .radio__speaker {
+    text-shadow: none;
+  }
+
+  .gauge__bar {
+    filter: none;
   }
 }
