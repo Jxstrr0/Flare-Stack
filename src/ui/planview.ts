@@ -191,7 +191,8 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
   const profit = parProfit(well, plan);
 
   return {
-    well: t('plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
+    // A legend well says so up front (docs/rules/LEGENDS.md).
+    well: t(well.legend ? 'plan.wellLegend' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: well.path
       ? t('plan.factsHorizontal', {
           kop: f.full(f.depth, well.path.kopFt),

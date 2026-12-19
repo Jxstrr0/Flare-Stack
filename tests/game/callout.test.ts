@@ -195,7 +195,7 @@ describe('call-outs', () => {
     expect(out.career.money).toBe(c.money + well.profit);
     expect(out.result).toMatchObject({ kicks: 1, writeUps: 0 });
     // Its fleet report line says who killed the kick.
-    const view = careerView(out.career, formatter('oilfield'), { career: out.career, interest: 0, reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet: [out.result] });
+    const view = careerView(out.career, formatter('oilfield'), { career: out.career, interest: 0, reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet: [out.result], legend: null });
     expect(view.fleetReport[0]).toMatch(/You took the chair and killed its kick cleanly\.$/);
     // A blowout in the chair loses the well.
     const lost = finishCallout(c, { wellId: 'x~y~chair', profit: -900_000, reputationChange: -20, lost: true, writeUp: true, recordables: 0, lostTime: 0, hours: 2 })!;

@@ -229,6 +229,8 @@ export interface WellSpec {
   tempGradientPer100Ft?: number;
   /** This well's own chance of a real transition zone, if not the region's. */
   transitionChance?: number;
+  /** A legend well (docs/rules/LEGENDS.md): hand-made, a fixed forecast, turnkey at the legend fee, never on the regular job board. */
+  legend?: boolean;
   /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
   quietDrillingScale?: number;
   killCirculationMaxRealMinutes?: number;

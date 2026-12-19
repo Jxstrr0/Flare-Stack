@@ -9,6 +9,7 @@ import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
   jobBoard,
+  legendBoard,
   kitPrice,
   lockedTemplates,
   pastBankLine,
@@ -26,6 +27,7 @@ import {
   type UpgradeId,
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
+import legendTuning from '../data/tuning/legends.json';
 import fleetTuning from '../data/tuning/fleet.json';
 import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
 import { generateWell, templateById } from '../sim/templates';
@@ -52,6 +54,20 @@ export interface OfferCard {
   takeNote: string | null;
   /** A button for each stacked fleet rig that could drill it. */
   send: { uid: number; label: string }[];
+}
+
+/** One legend well on the Legend wells board (docs/rules/LEGENDS.md). */
+export interface LegendCard {
+  /** "Old Nine, Gullwing Petroleum". */
+  title: string;
+  /** Depth to TD and the rig. */
+  facts: string;
+  /** Handed over (and when), what it needs first, or what it pays. */
+  state: string;
+  /** True once it is handed over: the card shows a tick and the word. */
+  done: boolean;
+  /** The offer to take it now, or null. */
+  offer: Offer | null;
 }
 
 /** One of Sundog's rigs on the Fleet card. */
@@ -94,6 +110,10 @@ export interface CareerView {
   fleetReport: string[];
   /** A fleet rig's kick waiting on the player: take the chair or leave it to the crew. */
   callout: { title: string; line: string; take: string; leave: string } | null;
+  /** The Legend wells board, a Rig manager's (null before, and while a pad is on). */
+  legends: { line: string; wells: LegendCard[] } | null;
+  /** "Watch the finale again", once it has played; null before. */
+  finale: string | null;
 }
 
 /** A crew for hire on the Crew card. */
@@ -170,6 +190,40 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     fleet: fleetCard(career, f),
     fleetReport: change ? change.fleet.map((r) => fleetLine(r, f)) : [],
     callout: calloutCard(career, f),
+    legends: legendCards(career, f),
+    finale: career.finaleSeen ? t('career.finale.again') : null,
+  };
+}
+
+/** The Legend wells board: each legend, ticked once handed over, or what it needs, or what it pays. */
+function legendCards(career: Career, f: Formatter): CareerView['legends'] {
+  const slots = legendBoard(career);
+  if (slots.length === 0) return null;
+  const done = slots.filter((s) => s.done).length;
+  return {
+    line: t('career.legends.line', { done: num(done), of: num(slots.length), fee: num(legendTuning.feeScale, 1), rep: num(legendTuning.handOverReputation) }),
+    wells: slots.map((s) => {
+      const template = templateById(s.templateId);
+      // The forecast is the same every try, so any seed shows the well.
+      const well = template ? generateWell(template, 'legend') : null;
+      const rig = template?.bare ? template.rig : career.rig;
+      const state = s.done
+        ? t('career.legends.done', { day: num(Math.round(s.done.day)) })
+        : s.needs && 'rig' in s.needs
+          ? t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
+          : s.needs
+            ? t('career.legends.bankLine')
+            : template?.bare
+              ? t('career.legends.bare')
+              : t('career.legends.open');
+      return {
+        title: well ? wellName(well) : s.templateId,
+        facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
+        state,
+        done: s.done !== null,
+        offer: s.offer,
+      };
+    }),
   };
 }
 
@@ -412,6 +466,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
   const others = change.fleet.filter((r) => r.well).length;
   if (others > 0) parts.push(t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) }));
   if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
+  if (change.legend) parts.push(t('career.change.legend', { name: tDynamic(`legend.${change.legend}`) }));
   return parts.join(' ');
 }
 

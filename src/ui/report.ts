@@ -103,7 +103,7 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
   const s = report.settlement;
   return {
     wellId: report.wellId,
-    kicker: t('report.kicker', {
+    kicker: t(getWell(report.wellId).legend ? 'report.kickerLegend' : 'report.kicker', {
       well: wellName(getWell(report.wellId)),
       region: tDynamic(`region.${report.region}`),
       rig: tDynamic(`report.rig.${report.rig}`),
