@@ -2,11 +2,17 @@
 // and reading on top, and under them a bar with the safe range shaded grey and
 // a pointer at the reading. A light fill runs from the gauge's origin to the
 // pointer, so a pit gain grows out of the middle. The pointer and the reading
-// follow the meaning (white normal, amber warning, red danger). Tap it to put
-// its helper line under the gauges.
+// follow the meaning (white normal, amber warning, red danger). Under the
+// track, a strip marks where trouble starts: thin amber where the gauge's
+// lamp goes amber, thicker red where it goes red, so the thickness says it as
+// well as the colour. Each gauge also has a soft colour of its own (its label,
+// fill and trend line; style.css, --tint-*) so the gauges are told apart at a
+// glance; amber and red stay for trouble only. Tap it to put its helper line
+// under the gauges.
 
 import { el, setAttr, setData, setText, svg } from './dom';
 import { trendPoints, trendRange } from './trends';
+import type { GaugeZones } from './view';
 
 export type Level = 'off' | 'warn' | 'danger';
 
@@ -29,6 +35,8 @@ export interface Gauge {
   trend(samples: readonly number[]): void;
   /** Shades the safe range on the bar (the ECD gauge's mud window). */
   band(from: number | null, to: number | null): void;
+  /** Marks the amber and red zones under the bar (null for none). */
+  zones(z: GaugeZones | null): void;
   setSelected(selected: boolean): void;
 }
 
@@ -43,11 +51,13 @@ export function createGauge(o: GaugeOptions): Gauge {
   const bandRect = svg('rect', { class: 'gauge__band', x: 0, y: 1, width: 0, height: 10 });
   const fill = svg('rect', { class: 'gauge__fill', x: 0, y: 4, width: 0, height: 4 });
   const pointer = svg('rect', { class: 'gauge__pointer', x: 0, y: 0, width: 2.4, height: H });
+  const zoneGroup = svg('g', { class: 'gauge__zones' });
   const bar = svg(
     'svg',
     { class: 'gauge__bar', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-    [track, bandRect, fill, pointer],
+    [track, bandRect, zoneGroup, fill, pointer],
   );
+  let zonesKey = '';
   const value = el('span', { class: 'gauge__value' });
   const unit = el('span', { class: 'gauge__unit' });
   const reading = el('span', { class: 'gauge__reading' }, [value, unit]);
@@ -97,6 +107,22 @@ export function createGauge(o: GaugeOptions): Gauge {
       const hi = toFrac(to);
       setAttr(bandRect, 'x', (lo * W).toFixed(2));
       setAttr(bandRect, 'width', ((hi - lo) * W).toFixed(2));
+    },
+    zones(z) {
+      // Redrawn only when the zones move (gas background, the ECD window).
+      const key = z ? JSON.stringify(z) : '';
+      if (key === zonesKey) return;
+      zonesKey = key;
+      const rects: SVGElement[] = [];
+      for (const kind of ['warn', 'danger'] as const) {
+        for (const [from, to] of z?.[kind] ?? []) {
+          const lo = toFrac(Math.min(from, to));
+          const hi = toFrac(Math.max(from, to));
+          if (hi - lo <= 0) continue;
+          rects.push(svg('rect', { class: `gauge__zone gauge__zone--${kind}`, x: (lo * W).toFixed(2), y: kind === 'warn' ? 9 : 8.5, width: ((hi - lo) * W).toFixed(2), height: kind === 'warn' ? 1.6 : 3.5 }));
+        }
+      }
+      zoneGroup.replaceChildren(...rects);
     },
     setSelected(selected) {
       setAttr(root, 'aria-pressed', selected ? 'true' : 'false');
