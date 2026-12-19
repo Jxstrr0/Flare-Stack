@@ -55,13 +55,21 @@
 //                  the jackup (rig 2, a 4-star crew) on a greybanks-01 well
 //                  ten minutes drilled, while rig 1, the heavy desert rig
 //                  with a 2-star crew, drills ossara-02 off screen
+//   v20.json       the first save with rig names and paint: v19's fleet,
+//                  the jackup (rig 2) named Northern Lass in orange and
+//                  charcoal, rig 1 unnamed in Longlight purple and wheat
+//   v21.json       the first save with the legend wells: a Rig manager on
+//                  the triple (rig 1, Sundog Nine), Old Nine handed over on
+//                  day 388.5, Thunderhead Deep ten minutes in on turnkey,
+//                  Noor at trust 62, a breakup waited out in year 1
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checksum, decodeSaveCode, encodeSaveCode, SAVE_CODE_PREFIX, SaveCodeError, toBase64Url } from '../../src/game/save/code';
 import { CURRENT_VERSION, FIRST_KEPT_VERSION, fromLocalRecord, migrate, SaveFormatError } from '../../src/game/save/migrations';
-import { newTour, sessionFromSave, toSave, type Settings } from '../../src/game/session';
+import { newTour, payCareerWell, sessionFromSave, toSave, type Settings } from '../../src/game/session';
+import { firstHands } from '../../src/game/hands';
 import { forgetSavedWells } from '../../src/sim/data';
 import { getWell, step, type Inputs } from '../../src/sim/tour';
 
@@ -488,6 +496,64 @@ describe('the depth log (version 7)', () => {
       const career = migrate(JSON.parse(fixture(name))).career;
       expect(career).toMatchObject({ rigUid: 1, nextRigUid: 2, fleet: [], callout: null });
     }
+  });
+
+  it('loads v20.json with each rig\'s name and paint, and every older career with none', () => {
+    const save = migrate(JSON.parse(fixture('v20.json')));
+    expect(save.career!.looks).toEqual({
+      '2': { name: 'Northern Lass', paint: { mast: 'signalOrange', machinery: 'charcoal', buildings: 'prairieWhite' } },
+      '1': { name: '', paint: { mast: 'longlightPurple', machinery: 'sundogBlue', buildings: 'wheatGold' } },
+    });
+    for (const name of ['v19.json', 'v13.json', 'v8.json']) expect(migrate(JSON.parse(fixture(name))).career!.looks).toEqual({});
+  });
+
+  it('loads v21.json with its legend well, and every older career with none', () => {
+    const save = migrate(JSON.parse(fixture('v21.json')));
+    expect(save.career).toMatchObject({ rank: 'manager', rig: 'triple', legends: [{ id: 'legend-esker', day: 388.5 }], finaleSeen: false, waitedBreakup: 1 });
+    expect(save.career!.hands.crew.find((h) => h.role === 'mudLogger')).toMatchObject({ name: 'noor', trust: 62 });
+    expect(save.well.legend).toBe(true);
+    expect(save.tour.plan.contract).toBe('turnkey');
+    for (const name of ['v20.json', 'v19.json', 'v13.json', 'v8.json']) {
+      const career = migrate(JSON.parse(fixture(name))).career!;
+      expect(career, name).toMatchObject({ legends: [], finaleSeen: false, waitedBreakup: null });
+      expect(career.hands, name).toEqual(firstHands());
+    }
+  });
+
+  it('plays v21.json on to the end and ticks the legend board once', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v21.json'))), settings());
+    session.tour.mode = 'done';
+    session.tour.seconds = 120 * 3600;
+    const change = payCareerWell(session)!;
+    expect(change.legend).toBe('legend-coldspring');
+    expect(session.career!.legends.map((l) => l.id)).toEqual(['legend-esker', 'legend-coldspring']);
+  });
+
+  it('refuses bent legend fields, and starts bent hands over', () => {
+    const legends = JSON.parse(fixture('v21.json'));
+    legends.career.legends = [{ id: 7 }];
+    expect(() => migrate(legends)).toThrow(SaveFormatError);
+    const finale = JSON.parse(fixture('v21.json'));
+    finale.career.finaleSeen = 'yes';
+    expect(() => migrate(finale)).toThrow(SaveFormatError);
+    const breakup = JSON.parse(fixture('v21.json'));
+    breakup.career.waitedBreakup = 'spring';
+    expect(() => migrate(breakup)).toThrow(SaveFormatError);
+    const hands = JSON.parse(fixture('v21.json'));
+    hands.career.hands = { crew: 'gone' };
+    expect(migrate(hands).career!.hands).toEqual(firstHands());
+  });
+
+  it('refuses bent rig looks', () => {
+    const colour = JSON.parse(fixture('v20.json'));
+    colour.career.looks['2'].paint.mast = 'neonGreen';
+    expect(() => migrate(colour)).toThrow(SaveFormatError);
+    const long = JSON.parse(fixture('v20.json'));
+    long.career.looks['2'].name = 'x'.repeat(200);
+    expect(() => migrate(long)).toThrow(SaveFormatError);
+    const missing = JSON.parse(fixture('v20.json'));
+    delete missing.career.looks;
+    expect(() => migrate(missing)).toThrow(SaveFormatError);
   });
 
   it('refuses a bent fleet', () => {

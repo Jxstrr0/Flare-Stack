@@ -110,8 +110,8 @@ describe('call-outs', () => {
     const c = withJob('card');
     const next = calledOut();
     const view = careerView(next, formatter('oilfield'));
-    expect(view.callout).toMatchObject({ title: 'Call-out: rig 2', take: 'Take the chair', leave: 'Leave it to the crew' });
-    expect(view.callout!.line).toMatch(/^Rig 2 \(heavy desert rig\) is drilling .* into a sand at [\d,]+ ft/);
+    expect(view.callout).toMatchObject({ title: 'Call-out: Sundog 12', take: 'Take the chair', leave: 'Leave it to the crew' });
+    expect(view.callout!.line).toMatch(/^Sundog 12 \(heavy desert rig\) is drilling .* into a sand at [\d,]+ ft/);
     expect(careerView(c, formatter('oilfield')).callout).toBeNull();
   });
 

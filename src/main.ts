@@ -34,6 +34,7 @@ import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
+import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
 import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
@@ -51,6 +52,7 @@ import {
   sitInFor,
   quitPadFor,
   hireCrewFor,
+  setRigLookFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -105,8 +107,8 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
+import { lookOf, showLook, type RigLook } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
-import { formatter } from './ui/format';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
@@ -489,6 +491,12 @@ async function boot(): Promise<void> {
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
     },
+    onRigLook(uid: number, look: RigLook): void {
+      setRigLookFor(session, uid, look);
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    },
     onHireCrew(index: number): void {
       hireCrewFor(session, index);
       saveSession(session);
@@ -853,9 +861,24 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let sinceSave = 0;
+  // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
+  // the career: the look of the rig being drilled (a call-out's fleet rig
+  // while in its chair), or the stock look off the career.
+  let lookShown = '';
+  function followLook(): void {
+    const career = careerWell() ? session.career : null;
+    const uid = career ? (session.tour.chair?.uid ?? career.rigUid) : 0;
+    const look = career ? lookOf(career.looks, uid) : null;
+    const key = look ? `${uid}:${look.name}:${Object.values(look.paint).join(',')}` : '';
+    if (key === lookShown) return;
+    lookShown = key;
+    showLook(look, uid || 1);
+  }
+
   function frame(now: number): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
+    followLook();
     readPad(dt);
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.

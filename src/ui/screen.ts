@@ -60,6 +60,7 @@ import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
 import { createIncidentCard, type IncidentView } from './incident';
 import { createCareerScreen } from './career';
+import type { RigLook } from '../game/rigLook';
 import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
@@ -134,6 +135,8 @@ export interface ScreenHooks {
   onLeaveCallout: () => void;
   /** Plays the finale again from the career screen. */
   onFinale: () => void;
+  /** Saves a rig's name and paint from the career screen (looks only). */
+  onRigLook: (uid: number, look: RigLook) => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
   /** The pause card's Main menu row: back to the start screen. */
@@ -706,6 +709,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onTakeChair: () => hooks.onTakeChair(),
     onLeaveCallout: () => hooks.onLeaveCallout(),
     onFinale: () => hooks.onFinale(),
+    onRigLook: (uid, look) => hooks.onRigLook(uid, look),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

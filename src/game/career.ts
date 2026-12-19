@@ -9,6 +9,7 @@
 // src/data/tuning/career.json and economy.json, prices in rigs.json and
 // upgrades.json.
 
+import type { RigLooks } from './rigLook';
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
@@ -120,6 +121,8 @@ export interface Career {
   fleet: FleetRig[];
   /** A call-out waiting between wells, or null. */
   callout: Callout | null;
+  /** Each rig's name and paint, by rig number (src/game/rigLook.ts; save version 20). Looks only. */
+  looks: RigLooks;
   /** The legend wells handed over, in the order they were (docs/rules/LEGENDS.md; save version 21). */
   legends: LegendDone[];
   /** The finale has played once (it plays again only from its button). */
@@ -158,6 +161,7 @@ export function newCareer(seed = 'career'): Career {
     nextRigUid: 2,
     fleet: [],
     callout: null,
+    looks: {},
     legends: [],
     finaleSeen: false,
     hands: firstHands(),
@@ -594,16 +598,6 @@ export function finaleDue(career: Career): boolean {
 /** The career after the finale has played. */
 export function seeFinale(career: Career): Career {
   return career.finaleSeen ? career : { ...career, finaleSeen: true };
-}
-
-/** A save's legend fields, checked: unreadable entries are dropped. */
-export function cleanLegends(raw: unknown): LegendDone[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((x) =>
-    x && typeof x === 'object' && typeof (x as LegendDone).id === 'string' && typeof (x as LegendDone).day === 'number'
-      ? [{ id: (x as LegendDone).id, day: (x as LegendDone).day }]
-      : [],
-  );
 }
 
 // ------------------------------------------------------------ the crew
