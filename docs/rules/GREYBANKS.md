@@ -32,7 +32,7 @@ ppg, wave heights ft, temperatures °F.
 | `climate.monthMeanF` Jan to Dec | 34, 33, 35, 39, 44, 49, 53, 54, 50, 45, 40, 36 | a raw maritime climate: rarely very cold, never warm |
 | `climate.daySpreadF` | 5 | |
 | `climate.swingF` | 3 | the sea keeps day and night alike |
-| `sea.monthMeanHsFt` Jan to Dec | 13, 12, 11, 9, 7, 6, 5, 6, 8, 10, 12, 13 | significant wave height: a winter sea about 4 m, a summer one about 1.5 m |
+| `sea.monthMeanHsFt` Jan to Dec | 11, 10.5, 10, 8.5, 7, 6, 5, 6, 7.5, 9, 10.5, 11 | significant wave height: a winter sea about 3.3 m, a summer one about 1.5 m (was 13 ft in midwinter; the balance run, 19 Dec 2026, had winter wells waiting 30% of the time) |
 | `sea.spread` | 0.35 | how far a 6-hour block may sit from the month's mean (section 3) |
 | `sea.persistence` | 0.8 | storms last a day or two, not one block |
 | `latitudeDeg` | 60 | for the 3D sky: short winter days |
@@ -125,8 +125,8 @@ the rock. The formulas are in `src/sim/sea.ts`, the rigs' numbers in
 | --- | --- | --- | --- |
 | Drilling, tripping, circulating | 20 ft | semi | the heave compensator's stroke |
 | Running casing, cementing, the BOP test | 13 ft | semi | long strings hanging off the rig |
-| Crane lifts (casing and mud aboard) | 10 ft | both | the supply boat alongside |
-| Jacking up or down, moving | 8 ft, for 12 hours | jackup | legs landing on the seabed |
+| Crane lifts (casing and mud aboard) | 12 ft | both | the supply boat alongside |
+| Jacking up or down, moving | 8 ft, for 6 hours | jackup | legs landing on the seabed |
 | Staying latched to the BOP | 30 ft | semi | over this the riser must come off (section 6) |
 
 Starting values in `src/data/tuning/sea.json` `limitsFt` (they belong to
@@ -164,8 +164,8 @@ storm means a weather wait. The plan screen's outlook lets the player time
 it: drill slower, or circulate the hole clean while the sea drops.
 
 **The jackup's move.** The rig move day (`career.json` `rigMoveDays`)
-becomes, for a jackup, the move plus the wait for 12 hours of sea under the
-jacking limit, at most 72 hours (`jackMaxHours`; past that Skarholt takes
+becomes, for a jackup, the move plus the wait for 6 hours of sea under the
+jacking limit, at most 36 hours (`jackMaxHours`; past that Skarholt takes
 over the standby), at `moveShare` (0.5) of the day rate, paid by Sundog
 when the well is done. The plan screen shows the wait to expect in the
 well's month (the mean of 200 fixed draws): next to nothing in summer,
@@ -532,6 +532,13 @@ call-out leaves it to the roll, with the crew's stars.
 | Reputation | Rig manager by about well 35 for a careful player |
 | Time | an 18,000 ft offshore well plays in 35 to 50 real minutes for a careful driver, weather waits included |
 
+As run (19 Dec 2026, `docs/BALANCE-OFFSHORE.md`): everything the bot can
+measure is met except the well-pay ratios (a jackup well pays about 3
+Ossara wells, a semi well about 4). Those can't hold with the paybacks at
+the kept prices, and the paybacks win. To get there the winter sea came down
+to 11 ft, the crane limit went to 12 ft, jacking waits 6 hours (at most 36),
+and the semi works at half markup (`rigs.json` `markupScale`).
+
 ## 12. Save
 
 Grey Banks and the fleet were planned as save version 14; the jackup's
@@ -550,8 +557,9 @@ riser and a fleet of one.
 Every number above is my pick unless it says "plan v2.1". The ones that
 change how the game feels: the jackup's $9M and the semi's $18M (game
 money); the sea's monthly wave heights and the weather limits (20 ft to
-drill, 13 ft for casing, 30 ft to stay latched, 8 ft for 12 hours to
-jack up, at most 72 hours' wait); daywork paying weather
+drill, 13 ft for casing, 12 ft for the crane, 30 ft to stay latched, 8 ft
+for 6 hours to jack up, at most 36 hours' wait; all eased on 19 Dec 2026
+after the balance run, `docs/BALANCE-OFFSHORE.md`); daywork paying weather
 hours at cost; the riser unloading rule and the Divert button; pulling off
 location as the semi's answer to shallow gas; the spill cost and the
 doubled reputation hit offshore; the fleet's off-screen roll and the

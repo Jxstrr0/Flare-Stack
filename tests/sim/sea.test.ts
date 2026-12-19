@@ -138,7 +138,7 @@ describe('weather limits', () => {
 
   it('lets the jackup drill through a storm but not lift from the boat', () => {
     expect(seaAllows('jackup', 'drill', 35)).toBe(true);
-    expect(seaAllows('jackup', 'crane', 11)).toBe(false);
+    expect(seaAllows('jackup', 'crane', 13)).toBe(false);
   });
 
   it('never stops a land rig', () => {
@@ -185,10 +185,10 @@ describe('what the tour asks of the sea', () => {
   const climate = { monthMeanHsFt: [13, 12, 11, 9, 7, 6, 5, 6, 8, 10, 12, 13], spread: 0.35, persistence: 0.8 };
 
   it('brings casing aboard on the jackup only under the crane limit, and on the semi under the casing limit too', () => {
-    expect(casingAllowed('jackup', 9.9)).toBe(true);
-    expect(casingAllowed('jackup', 10.5)).toBe(false);
-    expect(casingLimitFt('jackup')).toBe(10);
-    expect(casingLimitFt('semi')).toBe(10);
+    expect(casingAllowed('jackup', 11.9)).toBe(true);
+    expect(casingAllowed('jackup', 12.5)).toBe(false);
+    expect(casingLimitFt('jackup')).toBe(12);
+    expect(casingLimitFt('semi')).toBe(12);
     expect(casingLimitFt('triple')).toBeNull();
     expect(casingAllowed('triple', 40)).toBe(true);
   });
@@ -202,8 +202,8 @@ describe('what the tour asks of the sea', () => {
     const winterJack = expectedWeatherShare('jackup', climate, 1);
     const summerJack = expectedWeatherShare('jackup', climate, 7);
     expect(winterJack).toBeGreaterThan(summerJack);
-    // The jackup only stops for crane work: a fifth of the month's share over 10 ft.
-    expect(winterJack).toBeCloseTo(0.2 * shareOver(climate, 1, 10), 6);
+    // The jackup only stops for crane work: a fifth of the month's share over 12 ft.
+    expect(winterJack).toBeCloseTo(0.2 * shareOver(climate, 1, 12), 6);
     expect(expectedWeatherShare('semi', climate, 1)).toBeCloseTo(shareOver(climate, 1, 20), 6);
     expect(expectedWeatherShare('double', climate, 1)).toBe(0);
   });
