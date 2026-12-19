@@ -35,6 +35,9 @@ const NOT_VOICED = [
   'radio.glycol',
   'radio.glycolDone',
   'radio.breakEasy',
+  // Fleet call-outs (milestone 11): text too.
+  'radio.chairStart',
+  'radio.chairBack',
   'radio.nearMiss.coldExposure',
   // Grey Banks (milestone 11): routine radio, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
   'radio.nearMiss.struckByLoad',

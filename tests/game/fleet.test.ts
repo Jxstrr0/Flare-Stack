@@ -1,0 +1,229 @@
+// The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9): owning up to
+// three rigs, sending them wells off the board, the off-screen wells and the
+// stacked rigs' cost, and moving between rigs.
+
+import { describe, expect, it } from 'vitest';
+import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
+import { buyFleetRig, fleetSlots, idleRigsFor, offScreenWell, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
+import { RIGS } from '../../src/sim/data';
+import { Rng } from '../../src/sim/rng';
+import { defaultChoices, makePlan } from '../../src/sim/plan';
+import { generateWell, templateById } from '../../src/sim/templates';
+import { careerView } from '../../src/ui/careerview';
+import { formatter } from '../../src/ui/format';
+import fleetTuning from '../../src/data/tuning/fleet.json';
+
+/** A Rig manager with money, sitting in the jackup. */
+function manager(over: Partial<Career> = {}): Career {
+  return {
+    ...newCareer('fleet'),
+    money: 20_000_000,
+    reputation: 80,
+    rank: 'manager',
+    rig: 'jackup',
+    rigSpent: RIGS.jackup.price,
+    upgrades: [
+      { id: 'autodriller', secondHand: false },
+      { id: 'gasDetector', secondHand: false },
+    ],
+    ...over,
+  };
+}
+
+/** A handed-over played well of `hours`, at par, nothing happening. */
+function played(career: Career, hours = 60): WellResult {
+  return {
+    wellId: `played-${career.log.length}`,
+    settlement: {
+      contract: 'daywork',
+      outcome: 'handedOver',
+      parHours: hours,
+      hours,
+      fee: 1_000_000,
+      bonus: 0,
+      costs: { rig: 800_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+      consumablesPaidBy: 'operator',
+      profit: 200_000,
+      reputation: { change: 4, reasons: [] },
+    },
+    kicksKilledCleanly: 0,
+    nearMisses: 0,
+    recordables: 0,
+    lostTime: 0,
+    assisted: false,
+  };
+}
+
+describe('the fleet', () => {
+  it('opens at Rig manager: two rigs, then three at 40 wells and reputation 85', () => {
+    expect(fleetSlots(newCareer())).toBe(1);
+    expect(fleetSlots({ ...manager(), rank: 'toolpush' })).toBe(1);
+    const c = manager();
+    expect(fleetSlots(c)).toBe(fleetTuning.slots);
+    const veteran = {
+      ...c,
+      reputation: 85,
+      log: Array.from({ length: 40 }, (_, i) => ({ wellId: `w${i}`, contract: 'daywork' as const, outcome: 'handedOver' as const, profit: 0, reputationChange: 0, recordables: 0, lostTime: 0, assisted: false, day: i })),
+    };
+    expect(fleetSlots(veteran)).toBe(fleetTuning.moreSlots);
+    expect(fleetSlots({ ...veteran, reputation: 84 })).toBe(fleetTuning.slots);
+  });
+
+  it('makes Rig manager a rank you can reach from Toolpush', () => {
+    const toolpush = { ...newCareer(), rank: 'toolpush' as const };
+    expect(promotionProgress(toolpush)?.rank).toBe('manager');
+    expect(promotionProgress(manager())).toBeNull();
+  });
+
+  it('buys a rig into the fleet outright, with its own kit and a new crew and number', () => {
+    const c = manager();
+    const out = buyFleetRig(c, 'heavy');
+    if (typeof out === 'string') throw new Error(out);
+    expect(out.money).toBe(c.money - RIGS.heavy.price);
+    expect(out.fleet).toHaveLength(1);
+    expect(out.fleet[0]).toMatchObject({ uid: 2, rig: 'heavy', job: null, crew: { stars: fleetTuning.newCrewStars, cleanWells: 0 } });
+    expect(out.nextRigUid).toBe(3);
+    expect(out.rig).toBe('jackup');
+    // Full at two rigs, and never below Rig manager or without the money.
+    expect(buyFleetRig(out, 'triple')).toBe('slots');
+    expect(buyFleetRig({ ...c, rank: 'toolpush' }, 'heavy')).toBe('rank');
+    expect(buyFleetRig({ ...c, money: 1000 }, 'heavy')).toBe('money');
+  });
+
+  it('shows one more offer a fleet rig, including wells only it can drill', () => {
+    const one = manager();
+    const two = buyFleetRig(one, 'heavy') as Career;
+    const board = jobBoard(two);
+    expect(board.length).toBe(jobBoard(one).length + 1);
+    // The jackup drills only Grey Banks; the heavy rig drills land wells.
+    const land = board.filter((o) => !playerCanDrill(two, o));
+    expect(land.length).toBeGreaterThan(0);
+    for (const o of land) expect(idleRigsFor(two, o).map((r) => r.uid)).toEqual([2]);
+    const view = careerView(two, formatter('oilfield'));
+    const card = view.offers.find((o) => !o.take)!;
+    expect(card.takeNote).toBeTruthy();
+    expect(card.send).toEqual([{ uid: 2, label: 'Send rig 2' }]);
+    expect(view.fleet?.rigs.map((r) => r.title)).toEqual(['Rig 1: Jackup', 'Rig 2: Heavy desert rig']);
+  });
+
+  it('sends a well to a stacked rig: off the board, the rig busy, and only once', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const offer = jobBoard(c).find((o) => !playerCanDrill(c, o))!;
+    const sent = sendOffer(c, offer, 2);
+    if (typeof sent === 'string') throw new Error(sent);
+    expect(sent.fleet[0]!.job).toMatchObject({ templateId: offer.templateId, wellSeed: offer.wellSeed });
+    expect(jobBoard(sent).some((o) => o.wellSeed === offer.wellSeed)).toBe(false);
+    expect(sendOffer(sent, offer, 2)).toBe('rig');
+    // A jackup well can't go to the heavy rig.
+    const sea = jobBoard(c).find((o) => playerCanDrill(c, o))!;
+    expect(sendOffer(c, sea, 2)).toBe('rig');
+  });
+
+  it('brings the off-screen well in when the played well ends, the same on a replay', () => {
+    // A career whose fleet well comes in without a call-out (tests/game/callout.test.ts has those).
+    const sent = Array.from({ length: 20 }, (_, i) => {
+      const c = buyFleetRig(manager({ seed: `fleet-${i}` }), 'heavy') as Career;
+      return sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!, 2) as Career;
+    }).find((c) => finishWell(c, played(c)).career.callout === null)!;
+    const a = finishWell(sent, played(sent));
+    const b = finishWell(sent, played(sent));
+    expect(a.career).toEqual(b.career);
+    const off = a.career.log.find((w) => w.offScreen);
+    expect(off).toMatchObject({ offScreen: { uid: 2, rig: 'heavy' }, contract: expect.any(String) });
+    expect(a.career.fleet[0]!.job).toBeNull();
+    expect(a.fleet).toHaveLength(1);
+    expect(a.fleet[0]!.well).toEqual(off);
+    // The played well's own money plus the off-screen well's.
+    expect(a.career.money).toBe(sent.money + 200_000 + off!.profit);
+    // The fleet report has its line.
+    const view = careerView(a.career, formatter('oilfield'), a);
+    expect(view.fleetReport).toHaveLength(1);
+    expect(view.fleetReport[0]).toMatch(/^Rig 2 (handed over|lost) /);
+  });
+
+  it('charges a stacked rig a share of its day rate for the played well\u2019s days', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const out = finishWell(c, played(c, 48));
+    const days = 48 / 24 + 1; // the well and the rig move day
+    const stacked = Math.round(fleetTuning.stackedShare * RIGS.heavy.dayRate * days);
+    expect(out.fleet[0]).toMatchObject({ well: null, stackedDollars: stacked });
+    expect(out.career.money).toBe(c.money + 200_000 - stacked);
+  });
+
+  it('moves the player to a stacked rig: rig kit and crew stay with each rig, kit that travels comes along', () => {
+    const c = buyFleetRig({ ...manager(), crew: { stars: 4, cleanWells: 2 } }, 'heavy') as Career;
+    const moved = sitIn(c, 2);
+    if (typeof moved === 'string') throw new Error(moved);
+    expect(moved).toMatchObject({ rig: 'heavy', rigUid: 2, rigSpent: RIGS.heavy.price, crew: { stars: fleetTuning.newCrewStars } });
+    // The gas detector travels; the jackup's autodriller stays on the jackup.
+    const ids = moved.upgrades.map((u) => u.id);
+    expect(ids).toContain('gasDetector');
+    expect(ids.filter((id) => id === 'gasDetector')).toHaveLength(1);
+    // The heavy rig's own kit is what it came with.
+    for (const id of RIGS.heavy.comesWith ?? []) expect(ids).toContain(id);
+    expect(moved.fleet[0]).toMatchObject({ uid: 1, rig: 'jackup', crew: { stars: 4, cleanWells: 2 } });
+    expect(moved.fleet[0]!.upgrades.map((u) => u.id)).toEqual(['autodriller']);
+    expect(moved.day).toBe(c.day + 1);
+  });
+
+  it('refuses to move to, or sell, a rig that is drilling', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const sent = sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o))!, 2) as Career;
+    expect(sitIn(sent, 2)).toBe('busy');
+    expect(sellFleetRig(sent, 2)).toBe('busy');
+    expect(sitIn(c, 9)).toBe('none');
+  });
+
+  it('sells a stacked rig for its trade-in', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const sold = sellFleetRig(c, 2) as Career;
+    expect(sold.fleet).toHaveLength(0);
+    expect(sold.money).toBe(c.money + Math.round(RIGS.heavy.price * 0.5));
+  });
+
+  it('gives a new rig bought by trade-in a new number', () => {
+    const c = manager();
+    expect(c.rigUid).toBe(1);
+    const traded = buyRig(c, 'semi') as Career;
+    expect(traded).toMatchObject({ rig: 'semi', rigUid: 2, nextRigUid: 3 });
+  });
+});
+
+describe('off-screen wells', () => {
+  const rig = (stars: number): FleetRig => ({ uid: 2, rig: 'heavy', rigSpent: 0, upgrades: [], crew: { stars, cleanWells: 0 }, job: null });
+  const job = { templateId: 'ossara-02', wellSeed: 'os', contract: 'daywork' as const };
+  const t = templateById('ossara-02')!;
+  const well = { ...generateWell(t, 'os'), rig: 'heavy' as const };
+  const par = makePlan(well, { ...defaultChoices(well), contract: 'daywork' }).parHours;
+
+  function many(stars: number): { hours: number; profit: number; lost: number; kicks: number } {
+    let hours = 0;
+    let profit = 0;
+    let lost = 0;
+    let kicks = 0;
+    const n = 400;
+    for (let i = 0; i < n; i++) {
+      const r = offScreenWell(rig(stars), job, Rng.fromSeed(`s${i}`), 0);
+      hours += r.hours;
+      profit += r.well.profit;
+      kicks += r.kicks;
+      if (r.well.outcome === 'lost') lost++;
+    }
+    return { hours: hours / n, profit: profit / n, lost, kicks: kicks / n };
+  }
+
+  it('take about 1.2 times par with a 3-star crew, longer with a weaker one', () => {
+    const three = many(3);
+    const one = many(1);
+    expect(three.hours / par).toBeGreaterThan(1.15);
+    expect(three.hours / par).toBeLessThan(1.3);
+    expect(one.hours).toBeGreaterThan(three.hours);
+    expect(one.kicks).toBeGreaterThan(three.kicks);
+  });
+
+  it('make money on daywork, and blow out rarely', () => {
+    const three = many(3);
+    expect(three.profit).toBeGreaterThan(0);
+    expect(three.lost).toBeLessThan(6);
+  });
+});

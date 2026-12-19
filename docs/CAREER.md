@@ -26,9 +26,11 @@ single rig (valued at $300k).
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
   wells" counts from the start). Senior driller came with Coldspring
   Foothills (milestone 8). Senior driller → Toolpush (milestone 10) needs 7
-  more wells, reputation 70 and a kick killed cleanly; this build stops
-  there until Rig manager arrives in milestone 11. A Toolpush takes daywork
-  and footage: turnkey waits for Rig manager (plan v2.1).
+  more wells, reputation 70 and a kick killed cleanly. Toolpush → Rig
+  manager (milestone 11) needs 10 more wells and reputation 70. A Toolpush
+  takes daywork and footage; a Rig manager takes turnkey again (plan v2.1)
+  and runs a fleet of up to three rigs (`src/game/fleet.ts`, rules in
+  `docs/rules/GREYBANKS.md` section 9).
 
 ## The crew (Toolpush and up)
 

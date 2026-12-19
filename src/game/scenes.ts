@@ -25,6 +25,10 @@
 //                      late-season start (the ice road's line and warning)
 //   ?scene=roadGone    that well started an hour before this winter's
 //                      deadline: the road goes soft and the well is suspended
+//   ?scene=fleet       a Rig manager with a full fleet of three: sitting in
+//                      the jackup, one rig drilling off screen (and calling
+//                      the player out for its kick), one stacked (open the
+//                      career screen from the pause card)
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //
@@ -42,10 +46,13 @@ import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
-import { newCareer } from './career';
+import { newCareer, type Career } from './career';
+import type { KitId } from '../sim/kit';
 import { positionsFor, type Session, type Settings } from './session';
+import { kickDepthFt } from './fleet';
+import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -187,6 +194,8 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
+  // The fleet scene is about the career screen: the guided well, not yet begun.
+  if (id === 'fleet') return { tour, inputs: still };
   if (id === 'stuck') {
     // Stuck pipe, set by hand like the incident card (the guided well never
     // sticks by itself): the buttons, the lamp and the call are the sim's own.
@@ -255,6 +264,55 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 }
 
 /** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
+/**
+ * A Rig manager forty wells in, with the third fleet slot open: sitting in
+ * the jackup, the heavy desert rig drilling an Ossara well off screen (and
+ * calling the player out for a kick), and the triple stacked.
+ */
+function fleetCareer(): Career {
+  const career = newCareer('scene');
+  const log = Array.from({ length: 40 }, (_, i) => ({
+    wellId: `scene-${i}`,
+    contract: 'daywork' as const,
+    outcome: 'handedOver' as const,
+    profit: 400_000,
+    reputationChange: 3,
+    recordables: 0,
+    lostTime: 0,
+    assisted: false,
+    day: i * 4,
+  }));
+  const job = { templateId: 'ossara-02', wellSeed: 'scene-40-3', contract: 'daywork' as const };
+  const depthFt = kickDepthFt(job, 'heavy', Rng.fromSeed('scene:callout')) ?? 12_000;
+  return {
+    ...career,
+    callout: { uid: 2, job, depthFt, seed: 'scene:callout' },
+    money: 12_000_000,
+    reputation: 90,
+    rank: 'manager',
+    wellsDrilled: 40,
+    day: 160,
+    rig: 'jackup',
+    rigSpent: RIGS.jackup.price,
+    upgrades: ((RIGS.jackup.comesWith ?? []) as KitId[]).map((id) => ({ id, secondHand: false })),
+    crew: { stars: 4, cleanWells: 1 },
+    log,
+    rigUid: 1,
+    nextRigUid: 4,
+    fleet: [
+      {
+        uid: 2,
+        rig: 'heavy',
+        rigSpent: RIGS.heavy.price,
+        upgrades: [],
+        crew: { stars: 2, cleanWells: 0 },
+        job,
+      },
+      { uid: 3, rig: 'triple', rigSpent: RIGS.triple.price, upgrades: [], crew: { stars: 5, cleanWells: 3 }, job: null },
+    ],
+  };
+}
+
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
@@ -271,7 +329,9 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
           ? { ...newCareer('scene'), rank: semi ? 'manager' : 'toolpush', rig: semi ? 'semi' : 'jackup', reputation: semi ? 92 : 75 }
           : frost
             ? { ...newCareer('scene'), rank: 'manager', rig: 'arctic', reputation: 92 }
-            : null,
+            : id === 'fleet'
+              ? fleetCareer()
+              : null,
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
