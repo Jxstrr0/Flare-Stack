@@ -358,7 +358,8 @@ milestone 11 come first.
       Rules page `docs/rules/LEGENDS.md`
 - [x] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
       Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
-- [ ] The finale card
+- [x] The finale card (`src/ui/finale.ts`, `?scene=finale`); it opens from
+      the career once the Legend wells board lands
 - [ ] The Legend wells board (after milestone 11's Rig manager)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
