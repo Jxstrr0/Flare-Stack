@@ -121,8 +121,11 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
   start: { minute: number };
   /** What the career needs before the job board offers this well. */
   needs: { reputation: number };
-  /** A legend well (docs/rules/LEGENDS.md): hand-made, fixed forecast, never on the regular job board. */
-  legend?: boolean;
+  /**
+   * Drilled on the template's own rig as it came, whatever Sundog owns, with
+   * none of Sundog's kit (Old Nine, docs/rules/LEGENDS.md).
+   */
+  bare?: boolean;
 }
 
 /** Every template, by region. */
@@ -230,7 +233,7 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
   const casingPoints = template.casingAboveLayer.map((i) =>
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
-  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, legend: _legend, ...spec } = template;
+  const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, bare: _bare, ...spec } = template;
   const well: WellSpec = {
     ...spec,
     id: `${template.id}~${seed}`,

@@ -54,6 +54,8 @@
   --title-fine: #a89c87;     /* the start screen's fine print */
   --title-panel: rgba(26, 24, 22, 0.9); /* the menu's dark panel over the drawing */
   --title-shade: rgba(0, 0, 0, 0.6);    /* the wordmark's shadow on the sky */
+  --photo-shutter: rgba(255, 244, 226, 0.25); /* photo mode's round button, over the view */
+  --photo-flash: #fff4e2;  /* the flash when a photo is taken */
   --accent-hover: #fff4e2;   /* the main button under a mouse */
   --ok: #f1e8d8;         /* normal: warm white */
   --warn: #ffb020;       /* warning: amber */
@@ -2248,8 +2250,8 @@ button {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  border: 4px solid var(--ll-ivory);
-  background: rgba(250, 249, 245, 0.25);
+  border: 4px solid var(--face-ink);
+  background: var(--photo-shutter);
   padding: 0;
   display: grid;
   place-items: center;
@@ -2259,7 +2261,7 @@ button {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--ll-ivory);
+  background: var(--face-ink);
 }
 
 .photo__take:disabled .photo__take-ring {
@@ -2272,14 +2274,14 @@ button {
   width: 56px;
   height: 56px;
   object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid var(--ll-ivory);
+  border-radius: var(--radius);
+  border: 2px solid var(--face-ink);
 }
 
 .photo__flash {
   position: absolute;
   inset: 0;
-  background: #fff;
+  background: var(--photo-flash);
   opacity: 0;
   pointer-events: none;
 }

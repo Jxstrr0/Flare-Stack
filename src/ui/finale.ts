@@ -1,5 +1,5 @@
 // The finale (milestone 12, docs/rules/LEGENDS.md, section 3): when the
-// sixth legend well is handed over, Sundog's story gets its ending. Four
+// last legend well is handed over, Sundog's story gets its ending. Four
 // steps, one tap each: the story in a few lines, the career in numbers, the
 // credits, then Keep drilling, back to the job board.
 //
@@ -83,6 +83,11 @@ export function finaleCredits(rows: readonly { title: string; author: string; li
   ];
 }
 
+/** The game's credits from its own ledger (the start screen's Credits link). */
+export function gameCredits(): FinaleView['credits'] {
+  return finaleCredits(ledger.rows);
+}
+
 export function finaleView(career: Career, legends: readonly FinaleLegend[], f: Formatter): FinaleView {
   const handed = career.log.filter((w) => w.outcome === 'handedOver');
   const feet = handed.reduce((sum, w) => sum + wellFeet(w.wellId), 0);
@@ -111,6 +116,8 @@ export interface FinaleCard {
   root: HTMLElement;
   /** Opens the finale at its first step; `onDone` runs on Keep drilling. */
   show(view: FinaleView, onDone: () => void): void;
+  /** Opens only the credits (the start screen's Credits link), with a Close button. */
+  showCredits(credits: FinaleView['credits'], onDone: () => void): void;
 }
 
 /** The finale card: four steps, a tap each, then back to the job board. */
@@ -125,22 +132,28 @@ export function createFinale(): FinaleCard {
   ]);
 
   let view: FinaleView | null = null;
+  /** The steps being shown: all four, or just the credits (step 2). */
+  let steps = [0, 1, 2, 3];
   let at = 0;
   let done: () => void = () => {};
-  const STEPS = 4;
   const pairs = (rows: [string, string][]): HTMLElement => el('dl', { class: 'summary' }, rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]));
 
   function draw(): void {
     if (!view) return;
-    setText(step, t('finale.step', { n: at + 1, of: STEPS }));
-    setText(next, at === STEPS - 1 ? t('finale.keepDrilling') : t('finale.next'));
-    if (at === 0) {
+    const only = steps.length === 1;
+    const last = at === steps.length - 1;
+    step.hidden = only;
+    setText(step, t('finale.step', { n: at + 1, of: steps.length }));
+    setText(next, only ? t('finale.close') : last ? t('finale.keepDrilling') : t('finale.next'));
+    const shown = steps[at] ?? 0;
+    kicker.hidden = only;
+    if (shown === 0) {
       setText(title, t('finale.titleStory'));
       body.replaceChildren(...view.story.map((line) => el('p', { class: 'finale__line' }, [line])));
-    } else if (at === 1) {
+    } else if (shown === 1) {
       setText(title, t('finale.titleNumbers'));
       body.replaceChildren(pairs(view.numbers), el('h3', { class: 'overlay__subtitle' }, [t('finale.legends')]), pairs(view.legends));
-    } else if (at === 2) {
+    } else if (shown === 2) {
       setText(title, t('finale.titleCredits'));
       body.replaceChildren(
         ...view.credits.flatMap((group) => [
@@ -158,7 +171,7 @@ export function createFinale(): FinaleCard {
   }
 
   next.addEventListener('click', () => {
-    if (at < STEPS - 1) {
+    if (at < steps.length - 1) {
       at++;
       draw();
     } else {
@@ -171,6 +184,15 @@ export function createFinale(): FinaleCard {
     root,
     show(v, onDone) {
       view = v;
+      steps = [0, 1, 2, 3];
+      done = onDone;
+      at = 0;
+      root.hidden = false;
+      draw();
+    },
+    showCredits(credits, onDone) {
+      view = { story: [], numbers: [], legends: [], credits };
+      steps = [2];
       done = onDone;
       at = 0;
       root.hidden = false;

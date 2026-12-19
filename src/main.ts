@@ -36,7 +36,7 @@ import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
-import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
+import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
 import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
@@ -52,6 +52,7 @@ import {
   sitInFor,
   quitPadFor,
   hireCrewFor,
+  setRigLookFor,
   holdSaves,
   inputsFrom,
   loadSettings,
@@ -106,7 +107,7 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
-import { shownRigName } from './game/rigLook';
+import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
@@ -412,7 +413,8 @@ async function boot(): Promise<void> {
       // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
       // it is open; it loads on first use so the first load stays small.
       const view = stage;
-      if (!view) return;
+      // The start screen holds the 3D window while it shows (placeStage).
+      if (!view || title.shown) return;
       void import('./ui/photo').then(({ openPhoto }) => {
         openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
         count('photo_open', {});
@@ -489,10 +491,19 @@ async function boot(): Promise<void> {
       storeSlot();
       mount();
     },
+    onFinale(): void {
+      openFinale();
+    },
     onLeaveCallout(): void {
       const change = leaveCalloutFor(session);
       if (!change) return;
       careerChange = change;
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    },
+    onRigLook(uid: number, look: RigLook): void {
+      setRigLookFor(session, uid, look);
       saveSession(session);
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
@@ -539,6 +550,41 @@ async function boot(): Promise<void> {
     careerOpen = open;
     screen.showCareer(open, careerChange);
     if (open && session.career) sound.event('jobBoard', session.career.log.length);
+    // The last legend well handed over: the finale plays once, over the career screen.
+    if (open && session.career && !session.scene && finaleDue(session.career)) openFinale();
+  }
+  /**
+   * The finale card (src/ui/finale.ts, loaded only when it opens), over
+   * whatever is on screen. The whole finale for the career (and it counts as
+   * seen once closed), or only the credits for the start screen's link.
+   */
+  let finaleOpen = false;
+  function openFinale(creditsOnly = false, onClosed: () => void = () => {}): void {
+    if (finaleOpen) return;
+    finaleOpen = true;
+    void import('./ui/finale').then(({ createFinale, gameCredits, finaleView }) => {
+      const card = createFinale();
+      app.append(card.root);
+      const close = (): void => {
+        card.root.remove();
+        finaleOpen = false;
+        onClosed();
+      };
+      const career = session.career;
+      if (creditsOnly || !career) {
+        card.showCredits(gameCredits(), close);
+        return;
+      }
+      card.show(finaleView(career, career.legends, formatter(session.settings.units)), () => {
+        if (session.career && !session.career.finaleSeen) {
+          session.career = seeFinale(session.career);
+          saveSession(session);
+          storeSlot();
+        }
+        close();
+        screen.showCareer(careerOpen, careerChange);
+      });
+    });
   }
   /** Pays a finished career well in (once), with the office's calls about it. */
   function payCareer(): void {
@@ -675,6 +721,10 @@ async function boot(): Promise<void> {
     onSettings() {
       hideTitle();
       screen.openPage('settings', showTitle);
+    },
+    onCredits() {
+      hideTitle();
+      openFinale(true, showTitle);
     },
   });
   document.body.append(title.root);
@@ -852,9 +902,24 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let sinceSave = 0;
+  // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
+  // the career: the look of the rig being drilled (a call-out's fleet rig
+  // while in its chair), or the stock look off the career.
+  let lookShown = '';
+  function followLook(): void {
+    const career = careerWell() ? session.career : null;
+    const uid = career ? (session.tour.chair?.uid ?? career.rigUid) : 0;
+    const look = career ? lookOf(career.looks, uid) : null;
+    const key = look ? `${uid}:${look.name}:${Object.values(look.paint).join(',')}` : '';
+    if (key === lookShown) return;
+    lookShown = key;
+    showLook(look, uid || 1);
+  }
+
   function frame(now: number): void {
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
+    followLook();
     readPad(dt);
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.

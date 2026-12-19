@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import economy from '../../src/data/tuning/economy.json';
 import { settle } from '../../src/game/economy';
-import { WELLS } from '../../src/sim/data';
+import { forgetSavedWells, useSavedWell, WELLS } from '../../src/sim/data';
+import legendTuning from '../../src/data/tuning/legends.json';
 import { defaultChoices, makePlan, parProfit, rigHourDollars, type ContractType } from '../../src/sim/plan';
 import { createPath } from '../../src/sim/path';
 import { createTour, type TourState } from '../../src/sim/tour';
@@ -134,6 +135,16 @@ describe('reputation', () => {
     const s = settle(tour);
     expect(s.reputation.reasons.map((x) => x.id)).toEqual(['cleanWell', 'underPar', 'outOfZone']);
     expect(s.reputation.change).toBe(r.cleanWell + r.underPar + r.outOfZone);
+  });
+
+  it('adds the legend reputation for a legend well handed over, and only the usual for a lost one', () => {
+    useSavedWell({ ...practice, legend: true });
+    try {
+      expect(settle(atPar('turnkey')).reputation.reasons).toContainEqual({ id: 'legend', change: legendTuning.handOverReputation });
+      expect(settle(atPar('turnkey', 'lost')).reputation.reasons.map((x) => x.id)).not.toContain('legend');
+    } finally {
+      forgetSavedWells();
+    }
   });
 
   it('takes 30 for a lost well', () => {

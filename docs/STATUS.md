@@ -345,9 +345,15 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       connections, fewer floor incidents (PR 116)
 - [x] The pipe handler in 3D on rig v2 (catwalk machine, racker in the
       mast, the crew stands clear) with its six recorded sounds
-- [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
-- [ ] Photo mode
-- [ ] Rig names and paint (save version 21)
+- [x] Night-shift lighting: sodium floods that warm up, beams, the flare
+      growing with gas sent to it, frost on the cab glass (PR 118,
+      `docs/NIGHT.md`)
+- [x] Photo mode: a free camera round the rig, a few sky hours, a shot to
+      share with the rig's name stamped on it (PR 128, `docs/PHOTO.md`)
+- [x] Rig names and paint: three parts in nine colours plus Longlight
+      purple for Supporters (Kelbo, 19 Dec), a name banner on the rail
+      (PR 123); kept in the career per rig, save version 20 (PR 131); the
+      name on the well report and share card (PR 134). `docs/PAINT.md`
 - [x] The double, triple and heavy rigs in the kit, each well on its own rig
 - [ ] Rig v2 for everyone (needs phone numbers from `?perf=1`)
 
@@ -365,7 +371,8 @@ milestone 11 come first.
       Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
 - [x] The finale card (`src/ui/finale.ts`, `?scene=finale`); it opens from
       the career once the Legend wells board lands
-- [ ] The Legend wells board (after milestone 11's Rig manager)
+- [x] The Legend wells board, the legend fee and reputation, and the finale
+      opening from the career (save version 21)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
