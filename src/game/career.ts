@@ -26,7 +26,8 @@ import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
-import { firstHands, type Hands } from './hands';
+import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
+import type { Incident } from '../sim/incidents';
 import { breakupOn, careerDate, lullDays, regionClosed, waitOutCost, boardMonths } from './calendar';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
@@ -238,6 +239,12 @@ export interface WellResult {
   recordables: number;
   lostTime: number;
   assisted: boolean;
+  /**
+   * The tour's incidents, for the named hands (docs/rules/CREW.md): whose
+   * task each was, and which were H2S exposures. Left out, the hands see
+   * only the counts above.
+   */
+  incidents?: Pick<Incident, 'kind' | 'task' | 'what'>[];
 }
 
 /** What finishWell did, for the career screen to say. */
@@ -260,6 +267,10 @@ export interface CareerChange {
   legend: string | null;
   /** Set when this change was waiting out spring breakup, not a well: the days and the standby paid. */
   breakup?: { days: number; dollars: number };
+  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); 0 on a pad's walk. */
+  lull?: number;
+  /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
+  quit?: HandsChange['quit'];
 }
 
 /**
@@ -345,6 +356,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
       next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
     }
   }
+  // The named hands remember the well: trust moves, and after a bad one a wary hand may quit.
+  const hands = afterWell(career.hands, handsSee(result, handedOver, s.outcome === 'lost'), career.seed, career.log.length, finished);
+  next.hands = hands.hands;
   // The fleet's rigs worked (or sat stacked) while this well was drilled, and through the lull.
   const fleet = applyFleet(career, next, days + lull, day);
   const progress = promotionProgress(next);
@@ -354,7 +368,14 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull };
+}
+
+/** The well as the named hands see it: from the tour's incidents, or only the counts. */
+function handsSee(result: WellResult, handedOver: boolean, lost: boolean): WellForHands {
+  if (result.incidents) return wellForHands(handedOver, lost, result.kicksKilledCleanly, result.incidents);
+  const unknown = (n: number): null[] => Array.from({ length: n }, () => null);
+  return { handedOver, lost, kicksKilledCleanly: result.kicksKilledCleanly, nearMisses: result.nearMisses, recordables: unknown(result.recordables), lostTime: unknown(result.lostTime), h2sExposures: 0 };
 }
 
 /**

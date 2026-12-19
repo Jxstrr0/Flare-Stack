@@ -10,6 +10,7 @@ import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
 import { REGIONS, RIGS, type BitType, type WellSpec } from '../sim/data';
 import { daysSinceLostTime, type Career } from '../game/career';
+import { lineFor } from '../game/hands';
 import seaTuning from '../data/tuning/sea.json';
 import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
 import { hasRiserMargin, mudlineFt } from '../sim/offshore';
@@ -244,6 +245,21 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       bonus: `${num(economy.contracts.bonusShare * 100)}%`,
     }),
   };
+}
+
+/**
+ * One of the named hands says what they think as the well is planned
+ * (docs/rules/CREW.md, section 2): text only, no voice. Null in free play.
+ */
+export function handHello(career: Career | null): string | null {
+  if (!career) return null;
+  const crew = career.hands.crew;
+  const n = career.log.length;
+  // Each hand in turn, well by well, and each one's lines in turn.
+  const hand = crew[n % crew.length];
+  if (!hand) return null;
+  const line = tDynamic(lineFor(hand, Math.floor(n / crew.length)));
+  return t('plan.hello', { name: tDynamic(`hand.${hand.name}`), role: tDynamic(`speaker.${hand.role}`).toLowerCase(), line });
 }
 
 /**
