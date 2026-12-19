@@ -74,13 +74,23 @@ export function deadlineDay(season: Season): number {
 }
 
 /**
- * The day a job board offer starts (rules page, section 3): forecast days
- * left of slackMin to slackMax times par, never before the road opens.
+ * The day a job board offer starts (rules page, section 3). A well plays in
+ * a few game days and the road is open for about a hundred, so most offers
+ * start early or mid season with road to spare; lateShare start late, with
+ * forecast days left of slackMin to slackMax times par plus the season's
+ * clamp, so even the earliest true soft day leaves slackMin times par.
+ * Never before the forecast open day plus the clamp (the road is open
+ * then, whatever the truth).
  */
 export function drawStartDay(parDays: number, rng: Rng): number {
   const forecast = forecastSeason();
-  const left = rng.range(tuning.slackMin, tuning.slackMax) * parDays;
-  return Math.max(forecast.openDay, deadlineDay(forecast) - left);
+  const earliest = forecast.openDay + tuning.seasonClampDays;
+  const deadline = deadlineDay(forecast) - tuning.seasonClampDays;
+  const late = rng.chance(tuning.lateShare);
+  const slack = rng.range(tuning.slackMin, tuning.slackMax);
+  if (late) return Math.max(earliest, deadline - slack * parDays);
+  const latest = deadline - tuning.slackMax * parDays;
+  return latest <= earliest ? earliest : rng.range(earliest, latest);
 }
 
 /** Days left before the deadline on a day of the year (negative once it has passed). */
@@ -88,9 +98,9 @@ export function daysLeft(season: Season, doy: number): number {
   return deadlineDay(season) - doy;
 }
 
-/** True from warnDays before the true soft day: the radio says the road is softening. */
+/** True from warnDays before the true deadline: the radio says the road is softening. */
 export function roadSoftening(season: Season, doy: number): boolean {
-  return doy >= season.softDay - tuning.warnDays;
+  return doy >= deadlineDay(season) - tuning.warnDays;
 }
 
 /** True once the road has gone soft for this well: the rig must come out. */

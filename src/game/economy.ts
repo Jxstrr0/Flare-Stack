@@ -6,6 +6,7 @@
 // Pure: it reads the tour and the economy sheet (src/data/tuning/economy.json)
 // and changes nothing.
 
+import arcticTuning from '../data/tuning/arctic.json';
 import economy from '../data/tuning/economy.json';
 import { kickGrade } from '../sim/kill';
 import { markupScale, type ContractType } from '../sim/plan';
@@ -23,11 +24,13 @@ export type ReputationReason =
   | 'h2sExposure'
   | 'inZone'
   | 'outOfZone'
-  | 'riserDamage';
+  | 'riserDamage'
+  | 'seasonMissed';
 
 export interface Settlement {
   contract: ContractType;
-  outcome: 'handedOver' | 'lost' | 'drilling';
+  /** suspended: a Frostbank well the ice road left unfinished (docs/rules/FROSTBANK.md section 3). */
+  outcome: 'handedOver' | 'lost' | 'suspended' | 'drilling';
   parHours: number;
   hours: number;
   /** What Sundog is paid for the work, dollars. */
@@ -35,7 +38,7 @@ export interface Settlement {
   /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
   bonus: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
-  /** repairs: a blowout's fire damage to the rig, paid by Sundog on any contract. */
+  /** repairs: a blowout's fire damage to the rig, or a stranded Arctic rig's summer barge, paid by Sundog on any contract. */
   costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
   /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
   consumablesPaidBy: 'operator' | 'sundog';
@@ -49,13 +52,17 @@ export function settle(tour: TourState): Settlement {
   const well = getWell(tour.wellId);
   const plan = tour.plan;
   const c = economy.contracts;
-  const outcome = tour.lost ? 'lost' : tour.mode === 'done' ? 'handedOver' : 'drilling';
+  const outcome = tour.lost ? 'lost' : tour.arctic?.stranded ? 'suspended' : tour.mode === 'done' ? 'handedOver' : 'drilling';
   const hours = tour.seconds / 3600;
   const weatherHours = (tour.sea?.waitSeconds ?? 0) / 3600;
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
-  const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : 0;
-  // Other: fishing tools, string left in the hole and whipstocks after stuck pipe.
-  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars + (tour.riser?.dollars ?? 0) };
+  // A Frostbank rig the ice road stranded comes out by summer barge, on
+  // Sundog too (docs/rules/FROSTBANK.md section 3).
+  const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : outcome === 'suspended' ? arcticTuning.strandedDollars : 0;
+  // Other: fishing tools, string left in the hole and whipstocks after stuck
+  // pipe; mud lost off the semi's riser; the Arctic rig's chiller, glycol and
+  // a rig stranded by the ice road.
+  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars + (tour.riser?.dollars ?? 0) + (tour.arctic?.dollars ?? 0) };
   const consumables = costs.bits + costs.mud + costs.casing + costs.other;
   const wellCost = costs.rig + consumables;
 
@@ -144,5 +151,6 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
   for (let i = 0; i < incidentsOf(tour, 'lostTime'); i++) reasons.push({ id: 'lostTime', change: r.lostTime });
   // The semi stayed latched past the latch limit and bent its riser (Grey Banks).
   if (tour.riser?.bent) reasons.push({ id: 'riserDamage', change: r.riserDamage });
+  if (outcome === 'suspended') reasons.push({ id: 'seasonMissed', change: r.seasonMissed });
   return { change: reasons.reduce((sum, x) => sum + x.change, 0), reasons };
 }

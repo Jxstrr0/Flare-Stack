@@ -1,0 +1,126 @@
+{
+  "about": "The offsets flag a possible transition zone from 7,800 to 8,400 ft; the second casing string sits in the shale above it. A hydrate layer sits just under the permafrost at 1,900 ft, where the ground is barely above freezing. A gas sand at 9,400 ft is the target.",
+  "id": "frostbank-03",
+  "region": "frostbank",
+  "operator": "copperline",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 10000,
+  "shoeFt": 600,
+  "startDepthFt": 600,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 1600,
+  "casingAboveLayer": [
+    3,
+    6
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 85
+  },
+  "possibleTransition": {
+    "topFt": 7800,
+    "baseFt": 8400
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1900,
+      "porePpg": 8.5,
+      "fracPpg": 10.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1900,
+      "baseFt": 2100,
+      "porePpg": 8.6,
+      "fracPpg": 11.2,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 2100,
+      "baseFt": 2600,
+      "porePpg": 8.7,
+      "fracPpg": 11.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2600,
+      "baseFt": 2700,
+      "porePpg": 8.8,
+      "fracPpg": 12.0,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2700,
+      "baseFt": 7300,
+      "porePpg": 9.0,
+      "fracPpg": 13.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 7300,
+      "baseFt": 7800,
+      "porePpg": 9.1,
+      "fracPpg": 15.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 7800,
+      "baseFt": 8400,
+      "porePpg": 10.2,
+      "fracPpg": 15.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 8400,
+      "baseFt": 9400,
+      "porePpg": 10.6,
+      "fracPpg": 15.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 9400,
+      "baseFt": 9700,
+      "porePpg": 10.8,
+      "fracPpg": 15.6,
+      "cPerm": 0.016,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 9700,
+      "baseFt": 10800,
+      "porePpg": 10.8,
+      "fracPpg": 15.8,
+      "cPerm": 0
+    }
+  ]
+}

@@ -9,6 +9,7 @@
 import { RIGS, tempGradientOf, type RegionSpec, type WellSpec } from './data';
 import { rollTask } from './crew';
 import { mudlineFt, offshoreTempF } from './offshore';
+import { permafrostTempF } from './arctic';
 import { say } from './radio';
 import type { Rng } from './rng';
 import { advanceSea, casingAllowed, casingLimitFt, craneFactor, heaveFt, hoursUntilUnder, hsFt, limitFt, newSea, outlook, seaAllows, type SeaState } from './sea';
@@ -153,9 +154,14 @@ export function mudAboard(state: TourState, well: WellSpec, region: RegionSpec, 
 /**
  * The rock's temperature at a true vertical depth, °F. On land it starts at
  * the surface (plan v2.1); offshore it starts at the seabed's cold water
- * (rules page, section 1).
+ * (rules page, section 1); on Frostbank's permafrost it climbs from the
+ * frozen ground to 32 °F at the permafrost base, and the gradient starts
+ * there (docs/rules/FROSTBANK.md, section 1).
  */
 export function wellTempF(well: WellSpec, region: RegionSpec, tvdFt: number): number {
+  if (region.permafrost && well.permafrostBaseFt !== undefined) {
+    return permafrostTempF(tvdFt, region.permafrost.groundF, well.permafrostBaseFt, tempGradientOf(well));
+  }
   const offshore = RIGS[well.rig]?.offshore;
   if (offshore && region.sea && well.waterDepthFt !== undefined) {
     return offshoreTempF(tvdFt, mudlineFt(offshore.airGapFt, well.waterDepthFt), region.sea.seabedF, region.tempGradientPer100Ft);

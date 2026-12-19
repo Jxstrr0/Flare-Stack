@@ -16,8 +16,8 @@ import type { SeaClimate } from './sea';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi';
-export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'heavy', 'jackup', 'semi'];
+export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi' | 'arctic';
+export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'heavy', 'jackup', 'semi', 'arctic'];
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
@@ -75,6 +75,11 @@ export interface RigSpec {
   torqueLimitKftLb?: number;
   /** An offshore rig (docs/rules/GREYBANKS.md section 2): it drills only offshore wells, land rigs only land wells. */
   offshore?: RigOffshore;
+  /**
+   * The Arctic winter rig (docs/rules/FROSTBANK.md section 2): enclosed and
+   * heated. It drills only Frostbank's wells, and only it drills them.
+   */
+  arctic?: boolean;
 }
 
 /** What makes a rig an offshore one. */
@@ -90,6 +95,11 @@ export interface RigOffshore {
 /** True for an offshore rig. */
 export function isOffshore(rig: RigId): boolean {
   return RIGS[rig]?.offshore !== undefined;
+}
+
+/** True for the Arctic winter rig. */
+export function isArctic(rig: RigId): boolean {
+  return RIGS[rig]?.arctic === true;
 }
 
 export const RIGS = rigsJson as unknown as Record<RigId, RigSpec>;
@@ -139,6 +149,14 @@ export interface RegionSpec {
   sea?: SeaClimate & { seabedF: number };
   /** Latitude, for the 3D sky's day length (offshore and Arctic regions). */
   latitudeDeg?: number;
+  /**
+   * Frozen ground (Frostbank, docs/rules/FROSTBANK.md section 1): its
+   * temperature near the surface, °F. Each well says how deep it goes
+   * (WellSpec.permafrostBaseFt); the gradient applies only below that.
+   */
+  permafrost?: { groundF: number };
+  /** The wells run on the ice-road season clock (Frostbank, section 3; arctic.json). */
+  iceRoad?: boolean;
   /** How shallow water sands behave (section 3). */
   shallowWater?: {
     chance: number;
@@ -175,6 +193,8 @@ export interface WellLayer {
   hard?: number;
   /** The lateral's target zone on a directional well (docs/rules/FIREWEED.md, section 3). */
   target?: boolean;
+  /** Gas hydrate: gas locked in ice, given off when drilled or warmed (docs/rules/FROSTBANK.md, section 5). */
+  hydrate?: boolean;
 }
 
 /** The three lessons a Relief driller plays after the guided first tour. */
@@ -233,6 +253,14 @@ export interface WellSpec {
   start: { month: number; day: number; minute: number };
   /** An offshore well: the water depth, ft (the seabed is the rig's air gap plus this below the rig floor). */
   waterDepthFt?: number;
+  /** A Frostbank well: the base of the permafrost, ft TVD (docs/rules/FROSTBANK.md, section 1). */
+  permafrostBaseFt?: number;
+  /**
+   * A Frostbank well: this winter's true ice road, days of the year (section
+   * 3). The plan screen shows only the forecast; the truth is drawn with the
+   * well, so a save keeps it.
+   */
+  season?: { openDay: number; softDay: number };
   layers: WellLayer[];
   /**
    * A directional well's planned path (docs/rules/FIREWEED.md, section 2):

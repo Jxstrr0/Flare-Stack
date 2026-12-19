@@ -1,0 +1,98 @@
+{
+  "about": "Frostbank's first well for a new Rig manager: a shallow gas well under 1,400 ft of permafrost with a thin hydrate layer at 900 ft. One casing string under the frozen ground, normal pressure below. It teaches the ice road's clock and the cold before anything else goes wrong.",
+  "id": "frostbank-01",
+  "region": "frostbank",
+  "operator": "copperline",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 7000,
+  "shoeFt": 500,
+  "startDepthFt": 500,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 1400,
+  "casingAboveLayer": [
+    3
+  ],
+  "contracts": [
+    "daywork",
+    "footage",
+    "turnkey"
+  ],
+  "needs": {
+    "reputation": 80
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 900,
+      "porePpg": 8.5,
+      "fracPpg": 10.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 900,
+      "baseFt": 1050,
+      "porePpg": 8.5,
+      "fracPpg": 10.8,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 1050,
+      "baseFt": 1900,
+      "porePpg": 8.6,
+      "fracPpg": 11.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1900,
+      "baseFt": 2000,
+      "porePpg": 8.7,
+      "fracPpg": 11.4,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2000,
+      "baseFt": 6300,
+      "porePpg": 8.8,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 6300,
+      "baseFt": 6600,
+      "porePpg": 9.2,
+      "fracPpg": 14.0,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 6600,
+      "baseFt": 7500,
+      "porePpg": 9.2,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    }
+  ]
+}

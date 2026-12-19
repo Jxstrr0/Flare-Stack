@@ -14,7 +14,11 @@
 //   - an offshore well's water depth, from its (low, high) range;
 //   - a horizontal well's lateral length, from its (low, high) range. The
 //     kickoff point is then set so the planned curve lands on the target
-//     layer's centre line, and TD is the end of the lateral (MD).
+//     layer's centre line, and TD is the end of the lateral (MD);
+//   - a Frostbank well's true ice-road season, and its start date inside
+//     the season, drawn so the days left are 1.4 to 3 times the plan's par
+//     (docs/rules/FROSTBANK.md section 3). These come from their own stream
+//     (`<template>:<seed>:season`), so no other template's wells change.
 // Casing points are written as "above layer n" and land casingClearFt
 // above that layer's top, wherever the seed put it.
 //
@@ -63,12 +67,20 @@ import greybanks06 from '../data/templates/greybanks/greybanks-06.json';
 import greybanks07 from '../data/templates/greybanks/greybanks-07.json';
 import greybanks08 from '../data/templates/greybanks/greybanks-08.json';
 import greybanks09 from '../data/templates/greybanks/greybanks-09.json';
+import frostbank01 from '../data/templates/frostbank/frostbank-01.json';
+import frostbank02 from '../data/templates/frostbank/frostbank-02.json';
+import frostbank03 from '../data/templates/frostbank/frostbank-03.json';
+import frostbank04 from '../data/templates/frostbank/frostbank-04.json';
+import frostbank05 from '../data/templates/frostbank/frostbank-05.json';
+import frostbank06 from '../data/templates/frostbank/frostbank-06.json';
 import legendEsker from '../data/templates/legend/legend-esker.json';
 import legendColdspring from '../data/templates/legend/legend-coldspring.json';
 import legendFireweed from '../data/templates/legend/legend-fireweed.json';
 import legendOssara from '../data/templates/legend/legend-ossara.json';
-import type { WellLayer, WellSpec } from './data';
+import { drawSeason, drawStartDay, monthDay } from './arctic';
+import { REGIONS, type WellLayer, type WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
+import { defaultChoices, parFor } from './plan';
 import { Rng } from './rng';
 
 /**
@@ -86,7 +98,7 @@ export interface TemplatePath {
   lateralFt: [number, number];
 }
 
-export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers' | 'path' | 'waterDepthFt'> {
+export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 'template' | 'lease' | 'layers' | 'path' | 'waterDepthFt' | 'season'> {
   layers: TemplateLayer[];
   /** A horizontal well (Fireweed). Its tdFt is the longest TD a seed can give, for the job board. */
   path?: TemplatePath;
@@ -139,6 +151,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     greybanks08,
     greybanks09,
   ] as WellTemplate[],
+  frostbank: [frostbank01, frostbank02, frostbank03, frostbank04, frostbank05, frostbank06] as WellTemplate[],
 };
 
 /**
@@ -218,7 +231,7 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
     round((layers[i] as WellLayer).topFt - t.casingClearFt, t.depthStepFt),
   );
   const { about: _about, casingAboveLayer: _above, vary: _vary, needs: _needs, path: _path, waterDepthFt: _water, legend: _legend, ...spec } = template;
-  return {
+  const well: WellSpec = {
     ...spec,
     id: `${template.id}~${seed}`,
     template: template.id,
@@ -232,7 +245,24 @@ export function generateWell(template: WellTemplate, seed: string): WellSpec {
     ...(template.possibleTransition
       ? { possibleTransition: { topFt: at(template.possibleTransition.topFt), baseFt: at(template.possibleTransition.baseFt) } }
       : {}),
+    ...(template.permafrostBaseFt !== undefined ? { permafrostBaseFt: at(template.permafrostBaseFt) } : {}),
     start: { month, day, minute: template.start.minute },
     layers,
   };
+  return REGIONS[template.region]?.iceRoad ? inSeason(well, template, seed) : well;
+}
+
+/**
+ * A Frostbank well on this winter's ice road (docs/rules/FROSTBANK.md,
+ * section 3): the true season, and a start date drawn against the
+ * forecast so the days left are slackMin to slackMax times par. Days of
+ * the month stop at 28, like every well's.
+ */
+function inSeason(well: WellSpec, template: WellTemplate, seed: string): WellSpec {
+  const rng = Rng.fromSeed(`${template.id}:${seed}:season`);
+  const truth = drawSeason(rng);
+  const season = { openDay: Math.round(truth.openDay), softDay: Math.round(truth.softDay) };
+  const parDays = parFor(well, defaultChoices(well)).hours / 24;
+  const date = monthDay(drawStartDay(parDays, rng));
+  return { ...well, season, start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
 }

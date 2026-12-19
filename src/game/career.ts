@@ -12,7 +12,7 @@
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
-import { isOffshore, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
+import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
@@ -46,7 +46,8 @@ export interface SafetyRecord {
 export interface CareerWell {
   wellId: string;
   contract: ContractType;
-  outcome: 'handedOver' | 'lost';
+  /** suspended: the ice road went soft first (Frostbank). */
+  outcome: 'handedOver' | 'lost' | 'suspended';
   profit: number;
   reputationChange: number;
   recordables: number;
@@ -258,7 +259,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
       {
         wellId: result.wellId,
         contract: s.contract,
-        outcome: handedOver ? 'handedOver' : 'lost',
+        outcome: handedOver ? 'handedOver' : s.outcome === 'suspended' ? 'suspended' : 'lost',
         profit: Math.round(s.profit + padBonus),
         reputationChange,
         recordables: result.recordables,
@@ -328,7 +329,10 @@ export interface LockedTemplate {
 function canDrill(career: Career, t: WellTemplate): boolean {
   // An offshore rig drills only its own kind of offshore well (a jackup can't
   // stand in a semi's water), and a land rig only land wells.
-  if (isOffshore(career.rig) || isOffshore(t.rig)) return career.rig === t.rig && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
+  // The Arctic winter rig is the only rig on Frostbank's ice road, and drills nowhere else.
+  if (isOffshore(career.rig) || isOffshore(t.rig) || isArctic(career.rig) || isArctic(t.rig)) {
+    return career.rig === t.rig && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
+  }
   return rigRank(career.rig) >= rigRank(t.rig) && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
 }
 

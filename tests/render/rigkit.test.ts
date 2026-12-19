@@ -11,6 +11,7 @@ import kit from '../../src/data/rig/kit.json';
 import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
 import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
+import { moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
 
 type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
 const root = join(import.meta.dirname, '..', '..');
@@ -77,5 +78,16 @@ describe('rig kit (rig v2)', () => {
     expect(used.size).toBeGreaterThan(10);
     const missing = [...used].filter((n) => !(n in specs));
     expect(missing, 'materials the scripts use that kit-materials.json lacks').toEqual([]);
+  });
+
+  it('loads the crew from the assets host too', () => {
+    expect(crewPackUrl()).toMatch(/^https:\/\/assets\.longlight\.games\/flarestack\/rigkit\/crew-[0-9a-f]+\/$/);
+  });
+
+  it('picks a crew move that fits: stand, work, walk or run, nothing else', () => {
+    expect(moveFor(0, false)).toBe('idle');
+    expect(moveFor(0, true)).toBe('work');
+    expect(moveFor(1.4, true)).toBe('walk');
+    expect(moveFor(4, false)).toBe('run');
   });
 });

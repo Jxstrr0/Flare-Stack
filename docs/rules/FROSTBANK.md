@@ -89,35 +89,45 @@ only exists in deep winter. Every Frostbank well must reach TD and have the
 rig off the island before the road goes soft.
 
 ```
-road opens  = seasonOpen  (5 Jan) + N(0, seasonSpreadDays) days      (seasonSpreadDays 4, clamped ±7)
+road opens  = seasonOpen  (5 Jan) + N(0, seasonSpreadDays) days      (seasonSpreadDays 2, clamped ±4)
 road soft   = seasonClose (15 Apr) + N(0, seasonSpreadDays) days     (drawn on the well's `season` stream)
 rigOffDays  = 3                                                       (rig down and out over the road)
 deadline    = road soft − rigOffDays
 ```
 
 **The job's start date.** A Frostbank offer on the job board starts on a
-date inside the season, drawn so that the days left are between
-`slackMin` (1.4) and `slackMax` (3) times the plan's par days. Early-season
-offers are relaxed; late ones are a race.
+date inside the season. As built: a well plays in one to four game days
+and the road is open for about a hundred, so most offers start early or
+mid season with road to spare (the cold is the trouble then), and
+`lateShare` (40%) start late, with forecast days left of `slackMin` (1.4)
+to `slackMax` (3) times par plus `seasonClampDays`. So even the earliest
+true thaw leaves 1.4 times par: a well drilled near par always makes it,
+and trouble (a long kill, stuck pipe, a broken shoe) can cost the road. No
+offer starts before the forecast open day plus the clamp. The date and
+the true season are drawn with the well (`src/sim/templates.ts`, their own
+stream), so every well of a template and seed has them, on the job board
+or not.
 
 **Forecast and truth, again.** The plan screen shows the forecast close
-(15 Apr) and the days left against par. The true close is drawn on the
-seed and may come a week either side. A warm spell shows it early: from
-`warnDays` (10) before the true soft date, the radio says the road is
-softening ("haul trucks are running light"), and the plan's outlook turns
-amber.
+(15 Apr), the day the rig must be out, and the days left against par, with
+a line when the start is a late one. The true close is drawn on the seed
+and may come four days either side (as built; a week either side swamped
+wells of one to four days). From `warnDays` (2) before the true deadline
+the radio says the road is softening ("haul trucks are running light").
 
 **When the road goes soft first.** If TD isn't reached by the deadline,
 the toolpush calls it: the well is suspended where it stands (the hole is
-cemented back to the last shoe, the crew task rolls as a casing job) and the
-rig races out. The well is paid as an unfinished one (`settle()` as now:
-daywork hours paid, footage paid for the feet drilled, turnkey nothing),
-and on top:
+cemented back to the last shoe) and the rig races out. As built, a well
+shut in on a kick is killed first: the call waits until it is open again.
+The well is paid as an unfinished one (`settle()`, outcome `suspended`:
+daywork hours paid with no bonus, footage paid for the feet drilled,
+turnkey nothing), the report says "Well suspended" and the career logs it
+as suspended (not a well drilled), and on top, on any contract:
 
 | Item | Value | Why |
 | --- | --- | --- |
-| `strandedDollars` | $400,000 | the rig comes out by barge in the summer instead |
-| reputation | `seasonMissed`, −8 | the operator waits a year for the well |
+| `strandedDollars` | $400,000 | the rig comes out by barge in the summer instead (Sundog pays, as rig repairs are paid) |
+| reputation | `seasonMissed`, −8 (`economy.json`) | the operator waits a year for the well |
 
 Pushing on past the deadline isn't offered: the trucks won't wait. The
 season makes trouble time count twice: a stuck pipe or a long kill early in
@@ -215,9 +225,12 @@ down a weak shoe. The toolpush teaches it on the first Frostbank well
 
 **The cold on the crew.** Outside the enclosure, under `coldBelowF`
 (−22 °F, −30 °C), every crew task's incident chance is `× cold` (1.3),
-with a new kind, `coldExposure` (frostbite, a recordable). The crew works
-outside on the cellar, the camp and steaming lines; the enclosed floor is
-spared. The radio says when the cold rule starts and ends.
+with a new kind, `coldExposure` (frostbite). The crew works outside on the
+cellar, the camp and steaming lines; the enclosed floor is spared. As
+built, the outside tasks are steaming lines and running casing (the joints
+come off the pipe rack outside the windwalls); when the cold is the
+biggest multiplier the card names it and the injury is frostbite. The
+radio says when the cold rule starts and ends.
 
 ## 7. Voices and sound
 
@@ -252,12 +265,16 @@ Arctic wind layer and the enclosure's heaters (synth, free).
 
 ## 10. Save
 
-Frostbank comes in the same save change as Grey Banks, version 14. The
-saved well gains the season (start date, true soft date) and the
-permafrost base and hydrate layers. The tour gains `tour.arctic`: the
-permafrost's `thawPct`, the chiller and its lag, the choke's hydrate plug,
-and the minutes the pumps have been off for the gel. A version 13 save is
-on a warm well, so it loads with no season, no permafrost and no plug.
+As built: save version 18 (`docs/SAVES.md`). The saved well gains the
+season (`season`: this winter's true open and soft days) and the
+permafrost base (`permafrostBaseFt`), and a layer may be a `hydrate`. The
+tour gains `tour.arctic` (`src/sim/arctictour.ts`): the permafrost's
+`thawPct`, the Chill switch and the flowline temperature, the choke's
+hydrate plug and any glycol, the minutes the pumps have been off and any
+gel breaking, the settled ground, the road-softening call, the cold rule,
+a stranded well and what the Arctic cost. Part 2 (thaw, chiller, hydrates,
+plugs, gel) fills these in with no second save change. Older saves can't be
+on the Arctic rig, so they load with none.
 
 ## Picks for Kelbo to check
 

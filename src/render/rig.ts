@@ -21,6 +21,7 @@ import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './lo
 import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
+import { createKitCrew } from './rigkit/kitCrew';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
@@ -439,7 +440,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   scene.add(slips);
 
   // --- Crew, weather and the blowout ----------------------------------------------
-  const crew = createCrew();
+  const crew = useKit() ? createKitCrew() : createCrew();
   scene.add(crew.group);
   const snow = createSnow(small);
   scene.add(snow.points);
