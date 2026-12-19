@@ -412,7 +412,8 @@ async function boot(): Promise<void> {
       // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
       // it is open; it loads on first use so the first load stays small.
       const view = stage;
-      if (!view) return;
+      // The start screen holds the 3D window while it shows (placeStage).
+      if (!view || title.shown) return;
       void import('./ui/photo').then(({ openPhoto }) => {
         openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
         count('photo_open', {});
