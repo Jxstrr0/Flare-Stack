@@ -506,7 +506,7 @@ Game seconds per real second, by rig state (plan v2):
 | Rig state | Speed |
 | --- | --- |
 | Drilling, circulating | 60x (a 12-hour tour in about 12 real minutes) |
-| Fast button | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes |
+| Fast button | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes. Crew work goes 4x too (trips and connections 960x, casing capped at 2,880x), with the crew tasks riskier |
 | Routine connection, trip, leak-off test (crew clock) | 240x |
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Waiting on weather offshore (crew clock) | 1,440x: a day in a minute |
