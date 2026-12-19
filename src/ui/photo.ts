@@ -26,8 +26,8 @@ import type { Shot } from '../render/shot';
 
 export interface PhotoOptions {
   stage: Stage;
-  /** The name to stamp on the picture (the rig's name). */
-  rigName: string;
+  /** The rig's name for the stamp on the picture, when it has one. */
+  rigName?: string;
   /** Called after Done, once the window is back in the cab. */
   onClose(): void;
   /** Where the 3D window lives when photo mode closes. */
@@ -306,7 +306,7 @@ export function openPhoto(options: PhotoOptions): () => void {
  */
 async function grab(
   v: NonNullable<ReturnType<Stage['view']>>,
-  rigName: string,
+  rigName: string | undefined,
 ): Promise<Blob> {
   const { renderer, scene, camera } = v;
   const canvas = renderer.domElement;
@@ -349,7 +349,8 @@ async function grab(
   g.shadowColor = 'rgba(0, 0, 0, 0.6)';
   g.shadowBlur = size * 0.4;
   g.fillStyle = 'rgba(250, 249, 245, 0.92)';
-  g.fillText(t('photo.stamp', { game: t('game.title'), rig: rigName }), size, h - size * 0.9);
+  const stamp = rigName ? t('photo.stamp', { game: t('game.title'), rig: rigName }) : t('game.title');
+  g.fillText(stamp, size, h - size * 0.9);
 
   return await new Promise<Blob>((resolve, reject) =>
     out.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/jpeg', tuning.shot.jpegQuality),

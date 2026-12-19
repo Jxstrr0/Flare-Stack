@@ -384,6 +384,16 @@ async function boot(): Promise<void> {
         about: [createStudioControls(() => session).root],
       };
     },
+    onPhoto(back: () => void): void {
+      // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
+      // it is open; it loads on first use so the first load stays small.
+      const view = stage;
+      if (!view) return;
+      void import('./ui/photo').then(({ openPhoto }) => {
+        openPhoto({ stage: view, cab: cabOf, onClose: back });
+        count('photo_open', {});
+      });
+    },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.
       if (open && isDaily() && !session.scene) leaveDaily();
