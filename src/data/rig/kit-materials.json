@@ -1,0 +1,205 @@
+{
+  "about": "Paint and surfaces of the rig kit (tools/blender/rigkit/, rig v2), read by the Blender script and the game's v2 loader (src/render/rigkit/), so they always match. colour is the surface's average colour (sRGB hex). texture names a grey detail map (tools/blender/rigkit/textures/ or tools/blender/textures/) that averages to textureGrey; the colour is divided by that grey so the surface still averages to colour. colourTexture: the texture is full colour (the safety stripes), shown as it is. tile is how many metres one copy of the texture covers. kind: baked takes the baked light; grating is baked with see-through holes; lamp glows when the floodlights are on. snow is how much snow settles on its upward faces in snowy weather (0 to 1). grime is how much ground dirt creeps up it near the pad (0 to 1). vertexNightColour is the floods' colour on the thin steel, whose night light is baked as strength only. grimeColour is the dirt.",
+  "textureGrey": 0.75,
+  "vertexNightColour": "#ffc283",
+  "grimeColour": "#4b4237",
+  "textures": {
+    "paint": "tools/blender/textures/paint.jpg",
+    "floor": "tools/blender/textures/floor.jpg",
+    "pad": "tools/blender/textures/pad.jpg",
+    "planks": "tools/blender/rigkit/textures/planks.jpg",
+    "siding": "tools/blender/rigkit/textures/siding.jpg",
+    "grime": "tools/blender/rigkit/textures/grime.jpg",
+    "grating": "tools/blender/rigkit/textures/grating.png",
+    "hazard": "tools/blender/rigkit/textures/hazard.jpg"
+  },
+  "materials": {
+    "derrick": {
+      "colour": "#e9bb2a",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.5,
+      "snow": 0.6,
+      "grime": 0.6
+    },
+    "rail": {
+      "colour": "#e2b52c",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.0,
+      "snow": 0.5,
+      "grime": 0.4
+    },
+    "steel": {
+      "colour": "#59616b",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.5,
+      "snow": 0.5,
+      "grime": 0.8
+    },
+    "steelDark": {
+      "colour": "#3a4048",
+      "kind": "baked",
+      "texture": "grime",
+      "tile": 2.0,
+      "snow": 0.5,
+      "grime": 1
+    },
+    "deck": {
+      "colour": "#4c5259",
+      "kind": "baked",
+      "texture": "floor",
+      "tile": 1.2,
+      "snow": 0.15,
+      "grime": 0.3
+    },
+    "grating": {
+      "colour": "#5a6068",
+      "kind": "grating",
+      "texture": "grating",
+      "tile": 0.5,
+      "snow": 0.3,
+      "grime": 0.3
+    },
+    "pad": {
+      "colour": "#76706a",
+      "kind": "baked",
+      "texture": "pad",
+      "tile": 3.0,
+      "snow": 1,
+      "grime": 0
+    },
+    "berm": {
+      "colour": "#5b5342",
+      "kind": "baked",
+      "texture": "pad",
+      "tile": 4.0,
+      "snow": 1,
+      "grime": 0
+    },
+    "mats": {
+      "colour": "#6a5844",
+      "kind": "baked",
+      "texture": "planks",
+      "tile": 2.4,
+      "snow": 0.9,
+      "grime": 0.3
+    },
+    "blue": {
+      "colour": "#2d5a87",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.0,
+      "snow": 0.6,
+      "grime": 0.7
+    },
+    "white": {
+      "colour": "#d6d2c6",
+      "kind": "baked",
+      "texture": "siding",
+      "tile": 1.5,
+      "snow": 0.9,
+      "grime": 0.7
+    },
+    "whitePlain": {
+      "colour": "#cfcabd",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.5,
+      "snow": 0.9,
+      "grime": 0.6
+    },
+    "red": {
+      "colour": "#a7372d",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.0,
+      "snow": 0.6,
+      "grime": 0.6
+    },
+    "orange": {
+      "colour": "#d0702c",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 2.0,
+      "snow": 0.6,
+      "grime": 0.5
+    },
+    "tank": {
+      "colour": "#868d94",
+      "kind": "baked",
+      "texture": "paint",
+      "tile": 3.0,
+      "snow": 0.8,
+      "grime": 0.8
+    },
+    "dark": {
+      "colour": "#24282d",
+      "kind": "baked",
+      "snow": 0.3,
+      "grime": 0
+    },
+    "hose": {
+      "colour": "#1c1e21",
+      "kind": "baked",
+      "snow": 0.4,
+      "grime": 0.3
+    },
+    "pipe": {
+      "colour": "#7d838b",
+      "kind": "baked",
+      "texture": "grime",
+      "tile": 3.0,
+      "snow": 0.5,
+      "grime": 0.5
+    },
+    "collar": {
+      "colour": "#5d5550",
+      "kind": "baked",
+      "texture": "grime",
+      "tile": 3.0,
+      "snow": 0.5,
+      "grime": 0.5
+    },
+    "chrome": {
+      "colour": "#b8bcc0",
+      "kind": "baked",
+      "snow": 0.2,
+      "grime": 0.2
+    },
+    "hazard": {
+      "colour": "#ffffff",
+      "kind": "baked",
+      "texture": "hazard",
+      "colourTexture": true,
+      "tile": 0.6,
+      "snow": 0.5,
+      "grime": 0.3
+    },
+    "glass": {
+      "colour": "#2b3440",
+      "kind": "baked",
+      "snow": 0,
+      "grime": 0
+    },
+    "lamp": {
+      "colour": "#ffd9a8",
+      "kind": "lamp",
+      "snow": 0,
+      "grime": 0
+    },
+    "window": {
+      "colour": "#ffcf8a",
+      "kind": "lamp",
+      "snow": 0,
+      "grime": 0
+    },
+    "flare": {
+      "colour": "#ff9a3c",
+      "kind": "lamp",
+      "snow": 0,
+      "grime": 0
+    }
+  }
+}

@@ -113,6 +113,19 @@ describe('attribution ledger', () => {
     }
   });
 
+  it('has a row for every rig kit texture (rig v2) not drawn by its own script', () => {
+    const credited = new Set(ledger.rows.map((r) => r.file));
+    // tools/blender/rigkit/textures.py draws these two itself: no outside file.
+    const drawn = new Set(['grating.png', 'hazard.jpg']);
+    const textures = join(root, 'tools', 'blender', 'rigkit', 'textures');
+    const names = existsSync(textures) ? readdirSync(textures) : [];
+    const missing = names
+      .filter((n) => !drawn.has(n))
+      .map((n) => `tools/blender/rigkit/textures/${n}`)
+      .filter((f) => !credited.has(f));
+    expect(missing, 'rig kit textures with no ledger row').toEqual([]);
+  });
+
   it('matches CREDITS.md (run `npm run credits` if this fails)', () => {
     const written = readFileSync(join(root, 'CREDITS.md'), 'utf8');
     expect(written).toBe(renderCredits(ledger));
