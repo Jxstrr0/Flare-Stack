@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { kitSizes, kitStyle, rampRun } from '../../src/render/rigkit/style';
+import { rigSize, rigStyleFor } from '../../src/render/rig';
+import render from '../../src/data/tuning/render.json';
 import kit from '../../src/data/rig/kit.json';
 import packs from '../../src/data/rig/kit-packs.json';
 import rigs from '../../src/data/rigs.json';
@@ -34,5 +36,21 @@ describe('rig kit styles', () => {
 
   it('runs the V-door ramp out at least 11 m', () => {
     for (const style of Object.keys(kit.rigs) as (keyof typeof kit.rigs)[]) expect(rampRun(style)).toBeGreaterThanOrEqual(11);
+  });
+
+  it('keeps the single exactly as render.json has it, and draws everything as the single without rig v2', () => {
+    expect(rigSize('single')).toEqual(render.rig);
+    for (const k of ['floorHalf', 'floorHeight', 'mastHeight', 'mastBaseHalf', 'mastTopHalf', 'mastPanel'] as const) {
+      expect(kit.rigs.single[k]).toBe(render.rig[k]);
+    }
+    expect(rigStyleFor({ wellId: 'practice' })).toBe('single');
+  });
+
+  it('sizes a bigger rig from the kit, keeping the top drive and block', () => {
+    const t = rigSize('triple');
+    expect(t.mastHeight).toBe(kit.rigs.triple.mastHeight);
+    expect(t.floorHeight).toBe(kit.rigs.triple.floorHeight);
+    expect(t.topDriveLength).toBe(render.rig.topDriveLength);
+    expect(t.stickUp).toBe(render.rig.stickUp);
   });
 });

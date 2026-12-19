@@ -348,7 +348,8 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
 - [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
 - [ ] Photo mode
 - [ ] Rig names and paint (save version 21)
-- [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
+- [x] The double, triple and heavy rigs in the kit, each well on its own rig
+- [ ] Rig v2 for everyone (needs phone numbers from `?perf=1`)
 
 ## Milestone 12: version 1.0 (in progress)
 

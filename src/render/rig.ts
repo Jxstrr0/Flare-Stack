@@ -23,6 +23,7 @@ import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
 import { createHandler } from './rigkit/handler';
+import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
@@ -39,7 +40,32 @@ import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
 
-const R = tuning.rig;
+/** The single's sizes (render.json), used before a scene picks its rig style. */
+const R0 = tuning.rig;
+type RigSize = typeof R0;
+
+/**
+ * A rig style's sizes (src/data/rig/kit.json) over render.json's rig block:
+ * floor, mast and racking board from the kit, the top drive and block as
+ * render.json has them. The single's kit sizes match render.json's.
+ */
+export function rigSize(style: KitStyle): RigSize {
+  const k = kitSizes(style);
+  return {
+    ...R0,
+    floorHalf: k.floorHalf,
+    floorHeight: k.floorHeight,
+    mastHeight: k.mastHeight,
+    mastBaseHalf: k.mastBaseHalf,
+    mastTopHalf: k.mastTopHalf,
+    mastPanel: k.mastPanel,
+  };
+}
+
+/** Which rig style a tour's well draws as: its own under rig v2 (?rig=v2), the single otherwise. */
+export function rigStyleFor(state: Pick<TourState, 'wellId'>): KitStyle {
+  return useKit() ? kitStyle(wellById(state.wellId)?.rig ?? 'single') : 'single';
+}
 const C = tuning.colours;
 const DEG = Math.PI / 180;
 const FT = 0.3048;
@@ -56,6 +82,8 @@ export interface RigScene {
   readonly ready: boolean;
   /** Which static rig is showing: the baked one, or the plain stand-in. */
   readonly rigKind: 'loading' | 'baked' | 'stand-in';
+  /** The rig style this scene was built for (its floor, mast and bake). */
+  readonly style: KitStyle;
   /** When this blowout scene's end-of-tour card is due (scene seconds), once it has started. */
   readonly cardAt: number | null;
   /**
@@ -108,7 +136,7 @@ function block(w: number, h: number, d: number, x: number, y: number, z: number)
 }
 
 /** The four-leg derrick: legs, girts and cross-braces (the V-door side is open low down). */
-function derrickGeometry(): THREE.BufferGeometry {
+function derrickGeometry(R: RigSize): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const half = (y: number): number => R.mastBaseHalf + (R.mastTopHalf - R.mastBaseHalf) * (y / R.mastHeight);
   const corner = (i: number, y: number): THREE.Vector3 => {
@@ -204,7 +232,13 @@ const SKY_FRAGMENT = /* glsl */ `
 /**
  * Builds the scene. `small` picks the 1k lightmaps (phones) over the 2k ones.
  */
-export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): RigScene {
+/**
+ * Builds the rig scene for one rig style (src/render/rigkit/style.ts): its
+ * floor, mast and bake. A well on another style needs a new scene
+ * (src/render/stage.ts rebuilds it); without rig v2 every rig is the single.
+ */
+export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): RigScene {
+  const R = rigSize(style);
   const scene = new THREE.Scene();
   const owned: { dispose(): void }[] = [];
   const own = <T extends { dispose(): void }>(x: T): T => {
@@ -215,7 +249,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const lambert = (hexText: string): THREE.MeshLambertMaterial => own(new THREE.MeshLambertMaterial({ color: colour(hexText) }));
 
   // --- Camera: the driller's seat --------------------------------------------
-  const cam = tuning.camera;
+  // The doghouse sits the same walk from the floor's edge on every rig, so a
+  // bigger floor moves the seat back.
+  const cam = { ...tuning.camera, z: tuning.camera.z + (R.floorHalf - R0.floorHalf) };
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 900);
   camera.position.set(cam.x, cam.y, cam.z);
   // Horizontal distance from the seat to the well centre, and the view's tilt (radians, up).
@@ -303,7 +339,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const lampGeometry = own(new THREE.BoxGeometry(0.5, 0.35, 0.3));
   const lampGroup = new THREE.Group();
   const lampBoxes: THREE.Mesh[] = [];
-  for (const p of tuning.floods.lights) {
+  // The floods hang where this rig style's lamps are baked (kit.json; the single's match render.json).
+  for (const p of kitSizes(style).floods) {
     const light = new THREE.PointLight(colour(tuning.floods.colour), tuning.floods.intensity, tuning.floods.range, 2);
     light.position.set(p.x, p.y, p.z);
     floods.push(light);
@@ -347,7 +384,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     }
     // The sea sits the rig's air gap below the rig floor.
     const seaM = offshore && well ? -airGapM(well) : 0;
-    site = siteKind === 'land' ? null : createSite(siteKind, seaM);
+    site = siteKind === 'land' ? null : createSite(siteKind, seaM, R);
     sea = offshore ? createSea(seaM, small) : null;
     if (site) scene.add(site.group);
     if (sea) scene.add(sea.group);
@@ -365,7 +402,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   let disposed = false;
   function buildStandIn(): void {
     const standIn = new THREE.Group();
-    const derrick = new THREE.Mesh(own(derrickGeometry()), lambert(C.derrick));
+    const derrick = new THREE.Mesh(own(derrickGeometry(R)), lambert(C.derrick));
     standIn.add(derrick);
 
     const floorParts: THREE.BufferGeometry[] = [
@@ -406,7 +443,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     scene.add(standIn);
     lampGroup.add(...lampBoxes);
   }
-  (useKit() ? loadKitRig : loadBakedRig)(renderer, small).then(
+  (useKit() ? loadKitRig : loadBakedRig)(renderer, small, style).then(
     (rig) => {
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
@@ -509,7 +546,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   const crew = useKit() ? createKitCrew() : createCrew();
   scene.add(crew.group);
   // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
-  const handler = createHandler();
+  const handler = createHandler(style);
   scene.add(handler.group);
   own(handler);
   const snow = createSnow(small);
@@ -519,7 +556,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   owned.push(crew, snow, fx);
   // Night shift lighting (src/render/night.ts): the sodium floods warming up,
   // their beams, the flare and frost on the glass.
-  const night = createNightFx();
+  const night = createNightFx({ floorHeight: R.floorHeight, flare: kitSizes(style).flare });
   scene.add(night.group);
   frame.add(night.frostView);
   cabin.group.add(night.frostCab);
@@ -527,6 +564,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   // The rig's paint and its name banner (src/render/paint.ts), following the
   // look of the rig being drilled (src/game/rigLook.ts).
   const painter = createRigPaint();
+  // The name banner hangs on the front rail (paint.json, the single's floor):
+  // on a bigger floor the rail is further out.
+  painter.board.position.z += R.floorHalf - R0.floorHalf;
   scene.add(painter.board);
   painter.adopt(scene);
   const stopLook = onShownLook((look, uid) => painter.setLook(look, uid));
@@ -831,6 +871,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     get ready() {
       return ready;
     },
+    style,
     get rigKind() {
       return rigKind;
     },
