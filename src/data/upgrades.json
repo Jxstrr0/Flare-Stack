@@ -62,6 +62,12 @@
       "price": 120000,
       "kind": "rig",
       "rigs": ["triple", "heavy"]
+    },
+    "mudChiller": {
+      "about": "The mud chiller (docs/rules/FROSTBANK.md, section 4): cools the mud going down so it doesn't thaw the permafrost. Built into the Arctic winter rig and fits only it (rigs). Running it costs arctic.json chillerDollarsPerHour; the price is what a replacement would cost.",
+      "price": 150000,
+      "kind": "rig",
+      "rigs": ["arctic"]
     }
   }
 }

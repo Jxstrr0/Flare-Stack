@@ -12,6 +12,7 @@ import wellTuning from '../data/tuning/well.json';
 import tuning from '../data/tuning/wells.json';
 import { CONTRACTS, casingRange, defaultChoices, sectionsOf } from './plan';
 import { landingTvdFt, plannedTdFt } from './path';
+import { dayOfYear, deadlineDay, forecastSeason } from './arctic';
 import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, deepestTvd, layerAt, tvdOfMd, type RegionSpec, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
 
@@ -22,6 +23,36 @@ const inside = (x: number, [lo, hi]: readonly [number, number] | number[]): bool
 
 function permeable(layer: WellLayer): boolean {
   return canFlow(layer);
+}
+
+/**
+ * A Frostbank well (docs/rules/FROSTBANK.md): the Arctic winter rig in an
+ * ice-road region and nowhere else, a permafrost base in range, hydrate
+ * layers that are thin sands that can't flow near the frozen ground, and a
+ * start date inside the season with days left before the road goes soft.
+ */
+function checkArctic(w: WellSpec, region: RegionSpec, say: (msg: string) => void): void {
+  const arctic = RIGS[w.rig]?.arctic === true;
+  if (arctic && !region.iceRoad) say(`the ${w.rig} rig drills only ice-road wells, and ${w.region} has no ice road`);
+  if (!arctic && region.iceRoad) say(`${w.region} needs the Arctic winter rig, not the ${w.rig}`);
+  if (region.permafrost) {
+    if (w.permafrostBaseFt === undefined) say('a well on permafrost needs its base (permafrostBaseFt)');
+    else if (!inside(w.permafrostBaseFt, c.permafrostBaseFt)) say(`permafrost base ${w.permafrostBaseFt} ft out of range`);
+  } else if (w.permafrostBaseFt !== undefined) say(`${w.region} has no permafrost`);
+  w.layers.forEach((l, i) => {
+    if (!l.hydrate) return;
+    const where = `layer ${i + 1} (${l.rock} ${l.topFt} to ${l.baseFt} ft)`;
+    if (!region.permafrost) say(`${where}: hydrates need frozen ground`);
+    if (l.rock !== 'sandstone' || l.cPerm !== 0) say(`${where}: a hydrate layer is a sandstone that can't flow (cPerm 0)`);
+    if (!inside(l.topFt, c.hydrateFt) || !inside(l.baseFt, c.hydrateFt)) say(`${where}: hydrates sit between ${c.hydrateFt.join(' and ')} ft`);
+    if (!inside(l.baseFt - l.topFt, c.hydrateThickFt)) say(`${where}: a hydrate layer is ${c.hydrateThickFt.join(' to ')} ft thick`);
+  });
+  if (region.iceRoad) {
+    if (!w.season) say('an ice-road well needs its season');
+    const day = dayOfYear(w.start.month, w.start.day);
+    const forecast = forecastSeason();
+    if (day < forecast.openDay || day >= deadlineDay(forecast)) say(`it starts on day ${day}, outside the ice-road season`);
+  } else if (w.season) say(`${w.region} has no ice road`);
 }
 
 /** Problems with one well, or an empty list. */
@@ -91,6 +122,8 @@ export function checkWell(w: WellSpec): string[] {
     if (w.waterDepthFt !== undefined) say(`the ${w.rig} is a land rig but the well has a water depth`);
     if (region.sea) say(`${w.region} is offshore but the ${w.rig} is a land rig`);
   }
+
+  checkArctic(w, region, say);
 
   // The surface shoe and where drilling starts.
   // Offshore the surface casing goes in under the seabed (checked above), so

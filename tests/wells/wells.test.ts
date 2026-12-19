@@ -14,6 +14,7 @@ const esker = TEMPLATES.esker ?? [];
 const coldspring = TEMPLATES.coldspring ?? [];
 const fireweed = TEMPLATES.fireweed ?? [];
 const greyBanks = TEMPLATES.greyBanks ?? [];
+const frostbank = TEMPLATES.frostbank ?? [];
 
 describe('the well checker', () => {
   it('passes every hand-made well', () => {
@@ -38,6 +39,23 @@ describe('the well checker', () => {
   it('passes the Grey Banks jackup templates over 50 seeds each', () => {
     expect(greyBanks.length).toBeGreaterThanOrEqual(5);
     for (const t of greyBanks) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('passes all six Frostbank templates over 50 seeds each', () => {
+    expect(frostbank).toHaveLength(6);
+    for (const t of frostbank) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('catches an Arctic rig off the ice road, a hydrate that can flow, and a start after the road goes soft', () => {
+    const w = generateWell(templateById('frostbank-01')!, 'ice');
+    expect(checkWell(w)).toEqual([]);
+    expect(checkWell({ ...w, rig: 'double' }).join()).toMatch(/needs the Arctic winter rig/);
+    const sand = w.layers.findIndex((l) => l.hydrate);
+    const layers = w.layers.map((l, i) => (i === sand ? { ...l, cPerm: 0.01 } : l));
+    expect(checkWell({ ...w, layers }).join()).toMatch(/hydrate layer is a sandstone that can't flow/);
+    expect(checkWell({ ...w, start: { ...w.start, month: 5, day: 1 } }).join()).toMatch(/outside the ice-road season/);
+    const esker = generateWell(templateById('esker-01')!, 'ice');
+    expect(checkWell({ ...esker, rig: 'arctic' }).join()).toMatch(/drills only ice-road wells/);
   });
 
   it('catches an offshore well with no water, water too deep for its rig, or a shoe too near the seabed', () => {

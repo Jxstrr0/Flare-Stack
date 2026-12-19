@@ -55,32 +55,37 @@ describe('the ice road', () => {
     expect(deadlineDay(forecastSeason())).toBe(102);
   });
 
-  it('draws a true season within a week of the forecast, the same from the same seed', () => {
+  it('draws a true season within four days of the forecast, the same from the same seed', () => {
     for (let i = 0; i < 300; i++) {
       const s = drawSeason(Rng.fromSeed(`season${i}`));
-      expect(Math.abs(s.softDay - 105)).toBeLessThanOrEqual(7);
-      expect(Math.abs(s.openDay - 5)).toBeLessThanOrEqual(7);
+      expect(Math.abs(s.softDay - 105)).toBeLessThanOrEqual(4);
+      expect(Math.abs(s.openDay - 5)).toBeLessThanOrEqual(4);
     }
     expect(drawSeason(Rng.fromSeed('a'))).toEqual(drawSeason(Rng.fromSeed('a')));
   });
 
-  it('starts an offer with 1.4 to 3 times par left on the forecast', () => {
-    for (let i = 0; i < 200; i++) {
-      const start = drawStartDay(10, Rng.fromSeed(`start${i}`));
-      const left = daysLeft(forecastSeason(), start);
-      expect(left).toBeGreaterThanOrEqual(14 - 1e-9);
-      expect(left).toBeLessThanOrEqual(30 + 1e-9);
+  it('starts most offers with road to spare, and late ones with 1.4 to 3 times par left on the earliest true road', () => {
+    let late = 0;
+    for (let i = 0; i < 400; i++) {
+      const start = drawStartDay(3, Rng.fromSeed(`start${i}`));
+      const left = daysLeft(forecastSeason(), start) - 4;
+      expect(start).toBeGreaterThanOrEqual(9 - 1e-9);
+      expect(left).toBeGreaterThanOrEqual(1.4 * 3 - 1e-9);
+      if (left <= 3 * 3 + 1e-9) late++;
     }
+    // About 40% start late (lateShare), the rest anywhere earlier in the season.
+    expect(late / 400).toBeGreaterThan(0.3);
+    expect(late / 400).toBeLessThan(0.5);
   });
 
-  it('never starts before the road opens, even on a long well', () => {
-    expect(drawStartDay(80, Rng.fromSeed('long'))).toBe(5);
+  it('never starts before the road is surely open, even on a long well', () => {
+    expect(drawStartDay(80, Rng.fromSeed('long'))).toBe(9);
   });
 
-  it('warns ten days before the road goes soft, and closes it three days before', () => {
+  it('warns two days before the deadline, and closes the road three days before it goes soft', () => {
     const s = { openDay: 5, softDay: 100 };
-    expect(roadSoftening(s, 89)).toBe(false);
-    expect(roadSoftening(s, 90)).toBe(true);
+    expect(roadSoftening(s, 94.9)).toBe(false);
+    expect(roadSoftening(s, 95)).toBe(true);
     expect(roadGone(s, 96)).toBe(false);
     expect(roadGone(s, 97)).toBe(true);
   });
