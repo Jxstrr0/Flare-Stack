@@ -1,13 +1,13 @@
 {
-  "about": "Legend well, Grey Banks (docs/rules/LEGENDS.md): Skarholt's Storm Gate, 21,000 ft from the semi in 3,000 ft of January sea, the deepest water the semi works. Shallow gas just under the conductor, gas in the riser, a flagged transition zone that is always real, a gas sand near TD that comes in at 14 ppg or more once the transition is in, in a window under 2 ppg wide, and winter storms that can force a disconnect.",
+  "about": "Legend well, Grey Banks (docs/rules/LEGENDS.md): Skarholt's Storm Gate, 19,800 ft from the semi in 3,000 ft of January sea, the deepest water the semi works. Shallow gas just under the conductor, gas in the riser, a flagged transition zone that is always real, a gas sand near TD that comes in at 14 ppg or more once the transition is in, in a window under 2 ppg wide, and winter storms that can force a disconnect.",
   "id": "legend-greybanks",
   "region": "greyBanks",
   "operator": "skarholt",
   "rig": "semi",
   "bit": "pdc",
-  "tdFt": 21000,
-  "shoeFt": 4000,
-  "startDepthFt": 4000,
+  "tdFt": 19800,
+  "shoeFt": 4800,
+  "startDepthFt": 4800,
   "startMudPpg": 9.0,
   "casingAboveLayer": [
     6,
@@ -44,15 +44,15 @@
     {
       "rock": "shale",
       "topFt": 0,
-      "baseFt": 4300,
+      "baseFt": 5000,
       "porePpg": 8.6,
       "fracPpg": 11.4,
       "cPerm": 0
     },
     {
       "rock": "sandstone",
-      "topFt": 4300,
-      "baseFt": 4500,
+      "topFt": 5000,
+      "baseFt": 5200,
       "porePpg": 8.9,
       "fracPpg": 11.6,
       "cPerm": 0.012,
@@ -60,7 +60,7 @@
     },
     {
       "rock": "shale",
-      "topFt": 4500,
+      "topFt": 5200,
       "baseFt": 7000,
       "porePpg": 8.9,
       "fracPpg": 12.4,
@@ -119,31 +119,31 @@
     {
       "rock": "shale",
       "topFt": 14200,
-      "baseFt": 16200,
+      "baseFt": 15200,
       "porePpg": 11.6,
       "fracPpg": 15.8,
       "cPerm": 0
     },
     {
       "rock": "anhydrite",
-      "topFt": 16200,
-      "baseFt": 16700,
+      "topFt": 15200,
+      "baseFt": 15700,
       "porePpg": 11.8,
       "fracPpg": 17.4,
       "cPerm": 0
     },
     {
       "rock": "shale",
-      "topFt": 16700,
-      "baseFt": 19700,
+      "topFt": 15700,
+      "baseFt": 18500,
       "porePpg": 12.8,
       "fracPpg": 16.2,
       "cPerm": 0
     },
     {
       "rock": "sandstone",
-      "topFt": 19700,
-      "baseFt": 20100,
+      "topFt": 18500,
+      "baseFt": 18900,
       "porePpg": 13.2,
       "fracPpg": 16.2,
       "cPerm": 0.02,
@@ -151,11 +151,13 @@
     },
     {
       "rock": "shale",
-      "topFt": 20100,
-      "baseFt": 21800,
+      "topFt": 18900,
+      "baseFt": 20600,
       "porePpg": 13.0,
       "fracPpg": 16.4,
       "cPerm": 0
     }
-  ]
+  ],
+  "quietDrillingScale": 2.5,
+  "killCirculationMaxRealMinutes": 3
 }

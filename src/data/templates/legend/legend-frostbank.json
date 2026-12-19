@@ -151,5 +151,7 @@
       "fracPpg": 16.2,
       "cPerm": 0
     }
-  ]
+  ],
+  "quietDrillingScale": 2,
+  "killCirculationMaxRealMinutes": 3
 }
