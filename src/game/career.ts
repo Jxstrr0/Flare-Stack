@@ -13,6 +13,7 @@ import type { RigLooks } from './rigLook';
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
+import legendTuning from '../data/tuning/legends.json';
 import { REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
@@ -23,6 +24,7 @@ import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
+import { firstHands, type Hands } from './hands';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
 export const RANKS = ['relief', 'driller', 'senior', 'toolpush', 'manager'] as const;
@@ -121,6 +123,20 @@ export interface Career {
   callout: Callout | null;
   /** Each rig's name and paint, by rig number (src/game/rigLook.ts; save version 20). Looks only. */
   looks: RigLooks;
+  /** The legend wells handed over, in the order they were (docs/rules/LEGENDS.md; save version 21). */
+  legends: LegendDone[];
+  /** The finale has played once (it plays again only from its button). */
+  finaleSeen: boolean;
+  /** Sundog's named hands and who has moved on (docs/rules/CREW.md; save version 21). */
+  hands: Hands;
+  /** The last career year the player waited out spring breakup, or null (docs/rules/SEASONS.md; save version 21). */
+  waitedBreakup: number | null;
+}
+
+/** A legend well handed over: its template id and the career day it was. */
+export interface LegendDone {
+  id: string;
+  day: number;
 }
 
 /** A new career: plan v2's starting money, reputation 20, a relief driller on the starter single. */
@@ -146,6 +162,10 @@ export function newCareer(seed = 'career'): Career {
     fleet: [],
     callout: null,
     looks: {},
+    legends: [],
+    finaleSeen: false,
+    hands: firstHands(),
+    waitedBreakup: null,
   };
 }
 
@@ -233,6 +253,8 @@ export interface CareerChange {
   crewStar: number;
   /** What each fleet rig did meanwhile: an off-screen well or a stacked rig's cost (empty without a fleet). */
   fleet: FleetResult[];
+  /** The legend well this one was, handed over for the first time (its template id), or null. */
+  legend: string | null;
 }
 
 /**
@@ -294,6 +316,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     ],
     pad: nextPad,
   };
+  // A legend well handed over for the first time goes on the legend board's ticks.
+  const legend = handedOver ? newLegend(career, result.wellId) : null;
+  if (legend) next.legends = [...career.legends, { id: legend, day }];
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
   if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
@@ -332,7 +357,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet: fleet.results };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet: fleet.results, legend };
 }
 
 /** Whole days since the last lost-time incident, or null if there has never been one. */
@@ -508,7 +533,71 @@ export function quitPad(career: Career): Career {
 export function wellForOffer(career: Career, offer: Offer): WellSpec {
   const template = templateById(offer.templateId);
   if (!template) throw new Error(`No well template ${offer.templateId}`);
-  return { ...generateWell(template, offer.wellSeed), rig: career.rig, contracts: [...offer.contracts] };
+  // Old Nine is drilled on the bare single as it came, whatever Sundog owns.
+  const rig = template.bare ? template.rig : career.rig;
+  return { ...generateWell(template, offer.wellSeed), rig, contracts: [...offer.contracts] };
+}
+
+/** True when an offer's well goes without Sundog's kit (Old Nine: the rig as it came). */
+export function offerIsBare(offer: Offer): boolean {
+  return templateById(offer.templateId)?.bare === true;
+}
+
+// ------------------------------------------------------- the legend wells
+
+/** One legend well on the Legend wells board (docs/rules/LEGENDS.md, section 1). */
+export interface LegendSlot {
+  templateId: string;
+  /** When it was handed over, or null while it is still to do. */
+  done: LegendDone | null;
+  /** The offer to take it now, or null (done, or not drillable yet: see `needs`). */
+  offer: Offer | null;
+  /** Why it can't be taken now: the rig it needs, or the bank line (turnkey only). Null when it can. */
+  needs: { rig: RigId } | { bankLine: true } | null;
+}
+
+/** The legend template id a finished well was, if it was one not handed over before. */
+function newLegend(career: Career, wellId: string): string | null {
+  const id = wellId.split('~')[0] ?? '';
+  if (!legendTuning.wells.includes(id) || !templateById(id)?.legend) return null;
+  return career.legends.some((l) => l.id === id) ? null : id;
+}
+
+/**
+ * The Legend wells board, a Rig manager's (empty before, and while a pad is
+ * on). Each legend needs the rig the player sits in to drill it (Old Nine
+ * brings its own single); a fleet rig can't drill one off screen. A lost
+ * legend stays on the board: only handing it over ticks it. Each try draws a
+ * new true rock from the career's well count; the forecast stays the same.
+ */
+export function legendBoard(career: Career): LegendSlot[] {
+  if (career.rank !== 'manager' || career.pad) return [];
+  return legendTuning.wells.flatMap((id) => {
+    const template = templateById(id);
+    if (!template) return [];
+    const done = career.legends.find((l) => l.id === id) ?? null;
+    let needs: LegendSlot['needs'] = null;
+    if (!template.bare && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
+    else if (pastBankLine(career)) needs = { bankLine: true };
+    const offer: Offer | null =
+      done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'] };
+    return [{ templateId: id, done, offer, needs: done ? null : needs }];
+  });
+}
+
+/** Every legend well handed over (the ones built so far). */
+export function legendsComplete(career: Career): boolean {
+  return legendTuning.wells.every((id) => career.legends.some((l) => l.id === id));
+}
+
+/** The finale is due: every legend handed over, and it hasn't played yet. */
+export function finaleDue(career: Career): boolean {
+  return legendsComplete(career) && !career.finaleSeen;
+}
+
+/** The career after the finale has played. */
+export function seeFinale(career: Career): Career {
+  return career.finaleSeen ? career : { ...career, finaleSeen: true };
 }
 
 // ------------------------------------------------------------ the crew

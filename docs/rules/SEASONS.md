@@ -73,7 +73,7 @@ The calendar needs only `career.day`, which every save already has. The
 breakup state and the lull come from the date and the career's seed. The
 one new field is `career.waitedBreakup`, the last year the player waited
 one out, so the button shows only once a spring. That is a career shape
-change: save version 20, together with the legend wells and the crew
+change: save version 21 (swapped with rig names and paint, which took 20), together with the legend wells and the crew
 (agreed between the threads, 19 Dec 2026).
 
 ## 5. Who builds what

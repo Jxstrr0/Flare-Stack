@@ -58,13 +58,19 @@
 //   v20.json       the first save with rig names and paint: v19's fleet,
 //                  the jackup (rig 2) named Northern Lass in orange and
 //                  charcoal, rig 1 unnamed in Longlight purple and wheat
+//   v21.json       the first save with the legend wells: a Rig manager on
+//                  the triple (rig 1, Sundog Nine), Old Nine handed over on
+//                  day 388.5, Thunderhead Deep ten minutes in on turnkey,
+//                  Noor at trust 62, a breakup waited out in year 1,
+//                  Gord's and Mitch's traits working on the tour
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checksum, decodeSaveCode, encodeSaveCode, SAVE_CODE_PREFIX, SaveCodeError, toBase64Url } from '../../src/game/save/code';
 import { CURRENT_VERSION, FIRST_KEPT_VERSION, fromLocalRecord, migrate, SaveFormatError } from '../../src/game/save/migrations';
-import { newTour, sessionFromSave, toSave, type Settings } from '../../src/game/session';
+import { newTour, payCareerWell, sessionFromSave, toSave, type Settings } from '../../src/game/session';
+import { firstHands } from '../../src/game/hands';
 import { forgetSavedWells } from '../../src/sim/data';
 import { getWell, step, type Inputs } from '../../src/sim/tour';
 
@@ -500,6 +506,50 @@ describe('the depth log (version 7)', () => {
       '1': { name: '', paint: { mast: 'longlightPurple', machinery: 'sundogBlue', buildings: 'wheatGold' } },
     });
     for (const name of ['v19.json', 'v13.json', 'v8.json']) expect(migrate(JSON.parse(fixture(name))).career!.looks).toEqual({});
+  });
+
+  it('loads v21.json with its legend well, and every older career with none', () => {
+    const save = migrate(JSON.parse(fixture('v21.json')));
+    expect(save.career).toMatchObject({ rank: 'manager', rig: 'triple', legends: [{ id: 'legend-esker', day: 388.5 }], finaleSeen: false, waitedBreakup: 1 });
+    expect(save.career!.hands.crew.find((h) => h.role === 'mudLogger')).toMatchObject({ name: 'noor', trust: 62 });
+    expect(save.well.legend).toBe(true);
+    expect(save.tour.plan.contract).toBe('turnkey');
+    expect(save.tour.crew.traits).toEqual(['steady', 'keen']);
+    for (const name of ['v20.json', 'v19.json', 'v13.json', 'v8.json']) {
+      const older = migrate(JSON.parse(fixture(name)));
+      const career = older.career!;
+      expect(career, name).toMatchObject({ legends: [], finaleSeen: false, waitedBreakup: null });
+      expect(career.hands, name).toEqual(firstHands());
+      expect(older.tour.crew.traits, name).toEqual([]);
+    }
+    expect(migrate(JSON.parse(fixture('v6.json'))).tour.crew.traits).toEqual([]);
+  });
+
+  it('plays v21.json on to the end and ticks the legend board once', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v21.json'))), settings());
+    session.tour.mode = 'done';
+    session.tour.seconds = 120 * 3600;
+    const change = payCareerWell(session)!;
+    expect(change.legend).toBe('legend-coldspring');
+    expect(session.career!.legends.map((l) => l.id)).toEqual(['legend-esker', 'legend-coldspring']);
+  });
+
+  it('refuses bent legend fields, and starts bent hands over', () => {
+    const legends = JSON.parse(fixture('v21.json'));
+    legends.career.legends = [{ id: 7 }];
+    expect(() => migrate(legends)).toThrow(SaveFormatError);
+    const finale = JSON.parse(fixture('v21.json'));
+    finale.career.finaleSeen = 'yes';
+    expect(() => migrate(finale)).toThrow(SaveFormatError);
+    const breakup = JSON.parse(fixture('v21.json'));
+    breakup.career.waitedBreakup = 'spring';
+    expect(() => migrate(breakup)).toThrow(SaveFormatError);
+    const hands = JSON.parse(fixture('v21.json'));
+    hands.career.hands = { crew: 'gone' };
+    expect(migrate(hands).career!.hands).toEqual(firstHands());
+    const traits = JSON.parse(fixture('v21.json'));
+    traits.tour.crew.traits = ['lucky'];
+    expect(() => migrate(traits)).toThrow(SaveFormatError);
   });
 
   it('refuses bent rig looks', () => {
