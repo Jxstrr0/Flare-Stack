@@ -62,6 +62,7 @@ import { createIncidentCard, type IncidentView } from './incident';
 import { createCareerScreen } from './career';
 import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
+import type { FleetRefusal } from '../game/fleet';
 import { createReport } from './report';
 import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
@@ -123,6 +124,11 @@ export interface ScreenHooks {
   onQuitPad: () => void;
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
   onHireCrew: (index: number) => void;
+  /** Rig manager's fleet: send an offer to a stacked rig, buy or sell a fleet rig, move to one. Null when it went through. */
+  onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
+  onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
+  onSellFleetRig: (uid: number) => FleetRefusal | null;
+  onSitIn: (uid: number) => FleetRefusal | null;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
   /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
@@ -679,6 +685,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuyRig: (rig) => hooks.onBuyRig(rig),
     onQuitPad: () => hooks.onQuitPad(),
     onHireCrew: (index) => hooks.onHireCrew(index),
+    onSendOffer: (offer, uid) => hooks.onSendOffer(offer, uid),
+    onBuyFleetRig: (rig) => hooks.onBuyFleetRig(rig),
+    onSellFleetRig: (uid) => hooks.onSellFleetRig(uid),
+    onSitIn: (uid) => hooks.onSitIn(uid),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

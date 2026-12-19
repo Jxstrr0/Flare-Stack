@@ -12,7 +12,7 @@
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
-import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
+import { REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
@@ -21,6 +21,7 @@ import type { ContractType } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
+import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
 export const RANKS = ['relief', 'driller', 'senior', 'toolpush', 'manager'] as const;
@@ -58,6 +59,8 @@ export interface CareerWell {
   day: number;
   /** Which well of a pad it was ("2 of 3"), if it was a pad well. */
   pad?: { well: number; wells: number };
+  /** Drilled off screen by a fleet rig (save version 19): which rig. */
+  offScreen?: { uid: number; rig: RigId };
 }
 
 /** A pad in progress (docs/rules/FIREWEED.md, section 7): wells from one template off one surface spot. */
@@ -105,6 +108,14 @@ export interface Career {
   pad: Pad | null;
   /** The crew's skill (save version 13). */
   crew: CrewSkill;
+  /** The number of the rig the player sits in (save version 19): never changes, never reused. */
+  rigUid: number;
+  /** The number the next rig bought gets. */
+  nextRigUid: number;
+  /** Sundog's other rigs, a Rig manager's fleet (docs/rules/GREYBANKS.md section 9; save version 19). */
+  fleet: FleetRig[];
+  /** A call-out waiting between wells, or null. */
+  callout: Callout | null;
 }
 
 /** A new career: plan v2's starting money, reputation 20, a relief driller on the starter single. */
@@ -125,6 +136,10 @@ export function newCareer(seed = 'career'): Career {
     log: [],
     pad: null,
     crew: { stars: careerTuning.crew.startStars, cleanWells: 0 },
+    rigUid: 1,
+    nextRigUid: 2,
+    fleet: [],
+    callout: null,
   };
 }
 
@@ -210,6 +225,8 @@ export interface CareerChange {
   walking: boolean;
   /** The crew gained a star (+1), lost one at a lost-time incident (-1), or neither (0). Toolpush and up only. */
   crewStar: number;
+  /** What each fleet rig did meanwhile: an off-screen well or a stacked rig's cost (empty without a fleet). */
+  fleet: FleetResult[];
 }
 
 /**
@@ -287,6 +304,20 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
       next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
     }
   }
+  // The fleet's rigs worked (or sat stacked) while this well was drilled.
+  const fleet = resolveFleet(career, days, day);
+  if (fleet.results.length > 0) {
+    next.money = Math.round(next.money + fleet.money);
+    next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + fleet.reputation));
+    next.safety = {
+      ...next.safety,
+      recordables: next.safety.recordables + fleet.recordables,
+      lostTime: next.safety.lostTime + fleet.lostTime,
+      lastLostTimeDay: fleet.lostTime > 0 ? day : next.safety.lastLostTimeDay,
+    };
+    next.log = [...next.log, ...fleet.results.flatMap((x) => (x.well ? [x.well] : []))];
+    next.fleet = fleet.fleet;
+  }
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;
   if (progress && meets(progress)) {
@@ -294,7 +325,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet: fleet.results };
 }
 
 /** Whole days since the last lost-time incident, or null if there has never been one. */
@@ -322,18 +353,19 @@ export interface LockedTemplate {
 }
 
 /**
- * True when Sundog's rig can drill a template's well: a rig at least as big
- * as the template's (a double can drill a single's well), reaching the
- * deepest TD a seed can give it.
+ * True when one of Sundog's rigs can drill a template's well (rigCanDrill in
+ * fleet.ts: a rig at least as big as the template's, reaching its deepest
+ * TD; offshore and Arctic rigs only their own wells). Without a fleet, that
+ * is the rig the player sits in.
  */
 function canDrill(career: Career, t: WellTemplate): boolean {
-  // An offshore rig drills only its own kind of offshore well (a jackup can't
-  // stand in a semi's water), and a land rig only land wells.
-  // The Arctic winter rig is the only rig on Frostbank's ice road, and drills nowhere else.
-  if (isOffshore(career.rig) || isOffshore(t.rig) || isArctic(career.rig) || isArctic(t.rig)) {
-    return career.rig === t.rig && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
-  }
-  return rigRank(career.rig) >= rigRank(t.rig) && t.tdFt * (1 + t.vary.depthPct) <= RIGS[career.rig].maxDepthFt;
+  return ownedRigs(career).some((rig) => rigCanDrill(rig, t));
+}
+
+/** True when the rig the player sits in can drill an offer's well (the board may hold wells only a fleet rig can). */
+export function playerCanDrill(career: Career, offer: Offer): boolean {
+  const t = templateById(offer.templateId);
+  return t !== undefined && rigCanDrill(career.rig, t);
 }
 
 /**
@@ -349,10 +381,6 @@ export function jackupMoveWait(rig: RigId, wellId: string): { hours: number; dol
   if (rig !== 'jackup' || !well || !climate) return { hours: 0, dollars: 0 };
   const hours = jackWaitHours(climate, well.start.month, Rng.fromSeed(`${wellId}:jack`));
   return { hours, dollars: Math.round((hours / 24) * RIGS[rig].dayRate * seaTuning.moveShare) };
-}
-
-function rigRank(rig: RigId): number {
-  return Object.keys(RIGS).indexOf(rig);
 }
 
 /** True when Sundog is past the bank line: only cheap daywork until it is paid down. */
@@ -415,7 +443,9 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   const pool = [...open];
   const offers: Offer[] = [];
   const pads = careerTuning.pads;
-  while (offers.length < careerTuning.board.offers && pool.length > 0) {
+  // A fleet sees one more offer for each of its other rigs.
+  const wanted = careerTuning.board.offers + career.fleet.length;
+  while (offers.length < wanted && pool.length > 0) {
     const t = pool.splice(rng.int(0, pool.length - 1), 1)[0] as WellTemplate;
     const contracts = (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
     if (contracts.length === 0) continue;
@@ -428,7 +458,8 @@ export function jobBoard(career: Career, region?: string): Offer[] {
       offers.push({ templateId: t.id, wellSeed: seed, contracts });
     }
   }
-  return offers;
+  // An offer already sent to a fleet rig is off the board.
+  return offers.filter((o) => !offerSent(career, o));
 }
 
 /** The pad's next well as an offer. */
@@ -563,5 +594,8 @@ export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
     rig,
     rigSpent: RIGS[rig].price,
     upgrades: [...kept, ...built.map((id) => ({ id, secondHand: false }))],
+    // A new rig: a new number (names and paint stay with the old one).
+    rigUid: career.nextRigUid,
+    nextRigUid: career.nextRigUid + 1,
   };
 }

@@ -431,6 +431,35 @@ same start as the `?scene=kill` test scene, on that well and depth). The
 player runs the kill; its result replaces the roll. Turning down the
 call-out leaves it to the roll, with the crew's stars.
 
+**As built** (`src/game/fleet.ts`, numbers in `fleet.json`):
+
+- Every rig Sundog owns has a number that never changes (`rigUid`); the
+  Fleet card on the career screen lists them: "Rig 1: Jackup, you're sitting
+  in this one", "Rig 2: Heavy desert rig, drilling Ossara National Oil 15-04
+  on daywork", "Rig 3: Triple rig, stacked".
+- A fleet rig is bought outright from the rig shop (**Add to fleet**, no
+  trade-in), comes with its built-in kit and a new 3-star crew, and sells
+  for half what was spent on it. **Move here** swaps seats with a stacked
+  rig between wells (each keeps its rig kit and crew; kit that travels
+  goes with the player; a rig move day). Not on a pad.
+- The board shows one more offer a fleet rig, from every template any of
+  Sundog's rigs can drill. An offer the player's rig can't drill says so;
+  each stacked rig that can drill it gets a **Send rig N** button, usable
+  mid-well. The toolpush takes it on whichever offered contract pays best
+  at par. Pads aren't sent (they're drilled from the chair).
+- Off-screen wells: as the formula above, with a kick a well at 30%
+  (written up one time in four), 8 hours for a kick, a blowout losing the
+  well at half its hours, recordable 10% and lost-time 2% a well (times the
+  crew's incident factor), money as `settle()` works it at those hours with
+  par's bits, mud and casing. Offshore the month's weather share is added
+  and paid as for a played well. An off-screen Arctic well always makes
+  the ice road (its toolpush moves on when the road is short). Off-screen
+  wells don't count toward the player's promotion, but do count toward the
+  third slot's 40 wells and in the safety record.
+- The fleet report is a list under the job board after each well, one
+  line a rig.
+- Call-outs come in the next part; save 19 already carries one.
+
 ## 10. The 3D window
 
 - The sea instead of the lease: a moving water surface and a horizon, the

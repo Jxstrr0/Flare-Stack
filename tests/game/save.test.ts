@@ -51,6 +51,10 @@
 //                  on a frostbank-06 well started at 23:00 on 9 April, ten
 //                  minutes drilled, the road-softening call made, fifty
 //                  minutes before this winter's deadline
+//   v19.json       the first save with a fleet: a Rig manager sitting in
+//                  the jackup (rig 2, a 4-star crew) on a greybanks-01 well
+//                  ten minutes drilled, while rig 1, the heavy desert rig
+//                  with a 2-star crew, drills ossara-02 off screen
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -469,6 +473,33 @@ describe('the depth log (version 7)', () => {
     const gel = JSON.parse(fixture('v18.json'));
     gel.tour.arctic.gel = { fullPsi: 200 };
     expect(() => migrate(gel)).toThrow(SaveFormatError);
+  });
+
+  it('loads v19.json with its fleet: the off-screen well comes in when the played well ends', () => {
+    const save = migrate(JSON.parse(fixture('v19.json')));
+    expect(save.career).toMatchObject({ rank: 'manager', rig: 'jackup', rigUid: 2, nextRigUid: 3, callout: null });
+    expect(save.career!.fleet).toEqual([
+      expect.objectContaining({ uid: 1, rig: 'heavy', job: { templateId: 'ossara-02', wellSeed: 'fixture-0-3', contract: 'daywork' } }),
+    ]);
+  });
+
+  it('loads every older career with one rig, number 1, and no fleet', () => {
+    for (const name of ['v18.json', 'v13.json', 'v8.json']) {
+      const career = migrate(JSON.parse(fixture(name))).career;
+      expect(career).toMatchObject({ rigUid: 1, nextRigUid: 2, fleet: [], callout: null });
+    }
+  });
+
+  it('refuses a bent fleet', () => {
+    const twice = JSON.parse(fixture('v19.json'));
+    twice.career.fleet[0].uid = 2; // the same number as the rig the player sits in
+    expect(() => migrate(twice)).toThrow(SaveFormatError);
+    const job = JSON.parse(fixture('v19.json'));
+    job.career.fleet[0].job = { templateId: 7 };
+    expect(() => migrate(job)).toThrow(SaveFormatError);
+    const stars = JSON.parse(fixture('v19.json'));
+    stars.career.fleet[0].crew.stars = 9;
+    expect(() => migrate(stars)).toThrow(SaveFormatError);
   });
 
   it('loads an older career between pads, with a 3-star crew', () => {

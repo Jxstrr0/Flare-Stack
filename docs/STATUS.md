@@ -302,8 +302,12 @@ lands after those.
       button), hydrate gas into the column, ice in the choke and the Glycol
       button (the flow check button, shut in), cold-gelled mud on a pump
       start (no save change: part 1 keeps their state)
-- [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
-      and call-outs (its own save version)
+- [x] Rig manager: the rank (turnkey back), the fleet of up to three rigs
+      (buy, sell, move between them, send a well off the board to a stacked
+      rig), off-screen wells, the stacked rigs' cost and the fleet report
+      on the career screen (save version 19)
+- [ ] Fleet call-outs: take the chair for a fleet rig's kick (no save
+      change: version 19 keeps the call-out)
 - [ ] The balance bot on Grey Banks
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,

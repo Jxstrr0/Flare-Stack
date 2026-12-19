@@ -1,0 +1,337 @@
+// The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9): Sundog owns
+// up to three rigs. The player sits in one and drills its wells; each of
+// the others can be sent a well off the job board, which its toolpush
+// drills off screen. Those results come in when the player's well ends, one
+// off-screen well per played well, and an idle rig costs a share of its day
+// rate while it waits.
+//
+// Pure: it reads the tuning files (src/data/tuning/fleet.json) and returns
+// new values. career.ts calls resolveFleet from finishWell; the screens call
+// the rest through src/game/session.ts.
+
+import careerTuning from '../data/tuning/career.json';
+import economy from '../data/tuning/economy.json';
+import fleetTuning from '../data/tuning/fleet.json';
+import { incidentFactor, wageDollarsPerDay } from '../sim/crewskill';
+import { isArctic, isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
+import { KIT_DATA, type KitId, type KitItem } from '../sim/kit';
+import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
+import { Rng } from '../sim/rng';
+import { generateWell, templateById, type WellTemplate } from '../sim/templates';
+import type { Career, CareerWell, CrewSkill, Offer } from './career';
+
+/** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
+export interface FleetJob {
+  templateId: string;
+  wellSeed: string;
+  contract: ContractType;
+}
+
+/** One of Sundog's rigs the player isn't sitting in (save version 19). */
+export interface FleetRig {
+  /** The rig's own number: never changes, never reused (rig names and paint key on it). */
+  uid: number;
+  rig: RigId;
+  /** What was spent on it (the trade-in counts from this). */
+  rigSpent: number;
+  /** Its rig kit (kit that travels goes with the player). */
+  upgrades: KitItem[];
+  crew: CrewSkill;
+  /** The well it is drilling off screen, or null while it is stacked (idle). */
+  job: FleetJob | null;
+}
+
+/**
+ * A call-out waiting between wells: an off-screen well rolled a kick, and
+ * its toolpush asks the player to take the chair for the kill (rules page,
+ * section 9). Save version 19 carries the shape; the call-out itself comes
+ * in the next part.
+ */
+export interface Callout {
+  /** The fleet rig's uid. */
+  uid: number;
+  job: FleetJob;
+  /** Where the kick came in, ft, and the seed for its tour. */
+  depthFt: number;
+  seed: string;
+}
+
+/** What one fleet rig did while the player drilled their well, for the fleet report. */
+export interface FleetResult {
+  uid: number;
+  rig: RigId;
+  /** The off-screen well, or null for a rig that sat stacked. */
+  well: CareerWell | null;
+  /** Stacked: what the idle rig cost, dollars (0 for a working rig). */
+  stackedDollars: number;
+  hours: number;
+  kicks: number;
+  writeUps: number;
+}
+
+// ------------------------------------------------------------------ rigs
+
+/**
+ * True when a rig can drill a template's well: at least as big as the
+ * template's (a double can drill a single's well) and reaching its deepest
+ * TD. An offshore rig drills only its own kind of offshore well, and the
+ * Arctic rig only Frostbank's.
+ */
+export function rigCanDrill(rig: RigId, t: WellTemplate): boolean {
+  const reaches = t.tdFt * (1 + t.vary.depthPct) <= RIGS[rig].maxDepthFt;
+  if (isOffshore(rig) || isOffshore(t.rig) || isArctic(rig) || isArctic(t.rig)) return rig === t.rig && reaches;
+  return rigRank(rig) >= rigRank(t.rig) && reaches;
+}
+
+function rigRank(rig: RigId): number {
+  return Object.keys(RIGS).indexOf(rig);
+}
+
+/** Every rig Sundog owns: the one the player sits in, then the fleet. */
+export function ownedRigs(career: Career): RigId[] {
+  return [career.rig, ...career.fleet.map((r) => r.rig)];
+}
+
+/** How many rigs Sundog may own: one until Rig manager, then two, then three (fleet.json). */
+export function fleetSlots(career: Career): number {
+  if (career.rank !== 'manager') return 1;
+  const f = fleetTuning;
+  const handedOver = career.log.filter((w) => w.outcome === 'handedOver').length;
+  return handedOver >= f.moreAtWells && career.reputation >= f.moreAtReputation ? f.moreSlots : f.slots;
+}
+
+/** Why a fleet move can't go ahead. */
+export type FleetRefusal = 'rank' | 'money' | 'slots' | 'busy' | 'pad' | 'rig' | 'none';
+
+/** A new rig into the fleet, bought outright (no trade-in): its built-in kit and a new crew. */
+export function buyFleetRig(career: Career, rig: RigId): Career | FleetRefusal {
+  if (!careerTuning.rigs.manager.includes(rig) || career.rank !== 'manager') return 'rank';
+  if (1 + career.fleet.length >= fleetSlots(career)) return 'slots';
+  const price = RIGS[rig].price;
+  if (career.money < price) return 'money';
+  const built = (RIGS[rig].comesWith ?? []) as KitId[];
+  const added: FleetRig = {
+    uid: career.nextRigUid,
+    rig,
+    rigSpent: price,
+    upgrades: built.map((id) => ({ id, secondHand: false })),
+    crew: { stars: fleetTuning.newCrewStars, cleanWells: 0 },
+    job: null,
+  };
+  return { ...career, money: career.money - price, nextRigUid: career.nextRigUid + 1, fleet: [...career.fleet, added] };
+}
+
+/** Sells a stacked fleet rig for its trade-in. */
+export function sellFleetRig(career: Career, uid: number): Career | FleetRefusal {
+  const rig = career.fleet.find((r) => r.uid === uid);
+  if (!rig) return 'none';
+  if (rig.job) return 'busy';
+  return {
+    ...career,
+    money: career.money + Math.round(rig.rigSpent * careerTuning.tradeInShare),
+    fleet: career.fleet.filter((r) => r.uid !== uid),
+  };
+}
+
+/**
+ * The player moves to a stacked fleet rig between wells: the rigs swap
+ * places, each keeping its rig kit and crew; kit that travels goes with the
+ * player. Takes the rig move day.
+ */
+export function sitIn(career: Career, uid: number): Career | FleetRefusal {
+  const there = career.fleet.find((r) => r.uid === uid);
+  if (!there) return 'none';
+  if (there.job) return 'busy';
+  if (career.pad) return 'pad';
+  const travels = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels');
+  const rigKit = career.upgrades.filter((u) => KIT_DATA[u.id].kind !== 'travels');
+  const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: career.crew, job: null };
+  const kept = travels.filter((u) => !there.upgrades.some((k) => k.id === u.id));
+  return {
+    ...career,
+    rig: there.rig,
+    rigUid: there.uid,
+    rigSpent: there.rigSpent,
+    upgrades: [...kept, ...there.upgrades],
+    crew: there.crew,
+    day: career.day + careerTuning.rigMoveDays,
+    fleet: career.fleet.map((r) => (r.uid === uid ? left : r)),
+  };
+}
+
+// ------------------------------------------------------------- sending
+
+/** The stacked fleet rigs that could drill an offer, by uid. Never a pad (pads are the player's). */
+export function idleRigsFor(career: Career, offer: Offer): FleetRig[] {
+  const t = templateById(offer.templateId);
+  if (!t || offer.pad) return [];
+  return career.fleet.filter((r) => r.job === null && rigCanDrill(r.rig, t));
+}
+
+/** True when an offer has already gone to a fleet rig. */
+export function offerSent(career: Career, offer: Offer): boolean {
+  return career.fleet.some((r) => r.job?.wellSeed === offer.wellSeed);
+}
+
+/** The offer's well on a fleet rig. */
+function fleetWell(job: FleetJob, rig: RigId): WellSpec {
+  const t = templateById(job.templateId);
+  if (!t) throw new Error(`No well template ${job.templateId}`);
+  return { ...generateWell(t, job.wellSeed), rig };
+}
+
+/** The contract a fleet rig's toolpush takes an offer on: whichever pays best at par. */
+export function fleetContract(offer: Offer, rig: RigId): ContractType {
+  const t = templateById(offer.templateId);
+  if (!t) return offer.contracts[0] ?? 'daywork';
+  const well = { ...generateWell(t, offer.wellSeed), rig };
+  let best: ContractType = offer.contracts[0] ?? 'daywork';
+  let most = -Infinity;
+  for (const contract of offer.contracts) {
+    const profit = parProfit(well, makePlan(well, { ...defaultChoices(well), contract }));
+    if (profit > most) {
+      most = profit;
+      best = contract;
+    }
+  }
+  return best;
+}
+
+/** Sends an offer to a stacked fleet rig: its toolpush drills it off screen while the player drills theirs. */
+export function sendOffer(career: Career, offer: Offer, uid: number): Career | FleetRefusal {
+  const rig = idleRigsFor(career, offer).find((r) => r.uid === uid);
+  if (!rig) return career.fleet.some((r) => r.uid === uid) ? 'rig' : 'none';
+  if (offerSent(career, offer)) return 'busy';
+  const job: FleetJob = { templateId: offer.templateId, wellSeed: offer.wellSeed, contract: fleetContract(offer, rig.rig) };
+  return { ...career, fleet: career.fleet.map((r) => (r.uid === uid ? { ...r, job } : r)) };
+}
+
+// --------------------------------------------------------- off screen
+
+/**
+ * Every fleet rig's part while the player drilled a well of `days` days:
+ * each working rig's off-screen well (rolled on the career's fleet stream,
+ * so a reload gives the same results) and each stacked rig's cost. Returns
+ * the money, reputation and safety to add, the wells for the log, and the
+ * fleet with its jobs done.
+ */
+export function resolveFleet(
+  career: Career,
+  days: number,
+  day: number,
+): { fleet: FleetRig[]; results: FleetResult[]; money: number; reputation: number; recordables: number; lostTime: number; nearMisses: number } {
+  const results: FleetResult[] = [];
+  let money = 0;
+  let reputation = 0;
+  let recordables = 0;
+  let lostTime = 0;
+  const fleet = career.fleet.map((rig) => {
+    if (!rig.job) {
+      const stacked = Math.round(fleetTuning.stackedShare * RIGS[rig.rig].dayRate * days);
+      money -= stacked;
+      results.push({ uid: rig.uid, rig: rig.rig, well: null, stackedDollars: stacked, hours: 0, kicks: 0, writeUps: 0 });
+      return rig;
+    }
+    const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:fleet:${rig.uid}`);
+    const r = offScreenWell(rig, rig.job, rng, day);
+    money += r.well.profit;
+    reputation += r.well.reputationChange;
+    recordables += r.well.recordables;
+    lostTime += r.well.lostTime;
+    results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps });
+    return { ...rig, job: null };
+  });
+  return { fleet, results, money: Math.round(money), reputation, recordables, lostTime, nearMisses: 0 };
+}
+
+/** One off-screen well, rolled: its hours, trouble, incidents, money and reputation (rules page, section 9). */
+export function offScreenWell(rig: FleetRig, job: FleetJob, rng: Rng, day: number): { well: CareerWell; hours: number; kicks: number; writeUps: number } {
+  const f = fleetTuning;
+  const r = economy.reputation;
+  const well = fleetWell(job, rig.rig);
+  const plan = makePlan(well, { ...defaultChoices(well), contract: job.contract });
+  const short = 3 - rig.crew.stars;
+  let hours = plan.parHours * Math.exp(f.timeMu + f.timeMuPerStar * short + f.timeSigma * rng.normal());
+  const kicks = rng.chance(f.kickChance * (1 + f.kickPerStar * short)) ? 1 : 0;
+  const writeUps = kicks > 0 && rng.chance(f.kickWriteUp) ? 1 : 0;
+  hours += kicks * f.kickHours;
+  const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short));
+  if (lost) hours *= f.lostShare;
+  // Offshore the sea takes its share too (paid as the played well's weather is).
+  const weatherHours = hours * weatherShare(well);
+  hours += weatherHours;
+  const incidents = incidentFactor(rig.crew.stars);
+  const recordables = rng.chance(f.recordableChance * incidents) ? 1 : 0;
+  const lostTime = rng.chance(f.lostTimeChance * incidents) ? 1 : 0;
+  const profit = offScreenProfit(well, plan, rig, { hours, weatherHours, lost, lostTime: lostTime > 0 });
+  // Reputation: as plan v2's table for a played well, at reputationShare.
+  let rep = 0;
+  if (!lost) {
+    if (writeUps === 0) rep += r.cleanWell;
+    if (hours - (job.contract === 'daywork' ? weatherHours : 0) <= plan.parHours) rep += r.underPar;
+  }
+  if (kicks > 0 && writeUps === 0) rep += r.kickKilledCleanly;
+  if (lost) rep += r.blowout;
+  rep += recordables * r.recordable + lostTime * r.lostTime;
+  const reputationChange = Math.round(rep * f.reputationShare);
+  return {
+    hours,
+    kicks,
+    writeUps,
+    well: {
+      wellId: well.id,
+      contract: job.contract,
+      outcome: lost ? 'lost' : 'handedOver',
+      profit: Math.round(profit),
+      reputationChange,
+      recordables,
+      lostTime,
+      assisted: false,
+      day,
+      offScreen: { uid: rig.uid, rig: rig.rig },
+    },
+  };
+}
+
+/**
+ * What an off-screen well pays Sundog, dollars: the fee for its contract at
+ * those hours (as settle() works it for a played well) less the rig's time
+ * at Sundog's cost, par's bits, mud and casing where Sundog pays them, and
+ * a blowout's repairs.
+ */
+function offScreenProfit(
+  well: WellSpec,
+  plan: TourPlan,
+  rig: FleetRig,
+  p: { hours: number; weatherHours: number; lost: boolean; lostTime: boolean },
+): number {
+  const c = economy.contracts;
+  const m = markupScale(well);
+  const spec = { ...RIGS[rig.rig], dayRate: RIGS[rig.rig].dayRate + wageDollarsPerDay(rig.crew.stars) };
+  const rigCost = p.hours * rigHourDollars(spec);
+  const parRig = plan.parHours * rigHourDollars(RIGS[well.rig]);
+  const consumables = Math.max(0, plan.parCost - parRig);
+  const repairs = p.lost ? RIGS[rig.rig].price * economy.blowout.repairShare : 0;
+  let fee = 0;
+  let bonus = 0;
+  switch (plan.contract) {
+    case 'daywork': {
+      const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
+      const costRate = plan.rate / (1 + c.dayworkMarkup * m);
+      const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup * m);
+      const worked = p.hours - p.weatherHours;
+      const workFee = Math.min(worked, budgetHours) * plan.rate + Math.max(0, worked - budgetHours) * overtimeRate;
+      fee = workFee + p.weatherHours * costRate * economy.weather.standbyShare;
+      if (!p.lost && worked <= budgetHours && !p.lostTime) bonus = workFee * c.bonusShare * m;
+      break;
+    }
+    case 'footage':
+      if (!p.lost) fee = Math.max(0, well.tdFt - well.startDepthFt) * plan.rate;
+      break;
+    case 'turnkey':
+      if (!p.lost) fee = plan.rate;
+      break;
+  }
+  const paid = rigCost + repairs + (plan.contract === 'daywork' ? 0 : consumables);
+  return fee + bonus - paid;
+}

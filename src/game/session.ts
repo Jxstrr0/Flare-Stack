@@ -11,6 +11,7 @@ import { createTour, getWell, kickReport, rigOf, type Inputs, type TourState } f
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, quitPad, RANKS, takePad, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal } from './fleet';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -340,6 +341,34 @@ export function buyKitFor(session: Session, id: UpgradeId, secondHand: boolean):
 export function buyRigFor(session: Session, rig: RigId): ShopRefusal | null {
   if (!session.career) return 'money';
   const out = buyRig(session.career, rig);
+  if (typeof out === 'string') return out;
+  session.career = out;
+  return null;
+}
+
+/** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */
+export function sendOfferFor(session: Session, offer: Offer, uid: number): FleetRefusal | null {
+  return applyFleet(session, (career) => sendOffer(career, offer, uid));
+}
+
+/** Buys another rig into the fleet (Rig manager, a free slot). */
+export function buyFleetRigFor(session: Session, rig: RigId): FleetRefusal | null {
+  return applyFleet(session, (career) => buyFleetRig(career, rig));
+}
+
+/** Sells a stacked fleet rig for its trade-in. */
+export function sellFleetRigFor(session: Session, uid: number): FleetRefusal | null {
+  return applyFleet(session, (career) => sellFleetRig(career, uid));
+}
+
+/** Moves the player to a stacked fleet rig (from the next well). */
+export function sitInFor(session: Session, uid: number): FleetRefusal | null {
+  return applyFleet(session, (career) => sitIn(career, uid));
+}
+
+function applyFleet(session: Session, change: (career: Career) => Career | FleetRefusal): FleetRefusal | null {
+  if (!session.career) return 'none';
+  const out = change(session.career);
   if (typeof out === 'string') return out;
   session.career = out;
   return null;

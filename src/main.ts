@@ -36,6 +36,7 @@ import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { incidentView } from './ui/incident';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
+import type { FleetRefusal } from './game/fleet';
 import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
 import { settle } from './game/economy';
@@ -44,6 +45,10 @@ import {
   activeSlot,
   buyKitFor,
   buyRigFor,
+  buyFleetRigFor,
+  sellFleetRigFor,
+  sendOfferFor,
+  sitInFor,
   quitPadFor,
   hireCrewFor,
   holdSaves,
@@ -194,6 +199,16 @@ async function boot(): Promise<void> {
   let lastMoment = momentKey(session.tour);
 
   /** Writes the tour into its save slot (in the background). */
+  /** After a fleet change that went through: save it and redraw the career screen. Passes the refusal on. */
+  function fleetChange(refusal: FleetRefusal | null): FleetRefusal | null {
+    if (!refusal) {
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    }
+    return refusal;
+  }
+
   function storeSlot(): void {
     // A daily tour never goes in a slot: the slot keeps the tour the player left.
     if (!store || session.scene || elsewhere || isDaily()) return;
@@ -426,6 +441,20 @@ async function boot(): Promise<void> {
         screen.showCareer(careerOpen, careerChange);
       }
       return refusal;
+    },
+    onSendOffer(offer: Offer, uid: number): FleetRefusal | null {
+      return fleetChange(sendOfferFor(session, offer, uid));
+    },
+    onBuyFleetRig(rig: RigId): FleetRefusal | null {
+      const refusal = fleetChange(buyFleetRigFor(session, rig));
+      if (!refusal) sound.event('newRig');
+      return refusal;
+    },
+    onSellFleetRig(uid: number): FleetRefusal | null {
+      return fleetChange(sellFleetRigFor(session, uid));
+    },
+    onSitIn(uid: number): FleetRefusal | null {
+      return fleetChange(sitInFor(session, uid));
     },
     onHireCrew(index: number): void {
       hireCrewFor(session, index);
