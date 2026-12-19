@@ -67,7 +67,9 @@ a colour.
 ## 4. Save
 
 `career.hands`: for each role, the name key, trust, trait and the career
-day they joined, plus the list who moved on. That is a career shape change:
+day they joined, plus the list who moved on. The tour keeps
+`crew.traits`, the traits working when it started, so a reload plays the
+same. That is a career shape change:
 save version 21 (swapped with rig names and paint, which took 20), together with the legend wells and the calendar (agreed
 between the threads, 19 Dec 2026). Older careers start with the four named
 hands at trust 50.

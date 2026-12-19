@@ -26,7 +26,7 @@ import { isRigLooks } from '../rigLook';
 import { cleanHands, firstHands } from '../hands';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
-import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
+import { CREW_TRAITS, drawWeather, newCrew, newFreeze, type CrewTrait } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
@@ -371,14 +371,15 @@ export const MIGRATIONS: readonly Migration[] = [
     // 1.0 (milestone 12): the legend wells, the finale, the named hands and
     // spring breakup. An older career has handed over no legend, hasn't seen
     // the finale, has the four named hands at their starting trust, and has
-    // never waited out a breakup. The tour doesn't change.
+    // never waited out a breakup. The tour's crew has no hand's trait working.
     from: 20,
     to: 21,
     up(raw) {
       const { tour, career } = raw;
       if (!isRecord(tour)) throw new SaveFormatError('v20 tour');
       const moved = isRecord(career) ? { ...career, legends: [], finaleSeen: false, hands: firstHands(), waitedBreakup: null } : career;
-      return { ...raw, career: moved, tour: { ...tour, version: 21 } };
+      const crew = isRecord(tour.crew) ? { ...tour.crew, traits: [] } : tour.crew;
+      return { ...raw, career: moved, tour: { ...tour, version: 21, crew } };
     },
   },
 ];
@@ -438,6 +439,8 @@ function check(raw: Raw): SaveData {
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
+  const traits = tour.crew.traits;
+  if (!Array.isArray(traits) || traits.some((x) => !CREW_TRAITS.includes(x as CrewTrait))) throw new SaveFormatError('tour crew traits');
   const { salt, heat } = tour;
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');

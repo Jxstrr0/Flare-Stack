@@ -61,7 +61,8 @@
 //   v21.json       the first save with the legend wells: a Rig manager on
 //                  the triple (rig 1, Sundog Nine), Old Nine handed over on
 //                  day 388.5, Thunderhead Deep ten minutes in on turnkey,
-//                  Noor at trust 62, a breakup waited out in year 1
+//                  Noor at trust 62, a breakup waited out in year 1,
+//                  Gord's and Mitch's traits working on the tour
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -513,11 +514,15 @@ describe('the depth log (version 7)', () => {
     expect(save.career!.hands.crew.find((h) => h.role === 'mudLogger')).toMatchObject({ name: 'noor', trust: 62 });
     expect(save.well.legend).toBe(true);
     expect(save.tour.plan.contract).toBe('turnkey');
+    expect(save.tour.crew.traits).toEqual(['steady', 'keen']);
     for (const name of ['v20.json', 'v19.json', 'v13.json', 'v8.json']) {
-      const career = migrate(JSON.parse(fixture(name))).career!;
+      const older = migrate(JSON.parse(fixture(name)));
+      const career = older.career!;
       expect(career, name).toMatchObject({ legends: [], finaleSeen: false, waitedBreakup: null });
       expect(career.hands, name).toEqual(firstHands());
+      expect(older.tour.crew.traits, name).toEqual([]);
     }
+    expect(migrate(JSON.parse(fixture('v6.json'))).tour.crew.traits).toEqual([]);
   });
 
   it('plays v21.json on to the end and ticks the legend board once', () => {
@@ -542,6 +547,9 @@ describe('the depth log (version 7)', () => {
     const hands = JSON.parse(fixture('v21.json'));
     hands.career.hands = { crew: 'gone' };
     expect(migrate(hands).career!.hands).toEqual(firstHands());
+    const traits = JSON.parse(fixture('v21.json'));
+    traits.tour.crew.traits = ['lucky'];
+    expect(() => migrate(traits)).toThrow(SaveFormatError);
   });
 
   it('refuses bent rig looks', () => {
