@@ -109,12 +109,19 @@ first-load budget (`npm run size` checks it against its own 8 MB budget).
   `tools/blender/prepare_textures.py`; each has a row in
   `credits/ledger.json`, and the credits test checks the pack's copies.
 
-## Rig v2: the rig kit (in progress, behind `?rig=v2`)
+## Rig v2: the rig kit (the default since 19 Dec 2026)
 
 Kelbo asked for a much more real rig and crew (19 Dec 2026): built in
 Blender by script, CC0 sources only. Rig v2 is a second, far more detailed
-build of the lease, made by `tools/blender/rigkit/`. Until it replaces the
-first rig, add `?rig=v2` to the address to see it.
+build of the lease, made by `tools/blender/rigkit/`. It replaced the first
+rig for everyone on 19 Dec 2026, after Kelbo's phone test (all three
+bigger rigs ran smoothly on his iPhone); add `?rig=v1` to the address to
+see the first rig. The packs come from the assets host, so the service
+worker keeps each one it fetches in its own store, `flarestack-packs`,
+from build to build (`src/pwa/serviceWorker.ts`): a rig seen once draws
+offline. Offline on a first visit the game draws the stand-in.
+`npm run render-check` fetches the packs itself (the host only answers
+the game's address) and checks the first rig with `?rig=v1`.
 
 - `geo.py` is a small toolkit for steel: beams with real profiles (I-beam,
   channel, angle), pipe, hoses that sag, handrails with toe boards, ladders
@@ -156,7 +163,7 @@ To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
 without baking, for checking the build by eye. A full bake takes about
 half an hour on four cores; `--quality preview` takes about two minutes.
 
-## Rig v2 for every rig: double, triple and heavy (behind `?rig=v2`)
+## Rig v2 for every rig: double, triple and heavy
 
 `src/data/rig/kit.json` has a block per rig style, and `build.py --rig <style>`
 bakes each one:
@@ -179,10 +186,10 @@ its pack is named in `kit-packs.json`; until then it draws as the single),
 `rigSize(style)` in `rig.ts` gives the scene that style's floor and mast, and
 `stage.ts` builds a new scene when a well is on a different style. The seat
 moves back with a bigger floor (the doghouse walk stays the same), the floods,
-flare, pipe handler and name banner follow the style's sizes. Without
-`?rig=v2`, every rig is still the single.
+flare, pipe handler and name banner follow the style's sizes. With
+`?rig=v1` (the first rig), every rig is still the single.
 
-## Crew v2: Rocketbox people (behind `?rig=v2`)
+## Crew v2: Rocketbox people (with rig v2)
 
 Kelbo picked Microsoft Rocketbox people for the crew (19 Dec 2026; MIT
 licence). `tools/blender/rigkit/crew.py` takes three of Rocketbox's
@@ -213,7 +220,7 @@ connections, the blowout escape), and a person stands where each box is,
 playing the move that fits its speed. The boxes show until the people
 load, and stay if they never do. Nobody falls or gets hurt on screen.
 
-## The pipe handler in 3D (behind `?rig=v2`)
+## The pipe handler in 3D (on rig v2)
 
 A rig with the pipe handler upgrade (`pipeHandler` in `src/sim/kit.ts`)
 shows two machines on rig v2, built in code in
