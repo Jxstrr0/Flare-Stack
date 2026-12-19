@@ -9,6 +9,7 @@
 
 import { t, tDynamic } from '../data/strings';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
+import type { FleetRefusal } from '../game/fleet';
 import type { RigId } from '../sim/data';
 import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
 import { careerView, type CareerView, type ShopButton } from './careerview';
@@ -33,6 +34,18 @@ export interface CareerHooks {
   onQuitPad: () => void;
   /** Hires crew `index` off the Crew card. */
   onHireCrew: (index: number) => void;
+  /** Rig manager: sends an offer to a stacked fleet rig; null when it went through. */
+  onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
+  /** Rig manager: buys a rig into the fleet; null when it went through. */
+  onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
+  /** Rig manager: sells a stacked fleet rig; null when it went through. */
+  onSellFleetRig: (uid: number) => FleetRefusal | null;
+  /** Rig manager: moves to a stacked fleet rig for the next well; null when it went through. */
+  onSitIn: (uid: number) => FleetRefusal | null;
+  /** Rig manager: takes the chair on a fleet rig's call-out. */
+  onTakeChair: () => void;
+  /** Rig manager: leaves the call-out to the rig's crew. */
+  onLeaveCallout: () => void;
 }
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
@@ -87,6 +100,26 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
   const shopStatus = el('p', { class: 'career__status', role: 'status' });
   const shop = el('ul', { class: 'career__board' });
+  // The fleet (Rig manager): what each rig did during the last well, and every rig Sundog owns.
+  const fleetReportTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.fleet.report')]);
+  const fleetReport = el('ul', { class: 'overlay__kicks', hidden: true });
+  const fleetTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.fleet.title')]);
+  const fleetLine = el('p', { class: 'overlay__fine', hidden: true });
+  const fleetStatus = el('p', { class: 'career__status', role: 'status' });
+  const fleetList = el('ul', { class: 'career__board', hidden: true });
+  // A fleet rig's call-out (Rig manager): its kick waits on the player.
+  const calloutTitle = el('h3', { class: 'overlay__subtitle' });
+  const calloutLine = el('p', { class: 'overlay__note' });
+  const calloutTake = el('button', { class: 'big-button', type: 'button' });
+  calloutTake.addEventListener('click', () => hooks.onTakeChair());
+  const calloutLeave = el('button', { class: 'choice', type: 'button' });
+  calloutLeave.addEventListener('click', () => hooks.onLeaveCallout());
+  const callout = el('section', { class: 'career__callout', hidden: true, 'aria-labelledby': 'career-callout' }, [
+    calloutTitle,
+    calloutLine,
+    el('div', { class: 'career__buys' }, [calloutTake, calloutLeave]),
+  ]);
+  calloutTitle.id = 'career-callout';
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
   const rigs = el('ul', { class: 'career__board' });
   // Two columns on a wide screen (style.css, "Wide menus"): the record and
@@ -94,6 +127,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const body = el('div', { class: 'career__body split' }, [
     el('div', { class: 'split__col' }, [
       change,
+      callout,
       el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
       reputation,
       promotion,
@@ -102,10 +136,16 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       busy,
       padLine,
       padQuit,
+      fleetStatus,
       board,
       empty,
+      fleetReportTitle,
+      fleetReport,
     ]),
     el('div', { class: 'split__col split__col--right' }, [
+      fleetTitle,
+      fleetLine,
+      fleetList,
       crewTitle,
       crewLine,
       crewNote,
@@ -142,8 +182,14 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     armed = null;
   };
 
-  /** A shop button: first tap asks, second tap pays. Says why when it can't. */
-  function buyButton(spec: ShopButton, price: string, buy: () => ShopRefusal | null, done: string): HTMLButtonElement {
+  /** A shop button: first tap asks, second tap pays. Says why when it can't (refusal keys under `refused`). */
+  function buyButton(
+    spec: ShopButton,
+    price: string,
+    buy: () => ShopRefusal | FleetRefusal | null,
+    done: string,
+    refused = 'career.shop.refused',
+  ): HTMLButtonElement {
     const button = el('button', { class: 'choice career__buy', type: 'button', 'aria-disabled': spec.affordable ? undefined : 'true' }, [spec.label]);
     button.addEventListener('click', () => {
       if (!spec.affordable) {
@@ -158,7 +204,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       }
       armed = null;
       const refusal = buy();
-      setText(shopStatus, refusal ? tDynamic(`career.shop.refused.${refusal}`) : done);
+      setText(shopStatus, refusal ? tDynamic(`${refused}.${refusal}`) : done);
     });
     return button;
   }
@@ -178,17 +224,30 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     offers = view.offers.map((card) => card.offer);
     board.replaceChildren(
       ...view.offers.map((card, i) => {
-        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell }, [t('career.offer.take')]);
+        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell || !card.take }, [t('career.offer.take')]);
         take.addEventListener('click', () => {
           const offer = offers[i];
           if (offer) hooks.onTake(offer);
+        });
+        // A Rig manager can send it to a stacked fleet rig instead, even mid-well.
+        const sends = card.send.map((s) => {
+          const button = el('button', { class: 'choice career__buy', type: 'button' }, [s.label]);
+          button.addEventListener('click', () => {
+            const offer = offers[i];
+            if (!offer) return;
+            const refusal = hooks.onSendOffer(offer, s.uid);
+            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.sent', { uid: String(s.uid) }));
+          });
+          return button;
         });
         return el('li', { class: 'career__offer' }, [
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),
           el('span', { class: 'career__offer-facts' }, [card.contracts]),
           ...(card.pad ? [el('span', { class: 'career__offer-facts' }, [card.pad])] : []),
+          ...(card.takeNote ? [el('span', { class: 'career__offer-facts' }, [card.takeNote])] : []),
           take,
+          ...(sends.length > 0 ? [el('div', { class: 'career__buys' }, sends)] : []),
         ]);
       }),
     );
@@ -228,6 +287,59 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           el('span', { class: 'career__offer-facts' }, [rig.note]),
           // A rig move waits until the well on hand is finished.
           ...(rig.buy && !onWell ? [buyButton(rig.buy, formatPrice(rig.buy), () => hooks.onBuyRig(rig.rig), done)] : []),
+          // A rig into the fleet doesn't move anyone, so it can be bought mid-well.
+          ...(rig.addToFleet
+            ? [
+                buyButton(
+                  rig.addToFleet,
+                  formatPrice(rig.addToFleet),
+                  () => hooks.onBuyFleetRig(rig.rig),
+                  t('career.rig.added', { rig: tDynamic(`report.rig.${rig.rig}`) }),
+                  'career.fleet.refused',
+                ),
+              ]
+            : []),
+        ]);
+      }),
+    );
+    callout.hidden = view.callout === null || onWell;
+    setText(calloutTitle, view.callout?.title ?? '');
+    setText(calloutLine, view.callout?.line ?? '');
+    setText(calloutTake, view.callout?.take ?? '');
+    setText(calloutLeave, view.callout?.leave ?? '');
+    fleetReportTitle.hidden = view.fleetReport.length === 0;
+    fleetReport.hidden = view.fleetReport.length === 0;
+    fleetReport.replaceChildren(...view.fleetReport.map((line) => el('li', {}, [line])));
+    const fleet = view.fleet;
+    for (const part of [fleetTitle, fleetLine, fleetList]) part.hidden = fleet === null;
+    setText(fleetLine, fleet?.line ?? '');
+    fleetList.replaceChildren(
+      ...(fleet?.rigs ?? []).map((rig) => {
+        const buttons: HTMLElement[] = [];
+        // Moving rigs waits until the well on hand is finished.
+        if (rig.sitIn && !onWell) {
+          const move = el('button', { class: 'choice career__buy', type: 'button' }, [rig.sitIn]);
+          move.addEventListener('click', () => {
+            const refusal = hooks.onSitIn(rig.uid);
+            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.moved', { uid: String(rig.uid) }));
+          });
+          buttons.push(move);
+        }
+        if (rig.sell) {
+          buttons.push(
+            buyButton(
+              { label: rig.sell, price: 0, affordable: true },
+              rig.sell,
+              () => hooks.onSellFleetRig(rig.uid),
+              t('career.fleet.sold', { uid: String(rig.uid) }),
+              'career.fleet.refused',
+            ),
+          );
+        }
+        return el('li', { class: 'career__offer' }, [
+          el('span', { class: 'career__offer-title' }, [rig.title]),
+          el('span', { class: 'career__offer-facts' }, [rig.status]),
+          ...(buttons.length > 0 ? [el('div', { class: 'career__buys' }, buttons)] : []),
         ]);
       }),
     );
@@ -281,7 +393,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

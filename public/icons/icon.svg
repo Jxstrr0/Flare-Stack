@@ -1,15 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Flare Stack icon (Longlight Interactive, own art): a derrick under a
-       night sky, the driller's cab (the doghouse) lit at its foot. -->
-  <rect width="512" height="512" fill="#0b121b"/>
-  <circle cx="356" cy="150" r="34" fill="#f1e9d2" opacity="0.9"/>
-  <g fill="none" stroke="#f2c230" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M206 116 L156 396 M306 116 L356 396 M206 116 H306"/>
-    <path d="M196 172 H316 M186 228 H326 M176 284 H336 M166 340 H346"/>
-    <path d="M196 172 L326 228 M316 172 L186 228 M186 228 L336 284 M326 228 L176 284 M176 284 L346 340 M336 284 L166 340"/>
-    <path d="M256 84 V116"/>
-  </g>
-  <rect x="96" y="396" width="320" height="22" rx="4" fill="#26384d"/>
-  <rect x="316" y="330" width="88" height="66" rx="6" fill="#1c2a3b" stroke="#f2c230" stroke-width="8"/>
-  <rect x="334" y="346" width="52" height="26" rx="3" fill="#ff9a3c"/>
+  <!-- Flare Stack icon (Longlight Interactive, own art; Kelbo picked "Flare",
+       19 Dec 2026): a flare plume leaning in the wind on its stack, glowing
+       on near-black. icon-maskable.svg is the same drawing shrunk into the
+       middle 80% for phones that cut icons into circles. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b222b"/><stop offset="1" stop-color="#0c1016"/></linearGradient>
+    <radialGradient id="glow" cx="270" cy="190" r="210" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff8a2a" stop-opacity=".55"/><stop offset=".45" stop-color="#ff6a1a" stop-opacity=".16"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff5a1f"/><stop offset=".55" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ffd27a"/></linearGradient>
+    <linearGradient id="core" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe2a8"/><stop offset="1" stop-color="#fff6e0"/></linearGradient>
+    <linearGradient id="pipe" x1="0" x2="1"><stop offset="0" stop-color="#5d656e"/><stop offset=".45" stop-color="#c9ced3"/><stop offset="1" stop-color="#4a5159"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <!-- the flame: a flare plume leaning in the wind, three tongues -->
+  <path d="M232 274 C 196 250 186 214 204 178 C 212 196 222 204 232 206 C 222 170 232 128 262 98 C 258 130 266 150 280 160 C 284 128 300 100 332 74 C 322 112 336 140 346 172 C 358 212 344 252 306 270 C 288 278 256 280 232 274 Z" fill="url(#fl)"/>
+  <path d="M244 268 C 224 254 220 232 230 212 C 236 222 242 226 250 228 C 246 206 254 184 272 168 C 272 188 280 200 292 206 C 296 190 304 178 316 166 C 316 190 324 206 324 224 C 324 250 304 266 280 270 C 268 272 254 272 244 268 Z" fill="url(#core)"/>
+  <!-- the stack: tip, pipe and guy lines -->
+  <rect x="226" y="272" width="60" height="18" rx="3" fill="#d7dbdf"/>
+  <rect x="238" y="290" width="36" height="160" fill="url(#pipe)"/>
+  <rect x="232" y="350" width="48" height="8" rx="2" fill="#aab1b8"/>
+  <path d="M244 300 L120 450 M268 300 L392 450" stroke="#6b737b" stroke-width="5" stroke-linecap="round"/>
+  <rect x="96" y="448" width="320" height="10" rx="3" fill="#3a424b"/>
 </svg>

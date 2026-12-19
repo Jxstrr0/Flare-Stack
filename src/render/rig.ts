@@ -22,6 +22,8 @@ import { rigPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
+import { createHandler } from './rigkit/handler';
+import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
@@ -33,6 +35,9 @@ import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
+import { createRigPaint } from './paint';
+import { onShownLook } from '../game/rigLook';
+import { aimShot, shotHour, type Shot } from './shot';
 
 const R = tuning.rig;
 const C = tuning.colours;
@@ -77,6 +82,12 @@ export interface RigScene {
   readonly fovDeg: { h: number; v: number };
   /** The Longlight Supporter crew kit (looks only): purple hard hats and the pennant on the crown. */
   setSupporter(yes: boolean): void;
+  /**
+   * Moves the camera off the driller's seat to a shot (src/render/shot.ts),
+   * hiding the doghouse's inside, the window frame and its frost; null puts
+   * it back in the seat. Cheap to call every frame.
+   */
+  setShot(shot: Shot | null): void;
   dispose(): void;
 }
 
@@ -235,6 +246,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       camera.updateProjectionMatrix();
     }
   }
+  /** A camera somewhere around the rig instead of the seat (the start screen, photo mode); null in the seat. */
+  let shot: Shot | null = null;
 
   // --- Sky, stars, prairie ----------------------------------------------------
   const skyUniforms = {
@@ -401,6 +414,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
       night.showStack(rig.group.name !== 'kit-rig');
+      painter.adopt(rig.group);
       rigKind = 'baked';
       ready = true;
     },
@@ -409,6 +423,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       console.warn('Flare Stack: the baked rig did not load; showing the stand-in.', err);
       buildStandIn();
       night.showStack(true);
+      painter.adopt(scene);
       rigKind = 'stand-in';
       ready = true;
     },
@@ -493,6 +508,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
   scene.add(crew.group);
+  // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
+  const handler = createHandler();
+  scene.add(handler.group);
+  own(handler);
   const snow = createSnow(small);
   scene.add(snow.points);
   const fx = createBlowoutFx(small);
@@ -505,6 +524,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   frame.add(night.frostView);
   cabin.group.add(night.frostCab);
   owned.push(night);
+  // The rig's paint and its name banner (src/render/paint.ts), following the
+  // look of the rig being drilled (src/game/rigLook.ts).
+  const painter = createRigPaint();
+  scene.add(painter.board);
+  painter.adopt(scene);
+  const stopLook = onShownLook((look, uid) => painter.setLook(look, uid));
+  owned.push(painter, { dispose: () => void stopLook() });
 
   // --- The Supporter pennant on the derrick (render.json supporter) ----------
   // A short staff clamped to the front left leg, in the driller's view, with
@@ -589,7 +615,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
 
   function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
-    const hour = atPin ?? clock.hour + clock.minute / 60;
+    // A shot's hour (the start screen's dusk, photo mode) wins over ?at=.
+    const hour = shotHour(shot) ?? atPin ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
     // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
     const elev = sunElevationDeg(n, hour, latitudeDeg);
@@ -676,6 +703,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
+    painter.setLight(lit);
     snow.points.visible = w.snowfall > 0.01;
     snow.uniforms.uAmount!.value = w.snowfall;
     // Flakes catch the light brightly (they are lit from every side).
@@ -726,7 +754,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     slips.visible = pose.slips;
 
     // The crew works the connection, or clears the rig.
-    crew.update(dt, realClock, pose.slips, lost ? { crew: lost.crew, t: sceneT } : null, still);
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: state.mode }, pose, dt, realClock, still);
+    // With the pipe handler working, the floorhands stay clear of the table.
+    crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.
@@ -748,7 +778,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     const want = blow ? low + (high - low) * tuning.blowout.lookUp : low + (high - low) * f;
     pitch = pitchKnown ? pitch + (want - pitch) * Math.min(1, dt * cam.followPerSecond) : want;
     pitchKnown = true;
-    aim();
+    if (shot) applyShot();
+    else aim();
     spinAngle += (pose.rpm / 60) * Math.PI * 2 * dt;
     pipeGroup.rotation.y = spinAngle;
     spin.rotation.y = spinAngle;
@@ -764,10 +795,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     baseFov = Math.min(cam.vfovMaxDeg, Math.max(cam.vfovMinDeg, vf));
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
-    // Particle sizes: drawing-buffer pixels per metre at 1 m away.
-    const pxPerM = (height * pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
-    snow.uniforms.uScale!.value = pxPerM;
-    fx.setScale(pxPerM);
+    viewPx = { height, pixelRatio };
+    if (shot) applyShot();
+    scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
     const halfH = Math.tan((camera.fov / 2) * DEG) * 0.5;
     const halfW = halfH * aspect;
@@ -776,6 +806,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     header!.position.y = halfH - 0.01;
     mullion!.position.x = -halfW * 0.38;
     mullion!.scale.y = halfH;
+  }
+
+  /** The window's height and pixel ratio, for sizing particles to the view. */
+  let viewPx = { height: 1, pixelRatio: 1 };
+  /** Particle sizes: drawing-buffer pixels per metre at 1 m away, for the view's height now. */
+  function scaleParticles(): void {
+    const pxPerM = (viewPx.height * viewPx.pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
+    snow.uniforms.uScale!.value = pxPerM;
+    fx.setScale(pxPerM);
+  }
+  function applyShot(): void {
+    if (!shot) return;
+    const fov = camera.fov;
+    aimShot(camera, shot);
+    if (camera.fov !== fov) scaleParticles();
   }
 
   return {
@@ -803,13 +848,35 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       gazeYaw = on ? gaze.yawDeg : 0;
       gazePitch = on ? gaze.pitchDeg : 0;
       gazeZoom = on ? gaze.zoom : 1;
+      if (shot) return;
       fitZoom();
       aim();
     },
     setCabin(input) {
-      cabin.group.visible = input !== null;
-      frame.visible = input === null;
-      if (input) cabin.update(input, skyLight, flickerClock);
+      // A shot stands outside the doghouse: no inside, no window frame (or its frost).
+      const seated = shot === null;
+      cabin.group.visible = seated && input !== null;
+      frame.visible = seated && input === null;
+      if (input && seated) cabin.update(input, skyLight, flickerClock);
+    },
+    setShot(next) {
+      const was = shot;
+      shot = next;
+      if (next) {
+        cabin.group.visible = false;
+        frame.visible = false;
+        applyShot();
+      } else if (was) {
+        // Back in the driller's seat.
+        camera.position.set(cam.x, cam.y, cam.z);
+        camera.up.set(0, 1, 0);
+        camera.fov = baseFov;
+        camera.updateProjectionMatrix();
+        fitZoom();
+        aim();
+        scaleParticles();
+        frame.visible = true;
+      }
     },
     setSupporter(yes) {
       crew.setSupporter(yes);

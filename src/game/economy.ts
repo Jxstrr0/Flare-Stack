@@ -29,8 +29,12 @@ export type ReputationReason =
 
 export interface Settlement {
   contract: ContractType;
-  /** suspended: a Frostbank well the ice road left unfinished (docs/rules/FROSTBANK.md section 3). */
-  outcome: 'handedOver' | 'lost' | 'suspended' | 'drilling';
+  /**
+   * suspended: a Frostbank well the ice road left unfinished (docs/rules/FROSTBANK.md section 3).
+   * handedBack: a call-out's kick killed and the well given back to its fleet rig's crew
+   * (docs/rules/GREYBANKS.md, section 9): no turnkey price or daywork bonus, which belong to the whole well.
+   */
+  outcome: 'handedOver' | 'handedBack' | 'lost' | 'suspended' | 'drilling';
   parHours: number;
   hours: number;
   /** What Sundog is paid for the work, dollars. */
@@ -52,7 +56,7 @@ export function settle(tour: TourState): Settlement {
   const well = getWell(tour.wellId);
   const plan = tour.plan;
   const c = economy.contracts;
-  const outcome = tour.lost ? 'lost' : tour.arctic?.stranded ? 'suspended' : tour.mode === 'done' ? 'handedOver' : 'drilling';
+  const outcome = tour.lost ? 'lost' : tour.arctic?.stranded ? 'suspended' : tour.mode === 'done' ? (tour.chair ? 'handedBack' : 'handedOver') : 'drilling';
   const hours = tour.seconds / 3600;
   const weatherHours = (tour.sea?.waitSeconds ?? 0) / 3600;
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.

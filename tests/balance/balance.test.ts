@@ -7,11 +7,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { TEMPLATES, generateWell } from '../../src/sim/templates';
+import { LEGENDS, TEMPLATES, generateWell } from '../../src/sim/templates';
+import type { KitId } from '../../src/sim/kit';
 import { forgetSavedWells } from '../../src/sim/data';
 import { DRIVERS, playCareer, playWell, type CareerStep, type Driver, type WellRun } from './bot';
 import { report } from './report';
 import { coldspringReport } from './coldspring-report';
+import { legendsReport, type LegendRuns } from './legends-report';
+import legendTuning from '../../src/data/tuning/legends.json';
 
 const FULL = process.env.BALANCE === 'full';
 const SEEDS = Number(process.env.BALANCE_SEEDS ?? 25);
@@ -93,4 +96,30 @@ describe.runIf(FULL && REGION === 'coldspring')('balance bot Coldspring run', ()
     const esker = play(templates, 'careful', SEEDS);
     writeFileSync('docs/BALANCE-COLDSPRING.md', coldspringReport(runs, esker, SEEDS));
   }, 4 * 3600_000);
+});
+
+describe.runIf(FULL && REGION === 'legends')('balance bot legend wells run', () => {
+  it('writes docs/BALANCE-LEGENDS.md', () => {
+    const out: LegendRuns[] = [];
+    // BALANCE_LEGEND=<id> runs just one legend (the report then lists only it).
+    const only = process.env.BALANCE_LEGEND;
+    for (const t of LEGENDS.filter((x) => !only || x.id === only)) {
+      const ids = (legendTuning.botKit as Record<string, string[]>)[t.region] ?? [];
+      const kit = ids.map((id) => ({ id: id as KitId, secondHand: false }));
+      // What a normal well pays: the region's hardest regular template.
+      const normalTemplate = (TEMPLATES[t.region] ?? []).at(-1)!;
+      const play = (tpl: typeof t, driver: Driver, n: number): WellRun[] => {
+        const runs: WellRun[] = [];
+        for (let i = 0; i < n; i++) {
+          const seed = `bal-${i}`;
+          const run = playWell(generateWell(tpl, seed), seed, driver, kit, 'turnkey');
+          runs.push({ ...run, tour: undefined as never });
+        }
+        forgetSavedWells();
+        return runs;
+      };
+      out.push({ id: t.id, careful: play(t, 'careful', SEEDS), greedy: play(t, 'greedy', SEEDS), normal: play(normalTemplate, 'careful', SEEDS) });
+    }
+    writeFileSync('docs/BALANCE-LEGENDS.md', legendsReport(out, SEEDS, legendTuning.feeScale));
+  }, 6 * 3600_000);
 });

@@ -170,3 +170,23 @@ In the game, `src/render/rigkit/kitCrew.ts` wraps the first crew
 connections, the blowout escape), and a person stands where each box is,
 playing the move that fits its speed. The boxes show until the people
 load, and stay if they never do. Nobody falls or gets hurt on screen.
+
+## The pipe handler in 3D (behind `?rig=v2`)
+
+A rig with the pipe handler upgrade (`pipeHandler` in `src/sim/kit.ts`)
+shows two machines on rig v2, built in code in
+`src/render/rigkit/handler.ts` because they move:
+
+- **The catwalk machine:** an orange trough on the catwalk. For a
+  connection it lifts its front end up the V-door ramp with the next joint,
+  then goes back down once the joint hangs in the derrick.
+- **The racker:** a column hung from a bridge at the racking board. On a
+  trip it meets each stand at the top of the derrick and carries it to the
+  setback, one stand per trip-pose cycle (`tripCycleSeconds` in
+  `src/data/tuning/handler.json`, kept equal to the 9 s cycle in
+  `src/render/pose.ts` by a test).
+
+While the handler works, the floorhands stay at their spots instead of
+working the table (`handsOff()`), which is the point of the upgrade: fewer
+people near moving pipe. Each move posts its recorded sound
+(`docs/SOUND.md`). With reduced motion the racker holds still.

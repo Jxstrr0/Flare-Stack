@@ -49,6 +49,11 @@ async function open(browser, query = '', viewport = { width: 360, height: 560 })
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('flarestack.analytics', 'off'));
   await page.goto(URL + query);
+  // Every visit opens on the start screen (src/ui/title.ts), with the tour
+  // paused under it: Continue lets the 3D window draw.
+  await page.waitForSelector('.screen');
+  const title = page.locator('.title:not([hidden]) .title__button--continue');
+  if (await title.count()) await title.click();
   return { context, page, errors };
 }
 
