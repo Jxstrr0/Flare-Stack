@@ -52,5 +52,6 @@ export function titleShot(state: TourState, aspect: number, seconds: number, sti
     target: { x: target[0], y: target[1], z: target[2] },
     fovDeg: lerp(p.fovDeg, w.fovDeg, f),
     hour,
+    gasUnits: T.gasUnits,
   };
 }
