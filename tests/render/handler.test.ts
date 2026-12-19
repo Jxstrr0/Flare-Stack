@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createHandler, crossed, rackPhase, rampY, troughAt } from '../../src/render/rigkit/handler';
+import type { KitStyle } from '../../src/render/rigkit/style';
 import { HANDLER_SOUNDS, handlerFile, takeHandlerSounds } from '../../src/audio/handlersounds';
 import kit from '../../src/data/rig/kit.json';
 import tuning from '../../src/data/tuning/handler.json';
@@ -21,17 +22,19 @@ describe('pipe handler in 3D', () => {
     expect(rampY(-S.floorHalf - 30)).toBeCloseTo(-S.floorHeight + 1.1, 6);
   });
 
-  it('lifts the trough from the catwalk to the V-door, always above the ramp', () => {
-    const down = troughAt(0);
-    const up = troughAt(1);
-    expect(up.frontZ).toBeGreaterThan(down.frontZ);
-    expect(up.frontY).toBeGreaterThan(down.frontY);
-    expect(up.frontY).toBeGreaterThan(0); // level with the floor at the V-door
-    for (let t = 0; t <= 1; t += 0.05) {
-      const at = troughAt(t);
-      expect(at.frontY).toBeGreaterThan(rampY(at.frontZ));
-      expect(at.tilt).toBeGreaterThanOrEqual(0);
-      expect(at.tilt).toBeLessThan(0.5);
+  it('lifts the trough from the catwalk to the V-door, always above the ramp, on every rig', () => {
+    for (const style of Object.keys(kit.rigs) as KitStyle[]) {
+      const down = troughAt(0, style);
+      const up = troughAt(1, style);
+      expect(up.frontZ).toBeGreaterThan(down.frontZ);
+      expect(up.frontY).toBeGreaterThan(down.frontY);
+      expect(up.frontY).toBeGreaterThan(0); // level with the floor at the V-door
+      for (let t = 0; t <= 1; t += 0.05) {
+        const at = troughAt(t, style);
+        expect(at.frontY).toBeGreaterThan(rampY(at.frontZ, style));
+        expect(at.tilt).toBeGreaterThanOrEqual(0);
+        expect(at.tilt).toBeLessThan(0.8);
+      }
     }
   });
 

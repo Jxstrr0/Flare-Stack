@@ -343,7 +343,17 @@ export interface NightFx {
   dispose(): void;
 }
 
-export function createNightFx(): NightFx {
+/**
+ * Where the flare stands on this rig: its foot (x, z) and the floor's height
+ * over the pad. Rig v2's bigger rigs (src/data/rig/kit.json) have higher
+ * floors and their flare further out; the default is the single's.
+ */
+export interface NightSite {
+  floorHeight: number;
+  flare: readonly number[];
+}
+
+export function createNightFx(where: NightSite = { floorHeight: render.rig.floorHeight, flare: tuning.flare.at }): NightFx {
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => {
     owned.push(x);
@@ -395,11 +405,14 @@ export function createNightFx(): NightFx {
 
   // --- The flare stack.
   const F = N.flare;
-  const floorY = -render.rig.floorHeight;
-  const [fx, fz] = F.at as [number, number];
+  const floorY = -where.floorHeight;
+  const [fx, fz] = where.flare as [number, number];
+  // The flame sits on the stack's tip: the stack stands on the pad, so on a
+  // higher floor its tip is less far above the floor.
+  const tipM = F.tipM - (where.floorHeight - render.rig.floorHeight);
   const stackMaterial = own(new THREE.MeshLambertMaterial({ color: new THREE.Color(F.stackColour) }));
   const stack = new THREE.Group();
-  const stackHigh = F.tipM - floorY - 0.4;
+  const stackHigh = tipM - floorY - 0.4;
   const pipe = new THREE.Mesh(own(new THREE.CylinderGeometry(0.2, 0.22, stackHigh, 10)), stackMaterial);
   pipe.position.set(fx, floorY + stackHigh / 2, fz);
   const tip = new THREE.Mesh(own(new THREE.CylinderGeometry(0.32, 0.32, 0.6, 12)), stackMaterial);
@@ -430,7 +443,7 @@ export function createNightFx(): NightFx {
       }),
     ),
   );
-  flame.position.set(fx, F.tipM, fz);
+  flame.position.set(fx, tipM, fz);
   flame.renderOrder = 1;
   group.add(flame);
 
@@ -439,13 +452,13 @@ export function createNightFx(): NightFx {
     new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(F.flameColour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
   );
   const halo = new THREE.Sprite(haloMaterial);
-  halo.position.set(fx, F.tipM + 0.6, fz);
+  halo.position.set(fx, tipM + 0.6, fz);
   group.add(halo);
   const skyMaterial = own(
     new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(F.flameColour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
   );
   const skyGlow = new THREE.Sprite(skyMaterial);
-  skyGlow.position.set(fx, F.tipM + F.skyGlowM * 0.15, fz);
+  skyGlow.position.set(fx, tipM + F.skyGlowM * 0.15, fz);
   skyGlow.scale.setScalar(F.skyGlowM);
   skyGlow.renderOrder = -1; // just over the sky, behind the rig
   group.add(skyGlow);
