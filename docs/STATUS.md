@@ -335,8 +335,9 @@ milestone 11 come first.
 - [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026)
 - [ ] Crew personalities: named hands who remember your record (Kelbo,
       19 Dec 2026)
-- [ ] "How it really works" cards after each new hazard (Kelbo,
-      19 Dec 2026)
+- [x] "How it really works" cards after each new hazard (Kelbo,
+      19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
+      milestone 11's semi-submersible
 - [ ] Polish pass
 - [ ] The balance bot across the whole career, once milestone 11 lands
 - [ ] Public listing: Kelbo's call

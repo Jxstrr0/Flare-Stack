@@ -1041,6 +1041,44 @@ export const en = {
   'career.rig.heavy': 'the heavy desert rig',
   'career.rig.jackup': 'the jackup',
   'career.rig.semi': 'the semi-submersible',
+  // "How it really works" (milestone 12, src/game/explainers.ts): a card on
+  // the report the first time a player meets each hazard. Real oilfield
+  // practice in plain words; units stay oilfield units.
+  'explain.title': 'How it really works',
+  'explain.note': 'New on this well. Here is how it goes on a real rig.',
+  'explain.kick.title': 'Kicks',
+  'explain.kick.body':
+    'A kick is gas, oil or salt water pushing into the hole because the pressure in the rock is higher than the weight of the mud column. The first sign is usually more mud coming back than going in: the pits gain. The crew shuts the well in on the blowout preventer, reads the shut-in drillpipe pressure and works out the kill weight: mud weight + SIDPP / (0.052 x true vertical depth). Then they circulate the kick out through the choke, holding the pressure at the bottom steady.',
+  'explain.blowout.title': 'Blowouts and the BOP',
+  'explain.blowout.body':
+    'A blowout is a kick nobody controlled: the well flows to surface. The blowout preventer stack on the wellhead is there to stop that, with an annular that closes around anything in the hole, pipe rams that seal around the drillpipe, and shear rams that cut the pipe and seal the well as a last resort. Crews run kick drills so that shutting in takes seconds. When a well does blow out, everyone leaves and a specialist well-control company brings it back.',
+  'explain.underground.title': 'Underground blowouts',
+  'explain.underground.body':
+    'In an underground blowout the kick never reaches surface: it flows out of one zone and into a weaker one higher up, usually just below the last casing shoe. It starts when the pressure in a shut-in well climbs past what the rock under the shoe can hold, the MAASP on the kill sheet. All the rig sees is falling pits and pressures that make no sense, and stopping one can take weeks and a relief well.',
+  'explain.losses.title': 'Lost circulation',
+  'explain.losses.body':
+    'Lost circulation is mud going into the rock instead of coming back up: into natural fractures, porous gravel, or cracks the pressure itself has opened. Pumping hard raises the pressure at the bottom (the equivalent circulating density), so easing off the pumps is often the first fix, then lost-circulation material such as ground nut shells or fibre. Losses are dangerous in their own right: if the mud level in the hole drops, it can stop holding back a zone higher up, and the well kicks.',
+  'explain.shallowWater.title': 'Shallow water flows',
+  'explain.shallowWater.body':
+    'Some shallow sands were buried so fast that the water in them never drained away, so they hold more pressure than their depth suggests. Drilled into, they flow water up the hole, which thins the mud and can wash out the rock around the casing. The mud logger watches for the mud coming back lighter at the shakers, and the crew weights up or sets casing past the zone.',
+  'explain.h2s.title': 'Sour gas (H2S)',
+  'explain.h2s.body':
+    'Hydrogen sulphide comes with some gas fields, much of the foothills among them. It is heavier than air, smells of rotten eggs at low levels, and deadens the sense of smell as it gets stronger, so nobody trusts their nose. Rigs in sour country carry fixed detectors and breathing air for every hand: at the alarm the crew masks up and moves upwind. Scavenger chemicals in the mud tie up the H2S before it reaches the shakers.',
+  'explain.stuck.title': 'Stuck pipe',
+  'explain.stuck.body':
+    'Pipe sticks three main ways. Differential sticking: the extra pressure of the mud presses pipe left still against the mud cake on a porous zone, like a suction cup. Pack-off: cuttings or caving rock settle around the string. Hole closing in: salt or swelling shale squeezes the pipe. Crews fire hydraulic jars in the string to hammer it free. If that fails they back off above the stuck part and fish for it, or plug back and sidetrack around it.',
+  'explain.salt.title': 'Salt that moves',
+  'explain.salt.body':
+    'Salt is a rock that flows. Under the weight of the rock above and the heat at depth it creeps into the hole a little every hour, so an open salt section tightens on the string. Water-based mud also dissolves it and washes the hole out. That is why salt is drilled with oil-based or salt-saturated mud, a little more weight to slow the creep, and casing set soon after.',
+  'explain.heat.title': 'Heat at the bottom',
+  'explain.heat.body':
+    'Rock gets hotter with depth, roughly 1 to 2 \u00b0F for every 100 ft (about 2 to 4 \u00b0C per 100 m), depending on the basin. The electronics in measurement-while-drilling tools are rated to a set temperature, commonly around 300 \u00b0F (about 150 \u00b0C), with high-temperature tools rated higher. Circulating mud keeps the bottom of the hole cooler than the rock around it; when the pumps stop, the bottom heats back up and the tool can go quiet.',
+  'explain.freeze.title': 'Freeze-ups',
+  'explain.freeze.body':
+    'In a prairie winter, water-based mud left standing in the standpipe, kelly hose or flowline can freeze in minutes once the pumps stop. Rigs are winterized for it: wind walls around the floor, boilers, steam lines run along the piping and heaters in the pits. If a line freezes anyway, the crew steams it clear before anyone tries to pump through ice.',
+  'explain.incident.title': 'Near misses and stop work',
+  'explain.incident.body':
+    'Most serious accidents on a rig follow a string of smaller ones nobody wrote down. That is why crews report near misses, the times nothing happened but nearly did, and why every hand has the right to stop work they think is unsafe. Fatigue, rushing, cold and unfamiliar jobs all raise the odds; good kit and a steady pace lower them. A lost-time incident means someone cannot come back for their next shift.',
 } as const;
 
 export type StringKey = keyof typeof en;
