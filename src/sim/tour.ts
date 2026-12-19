@@ -2422,10 +2422,14 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
   const hanging = now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
   if (hanging) say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
   // A called slide that hangs up (the drag holds the weight off the bit) for
-  // giveUpSeconds of sliding: he calls it off.
+  // giveUpSeconds of sliding: he calls it off. He calls it off sooner if the
+  // pipe has sat dead still as long as the toolpush's sticking call
+  // (well.json sticking.stillMinutes): a hung slide is how strings stick,
+  // and with "DD slides for you" on the driller can't turn the pipe himself.
   const pending = path.call;
   if (pending && pending.leftFt > 0 && !hanging) pending.progressAt = state.seconds;
-  if (pending && pending.leftFt > 0 && hanging && state.seconds - (pending.progressAt ?? pending.atSeconds) > dd.giveUpSeconds) {
+  const sittingStill = state.stillSeconds >= wellTuning.sticking.stillMinutes * 60;
+  if (pending && pending.leftFt > 0 && hanging && (sittingStill || state.seconds - (pending.progressAt ?? pending.atSeconds) > dd.giveUpSeconds)) {
     pending.leftFt = 0;
     pending.untilMd = md + dd.settleFt;
     say(state.radio, state.seconds, 'directional', 'radio.ddGiveUp', 'warn', {}, 0);
