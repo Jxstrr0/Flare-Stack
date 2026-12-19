@@ -62,6 +62,7 @@ import { createIncidentCard, type IncidentView } from './incident';
 import { createCareerScreen } from './career';
 import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
+import type { FleetRefusal } from '../game/fleet';
 import { createReport } from './report';
 import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
@@ -80,7 +81,7 @@ const MAPLE_LEAF =
   'm11.46 24 0.27-5.14a0.57 0.57 0 0 0-0.66-0.58l-5.12 0.9 0.69-1.91a0.39 0.39 0 0 0-0.12-0.43l-5.6-4.54 1.26-0.59a0.39 0.39 0 0 0 0.2-0.47l-1.11-3.41 3.23 0.68a0.39 0.39 0 0 0 0.43-0.23l0.63-1.47 2.52 2.7a0.39 0.39 0 0 0 0.66-0.34l-1.21-6.27 1.95 1.13a0.39 0.39 0 0 0 0.54-0.16l1.98-3.88 1.98 3.88a0.39 0.39 0 0 0 0.54 0.16l1.95-1.13-1.21 6.27a0.39 0.39 0 0 0 0.66 0.34l2.52-2.7 0.63 1.47a0.39 0.39 0 0 0 0.43 0.23l3.23-0.68-1.11 3.41a0.39 0.39 0 0 0 0.2 0.47l1.26 0.59-5.6 4.54a0.39 0.39 0 0 0-0.12 0.43l0.69 1.91-5.12-0.9a0.57 0.57 0 0 0-0.66 0.58l0.27 5.14z';
 
 /** The leaf as a small inline mark in the text colour. */
-function mapleLeaf(): SVGSVGElement {
+export function mapleLeaf(): SVGSVGElement {
   return svg('svg', { class: 'leaf', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [
     svg('path', { d: MAPLE_LEAF }),
   ]);
@@ -111,6 +112,8 @@ export interface ScreenHooks {
   onSpud: (choices: PlanChoices) => void;
   /** The pause card's Career button, or the career screen's Back (false). */
   onCareer: (open: boolean) => void;
+  /** Photo mode from the pause menu (src/ui/photo.ts); `back` puts focus back on its menu button. */
+  onPhoto?: (back: () => void) => void;
   /** Start a career (the career screen's button, before there is one). */
   onCareerStart: () => void;
   /** Take a well off the job board. */
@@ -123,8 +126,18 @@ export interface ScreenHooks {
   onQuitPad: () => void;
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
   onHireCrew: (index: number) => void;
+  /** Rig manager's fleet: send an offer to a stacked rig, buy or sell a fleet rig, move to one. Null when it went through. */
+  onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
+  onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
+  onSellFleetRig: (uid: number) => FleetRefusal | null;
+  onSitIn: (uid: number) => FleetRefusal | null;
+  /** A fleet rig's call-out: take the chair on its kick, or leave it to its crew. */
+  onTakeChair: () => void;
+  onLeaveCallout: () => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
+  /** The pause card's Main menu row: back to the start screen. */
+  onMainMenu?: () => void;
   /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => PauseExtras;
 }
@@ -156,6 +169,10 @@ export interface Screen {
    * finger on the controls would. 'look' is the stage's, not the screen's.
    */
   command(c: Command): void;
+  /** Back to the pause card's menu page (the start screen is coming up). */
+  closePages(): void;
+  /** Opens a page of the pause card from the start screen; its Back calls `back`. */
+  openPage(id: 'settings' | 'saves', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -563,11 +580,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
   // with each group of switches a tap away instead of one long scroll.
   const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true));
+  const photoItem = menuItem(t('photo.open'), () => hooks.onPhoto?.(() => photoItem.button.focus({ preventScroll: true })));
+  photoItem.button.hidden = !hooks.onPhoto;
   const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'));
   dailyItem.button.hidden = !extras.daily;
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'));
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'));
+  const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.());
+  mainMenuItem.button.hidden = !hooks.onMainMenu;
   const menu = createMenuPages(
     {
       main: [
@@ -580,10 +601,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         resume,
         el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
           careerItem.button,
+          photoItem.button,
           dailyItem.button,
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          mainMenuItem.button,
         ]),
       ],
       foot: [
@@ -679,6 +702,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuyRig: (rig) => hooks.onBuyRig(rig),
     onQuitPad: () => hooks.onQuitPad(),
     onHireCrew: (index) => hooks.onHireCrew(index),
+    onSendOffer: (offer, uid) => hooks.onSendOffer(offer, uid),
+    onBuyFleetRig: (rig) => hooks.onBuyFleetRig(rig),
+    onSellFleetRig: (uid) => hooks.onSellFleetRig(uid),
+    onSitIn: (uid) => hooks.onSitIn(uid),
+    onTakeChair: () => hooks.onTakeChair(),
+    onLeaveCallout: () => hooks.onLeaveCallout(),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
@@ -770,6 +799,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   return {
     root,
     saveLoaded: (session) => saveCode.loaded(session),
+    openPage: (id, back) => menu.openFrom(id, back),
+    closePages: () => menu.show(null),
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
       savesItem.detail(t('slots.slot', { n: active }));
@@ -845,7 +876,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           return;
         case 'pause':
           // Escape on a page of the pause card goes back to its menu first.
-          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.show(null);
+          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.back();
           else hooks.onPause(pauseOverlay.hasAttribute('hidden'));
           return;
         case 'look':

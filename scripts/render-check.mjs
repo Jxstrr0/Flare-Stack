@@ -49,6 +49,11 @@ async function open(browser, query = '', viewport = { width: 360, height: 560 })
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('flarestack.analytics', 'off'));
   await page.goto(URL + query);
+  // Every visit opens on the start screen (src/ui/title.ts), with the tour
+  // paused under it: Continue lets the 3D window draw.
+  await page.waitForSelector('.screen');
+  const title = page.locator('.title:not([hidden]) .title__button--continue');
+  if (await title.count()) await title.click();
   return { context, page, errors };
 }
 
@@ -147,6 +152,24 @@ async function main() {
       console.log(`snow: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
       if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-snow.png' });
       for (const e of errors) fail(`snow: page error: ${e}`);
+      await context.close();
+    }
+
+    // Offshore and in the Arctic (milestone 11): the sea, the hulls and the
+    // windwalls, within budget, with no page errors.
+    for (const [name, query] of [
+      ['semi in a storm', '?perf=1&gfx=full&scene=semiStorm'],
+      ['jackup', '?perf=1&gfx=lite&scene=weather'],
+    ]) {
+      const { context, page, errors } = await open(browser, query);
+      if (!(await waitForGfx(page, '3d', 20_000))) fail(`${name}: the 3D window never drew`);
+      await page.waitForTimeout(1500);
+      const r = await readout(page);
+      const tier = r.tier === 'lite' ? 'lite' : 'full';
+      if (!(r.tris <= BUDGET[tier].tris)) fail(`${name}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
+      if (!(r.calls <= BUDGET[tier].calls)) fail(`${name}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
+      console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      for (const e of errors) fail(`${name}: page error: ${e}`);
       await context.close();
     }
 

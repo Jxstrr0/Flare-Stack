@@ -130,7 +130,8 @@ How the money works is in `docs/ECONOMY.md`.
 Made in Canada (0.5.0.1, Kelbo, 17 Dec 2026): the pause card's studio line
 reads "A Longlight Interactive game, made in Canada" with the studio's maple
 leaf (`mapleLeaf` in `src/ui/screen.ts`, the same SVG as longlight.games and
-the other games). When the start screen comes, the line moves to its foot.
+the other games). The start screen (19 Dec 2026) carries the same line at its
+foot; the Settings page's About tab keeps it too.
 
 ## Milestone 6: career v1 and safety on Esker Plains (done, 0.6.0.0)
 
@@ -302,10 +303,18 @@ lands after those.
       button), hydrate gas into the column, ice in the choke and the Glycol
       button (the flow check button, shut in), cold-gelled mud on a pump
       start (no save change: part 1 keeps their state)
-- [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
-      and call-outs (its own save version)
+- [x] Rig manager: the rank (turnkey back), the fleet of up to three rigs
+      (buy, sell, move between them, send a well off the board to a stacked
+      rig), off-screen wells, the stacked rigs' cost and the fleet report
+      on the career screen (save version 19)
+- [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
+      to the crew (save version 19: `career.callout`, `tour.chair`)
 - [ ] The balance bot on Grey Banks
-- [ ] The 3D window offshore and in the Arctic
+- [x] The 3D window offshore and in the Arctic: the sea (waves from the
+      sim's sea state, the semi's heave), the jackup's hull and legs, the
+      semi's deck and columns, the Arctic windwalls and the sky at each
+      region's latitude. Not built yet: the supply boat in a crane lift,
+      storm spray, the ice road's truck lights
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
       rarely in the cab (docs/MUSIC.md)
@@ -353,7 +362,8 @@ milestone 11 come first.
       Rules page `docs/rules/LEGENDS.md`
 - [x] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
       Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
-- [ ] The finale card
+- [x] The finale card (`src/ui/finale.ts`, `?scene=finale`); it opens from
+      the career once the Legend wells board lands
 - [ ] The Legend wells board (after milestone 11's Rig manager)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig

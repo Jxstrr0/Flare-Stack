@@ -148,13 +148,15 @@ describe('a finished well', () => {
     expect(finishWell({ ...c, reputation: 30 }, result()).promotedTo).toBeNull();
   });
 
-  it('promotes a Senior driller to Toolpush on 7 wells, reputation 70 and a clean kill, and stops there in this build', () => {
+  it('promotes a Senior driller to Toolpush on 7 wells, reputation 70 and a clean kill, then to Rig manager, the top', () => {
     const c: Career = { ...newCareer(), rank: 'senior', reputation: 70, wellsTowardPromotion: 6, kicksKilledCleanly: 1 };
     expect(finishWell({ ...c, reputation: 60 }, result()).promotedTo).toBeNull();
     expect(finishWell({ ...c, kicksKilledCleanly: 0 }, result()).promotedTo).toBeNull();
     expect(finishWell(c, result()).promotedTo).toBe('toolpush');
-    // Rig manager comes with milestone 11.
-    const top: Career = { ...c, rank: 'toolpush', reputation: 95, wellsTowardPromotion: 20 };
+    // Rig manager came with milestone 11, and nothing is above it.
+    const push: Career = { ...c, rank: 'toolpush', reputation: 95, wellsTowardPromotion: 20 };
+    expect(finishWell(push, result()).promotedTo).toBe('manager');
+    const top: Career = { ...push, rank: 'manager' };
     expect(promotionProgress(top)).toBeNull();
     expect(finishWell(top, result()).promotedTo).toBeNull();
   });

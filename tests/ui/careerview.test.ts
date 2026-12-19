@@ -56,7 +56,7 @@ describe('the career screen', () => {
       wellsDrilled: 3,
       log: [{ wellId: 'w', contract: 'daywork', outcome: 'handedOver', profit: 45210, reputationChange: 7, recordables: 0, lostTime: 0, assisted: false, day: 3 }],
     };
-    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller', padBonus: 0, walking: false, crewStar: 0 };
+    const change: CareerChange = { career: after, interest: 0, reputationChange: 7, promotedTo: 'driller', padBonus: 0, walking: false, crewStar: 0, fleet: [] };
     const v = careerView(after, formatter('oilfield'), change);
     checkWords(v);
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
@@ -64,13 +64,11 @@ describe('the career screen', () => {
     expect(v.title).toBe('Driller at Sundog Drilling');
     // Next up is Senior driller, from Coldspring Foothills (milestone 8).
     expect(v.promotion).toBe('To Senior driller: 0 of 5 wells handed over, reputation 40.');
-    // Toolpush came with milestone 10 (plan v2.1: reputation 70 too); Rig manager isn't played yet.
+    // Toolpush came with milestone 10 (plan v2.1: reputation 70 too); Rig manager with milestone 11.
     expect(careerView({ ...after, rank: 'senior' }, formatter('oilfield')).promotion).toBe(
       'To Toolpush: 0 of 7 wells handed over, reputation 70, 1 kick killed cleanly.',
     );
-    expect(careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).promotion).toBe(
-      'Rig manager opens with Grey Banks and Frostbank, later in the game.',
-    );
+    expect(careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).promotion).toBe('To Rig manager: 0 of 10 wells handed over, reputation 70.');
     // A driller may also drill on footage where the well offers it.
     expect(v.offers.some((card) => card.contracts === 'Daywork or footage')).toBe(true);
   });

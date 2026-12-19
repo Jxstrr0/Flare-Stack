@@ -431,6 +431,60 @@ same start as the `?scene=kill` test scene, on that well and depth). The
 player runs the kill; its result replaces the roll. Turning down the
 call-out leaves it to the roll, with the crew's stars.
 
+**As built** (`src/game/fleet.ts`, numbers in `fleet.json`):
+
+- Every rig Sundog owns has a number that never changes (`rigUid`); the
+  Fleet card on the career screen lists them: "Rig 1: Jackup, you're sitting
+  in this one", "Rig 2: Heavy desert rig, drilling Ossara National Oil 15-04
+  on daywork", "Rig 3: Triple rig, stacked".
+- A fleet rig is bought outright from the rig shop (**Add to fleet**, no
+  trade-in), comes with its built-in kit and a new 3-star crew, and sells
+  for half what was spent on it. **Move here** swaps seats with a stacked
+  rig between wells (each keeps its rig kit and crew; kit that travels
+  goes with the player; a rig move day). Not on a pad.
+- The board shows one more offer a fleet rig, from every template any of
+  Sundog's rigs can drill. An offer the player's rig can't drill says so;
+  each stacked rig that can drill it gets a **Send rig N** button, usable
+  mid-well. The toolpush takes it on whichever offered contract pays best
+  at par. Pads aren't sent (they're drilled from the chair).
+- Off-screen wells: as the formula above, with a kick a well at 30%
+  (written up one time in four), 8 hours for a kick, a blowout losing the
+  well at half its hours, recordable 10% and lost-time 2% a well (times the
+  crew's incident factor), money as `settle()` works it at those hours with
+  par's bits, mud and casing. Offshore the month's weather share is added
+  and paid as for a played well. An off-screen Arctic well always makes
+  the ice road (its toolpush moves on when the road is short). Off-screen
+  wells don't count toward the player's promotion, but do count toward the
+  third slot's 40 wells and in the safety record.
+- The fleet report is a list under the job board after each well, one
+  line a rig.
+- **Call-outs.** Half the kicks an off-screen well rolls (`calloutShare`
+  0.5, one call-out at a time) call the player out instead. The rig keeps
+  its well, and the career screen shows an amber **Call-out: rig N** card
+  above everything: **Take the chair** or **Leave it to the crew**. Taking
+  a well off the board leaves it to the crew too.
+  - The chair starts as the toolpush's radio call, not mid-shut-in (a
+    change from the rules above: catching the kick is half the job). The
+    tour is that rig's well cut down to the kill: 60 ft above one of its
+    fluid sands (drawn), mud 0.4 ppg under the sand's pore pressure, the
+    casing above already set, the rock as forecast, TD 300 ft past the
+    sand's top, on that rig with its kit and crew. No plan screen.
+  - The well goes back to the crew when the player opens up dead with the
+    kick out (or, if they weighted up and no kick came, at the short TD).
+    The tour settles as **handed back**: daywork and footage pay as played,
+    no turnkey price and no daywork bonus (those belong to the whole well);
+    reputation is the kick's grade and any incidents. The report says
+    "Kick killed, well handed back" and shows no par.
+  - The rest of the well is rolled for the crew with no second kick and no
+    blowout, and the two go in the log as one off-screen well marked as the
+    chair's. A blowout in the chair loses the well. Left to the crew, the
+    well is rolled with the kick it took. Neither moves the career day.
+  - Tuning in `fleet.json` (`calloutShare`, `chairAboveFt`,
+    `chairMudUnderPpg`, `chairPastFt`); code in `src/game/fleet.ts`
+    (`chairWell`, `leaveCallout`, `finishCallout`), `takeChair` in
+    `src/sim/tour.ts`, `takeChairFor` and `payChair` in
+    `src/game/session.ts`. Test scene: `?scene=fleet` (the card).
+
 ## 10. The 3D window
 
 - The sea instead of the lease: a moving water surface and a horizon, the
@@ -442,6 +496,27 @@ call-out leaves it to the roll, with the crew's stars.
   lifeboats, then the fire, as on land.
 - Phone budget unchanged: under 50 draw calls and 6k triangles on every
   tier (`docs/RIG.md`).
+
+**As built** (`src/render/sea.ts`, `src/render/site.ts`, numbers in
+`render.json` `sea` and `site`):
+
+- The sea is a 1.2 km water plane the rig's air gap below the floor (100 ft
+  on the jackup, 80 on the semi), with four long-crested waves summed in
+  its shader, crest to trough the sim's significant wave height. It picks
+  up some of the horizon's colour, so it reads by day and goes dark at
+  night; the sky's lower half matches it far out. The prairie is hidden.
+- The baked lease becomes the deck: the gravel takes the rig floor's steel,
+  and the berm and the lease road's power poles go.
+- The jackup: a grey hull under the deck and three yellow lattice legs
+  standing 42 m over it. The semi: a deeper deck box on four red columns
+  braced above the water. A helideck on both, behind the doghouse.
+- The semi's heave moves the sea past the rig (an 11-second swell, the
+  sim's heave as its height); the rig and the view stay put. Nothing moves
+  with reduced motion.
+- Day length follows `latitudeDeg` (60).
+- Offshore the scene uses fewer draw calls than the land rig and about 15k
+  triangles, inside the render check's budget (it now opens both rigs).
+- Not built yet: the supply boat alongside in a crane lift, storm spray.
 
 ## 11. Targets for the balance bot
 

@@ -1,0 +1,26 @@
+{
+  "about": "Photo mode (src/render/photoCamera.ts, src/ui/photo.ts). Presentation only. camera: the free camera orbits a target point; start is where it opens (behind the doghouse, looking up at the derrick; yawDeg 0 looks from the doghouse side toward the V-door). turnDegPerScreen is how far a drag the height of the view turns it. The target stays within leaseHalf of the well and between targetMinY and targetMaxY (the rig floor is y 0, the prairie groundY); the camera stays eyeAboveGround over the prairie. Lengths in metres, angles in degrees. shot: the picture's long side in pixels (bigger on computers), its JPEG quality, and the stamp in its corner. hours: the sky choices on the photo bar (null keeps the tour's own time).",
+  "camera": {
+    "start": { "target": [0, 7, 0], "yawDeg": 28, "pitchDeg": 12, "distance": 34 },
+    "fovDeg": 50,
+    "fovMinDeg": 18,
+    "fovMaxDeg": 75,
+    "turnDegPerScreen": 180,
+    "distanceMin": 4,
+    "distanceMax": 110,
+    "pitchMinDeg": -20,
+    "pitchMaxDeg": 85,
+    "leaseHalf": 45,
+    "targetMinY": -3.5,
+    "targetMaxY": 30,
+    "groundY": -4.2,
+    "eyeAboveGround": 0.4
+  },
+  "shot": {
+    "longSidePhone": 1920,
+    "longSideComputer": 2560,
+    "jpegQuality": 0.92,
+    "stampPx": 0.022
+  },
+  "hours": [null, 6.5, 12.5, 17.5, 23]
+}

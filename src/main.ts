@@ -34,8 +34,10 @@ import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
+import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
+import type { FleetRefusal } from './game/fleet';
 import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
 import { settle } from './game/economy';
@@ -44,6 +46,10 @@ import {
   activeSlot,
   buyKitFor,
   buyRigFor,
+  buyFleetRigFor,
+  sellFleetRigFor,
+  sendOfferFor,
+  sitInFor,
   quitPadFor,
   hireCrewFor,
   holdSaves,
@@ -52,6 +58,8 @@ import {
   loadWorkingSave,
   newTour,
   payCareerWell,
+  takeChairFor,
+  leaveCalloutFor,
   saveSession,
   sessionFromSave,
   setActiveSlot,
@@ -82,11 +90,11 @@ import {
 } from './game/save/safety';
 import { lamps } from './sim/alarms';
 import { getWell, type TourState } from './sim/tour';
-import { t } from './data/strings';
+import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { createDailyControls } from './ui/daily';
-import { sceneFromUrl, sceneSession } from './game/scenes';
+import { finaleSample, sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
 import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
@@ -98,6 +106,9 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
+import { shownRigName } from './game/rigLook';
+import { createTitleScreen, type TitleView } from './ui/title';
+import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
@@ -194,6 +205,16 @@ async function boot(): Promise<void> {
   let lastMoment = momentKey(session.tour);
 
   /** Writes the tour into its save slot (in the background). */
+  /** After a fleet change that went through: save it and redraw the career screen. Passes the refusal on. */
+  function fleetChange(refusal: FleetRefusal | null): FleetRefusal | null {
+    if (!refusal) {
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
+    }
+    return refusal;
+  }
+
   function storeSlot(): void {
     // A daily tour never goes in a slot: the slot keeps the tour the player left.
     if (!store || session.scene || elsewhere || isDaily()) return;
@@ -371,6 +392,9 @@ async function boot(): Promise<void> {
     onReloadSave(): void {
       location.reload();
     },
+    onMainMenu(): void {
+      showTitle();
+    },
     pauseExtras(holdButton: (id: string, onFire: () => void) => HTMLButtonElement): PauseExtras {
       if (session.scene) return {};
       const saves: HTMLElement[] = [];
@@ -383,6 +407,16 @@ async function boot(): Promise<void> {
         daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
         about: [createStudioControls(() => session).root],
       };
+    },
+    onPhoto(back: () => void): void {
+      // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
+      // it is open; it loads on first use so the first load stays small.
+      const view = stage;
+      if (!view) return;
+      void import('./ui/photo').then(({ openPhoto }) => {
+        openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
+        count('photo_open', {});
+      });
     },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.
@@ -426,6 +460,42 @@ async function boot(): Promise<void> {
         screen.showCareer(careerOpen, careerChange);
       }
       return refusal;
+    },
+    onSendOffer(offer: Offer, uid: number): FleetRefusal | null {
+      return fleetChange(sendOfferFor(session, offer, uid));
+    },
+    onBuyFleetRig(rig: RigId): FleetRefusal | null {
+      const refusal = fleetChange(buyFleetRigFor(session, rig));
+      if (!refusal) sound.event('newRig');
+      return refusal;
+    },
+    onSellFleetRig(uid: number): FleetRefusal | null {
+      return fleetChange(sellFleetRigFor(session, uid));
+    },
+    onSitIn(uid: number): FleetRefusal | null {
+      return fleetChange(sitInFor(session, uid));
+    },
+    onTakeChair(): void {
+      // A fleet rig's call-out: straight into the chair on its well (no plan screen).
+      if (!takeChairFor(session)) return;
+      careerOpen = false;
+      careerChange = null;
+      sound.reset();
+      haptics.reset();
+      paused = false;
+      finishNoted = false;
+      lastMoment = momentKey(session.tour);
+      saveSession(session);
+      storeSlot();
+      mount();
+    },
+    onLeaveCallout(): void {
+      const change = leaveCalloutFor(session);
+      if (!change) return;
+      careerChange = change;
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
     },
     onHireCrew(index: number): void {
       hireCrewFor(session, index);
@@ -546,7 +616,24 @@ async function boot(): Promise<void> {
       incidentOpen = false;
     });
   }
+  // ?scene=finale: the finale card (src/ui/finale.ts, loaded only when it
+  // opens) for a made-up career, for the layout check.
+  if (session.scene === 'finale') {
+    void import('./ui/finale').then(({ createFinale, finaleView }) => {
+      const card = createFinale();
+      const { career, legends } = finaleSample();
+      app.append(card.root);
+      card.show(finaleView(career, legends, formatter(session.settings.units)), () => card.root.remove());
+    });
+  }
   let stage: Stage | null = null;
+  /** The start screen's camera (src/render/titleShot.ts), loaded with the stage. */
+  let titleShotOf: (typeof import('./render/titleShot'))['titleShot'] | null = null;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** True while the 3D view is drawing behind the start screen instead of in the cab window. */
+  let stageOnTitle = false;
+  /** Seconds the start screen has been showing, for its camera's slow drift. */
+  let titleSeconds = 0;
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
@@ -555,17 +642,105 @@ async function boot(): Promise<void> {
     incidentsSeen = session.tour.crew.incidents.length;
     screen.setElsewhere(elsewhere);
     app.replaceChildren(screen.root);
-    stage?.attach(cabOf());
+    // (While the start screen shows, the 3D view stays on it.)
+    if (!stageOnTitle) stage?.attach(cabOf());
     void refreshSlots();
   }
   app.classList.remove('boot');
   app.replaceChildren(screen.root);
+
+  // --- The start screen (src/ui/title.ts) ---------------------------------------
+  // Every visit opens on it (a test scene goes straight in). The tour waits
+  // underneath, paused, and the pause card stays out of sight until a menu
+  // choice needs it.
+  const title = createTitleScreen({
+    onContinue() {
+      hideTitle();
+      paused = false;
+      noteStarted(hasProgress(session.tour.seconds) ? 'resume' : 'new');
+    },
+    onCareer() {
+      hideTitle();
+      hooks.onCareer(true);
+    },
+    onDaily() {
+      hideTitle();
+      if (isDaily()) paused = false;
+      else playDaily();
+    },
+    onSaves() {
+      hideTitle();
+      screen.openPage('saves', showTitle);
+    },
+    onSettings() {
+      hideTitle();
+      screen.openPage('settings', showTitle);
+    },
+  });
+  document.body.append(title.root);
+  /** What the start screen's menu says, from the tour and career as they are. */
+  function titleView(): TitleView {
+    const fresh = session.tour.seconds === 0 && session.career === null;
+    const fmt = formatter(session.settings.units);
+    const well = getWell(session.tour.wellId);
+    const career = session.career;
+    return {
+      fresh,
+      continueDetail: fresh
+        ? t('title.firstDetail')
+        : t('title.continueDetail', { well: wellName(well), depth: `${fmt.depth.value(session.tour.holeDepthFt)} ${fmt.depth.unit}` }),
+      careerDetail: career
+        ? t('title.careerWells', { rank: tDynamic(`career.rank.${career.rank}`), n: career.log.length })
+        : t('title.careerNew'),
+      daily: !session.scene,
+      savesDetail: t('slots.slot', { n: slot }),
+    };
+  }
+  function showTitle(): void {
+    pause();
+    careerOpen = false;
+    screen.showCareer(false, careerChange);
+    screen.closePages();
+    app.inert = true;
+    title.show(titleView());
+  }
+  function hideTitle(): void {
+    title.hide();
+    app.inert = false;
+  }
+  /**
+   * Moves the 3D view between the start screen (a camera out on the lease at
+   * dusk) and the cab window (the driller's seat). On Flat graphics or a
+   * phone without 3D nothing draws and the start screen keeps its drawing.
+   */
+  function placeStage(dt: number): void {
+    if (!stage || !titleShotOf) return;
+    const onTitle = title.shown;
+    if (onTitle !== stageOnTitle) {
+      stageOnTitle = onTitle;
+      titleSeconds = 0;
+      if (onTitle) stage.attach(title.sceneHost);
+      else {
+        stage.setShot(null);
+        stage.attach(cabOf());
+      }
+    }
+    if (!onTitle) return;
+    titleSeconds += dt;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    stage.setShot(titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches));
+  }
+  if (!scene) {
+    paused = true;
+    app.inert = true;
+    title.show(titleView());
+  }
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
   // Offline play and the New version bar (src/pwa/), on the built game only.
   registerServiceWorker();
   // Longlight Supporter: a yes or no from the account service (src/game/supporter.ts).
   if (!scene) startSupporter();
-  if (!paused && !session.planning) noteStarted('new');
+  if (!paused && !session.planning && !title.shown) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.
   document.addEventListener('visibilitychange', () => {
@@ -605,6 +780,7 @@ async function boot(): Promise<void> {
   // Commands only reach the cab while it is in play; Pause (P, Esc, the
   // gamepad's Menu) opens and closes the pause card.
   function run(c: Command): void {
+    if (title.shown) return;
     const cardOpen = !!session.planning || incidentOpen || careerOpen;
     if (c.kind === 'pause') {
       if (!cardOpen) screen.command(c);
@@ -666,7 +842,7 @@ async function boot(): Promise<void> {
     // Off the rig floor: the career screen is the menu; the plan screen and
     // the report belong to the well's region. The rest is the cab, the
     // blowout scene included (no music there).
-    const scene: MusicScene = careerOpen ? 'menu' : session.planning || reportUp ? 'region' : 'cab';
+    const scene: MusicScene = careerOpen || title.shown ? 'menu' : session.planning || reportUp ? 'region' : 'cab';
     const inCab = scene === 'cab';
     // In the cab the calm only counts while the clock runs.
     const clockStill = paused || !!session.guide?.showing || incidentOpen;
@@ -747,6 +923,7 @@ async function boot(): Promise<void> {
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
+    placeStage(dt);
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);
     requestAnimationFrame(frame);
   }
@@ -754,7 +931,8 @@ async function boot(): Promise<void> {
 
   // The 3D window after the first frame. Auto's step-downs are remembered.
   requestAnimationFrame(() => {
-    void import('./render/stage').then(({ createStage }) => {
+    void Promise.all([import('./render/stage'), import('./render/titleShot')]).then(([{ createStage }, { titleShot }]) => {
+      titleShotOf = titleShot;
       stage = createStage(cabOf(), {
         onAutoTier(tier) {
           session.settings.graphics.autoTier = tier;
