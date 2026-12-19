@@ -1646,6 +1646,15 @@ button {
   color: var(--text-dim);
 }
 
+/* A wary hand's trust in amber; the word says it too. */
+.career__hand[data-trust='wary'] .career__trust {
+  color: var(--warn);
+}
+
+.career__said {
+  font-style: italic;
+}
+
 .career__money[data-level='warn'] {
   color: var(--warn);
 }
@@ -1715,6 +1724,27 @@ button {
 }
 
 /* The rig shop: two buy buttons side by side, wrapping at big text. */
+/* Between wells: the kicker over the record and the row of jump buttons. */
+.career__kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.career__jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.career__jump-to {
+  flex: 1 1 6em;
+  min-height: var(--tap);
+}
+
 .career__buys {
   display: flex;
   flex-wrap: wrap;

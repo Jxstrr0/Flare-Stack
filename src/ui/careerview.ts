@@ -3,6 +3,7 @@
 // the job board. No page here: src/ui/career.ts draws it. Pure, so it is
 // tested without a page. The rules are src/game/career.ts.
 
+import { lineFor, traitWorks, trustWord, type TrustWord } from '../game/hands';
 import { t, tDynamic } from '../data/strings';
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
@@ -109,6 +110,8 @@ export interface CareerView {
   locked: string[];
   /** The Crew card, from Toolpush: Sundog's crew and the crews for hire. */
   crew: { line: string; hires: HireCard[] } | null;
+  /** Sundog's named hands (docs/rules/CREW.md): each one's trust as a word, trait and line, and who has moved on. */
+  hands: { list: HandCard[]; movedOn: string | null };
   /** On a pad, between its wells: where the pad stands and the button to walk away. */
   pad: { line: string; quit: string } | null;
   shop: { items: ShopItem[]; rigs: RigOfferView[] };
@@ -124,10 +127,25 @@ export interface CareerView {
   finale: string | null;
   /** The career's date: "12 March, year 2". */
   date: string;
+  /** Between wells: the crew's days off after the last well, or null. */
+  daysOff: string | null;
   /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
   breakup: { line: string; wait: ShopButton | null; waited?: string } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
   rig: { uid: number; name: string; title: string; paint: RigPaintButton };
+}
+
+/** One named hand on the Hands card. */
+export interface HandCard {
+  /** "Noor Haddad, mud logger" */
+  name: string;
+  /** Trust as a word, never only a colour: "Trusts you". */
+  trust: string;
+  word: TrustWord;
+  /** What their trait does, or that a new hand has none yet; null while it isn't working is said in the words. */
+  trait: string;
+  /** What they say about the driller now. */
+  line: string;
 }
 
 /** A rig's Name and paint button: its words, and the look and kind of rig its card opens with. */
@@ -201,6 +219,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
     locked: lockedLines(career),
     crew: crewCard(career, f),
+    hands: handsCard(career),
     pad: career.pad
       ? {
           line: t('career.pad.line', { done: num(career.pad.done), wells: num(career.pad.wells) }),
@@ -220,6 +239,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     legends: legendCards(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
     date: t('career.date', { date: dateText(career.day) }),
+    daysOff: change?.lull ? t('career.between.daysOff', { days: num(Math.round(change.lull)) }) : null,
     breakup: breakupCard(career, f),
   };
 }
@@ -470,6 +490,28 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
   };
 }
 
+/** The Hands card: Sundog's four named hands, in role order, and who has moved on. */
+function handsCard(career: Career): CareerView['hands'] {
+  const n = career.log.length;
+  const list = career.hands.crew.map((h): HandCard => {
+    const word = trustWord(h.trust);
+    const trait = h.trait === null ? t('hand.trait.none') : traitWorks(h) ? tDynamic(`hand.trait.${h.trait}`) : t('hand.trait.idle', { trait: tDynamic(`hand.trait.${h.trait}`) });
+    return {
+      name: t('hand.title', { name: tDynamic(`hand.${h.name}`), role: tDynamic(`speaker.${h.role}`).toLowerCase() }),
+      trust: tDynamic(`hand.word.${word}`),
+      word,
+      trait,
+      line: t('hand.said', { line: tDynamic(lineFor(h, n)) }),
+    };
+  });
+  const gone = career.hands.movedOn;
+  const movedOn =
+    gone.length === 0
+      ? null
+      : t('hand.movedOn', { names: gone.map((m) => t('hand.movedOnOne', { name: tDynamic(`hand.${m.name}`), date: dateText(m.day) })).join('; ') });
+  return { list, movedOn };
+}
+
 /** The Crew card: a Toolpush's crew, how close the next star is, and the crews for hire. */
 function crewCard(career: Career, f: Formatter): CareerView['crew'] {
   const hires = crewHires(career);
@@ -552,6 +594,8 @@ function changeLine(change: CareerChange, f: Formatter): string {
   if (others > 0) parts.push(t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) }));
   if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
   if (change.legend) parts.push(t('career.change.legend', { name: tDynamic(`legend.${change.legend}`) }));
+  // Bev at dispatch says who has moved on (docs/rules/CREW.md, section 3).
+  for (const q of change.quit ?? []) parts.push(t('hand.quit', { name: tDynamic(`hand.${q.name}`), replacement: tDynamic(`hand.${q.replacedBy}`) }));
   return parts.join(' ');
 }
 

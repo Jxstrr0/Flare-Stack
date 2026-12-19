@@ -146,7 +146,16 @@ mud hand reads the gas as often, until Sundog buys the kit.
 - The office talks: the dispatcher when the board opens, on a promotion and
   after a lost-time incident; the company man at spud on footage or
   turnkey, and at the end of a clean or written-up well.
-- **Rig shop**, under the board: every upgrade with its new and
+- **Between wells** (Kelbo, 19 Dec 2026): between wells the screen reads
+  top to bottom as one stop, under a "Between wells" kicker: the last well's
+  result (and what the fleet did), money, reputation, promotion, safety, the
+  date and the crew's days off, then a row of jump buttons (Shop, Rigs,
+  Hands, Next job), then the shop, the rigs (with Name and paint) and the
+  Fleet card, the hands and the Crew card, and last the Legend wells and the
+  job board. On a wide screen the record, shop and rigs sit on the left and
+  the people and the job board on the right. Mid-well the kicker and the
+  jump row hide.
+- **Rig shop**, under the record: every upgrade with its new and
   second-hand price (`buyKitFor`), then the other rig with the trade-in
   worked out (`buyRigFor`). Each buy takes two taps ("Tap again to pay"),
   so a stray tap never spends money; an unaffordable button still answers

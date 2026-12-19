@@ -97,7 +97,7 @@ import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
 import { bounceFactor, casingRunFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
-import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
+import { callFactor, connectionFactor, feelBitFactor, keenConnectionFactor, sharpReadFactor, steadyCallFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
   crewTroubles,
@@ -545,9 +545,11 @@ export function rigOf(state: TourState): RigSpec {
   const stars = state.crew.stars;
   // The heat rule: water breaks make connections longer (docs/rules/OSSARA.md, section 4).
   const hot = state.heat.crewHot ? heatTuning.crewConnectionFactor : 1;
-  if (stars === 3 && hot === 1) return rig;
+  // Mitch's keen hands (docs/rules/CREW.md, section 1).
+  const keen = keenConnectionFactor(state.crew.traits);
+  if (stars === 3 && hot === 1 && keen === 1) return rig;
   // The crew's skill: quicker (or slower) connections, and its wages on the day rate.
-  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars) * hot, dayRate: rig.dayRate + wageDollarsPerDay(stars) };
+  return { ...rig, connectionMinutes: rig.connectionMinutes * connectionFactor(stars) * hot * keen, dayRate: rig.dayRate + wageDollarsPerDay(stars) };
 }
 
 /**
@@ -1816,9 +1818,11 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   const a = drill.calls;
   const at = callThresholds(state.assists);
   // A better crew calls the warning signs sooner (docs/rules/OSSARA.md, section 7).
-  const sooner = callFactor(state.crew.stars);
+  // Gord's steady crew calls them a little sooner again, and Shay feels a worn bit coming (docs/rules/CREW.md).
+  const sooner = callFactor(state.crew.stars) * steadyCallFactor(state.crew.traits);
   at.pitGainBbl *= sooner;
   at.gasUnits *= sooner;
+  at.bitPct *= feelBitFactor(state.crew.traits);
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);
@@ -1957,7 +1961,8 @@ function readGas(state: TourState): void {
   }
   if (state.seconds < state.gas.nextReadAt) return;
   state.gas.shownUnits = Math.round(gasUnits(state));
-  state.gas.nextReadAt = state.seconds + upgrades.items.gasDetector.callMinutes * 60;
+  // Noor's sharp eyes read it a little more often (docs/rules/CREW.md).
+  state.gas.nextReadAt = state.seconds + upgrades.items.gasDetector.callMinutes * 60 * sharpReadFactor(state.crew.traits);
 }
 
 // ---------------------------------------------------------------------------
