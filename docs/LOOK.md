@@ -1,22 +1,31 @@
-# The look: driller's chair screens
+# The look: driller's chair screens, on the night shift
 
 Kelbo picked this look on 18 Dec 2026 (it replaced "Night tour"). The game's
-screens look like the touch screens in a modern driller's chair:
+screens look like the touch screens in a modern driller's chair. On 19 Dec
+2026 he picked "Sodium night shift" to give it more life: the same layout and
+rules, lit as if the rig's sodium floods were overhead.
 
-- **Calm greys, flat panels, plain numbers.** Panels are `--cab-1`, raised
-  things `--cab-2`, edges `--cab-line`. Corners are small (`--radius`, 3 px).
-- **Colour only means trouble.** White is normal, amber (`--warn`) a warning,
+- **Warm dark panels, plain numbers.** Panels are `--cab-1`, raised things
+  `--cab-2`, edges `--cab-line`, all warm dark browns; text is warm white
+  (`--text`). Corners are soft (`--radius`, 6 px).
+- **Lit, not coloured** (the "Sodium night shift" block at the end of
+  `src/style.css`): the page warms toward the top (`--page-glow`), panels
+  catch the light on their top edge (`--lit-edge`), readings glow softly
+  (`--glow-ink`), gauge bars and fader caps are floodlit cream (`--fill-hi`,
+  `--cap-hi`), and the cab window gives off a little orange
+  (`--glow-window`). The glows go when the player asks for more contrast.
+- **Colour only means trouble.** Warm white is normal, amber (`--warn`) a warning,
   red (`--danger`) danger. Nothing else on screen is amber, red or yellow, so
   a player's eye goes straight to what's wrong. Colour is never the only
   signal: lamps flash, the radio speaks.
-- **Selected and main buttons are light grey** (`--accent` with
-  `--accent-ink` words), not yellow. Safety yellow (`--derrick`) and sodium
+- **Selected and main buttons are floodlit cream** (`--accent` with
+  `--accent-ink` words), not yellow or amber. Safety yellow (`--derrick`) and sodium
   orange (`--sodium`) are only for drawings of the rig.
 - **Type:** IBM Plex Sans Condensed (400 to 700), sentence case everywhere,
   figures all one width (`tabular-nums` on the body) so readouts don't jitter.
 - **Radio speakers** keep soft tints (`--speaker-*`) that are never amber or red.
 - **Gauges are bar indicators** (`src/ui/gauge.ts`): label and reading on top,
-  a bar under them with the safe range shaded grey (`band()`), a light fill
+  a bar under them with the safe range shaded (`--face-band`) (`band()`), a light fill
   from the gauge's origin and a pointer at the reading. Pages are two by two
   on a phone, four in a row in the landscape cab.
 
