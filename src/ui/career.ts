@@ -50,6 +50,8 @@ export interface CareerHooks {
   onLeaveCallout: () => void;
   /** Plays the finale again (its button shows once it has played). */
   onFinale: () => void;
+  /** Waits out spring breakup: the calendar moves to the day the bans come off. */
+  onWaitBreakup: () => void;
   /** Saves rig `uid`'s name and paint (looks only). */
   onRigLook: (uid: number, look: RigLook) => void;
 }
@@ -72,6 +74,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const moneyLabel = el('dt');
   const moneyValue = el('dd', { class: 'career__money' });
   const reputation = el('p', { class: 'career__line' });
+  // The career's date, and spring breakup (docs/rules/SEASONS.md).
+  const date = el('p', { class: 'career__line career__fine' });
+  const breakupLine = el('p', { class: 'overlay__note', hidden: true });
+  const breakupBox = el('div', { class: 'career__buys', hidden: true });
   const promotion = el('p', { class: 'career__line' });
   const safety = el('p', { class: 'career__line career__fine' });
   const boardTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.board')]);
@@ -148,6 +154,9 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       reputation,
       promotion,
       safety,
+      date,
+      breakupLine,
+      breakupBox,
       finaleButton,
       legendsTitle,
       legendsLine,
@@ -285,6 +294,13 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
+    setText(date, view.date);
+    breakupLine.hidden = view.breakup === null;
+    setText(breakupLine, view.breakup?.line ?? '');
+    const wait = view.breakup?.wait;
+    // Waiting out waits until the well on hand is finished; two taps, like a purchase.
+    breakupBox.hidden = !wait || onWell;
+    breakupBox.replaceChildren(...(wait && !onWell ? [buyButton(wait, formatPrice(wait), () => (hooks.onWaitBreakup(), null), t('career.breakup.waited'))] : []));
     finaleButton.hidden = view.finale === null;
     setText(finaleButton, view.finale ?? '');
     offers = view.offers.map((card) => card.offer);
