@@ -148,6 +148,8 @@ const SCENES = [
   { name: 'end of well', query: '?scene=done', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   { name: 'incident card', query: '?scene=incident', root: '[role="alertdialog"]', open: async () => {} },
   { name: 'stuck pipe', query: '?scene=stuck', open: async () => {} },
+  { name: 'finale, story', query: '?scene=finale', root: '[aria-labelledby="finale-title"]', open: async (page) => page.waitForSelector('.finale') },
+  { name: 'finale, credits', query: '?scene=finale', root: '[aria-labelledby="finale-title"]', open: async (page) => { await page.waitForSelector('.finale'); for (let i = 0; i < 2; i++) await page.click('.finale .big-button'); } },
   {
     // The career screen with a fresh career's job board, from the pause card.
     name: 'career screen',
@@ -209,6 +211,8 @@ const SCENES = [
       await page.click(`.menu-tab >> nth=${i}`);
     },
   })),
+  // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.
+  { name: 'photo mode', root: '.photo', open: async (page) => { await pausePage(page, 'Photo mode'); await page.waitForSelector('.photo'); } },
   { name: 'settings, game, metric', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Settings') },
   // The plan screen opens a new tour on any well but the guided one.
   { name: 'plan screen', well: 'practice', root: '.plan', open: async () => {} },
@@ -400,7 +404,11 @@ async function main() {
           localStorage.setItem('flarestack.analytics', 'off');
           if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
         }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
-        await page.goto(URL + (scene.query ?? ''));
+        // Flat graphics: this check is about the page's words and boxes, and a
+        // software-drawn 3D view (the start screen's is full-screen) only slows
+        // it down. The 3D window check (render-check.mjs) covers the 3D view.
+        const query = scene.query ?? '';
+        await page.goto(URL + query + (query.includes('?') ? '&' : '?') + 'gfx=flat');
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);
         // Every visit opens on the start screen (src/ui/title.ts): Continue

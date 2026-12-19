@@ -31,6 +31,8 @@ import { weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
+import { createRigPaint } from './paint';
+import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
 
 const R = tuning.rig;
@@ -364,6 +366,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       baked = rig;
       scene.add(rig.group);
       night.showStack(rig.group.name !== 'kit-rig');
+      painter.adopt(rig.group);
       rigKind = 'baked';
       ready = true;
     },
@@ -372,6 +375,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       console.warn('Flare Stack: the baked rig did not load; showing the stand-in.', err);
       buildStandIn();
       night.showStack(true);
+      painter.adopt(scene);
       rigKind = 'stand-in';
       ready = true;
     },
@@ -472,6 +476,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   frame.add(night.frostView);
   cabin.group.add(night.frostCab);
   owned.push(night);
+  // The rig's paint and its name banner (src/render/paint.ts), following the
+  // look of the rig being drilled (src/game/rigLook.ts).
+  const painter = createRigPaint();
+  scene.add(painter.board);
+  painter.adopt(scene);
+  const stopLook = onShownLook((look, uid) => painter.setLook(look, uid));
+  owned.push(painter, { dispose: () => void stopLook() });
 
   // --- The Supporter pennant on the derrick (render.json supporter) ----------
   // A short staff clamped to the front left leg, in the driller's view, with
@@ -557,7 +568,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
     // A shot's hour (the start screen's dusk, photo mode) wins over ?at=.
-    const hour = shotHour(shot) ?? atPin ?? clock.hour + clock.minute / 60;
+    const pinnedHour = shotHour(shot) ?? atPin;
+    const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
     const elev = sunElevationDeg(n, hour);
     const look = skyAt(elev);
@@ -619,6 +631,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       camera,
       flicker: flickerClock,
       dt,
+      settled: pinnedHour !== null,
     });
     for (const f of floods) {
       f.visible = look.floods;
@@ -639,6 +652,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
+    painter.setLight(lit);
     snow.points.visible = w.snowfall > 0.01;
     snow.uniforms.uAmount!.value = w.snowfall;
     // Flakes catch the light brightly (they are lit from every side).

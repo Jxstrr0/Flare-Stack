@@ -34,6 +34,7 @@ import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
 import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
+import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
@@ -93,7 +94,7 @@ import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { createDailyControls } from './ui/daily';
-import { sceneFromUrl, sceneSession } from './game/scenes';
+import { finaleSample, sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
 import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
@@ -105,8 +106,8 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
+import { shownRigName } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
-import { formatter } from './ui/format';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
@@ -407,6 +408,16 @@ async function boot(): Promise<void> {
         about: [createStudioControls(() => session).root],
       };
     },
+    onPhoto(back: () => void): void {
+      // Photo mode (src/ui/photo.ts) takes the 3D window out of the cab while
+      // it is open; it loads on first use so the first load stays small.
+      const view = stage;
+      if (!view) return;
+      void import('./ui/photo').then(({ openPhoto }) => {
+        openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
+        count('photo_open', {});
+      });
+    },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.
       if (open && isDaily() && !session.scene) leaveDaily();
@@ -603,6 +614,16 @@ async function boot(): Promise<void> {
     incidentOpen = true;
     screen.showIncident(sceneCard, () => {
       incidentOpen = false;
+    });
+  }
+  // ?scene=finale: the finale card (src/ui/finale.ts, loaded only when it
+  // opens) for a made-up career, for the layout check.
+  if (session.scene === 'finale') {
+    void import('./ui/finale').then(({ createFinale, finaleView }) => {
+      const card = createFinale();
+      const { career, legends } = finaleSample();
+      app.append(card.root);
+      card.show(finaleView(career, legends, formatter(session.settings.units)), () => card.root.remove());
     });
   }
   let stage: Stage | null = null;

@@ -112,6 +112,8 @@ export interface ScreenHooks {
   onSpud: (choices: PlanChoices) => void;
   /** The pause card's Career button, or the career screen's Back (false). */
   onCareer: (open: boolean) => void;
+  /** Photo mode from the pause menu (src/ui/photo.ts); `back` puts focus back on its menu button. */
+  onPhoto?: (back: () => void) => void;
   /** Start a career (the career screen's button, before there is one). */
   onCareerStart: () => void;
   /** Take a well off the job board. */
@@ -578,6 +580,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
   // with each group of switches a tap away instead of one long scroll.
   const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true));
+  const photoItem = menuItem(t('photo.open'), () => hooks.onPhoto?.(() => photoItem.button.focus({ preventScroll: true })));
+  photoItem.button.hidden = !hooks.onPhoto;
   const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'));
   dailyItem.button.hidden = !extras.daily;
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
@@ -597,6 +601,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         resume,
         el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
           careerItem.button,
+          photoItem.button,
           dailyItem.button,
           newTourItem.button,
           savesItem.button,

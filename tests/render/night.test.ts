@@ -122,6 +122,16 @@ describe('the night effects', () => {
     fx.dispose();
   });
 
+  it('shows the floods warm and the frost grown at once when the sky hour is pinned (photo mode)', () => {
+    const fx = createNightFx();
+    // Daytime with the tour's clock stopped (paused), then the Sky button picks a cold night.
+    fx.update(input({ seconds: 100, floods: false, dark: 0, airTempF: -10 }));
+    const night = fx.update(input({ seconds: 100, floods: true, dark: 1, airTempF: -10, settled: true }));
+    expect(night.floodLevel).toBeCloseTo(1);
+    expect(fx.state.frost).toBeCloseTo(frostTarget(-10, 1));
+    fx.dispose();
+  });
+
   it('grows the flame while gas is vented to the flare, then settles back to the pilot', () => {
     const fx = createNightFx();
     fx.update(input());
