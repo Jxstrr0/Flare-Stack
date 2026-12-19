@@ -18,11 +18,12 @@ const root = join(import.meta.dirname, '..', '..');
 const specs = kitMaterials.materials as Record<string, Spec>;
 
 describe('rig kit (rig v2)', () => {
-  it('switches on only with ?rig=v2', () => {
+  it('is the default, with ?rig=v1 for the first rig', () => {
+    expect(useKit('')).toBe(true);
+    expect(useKit('?gfx=full')).toBe(true);
     expect(useKit('?rig=v2')).toBe(true);
-    expect(useKit('?gfx=full&rig=v2')).toBe(true);
-    expect(useKit('')).toBe(false);
     expect(useKit('?rig=v1')).toBe(false);
+    expect(useKit('?gfx=full&rig=v1')).toBe(false);
   });
 
   it('loads packs from this game\'s folder on the assets host only', () => {

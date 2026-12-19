@@ -1,5 +1,6 @@
 // Rig v2: the rig kit bake (tools/blender/rigkit/build.py), shown in place
-// of the first baked rig (bakedRig.ts) while ?rig=v2 is on the address.
+// of the first baked rig (bakedRig.ts). It has been the default since
+// 19 Dec 2026 (Kelbo, after his phone test); ?rig=v1 brings back the first rig.
 // It gives rig.ts the same BakedRig as the first rig, so the moving parts,
 // weather and lights work on it unchanged.
 //
@@ -44,9 +45,9 @@ type Spec = {
   grime: number;
 };
 
-/** True when the address asks for rig v2 (?rig=v2). */
+/** True unless the address asks for the first rig (?rig=v1): rig v2 is the default. */
 export function useKit(search: string = typeof location === 'undefined' ? '' : location.search): boolean {
-  return new URLSearchParams(search).get('rig') === 'v2';
+  return new URLSearchParams(search).get('rig') !== 'v1';
 }
 
 /** Where a rig's pack lives (the folder ends in a slash). */
