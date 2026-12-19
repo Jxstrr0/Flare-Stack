@@ -63,6 +63,12 @@ At half markup it pays about three, and the triple pays for itself in about
 seven wells, as the rules page asks (docs/rules/COLDSPRING.md section 8,
 `docs/BALANCE-COLDSPRING.md`).
 
+A rig can thin it too: `markupScale` in `src/data/rigs.json`, multiplied
+with the region's. The semi-sub uses 0.5. Its day rate ($350,000) is more
+than twice the jackup's, so at full markup a careful semi well paid about
+eight Ossara wells and the $18M semi paid for itself in four
+(`docs/BALANCE-OFFSHORE.md`).
+
 The guided first well's budget is twice par (`budgetSlack`), so the COST lamp
 stays dark while a new driller learns.
 

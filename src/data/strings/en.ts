@@ -35,7 +35,7 @@ export const en = {
   'mode.casingPoint': 'Casing point',
   'mode.weatherWait': 'Weather wait',
   'mode.riserOff': 'Riser off',
-  'mode.casing': 'Running casing',
+  'mode.casing': 'Casing run',
   'mode.leakOff': 'Leak-off test',
   'mode.td': 'At TD',
   'mode.done': 'Handed over',

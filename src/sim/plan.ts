@@ -308,9 +308,13 @@ export function parCost(par: Par): number {
   return par.rigDollars + par.bitDollars + par.mudDollars + par.casingDollars;
 }
 
-/** The region's scale on the contract markups and the daywork bonus (regions.json markupScale; 1 if not set). */
+/**
+ * The scale on the contract markups and the daywork bonus: the region's
+ * (regions.json markupScale) times the rig's (rigs.json markupScale), each 1
+ * if not set.
+ */
 export function markupScale(well: WellSpec): number {
-  return REGIONS[well.region]?.markupScale ?? 1;
+  return (REGIONS[well.region]?.markupScale ?? 1) * (RIGS[well.rig]?.markupScale ?? 1);
 }
 
 /** The share of a well's time the weather should take offshore (0 on land). */

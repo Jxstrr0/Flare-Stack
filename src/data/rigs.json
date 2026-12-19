@@ -122,7 +122,7 @@
     "pipeIdIn": 4.778,
     "bopPsi": 15000,
     "torqueLimitKftLb": 50,
-    "price": 2600000,
+    "price": 3200000,
     "comesWith": ["autodriller"]
   },
   "jackup": {
@@ -147,6 +147,7 @@
     "offshore": { "bop": "surface", "waterDepthFt": [100, 400], "airGapFt": 100 }
   },
   "semi": {
+    "markupScale": 0.5,
     "maxDepthFt": 30000,
     "hookLoadKlb": 1250,
     "pumps": 4,

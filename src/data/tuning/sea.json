@@ -7,11 +7,11 @@
   "forecastSigma": [0.15, 0.25],
   "bandShare": [0.3, 0.5],
   "limitsFt": {
-    "jackup": { "drill": null, "casing": null, "crane": 10, "jack": 8, "latch": null },
-    "semi": { "drill": 20, "casing": 13, "crane": 10, "jack": null, "latch": 30 }
+    "jackup": { "drill": null, "casing": null, "crane": 12, "jack": 8, "latch": null },
+    "semi": { "drill": 20, "casing": 13, "crane": 12, "jack": null, "latch": 30 }
   },
-  "jackHoldHours": 12,
-  "jackMaxHours": 72,
+  "jackHoldHours": 6,
+  "jackMaxHours": 36,
   "raoHeave": 0.35,
   "heavePeriodS": 12,
   "compResidualKlbPerFt": 0.8,
