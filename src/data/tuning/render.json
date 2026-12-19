@@ -103,6 +103,23 @@
     "topDriveMps": 1.5,
     "tripSecondsPerMetre": 2
   },
+  "rotary": {
+    "about": "The rotary table at the well centre (src/render/rotary.ts): the turntable on the rig kit's housing (tableTop, metres above the rig floor), the master bushing with its bowl and the three-piece slips. While drilling the slips stand on the table parkX metres from the pipe, leaning parkTilt radians; at a connection they are lifted liftM clear and dropped into the bowl in moveSeconds (Kelbo, 19 Dec 2026). All rigs have a top drive, so the table does not turn.",
+    "tableTop": 0.22,
+    "tableRadius": 0.68,
+    "tableThick": 0.05,
+    "bushingSize": 0.56,
+    "bushingHeight": 0.05,
+    "bowlRadius": 0.2,
+    "slipsRadius": 0.17,
+    "pipeGrip": 0.065,
+    "slipsHeight": 0.38,
+    "handleM": 0.26,
+    "parkX": 0.5,
+    "parkTilt": 0.08,
+    "liftM": 0.35,
+    "moveSeconds": 0.8
+  },
   "camera": {
     "about": "The driller's seat in the doghouse, looking out at the rotary table. The driller's eyes follow the top drive: with it at the table, the view tilts so the table sits tableAt of the way up the clear part of the window (between the chips and the tabs, 0 its bottom, 1 its top); with it at the top of its travel, so the travelling block sits blockAt up. The tilt eases at followPerSecond; with reduced motion it holds halfway. hfovDeg is kept as the window's shape changes; vfov stays between the two limits.",
     "x": 1.0,
