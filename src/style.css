@@ -1417,6 +1417,99 @@ button {
   content: ' ✓';
 }
 
+/* --- Rig name and paint card (src/ui/rigLook.ts) --------------------------------
+ * Swatches are 44 px round buttons in rows that wrap; the chosen one gets a
+ * ring and a tick, and its name shows by the part's heading, so colour is
+ * never the only signal. The little rig drawing takes the colours live.
+ */
+.rig-look__drawing {
+  width: 100%;
+  max-height: 120px;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--sky-top), var(--sky-low));
+}
+
+.rig-look__ground {
+  fill: var(--ground);
+}
+
+.rig-look__floor {
+  fill: var(--cab-3);
+}
+
+.rig-look__window {
+  fill: var(--sodium);
+}
+
+.rig-look > * {
+  min-width: 0; /* let the name box and long words shrink with big text */
+}
+
+.rig-look__name {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-0);
+  color: var(--text);
+  font: inherit;
+}
+
+.rig-look__group {
+  display: grid;
+  gap: 8px;
+}
+
+.rig-look__part {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.rig-look__chosen {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.rig-look__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rig-look__swatch {
+  position: relative;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 2px solid var(--cab-line);
+  background: var(--swatch);
+  padding: 0;
+}
+
+.rig-look__swatch[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--cab-1), 0 0 0 4px var(--text);
+}
+
+.rig-look__swatch[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 1px #000;
+}
+
+.rig-look__stock,
+.rig-look__cancel {
+  text-align: center;
+}
+
 .overlay__subtitle {
   margin: 0 0 -6px; /* sits close to its list; the card's grid gap does the rest */
   font-size: 0.9rem;

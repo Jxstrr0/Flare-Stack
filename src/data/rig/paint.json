@@ -1,0 +1,23 @@
+{
+  "about": "Rig names and paint (looks only, Kelbo's visual push, 19 Dec 2026; src/game/rigLook.ts, src/render/paint.ts). parts are what the player can repaint, each with the baked materials it tints on the first rig (materials.json) and on rig v2 (kit-materials.json), and whether the game's own moving parts in that colour follow it. Each part starts on its default swatch (Sundog's stock paint). swatches are the colours on offer, as hex; a swatch's name is in the string table (paint.swatch.<id>). supporterOnly swatches (Longlight purple, Kelbo's pick on 19 Dec 2026) show on the card only for Longlight Supporters, and a rig wearing one shows its stock colour on a phone that doesn't know the player is a Supporter. nameMax caps a rig's name in characters. board is the rig's name banner hung on the rig floor's front rail, facing the doghouse: centre (x, y, z; kitX on rig v2, whose stairs cross the right-hand rail) and size in metres, and how bright it is lit (litGain, like the Supporter pennant).",
+  "parts": {
+    "mast": { "default": "safetyYellow", "baked": ["derrick"], "kit": ["derrick", "rail"], "moving": true },
+    "machinery": { "default": "sundogBlue", "baked": ["blue"], "kit": ["blue"], "moving": true },
+    "buildings": { "default": "prairieWhite", "baked": ["shack"], "kit": ["white", "whitePlain"], "moving": false }
+  },
+  "swatches": {
+    "safetyYellow": "#e9bb2a",
+    "signalOrange": "#d8692b",
+    "fireRed": "#b3362c",
+    "sundogBlue": "#2d5a87",
+    "skyBlue": "#4f8cc9",
+    "prairieWhite": "#d6d2c6",
+    "wheatGold": "#c9a45c",
+    "charcoal": "#3c4148",
+    "gunmetal": "#6b737c",
+    "longlightPurple": "#7b3fc4"
+  },
+  "supporterOnly": ["longlightPurple"],
+  "nameMax": 20,
+  "board": { "x": 2.3, "kitX": -2.5, "y": 0.76, "z": 5.06, "width": 2.6, "height": 0.62, "litGain": 1.3, "background": "#1d2834", "text": "#f2efe6", "accent": "#e9bb2a" }
+}
