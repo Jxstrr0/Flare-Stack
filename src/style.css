@@ -115,6 +115,45 @@ body {
   overscroll-behavior: none;
 }
 
+/*
+ * Phone gestures that get in the way of a game (Kelbo, 19 Dec 2026): no
+ * long-press text selection or callout menu, no double-tap zoom, no
+ * dragging pictures. Pinch zoom stays (touch-action: manipulation keeps
+ * it), and the 200% text rule is untouched. Text boxes (the save code,
+ * the cloud code, the rig's name, the kill sheet) still select and paste,
+ * and the photo's thumbnail still offers Save image on a long press.
+ * Photo mode's view, the faders and the brake set touch-action: none on
+ * themselves, so their own drags and pinches still work.
+ */
+html {
+  touch-action: manipulation;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+img,
+svg,
+canvas {
+  -webkit-user-drag: none;
+}
+
+.photo__thumb {
+  -webkit-touch-callout: default;
+}
+
 button {
   font: inherit;
   color: inherit;
