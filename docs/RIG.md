@@ -140,6 +140,32 @@ To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
 without baking, for checking the build by eye. A full bake takes about
 half an hour on four cores; `--quality preview` takes about two minutes.
 
+## Rig v2 for every rig: double, triple and heavy (behind `?rig=v2`)
+
+`src/data/rig/kit.json` has a block per rig style, and `build.py --rig <style>`
+bakes each one:
+
+| Style | Mast | Floor up | Racking board | Ramp | BOP rams, pumps, gen sets | Drawn for |
+| --- | --- | --- | --- | --- | --- | --- |
+| single | 26 m | 4.2 m | 10.2 m | 11 m | 2, 2, 2 | the single |
+| double | 37 m | 5.5 m | 19.6 m | 12 m | 2, 2, 3 | the double, the Arctic rig |
+| triple | 44 m | 7.6 m | 28.8 m | 15 m | 3, 3, 4 | the triple |
+| heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig, the jackup and the semi (with the hull under the deck, `src/render/site.ts`) |
+
+Each racking board sits a stand up (62 ft for the double, 93 ft for the
+triple and heavy), with room for the top drive and block above it. Every rig
+has a crew stairway down the mud tank side; tall substructures are braced in
+tiers. The tall rigs cut their thin steel less often for its vertex light
+(`vertexSegment`), so each stays near 100k triangles for phones.
+
+In the game, `src/render/rigkit/style.ts` maps each rig to a style (only once
+its pack is named in `kit-packs.json`; until then it draws as the single),
+`rigSize(style)` in `rig.ts` gives the scene that style's floor and mast, and
+`stage.ts` builds a new scene when a well is on a different style. The seat
+moves back with a bigger floor (the doghouse walk stays the same), the floods,
+flare, pipe handler and name banner follow the style's sizes. Without
+`?rig=v2`, every rig is still the single.
+
 ## Crew v2: Rocketbox people (behind `?rig=v2`)
 
 Kelbo picked Microsoft Rocketbox people for the crew (19 Dec 2026; MIT
