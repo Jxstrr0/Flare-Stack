@@ -1,8 +1,10 @@
 /*
  * Flare Stack look: "Driller's chair" (Kelbo, 18 Dec 2026). The touch screens
- * in a modern driller's chair: calm greys, flat panels, plain numbers. Colour
- * only ever means something is wrong: white is normal, amber a warning, red
- * danger (the high-performance HMI idea rig control systems use). Selected and
+ * in a modern driller's chair: calm greys, flat panels, plain numbers. Amber
+ * and red only ever mean something is wrong: white is normal, amber a warning,
+ * red danger (the high-performance HMI idea rig control systems use). The one
+ * other colour is each gauge's own soft tint (Kelbo, 19 Dec 2026), blue, teal,
+ * violet, lime or pink, so the gauges are told apart at a glance. Selected and
  * main buttons are light grey (--accent), never yellow, so nothing that isn't a
  * warning looks like one. Every colour is a variable here; nothing inline.
  * The 3D rig keeps its own colours: the derrick stays safety yellow.
@@ -83,6 +85,17 @@
   --speaker-derrickhand: #cdbff5;
   --speaker-floorhand: #c9d6c2;
   --speaker-directional: #9fe8dc;
+
+  /* Gauge colours (Kelbo, 19 Dec 2026): each gauge's own soft colour on its
+     label, fill and trend line, so the gauges are told apart at a glance.
+     Never amber, orange or red: those still mean trouble, and a gauge in
+     trouble turns amber or red whatever its own colour. Gauges side by side
+     on a page never share one. The label always says which gauge it is. */
+  --tint-blue: #8fbcf2;   /* pressure and pumping: SPP, pump rate, drag, inclination */
+  --tint-teal: #7fd9c8;   /* flow and volume: pit, returns, hole, the DD's call */
+  --tint-violet: #c3aef5; /* gas: gas units, H2S */
+  --tint-lime: #c6dc86;   /* mud weight: ECD, mud, the bit, the zone */
+  --tint-pink: #f0b0d0;   /* heat and turning: temperature, toolface, hook load */
 
   --font: 'IBM Plex Sans Condensed', system-ui, sans-serif;
   --font-digits: var(--font); /* plain figures, all one width (tabular-nums on body) */
@@ -1051,10 +1064,10 @@ button {
 
 .gauge__trendline {
   fill: none;
-  stroke: var(--face-ink);
+  stroke: var(--gauge-tint, var(--face-ink));
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
-  opacity: 0.28;
+  opacity: 0.35;
 }
 
 .gauge[data-level='warn'] .gauge__trendline {
@@ -1089,7 +1102,54 @@ button {
 
 .gauge__label {
   font-size: 0.78rem;
-  color: var(--text-dim);
+  color: var(--gauge-tint, var(--text-dim));
+}
+
+/* Each gauge's own colour, and a strip of it down the gauge's left edge. */
+.gauge[data-gauge='spp'],
+.gauge[data-gauge='rate'],
+.gauge[data-gauge='drag'],
+.gauge[data-gauge='inc'] {
+  --gauge-tint: var(--tint-blue);
+}
+
+.gauge[data-gauge='pit'],
+.gauge[data-gauge='returns'],
+.gauge[data-gauge='hole'],
+.gauge[data-gauge='dd'] {
+  --gauge-tint: var(--tint-teal);
+}
+
+.gauge[data-gauge='gas'],
+.gauge[data-gauge='h2s'] {
+  --gauge-tint: var(--tint-violet);
+}
+
+.gauge[data-gauge='ecd'],
+.gauge[data-gauge='mud'],
+.gauge[data-gauge='bit'],
+.gauge[data-gauge='zone'] {
+  --gauge-tint: var(--tint-lime);
+}
+
+.gauge[data-gauge='temp'],
+.gauge[data-gauge='tf'] {
+  --gauge-tint: var(--tint-pink);
+}
+
+.gauge[data-gauge] {
+  border-left: 3px solid var(--gauge-tint, var(--cab-line));
+}
+
+/* Where trouble starts, under the track: thin amber, thicker red. */
+.gauge__zone--warn {
+  fill: var(--warn);
+  opacity: 0.6;
+}
+
+.gauge__zone--danger {
+  fill: var(--danger);
+  opacity: 0.75;
 }
 
 .gauge__reading {
@@ -3141,7 +3201,7 @@ a.studio__link {
   display: grid;
   align-content: start;
   padding: 3px 4px 0;
-  border-top: 2px solid var(--cab-3);
+  border-top: 2px solid var(--track-tint, var(--cab-3));
   line-height: 1.15;
   min-width: 0;
 }
@@ -3149,7 +3209,24 @@ a.studio__link {
 .trends__label {
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--text-dim);
+  color: var(--track-tint, var(--text-dim));
+}
+
+/* The trend tracks in their gauges' colours (hook load has no gauge: pink). */
+[data-track='hook'] {
+  --track-tint: var(--tint-pink);
+}
+
+[data-track='spp'] {
+  --track-tint: var(--tint-blue);
+}
+
+[data-track='pit'] {
+  --track-tint: var(--tint-teal);
+}
+
+[data-track='gas'] {
+  --track-tint: var(--tint-violet);
 }
 
 .trends__value {
@@ -3209,7 +3286,7 @@ a.studio__link {
 
 .trends__line {
   fill: none;
-  stroke: var(--text);
+  stroke: var(--track-tint, var(--text));
   stroke-width: 1.5;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -3897,7 +3974,7 @@ body {
 }
 
 .gauge__fill {
-  fill: var(--fill-hi);
+  fill: var(--gauge-tint, var(--fill-hi));
   opacity: 0.7;
 }
 
