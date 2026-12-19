@@ -33,6 +33,7 @@ export const en = {
   'mode.shutIn': 'Shut in',
   'mode.trip': 'Bit trip',
   'mode.casingPoint': 'Casing point',
+  'mode.weatherWait': 'Weather wait',
   'mode.casing': 'Running casing',
   'mode.leakOff': 'Leak-off test',
   'mode.td': 'At TD',
@@ -329,6 +330,8 @@ export const en = {
   // Grey Banks: waiting on weather (docs/rules/GREYBANKS.md, section 4).
   'radio.weatherWait': 'Seas are running {hsFt}. Casing can\u2019t come aboard over {limitFt}, so we wait on weather. Outlook says about {waitHours} hours.',
   'radio.weatherWaitLong': 'Seas are running {hsFt} and the outlook doesn\u2019t see them under {limitFt} for three days. We wait on weather.',
+  'radio.weatherWaitDrill': 'Seas are {hsFt}, past the compensator\u2019s {limitFt}. Bit off bottom, keep circulating: we wait on weather.',
+  'radio.weatherClearDrill': 'Seas are down to {hsFt}. Back to bottom, driller.',
   'radio.weatherClear': 'Seas are down to {hsFt}. Casing\u2019s coming aboard.',
   'radio.casingDone': 'Casing\u2019s cemented at {depthFt}. Drill out {newFt} and we\u2019ll test the shoe.',
   'radio.stall': 'Top drive\u2019s stalled out. Take some weight off and let her turn again.',
@@ -540,6 +543,7 @@ export const en = {
     'Horizontal well: kick off at {kop}, then a {lateral} lateral to TD at {td} along the hole. Surface casing set at {shoe}. Starting mud {mud}.',
   'plan.sea': 'Offshore in {water} of water. Seas are {now} now, {low} to {high} over the next three days.',
   'plan.seaLimit': 'The crane stops over {limit}: casing and mud wait for the sea to drop.',
+  'plan.seaDrill': 'Drilling stops over {limit}: the heave compensator runs out of stroke.',
   'plan.jack': 'Jacking up here this month means about {hours} hours waiting on weather (at most {most}), about {dollars} of standby pay when the well is done.',
   'plan.jackCalm': 'Jacking up here this month: calm seas, no wait to expect.',
   'plan.safety.line': 'Safety record: {lead} Recordable injuries: {recordables}. Near misses: {nearMisses}.',
@@ -570,6 +574,7 @@ export const en = {
   'plan.section.ok': 'ok',
   'plan.section.warn': 'low',
   'plan.section.danger': 'none: a kick here breaks down the shoe',
+  'plan.section.noRiserMargin': 'No riser margin: with the riser off, this mud wouldn\u2019t hold the rock.',
   'plan.section.overFrac': 'The planned mud is heavier than the weakest rock in this section.',
   'plan.bit': 'Bit',
   'plan.bit.pdc': 'PDC',
@@ -615,6 +620,7 @@ export const en = {
   'rig.double': 'Double',
   'rig.triple': 'Triple',
   'rig.jackup': 'Jackup',
+  'rig.semi': 'Semi-submersible',
   // Career names (src/game/career.ts)
   'career.rank.relief': 'Relief driller',
   'career.rank.driller': 'Driller',
@@ -771,6 +777,7 @@ export const en = {
   'report.rig.triple': 'Triple rig',
   'report.rig.heavy': 'Heavy desert rig',
   'report.rig.jackup': 'Jackup',
+  'report.rig.semi': 'Semi-submersible',
   'report.title.clean': 'Clean well',
   'report.title.handedOver': 'Well handed over',
   'report.title.writeUp': 'Handed over, with a write-up',
@@ -974,6 +981,7 @@ export const en = {
   'career.rig.triple': 'the triple',
   'career.rig.heavy': 'the heavy desert rig',
   'career.rig.jackup': 'the jackup',
+  'career.rig.semi': 'the semi-submersible',
 } as const;
 
 export type StringKey = keyof typeof en;

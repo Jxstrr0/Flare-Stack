@@ -125,3 +125,25 @@ describe('a jackup well on the plan screen', () => {
     }
   });
 });
+
+describe('a semi-submersible well on the plan screen', () => {
+  it('adds the drilling limit, and marks the deep sections with no riser margin', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells } = await import('../../src/sim/data');
+    const { createTour } = await import('../../src/sim/tour');
+    const { seaLines } = await import('../../src/ui/planview');
+    const well = generateWell(templateById('greybanks-09')!, 'plan-semi');
+    useSavedWell(well);
+    try {
+      const lines = seaLines(createTour(well.id, 'plan-semi'), well, 'oilfield')!;
+      expect(lines.join(' ')).toContain('Drilling stops over 20 ft');
+      const v = planView(well, defaultChoices(well), 'oilfield');
+      // The deepest section's mud can't hold its rock with the riser off; the jackup never says so.
+      expect(v.sections.at(-1)?.note).toContain('No riser margin');
+      const jack = generateWell(templateById('greybanks-05')!, 'plan-semi');
+      expect(planView(jack, defaultChoices(jack), 'oilfield').sections.some((s) => s.note?.includes('riser'))).toBe(false);
+    } finally {
+      forgetSavedWells();
+    }
+  });
+});

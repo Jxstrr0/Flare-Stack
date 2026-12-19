@@ -56,6 +56,8 @@ export interface Formatter {
   weight: Measure;
   temperature: Measure;
   money: (dollars: number) => string;
+  /** Money for a small readout: millions to two places from $10M up. */
+  moneyShort: (dollars: number) => string;
   /** A price per length of hole: a footage rate, "$91/ft" or "$299/m". */
   moneyPerDepth: (dollarsPerFt: number) => string;
   /** Value and unit together, for helper and radio lines. */
@@ -84,6 +86,17 @@ export function readNumber(text: string): number | null {
 function money(dollars: number): string {
   const sign = dollars < 0 ? '-' : '';
   return `${sign}$${num(Math.abs(dollars))}`;
+}
+
+/**
+ * Money for a small box: whole dollars up to $10 million, then millions to
+ * two places ("$23.88M"), so a semi-submersible's budget fits the cab's
+ * readout at the largest text size.
+ */
+function moneyShort(dollars: number): string {
+  if (Math.abs(dollars) < 10_000_000) return money(dollars);
+  const sign = dollars < 0 ? '-' : '';
+  return `${sign}$${(Math.abs(dollars) / 1_000_000).toFixed(2)}M`;
 }
 
 export function formatter(units: Units): Formatter {
@@ -120,6 +133,7 @@ export function formatter(units: Units): Formatter {
       ? { value: (f) => num(((f - 32) * 5) / 9), unit: '°C' }
       : { value: (f) => num(f), unit: '°F' },
     money,
+    moneyShort,
     moneyPerDepth: (perFt) => (metric ? `${money(perFt / M_PER_FT)}/m` : `${money(perFt)}/ft`),
     full,
     read: {

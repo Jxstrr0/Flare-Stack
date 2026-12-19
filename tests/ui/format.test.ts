@@ -20,6 +20,13 @@ describe('numbers', () => {
     expect(f.moneyPerDepth(91.4)).toBe('$91/ft');
     expect(formatter('metric').moneyPerDepth(91.4)).toBe('$300/m');
   });
+
+  it('shorten money over $10 million for small readouts', () => {
+    const f = formatter('oilfield');
+    expect(f.moneyShort(9_999_999)).toBe('$9,999,999');
+    expect(f.moneyShort(23_882_425)).toBe('$23.88M');
+    expect(f.moneyShort(-12_500_000)).toBe('-$12.50M');
+  });
 });
 
 describe('oilfield units', () => {

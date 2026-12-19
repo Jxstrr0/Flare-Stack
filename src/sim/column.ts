@@ -55,6 +55,42 @@ export interface Geometry {
   annulusBblPerFt: number;
   /** The hole's path, on a directional well (null or missing: vertical). */
   profile?: Profile | null;
+  /**
+   * On the semi-submersible, the riser from the rig down to the BOP on the
+   * seabed (docs/rules/GREYBANKS.md, section 6): above `bottomFt` the annulus
+   * is the riser's, far wider than the hole. Null or missing: none.
+   */
+  riser?: { bottomFt: number; bblPerFt: number } | null;
+}
+
+/** Annulus volume between two depths, ft, bbl: the riser's size above the seabed, the hole's below. */
+export function annulusBblBetween(geo: Geometry, topFt: number, baseFt: number): number {
+  if (baseFt <= topFt) return 0;
+  const r = geo.riser;
+  if (!r) return (baseFt - topFt) * geo.annulusBblPerFt;
+  const hole = Math.max(0, baseFt - Math.max(topFt, r.bottomFt));
+  const riser = Math.max(0, Math.min(baseFt, r.bottomFt) - topFt);
+  return hole * geo.annulusBblPerFt + riser * r.bblPerFt;
+}
+
+/**
+ * Where the top of `bbl` of annulus fluid sits, ft, stacked up from `baseFt`.
+ * Above the surface it carries on at the top's size (negative: past the top).
+ */
+export function topAboveFt(geo: Geometry, baseFt: number, bbl: number): number {
+  const r = geo.riser;
+  if (!r) return baseFt - bbl / geo.annulusBblPerFt;
+  if (baseFt > r.bottomFt) {
+    const holeBbl = (baseFt - r.bottomFt) * geo.annulusBblPerFt;
+    if (bbl <= holeBbl) return baseFt - bbl / geo.annulusBblPerFt;
+    return r.bottomFt - (bbl - holeBbl) / r.bblPerFt;
+  }
+  return baseFt - bbl / r.bblPerFt;
+}
+
+/** The annulus's size at a depth, bbl/ft. */
+export function annulusBblPerFtAt(geo: Geometry, ft: number): number {
+  return geo.riser && ft < geo.riser.bottomFt ? geo.riser.bblPerFt : geo.annulusBblPerFt;
 }
 
 /** A slug and where it sits in the annulus, ft (top can't go above the surface). */
@@ -92,7 +128,7 @@ export function stringCapacityBbl(geo: Geometry): number {
 }
 
 export function annulusCapacityBbl(geo: Geometry): number {
-  return geo.depthFt * geo.annulusBblPerFt;
+  return annulusBblBetween(geo, 0, geo.depthFt);
 }
 
 export function volumeBbl(slugs: readonly Slug[]): number {
@@ -132,7 +168,7 @@ export function annulusLayout(col: Column, geo: Geometry): Placed[] {
   const out: Placed[] = [];
   let base = geo.depthFt;
   for (const slug of col.annulus) {
-    const top = base - slug.bbl / geo.annulusBblPerFt;
+    const top = topAboveFt(geo, base, slug.bbl);
     out.push({ slug, topFt: Math.max(0, top), baseFt: Math.max(0, base) });
     base = top;
   }
@@ -141,7 +177,7 @@ export function annulusLayout(col: Column, geo: Geometry): Placed[] {
 
 /** Depth of the fluid level in the annulus, ft (0 when the hole is full). */
 export function fluidLevelFt(col: Column, geo: Geometry): number {
-  return Math.max(0, geo.depthFt - volumeBbl(col.annulus) / geo.annulusBblPerFt);
+  return Math.max(0, topAboveFt(geo, geo.depthFt, volumeBbl(col.annulus)));
 }
 
 /**
@@ -316,7 +352,7 @@ export function migrate(col: Column, geo: Geometry, ft: number): void {
       continue;
     }
     const moved: Slug[] = [];
-    let need = ft * geo.annulusBblPerFt * slantFactor(a, i, geo);
+    let need = ft * annulusBblPerFtAt(geo, slugMidFt(a, i, geo)) * slantFactor(a, i, geo);
     let j = i + 1;
     for (; j < a.length && need > 0; j++) {
       const above = a[j] as Slug;
@@ -344,13 +380,18 @@ export function migrate(col: Column, geo: Geometry, ft: number): void {
   normalize(a);
 }
 
+/** The middle of annulus slug `i`, ft. */
+function slugMidFt(a: readonly Slug[], i: number, geo: Geometry): number {
+  let below = 0;
+  for (let k = 0; k < i; k++) below += (a[k] as Slug).bbl;
+  const base = topAboveFt(geo, geo.depthFt, below);
+  return topAboveFt(geo, base, (a[i] as Slug).bbl / 2);
+}
+
 /** cos(inclination) where annulus slug `i` sits (1 on a vertical well). */
 function slantFactor(a: readonly Slug[], i: number, geo: Geometry): number {
   if (!geo.profile) return 1;
-  let below = 0;
-  for (let k = 0; k < i; k++) below += (a[k] as Slug).bbl;
-  const base = geo.depthFt - below / geo.annulusBblPerFt;
-  const mid = base - (a[i] as Slug).bbl / geo.annulusBblPerFt / 2;
+  const mid = slugMidFt(a, i, geo);
   return Math.max(0, Math.cos((incAt(geo.profile, Math.max(0, mid)) * Math.PI) / 180));
 }
 

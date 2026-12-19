@@ -388,7 +388,7 @@ function check(raw: Raw): SaveData {
     if (!isRecord(sea) || !isRecord(sea.sea) || !Array.isArray(sea.sea.x) || !Array.isArray(sea.sea.fc) || !isNumber(sea.sea.block) || !isNumber(sea.waitSeconds) || !isNumber(sea.craneBbl)) {
       throw new SaveFormatError('tour sea');
     }
-    if (sea.waitingFor !== null && sea.waitingFor !== 'casing') throw new SaveFormatError('tour sea wait');
+    if (sea.waitingFor !== null && sea.waitingFor !== 'casing' && sea.waitingFor !== 'drill') throw new SaveFormatError('tour sea wait');
     if (!(isRecord(well) && isNumber(well.waterDepthFt))) throw new SaveFormatError('tour sea without water');
   }
   if (!isRecord(tour.rng) || !Array.isArray(tour.rng.sea)) throw new SaveFormatError('tour rng sea');

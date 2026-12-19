@@ -14,6 +14,9 @@
 //                      in December (the sea, the outlook, the jack-up wait)
 //   ?scene=weather     the same well at its casing point, waiting on weather
 //                      to bring the casing aboard
+//   ?scene=semiPlan    the plan screen for a deep-water well on the semi
+//   ?scene=semiStorm   that well drilling in a storm: the bit off bottom,
+//                      waiting on weather past the heave compensator
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //
@@ -23,7 +26,7 @@
 
 import drilling from '../data/tuning/drilling.json';
 import { setAssists } from '../sim/assists';
-import { useSavedWell } from '../sim/data';
+import { REGIONS, useSavedWell } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
@@ -32,7 +35,7 @@ import { act, createTour, step, type Inputs, type TourState } from '../sim/tour'
 import { newCareer } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -98,10 +101,34 @@ function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs }
   return { tour, inputs: idle };
 }
 
+/**
+ * Grey Banks' deepest-water well on the semi. The storm scene drills a
+ * minute, then the sea gets up past the heave compensator's limit.
+ */
+function playSemi(id: 'semiPlan' | 'semiStorm'): { tour: TourState; inputs: Inputs } {
+  const well = generateWell(templateById('greybanks-09')!, 'scene-2');
+  useSavedWell({ ...well, id: 'scene-semi' });
+  const tour = createTour('scene-semi', 'scene');
+  const drill: Inputs = { wobKlb: 30, rpm: 140, gpm: 900, mudTargetPpg: 9.0, chokeOpen: 0 };
+  const idle: Inputs = { ...drill, wobKlb: 0, rpm: 0, gpm: 400 };
+  if (id === 'semiStorm') {
+    // A minute on bottom, then a 24 ft winter storm set by hand (as the stuck
+    // scene sets its stuck pipe): the wait, the lamp and the call are the sim's own.
+    runUntil(tour, () => drill, () => tour.seconds >= 60);
+    const sea = tour.sea!.sea;
+    const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
+    sea.prevX = Math.log(24 / meanFt);
+    sea.x = sea.x.map(() => sea.prevX);
+    runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.sea?.waitingFor === 'drill');
+  }
+  return { tour, inputs: drill };
+}
+
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'lateral') return playLateral();
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
+  if (id === 'semiPlan' || id === 'semiStorm') return playSemi(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   if (id === 'stuck') {
@@ -174,7 +201,8 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 /** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
-  const offshore = id === 'seaPlan' || id === 'weather';
+  const semi = id === 'semiPlan' || id === 'semiStorm';
+  const offshore = semi || id === 'seaPlan' || id === 'weather';
   return {
     tour,
     // A Senior driller's career, so the player fills in the kill sheet (src/ui/killform.ts);
@@ -183,14 +211,14 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
       id === 'seniorSheet'
         ? { ...newCareer('scene'), rank: 'senior' }
         : offshore
-          ? { ...newCareer('scene'), rank: 'toolpush', rig: 'jackup', reputation: 75 }
+          ? { ...newCareer('scene'), rank: semi ? 'manager' : 'toolpush', rig: semi ? 'semi' : 'jackup', reputation: semi ? 92 : 75 }
           : null,
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
       view: id === 'done' || id === 'lateral' || offshore ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
-    planning: id === 'seaPlan',
+    planning: id === 'seaPlan' || id === 'semiPlan',
     guide: null,
     tips: null,
     scene: id,

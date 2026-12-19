@@ -211,7 +211,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   return {
     depth: f.full(f.depth, state.holeDepthFt),
     rate,
-    budget: f.money(left),
+    budget: f.moneyShort(left),
     budgetLow: left < 0,
     clock,
     mode: t(modeKey(state)),
@@ -258,6 +258,7 @@ export function radioView(call: RadioCall, f: Formatter): RadioView {
 function modeKey(state: TourState): StringKey {
   const live = state.live;
   if (state.mode === 'drilling') {
+    if (state.sea?.waitingFor === 'drill') return 'mode.weatherWait';
     if (live.wobKlb > 0 && live.ropFtHr > 0) return 'mode.drilling';
     return live.gpm > 0 ? 'mode.offBottom' : 'mode.still';
   }

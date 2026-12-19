@@ -86,6 +86,8 @@ export function timeScale(state: TourState, speed: Speed): number {
     case 'leakOff':
       return warningSign(state) ? time.played : time.crew.leakOff;
     default: {
+      // The semi waiting on weather with the bit off bottom: a day in a minute.
+      if (state.sea?.waitingFor === 'drill' && !warningSign(state)) return time.crew.waitOnWeather;
       const quiet = !warningSign(state) && !recentCrewCall(state);
       if (speed === 'fast' && quiet) return time.fast;
       // A stuck string isn't quiet drilling: jarring plays at the played clock.

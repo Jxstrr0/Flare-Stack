@@ -59,6 +59,10 @@ import greybanks02 from '../data/templates/greybanks/greybanks-02.json';
 import greybanks03 from '../data/templates/greybanks/greybanks-03.json';
 import greybanks04 from '../data/templates/greybanks/greybanks-04.json';
 import greybanks05 from '../data/templates/greybanks/greybanks-05.json';
+import greybanks06 from '../data/templates/greybanks/greybanks-06.json';
+import greybanks07 from '../data/templates/greybanks/greybanks-07.json';
+import greybanks08 from '../data/templates/greybanks/greybanks-08.json';
+import greybanks09 from '../data/templates/greybanks/greybanks-09.json';
 import type { WellLayer, WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
 import { Rng } from './rng';
@@ -118,7 +122,17 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
   ] as WellTemplate[],
   fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
   ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08] as WellTemplate[],
-  greyBanks: [greybanks01, greybanks02, greybanks03, greybanks04, greybanks05] as WellTemplate[],
+  greyBanks: [
+    greybanks01,
+    greybanks02,
+    greybanks03,
+    greybanks04,
+    greybanks05,
+    greybanks06,
+    greybanks07,
+    greybanks08,
+    greybanks09,
+  ] as WellTemplate[],
 };
 
 /** One template by id. */

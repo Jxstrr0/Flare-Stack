@@ -11,7 +11,8 @@ import drilling from '../data/tuning/drilling.json';
 import { REGIONS, RIGS, type BitType, type WellSpec } from '../sim/data';
 import { daysSinceLostTime, type Career } from '../game/career';
 import seaTuning from '../data/tuning/sea.json';
-import { casingLimitFt, expectedJackHours } from '../sim/sea';
+import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
+import { hasRiserMargin, mudlineFt } from '../sim/offshore';
 import { seaNowFt, seaOutlook } from '../sim/seatour';
 import type { TourState } from '../sim/tour';
 import {
@@ -93,6 +94,20 @@ function restingFt(well: WellSpec): number {
   return Math.round((minFt + maxFt) / 2 / stepFt) * stepFt;
 }
 
+/**
+ * True on the semi when a section's planned mud wouldn't hold its rock with
+ * the riser off (docs/rules/GREYBANKS.md, section 6): normal offshore for
+ * deep sections, and only matters in a disconnect.
+ */
+function noRiserMargin(well: WellSpec, shoeFt: number, baseFt: number, mudPpg: number): boolean {
+  const off = RIGS[well.rig]?.offshore;
+  if (!off || off.bop !== 'subsea' || well.waterDepthFt === undefined) return false;
+  const mudline = mudlineFt(off.airGapFt, well.waterDepthFt);
+  return well.layers.some(
+    (l) => l.baseFt > shoeFt && l.topFt < baseFt && !hasRiserMargin(mudPpg, l.porePpg, Math.min(l.baseFt, baseFt), well.waterDepthFt!, mudline),
+  );
+}
+
 function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSectionView[] {
   return sectionsOf(well, choices.casingPoints).map((s) => {
     const kick = Number.isFinite(s.kickBbl)
@@ -106,7 +121,10 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
         kick,
       }),
       level: Number.isFinite(s.kickBbl) ? s.level : 'ok',
-      note: s.mudOverFrac ? t('plan.section.overFrac') : null,
+      note:
+        [s.mudOverFrac ? t('plan.section.overFrac') : null, noRiserMargin(well, s.shoeFt, s.baseFt, s.mudPpg) ? t('plan.section.noRiserMargin') : null]
+          .filter((x): x is string => x !== null)
+          .join(' ') || null,
     };
   });
 }
@@ -262,6 +280,8 @@ export function seaLines(tour: TourState, well: WellSpec, units: Units): string[
     }),
   ];
   if (limit !== null) lines.push(t('plan.seaLimit', { limit: f.full(f.depth, limit) }));
+  const drill = limitFt(well.rig, 'drill');
+  if (drill !== null) lines.push(t('plan.seaDrill', { limit: f.full(f.depth, drill) }));
   if (well.rig === 'jackup') {
     const jackHours = Math.round(expectedJackHours(region.sea, well.start.month));
     const perDay = RIGS[well.rig].dayRate * seaTuning.moveShare;

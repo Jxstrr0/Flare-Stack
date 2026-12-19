@@ -93,7 +93,13 @@ export function checkWell(w: WellSpec): string[] {
   }
 
   // The surface shoe and where drilling starts.
-  if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
+  // Offshore the surface casing goes in under the seabed (checked above), so
+  // in deep water it sits far below the land range; it must still be set
+  // within offshoreShoeMaxBelowSeabedFt of the seabed.
+  if (offshore && w.waterDepthFt !== undefined) {
+    const seabed = offshore.airGapFt + w.waterDepthFt;
+    if (w.shoeFt > seabed + c.offshoreShoeMaxBelowSeabedFt) say(`the surface shoe at ${w.shoeFt} ft is more than ${c.offshoreShoeMaxBelowSeabedFt} ft under the seabed at ${seabed} ft`);
+  } else if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
   if (w.startDepthFt !== w.shoeFt) say('drilling must start at the surface shoe');
   if (permeable(layerAt(w, w.shoeFt))) say(`the surface shoe at ${w.shoeFt} ft sits in permeable rock`);
   const atShoe = layerAt(w, w.shoeFt);
