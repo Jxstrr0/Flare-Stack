@@ -101,9 +101,13 @@ export function timeScale(state: TourState, speed: Speed): number {
   }
 }
 
-/** The region's quiet drilling clock, a multiple of the played clock (regions.json quietDrillingScale; 1 if not set). */
+/**
+ * The quiet drilling clock, a multiple of the played clock: the well's own
+ * (a legend well), else the region's (regions.json quietDrillingScale), else 1.
+ */
 export function quietDrillingScale(state: TourState): number {
-  return REGIONS[getWell(state.wellId).region]?.quietDrillingScale ?? 1;
+  const well = getWell(state.wellId);
+  return well.quietDrillingScale ?? REGIONS[well.region]?.quietDrillingScale ?? 1;
 }
 
 /**
@@ -116,7 +120,8 @@ export function killCirculationScale(state: TourState): number {
   const sheet = state.killSheet;
   if (!sheet) return time.killCirculation;
   const circulationSeconds = ((sheet.strokesToBit + sheet.strokesBitToSurface) / sheet.scrSpm) * 60;
-  const maxMinutes = REGIONS[getWell(state.wellId).region]?.killCirculationMaxRealMinutes ?? time.killCirculationMaxRealMinutes;
+  const well = getWell(state.wellId);
+  const maxMinutes = well.killCirculationMaxRealMinutes ?? REGIONS[well.region]?.killCirculationMaxRealMinutes ?? time.killCirculationMaxRealMinutes;
   return Math.max(time.killCirculation, circulationSeconds / (maxMinutes * 60));
 }
 

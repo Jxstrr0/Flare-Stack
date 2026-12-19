@@ -273,6 +273,35 @@ export function addAtTop(col: Column, slug: Slug): void {
 }
 
 /**
+ * Puts a slug in the annulus at a depth, ft: the slug it lands in is split
+ * there (gas off a hydrate layer's wall, docs/rules/FROSTBANK.md section 5).
+ * Past the top of the fluid it goes in at the top.
+ */
+export function addAtDepth(col: Column, geo: Geometry, depthFt: number, slug: Slug): void {
+  if (slug.bbl <= 0) return;
+  const below = annulusBblBetween(geo, Math.min(depthFt, geo.depthFt), geo.depthFt);
+  let acc = 0;
+  for (let i = 0; i < col.annulus.length; i++) {
+    const s = col.annulus[i] as Slug;
+    if (acc + s.bbl >= below) {
+      const cut = below - acc;
+      if (cut <= 1e-9) col.annulus.splice(i, 0, slug);
+      else if (cut >= s.bbl - 1e-9) col.annulus.splice(i + 1, 0, slug);
+      else {
+        const top: Slug = { ...s, bbl: s.bbl - cut, pv: s.fluid === 'gas' ? (s.pv * (s.bbl - cut)) / s.bbl : 0 };
+        if (s.fluid === 'gas') s.pv = (s.pv * cut) / s.bbl;
+        s.bbl = cut;
+        col.annulus.splice(i + 1, 0, slug, top);
+      }
+      normalize(col.annulus);
+      return;
+    }
+    acc += s.bbl;
+  }
+  addAtTop(col, slug);
+}
+
+/**
  * Oil or water coming in while the pumps run mixes into the mud passing the
  * bit (cut mud) instead of riding up as its own slug: the mud gets lighter
  * by the share it took. Gas never mixes (it has to follow Boyle's law), and
