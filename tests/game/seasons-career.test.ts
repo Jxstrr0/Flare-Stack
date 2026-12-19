@@ -35,12 +35,17 @@ describe('the board through the year', () => {
     expect(wellForOffer(manager, legend).start.month).toBe(templateById('legend-esker')!.vary.months[0]);
   });
 
-  it('moves the calendar on by a free lull after each well, but not between pad wells', () => {
+  it('moves the calendar on by a free lull after each well, and a shorter one between pad wells', () => {
     const [lo, hi] = seasons.lullDays as [number, number];
+    const [padLo, padHi] = seasons.padLullDays as [number, number];
+    expect(padHi).toBeLessThan(lo);
     for (let n = 0; n < 30; n++) {
       const lull = lullDays('seasons', n);
       expect(lull).toBeGreaterThanOrEqual(lo);
       expect(lull).toBeLessThanOrEqual(hi);
+      const pad = lullDays('seasons', n, true);
+      expect(pad).toBeGreaterThanOrEqual(padLo);
+      expect(pad).toBeLessThanOrEqual(padHi);
     }
   });
 });
@@ -91,7 +96,7 @@ describe('spring breakup', () => {
 });
 
 describe('between wells', () => {
-  it('says how many days off the crew had, and none after a pad\u2019s walk', async () => {
+  it('says how many days off the crew had, after a rig move or a pad\u2019s walk', async () => {
     const { careerView } = await import('../../src/ui/careerview');
     const { formatter } = await import('../../src/ui/format');
     const start = onDay(10);
