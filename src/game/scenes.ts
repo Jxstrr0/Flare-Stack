@@ -31,6 +31,8 @@
 //                      career screen from the pause card)
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
+//   ?scene=finale      the finale card over the cab, for a made-up career
+//                      with the four land legend wells handed over
 //
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
@@ -46,13 +48,13 @@ import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
-import { newCareer, type Career } from './career';
+import { newCareer, type Career, type CareerWell } from './career';
 import type { KitId } from '../sim/kit';
 import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -196,6 +198,8 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   // The fleet scene is about the career screen: the guided well, not yet begun.
   if (id === 'fleet') return { tour, inputs: still };
+  // The finale card covers the cab; the tour under it only has to exist.
+  if (id === 'finale') return { tour, inputs: still };
   if (id === 'stuck') {
     // Stuck pipe, set by hand like the incident card (the guided well never
     // sticks by itself): the buttons, the lamp and the call are the sim's own.
@@ -341,5 +345,29 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
     guide: null,
     tips: null,
     scene: id,
+  };
+}
+
+/**
+ * ?scene=finale: a made-up Rig manager's career with the four land legend
+ * wells handed over, for the finale card (src/ui/finale.ts). Not a real
+ * career: nothing is saved.
+ */
+export function finaleSample(): { career: Career; legends: { id: string; day: number }[] } {
+  const ids = ['esker-03', 'coldspring-02', 'fireweed-04', 'ossara-05', 'legend-esker', 'legend-coldspring', 'legend-fireweed', 'legend-ossara'];
+  const log: CareerWell[] = ids.map((t, i) => ({
+    wellId: `${t}~finale-${i}`,
+    contract: 'turnkey',
+    outcome: 'handedOver',
+    profit: 400_000,
+    reputationChange: 5,
+    recordables: i === 2 ? 1 : 0,
+    lostTime: i === 1 ? 1 : 0,
+    assisted: false,
+    day: 40 + i * 60,
+  }));
+  return {
+    career: { ...newCareer('finale'), rank: 'manager', rig: 'heavy', reputation: 96, wellsDrilled: 8, kicksKilledCleanly: 5, day: 520, log },
+    legends: ids.slice(4).map((id, i) => ({ id, day: 280 + i * 60 })),
   };
 }
