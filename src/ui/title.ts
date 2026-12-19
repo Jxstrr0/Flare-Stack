@@ -12,6 +12,7 @@
 
 import { t } from '../data/strings';
 import { el, setText } from './dom';
+import { mapleLeaf } from './screen';
 import sceneSvg from './titleScene.svg?raw';
 
 export interface TitleHooks {
@@ -99,6 +100,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
         credits,
         el('span', { class: 'title__copy' }, [t('game.copyright', { year: 2026 })]),
       ]),
+      el('p', { class: 'title__fine title__made' }, [t('game.made'), mapleLeaf()]),
     ]),
   ]);
 

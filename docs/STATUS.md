@@ -130,7 +130,8 @@ How the money works is in `docs/ECONOMY.md`.
 Made in Canada (0.5.0.1, Kelbo, 17 Dec 2026): the pause card's studio line
 reads "A Longlight Interactive game, made in Canada" with the studio's maple
 leaf (`mapleLeaf` in `src/ui/screen.ts`, the same SVG as longlight.games and
-the other games). When the start screen comes, the line moves to its foot.
+the other games). The start screen (19 Dec 2026) carries the same line at its
+foot; the Settings page's About tab keeps it too.
 
 ## Milestone 6: career v1 and safety on Esker Plains (done, 0.6.0.0)
 

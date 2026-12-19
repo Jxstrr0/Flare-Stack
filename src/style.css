@@ -31,6 +31,13 @@
   --sky-top: #070b12;
   --sky-low: #1a2433;
   --ground: #10161e;
+  /* The start screen's night sky (src/ui/titleScene.svg's own colours, horizon at 79.1%). */
+  --title-sky: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
+  --title-ink-soft: #c9ced3; /* a step lighter than --text-dim: words over the sky */
+  --title-fine: #9aa0a6;     /* the start screen's fine print */
+  --title-panel: rgba(30, 33, 36, 0.9); /* the menu's dark panel over the drawing */
+  --title-shade: rgba(0, 0, 0, 0.6);    /* the wordmark's shadow on the sky */
+  --accent-hover: #ffffff;   /* the main button under a mouse */
   --ok: #e6e8ea;         /* normal: white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
@@ -116,7 +123,7 @@ button {
 .boot {
   min-height: 100dvh;
   /* The start screen's night sky, so the page opens on the same colours. */
-  background: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
+  background: var(--title-sky);
   display: grid;
   place-content: center;
   text-align: center;
@@ -3230,7 +3237,7 @@ a.studio__link {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
+  background: var(--title-sky);
   color: var(--text);
 }
 
@@ -3245,6 +3252,7 @@ a.studio__link {
   width: 100%;
   height: 100%;
   display: block;
+  overflow: visible; /* the drawing's sky and ground run past its frame on wide screens */
 }
 
 /* The live 3D rig, once it has drawn, fades in over the drawing. */
@@ -3268,7 +3276,7 @@ a.studio__link {
   padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem 1rem;
   display: grid;
   gap: 0.3rem;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 12px var(--title-shade);
 }
 
 .title__studio {
@@ -3293,7 +3301,7 @@ a.studio__link {
 .title__tagline {
   margin: 0.25rem 0 0;
   font-size: 0.95rem;
-  color: #c9ced3; /* a step lighter than --text-dim: it sits over the sky */
+  color: var(--title-ink-soft);
 }
 
 .title__menu {
@@ -3301,7 +3309,7 @@ a.studio__link {
   display: grid;
   gap: 8px;
   padding: 14px 16px max(12px, env(safe-area-inset-bottom));
-  background: rgba(30, 33, 36, 0.9);
+  background: var(--title-panel);
   border-top: 1px solid var(--cab-line);
   backdrop-filter: blur(6px);
 }
@@ -3374,11 +3382,16 @@ a.studio__link {
   align-items: center;
   column-gap: 0.4em;
   font-size: 0.75rem;
-  color: #9aa0a6;
+  color: var(--title-fine);
 }
 
 .title__copy {
   margin-left: auto;
+}
+
+.title__made {
+  margin-top: 0;
+  gap: 0.35em;
 }
 
 .title__link {
@@ -3398,7 +3411,7 @@ a.studio__link {
   }
 
   .title__button--continue:hover {
-    background: #ffffff;
+    background: var(--accent-hover);
   }
 }
 
