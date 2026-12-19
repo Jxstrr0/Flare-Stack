@@ -284,6 +284,13 @@ Arctic wind layer and the enclosure's heaters (synth, free).
 - Phone budget unchanged: under 50 draw calls and 6k triangles on every
   tier (`docs/RIG.md`).
 
+**As built** (`src/render/site.ts`): tarped windwalls 9 m high on the
+floor's two sides and the V-door end (the V-door open), skirts round the
+substructure, a steel frame on top; the doghouse side open, so the driller
+looks in. The pad is always under snow, and the sky runs at latitude 70.
+Not built yet: blowing snow beyond the usual snowfall, the ice road's truck
+lights, the camp's windows.
+
 ## 9. Targets for the balance bot
 
 | Target | Value |

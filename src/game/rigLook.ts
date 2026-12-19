@@ -148,6 +148,11 @@ export function showLook(look: RigLook | null, uid = 1): void {
   for (const fn of listeners) fn(shown, shownUid);
 }
 
+/** The name of the rig in the 3D window, or null off the career (the stock look). */
+export function shownRigName(): string | null {
+  return shown ? shown.name || defaultRigName(shownUid) : null;
+}
+
 /** Calls `fn` now and whenever the look on show changes; returns a function that stops it. */
 export function onShownLook(fn: Listener): () => void {
   listeners.add(fn);

@@ -155,6 +155,24 @@ async function main() {
       await context.close();
     }
 
+    // Offshore and in the Arctic (milestone 11): the sea, the hulls and the
+    // windwalls, within budget, with no page errors.
+    for (const [name, query] of [
+      ['semi in a storm', '?perf=1&gfx=full&scene=semiStorm'],
+      ['jackup', '?perf=1&gfx=lite&scene=weather'],
+    ]) {
+      const { context, page, errors } = await open(browser, query);
+      if (!(await waitForGfx(page, '3d', 20_000))) fail(`${name}: the 3D window never drew`);
+      await page.waitForTimeout(1500);
+      const r = await readout(page);
+      const tier = r.tier === 'lite' ? 'lite' : 'full';
+      if (!(r.tris <= BUDGET[tier].tris)) fail(`${name}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
+      if (!(r.calls <= BUDGET[tier].calls)) fail(`${name}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
+      console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      for (const e of errors) fail(`${name}: page error: ${e}`);
+      await context.close();
+    }
+
     {
       // The blowout: the well goes a moment after the scene opens. The card
       // must wait while the scene plays, then show.

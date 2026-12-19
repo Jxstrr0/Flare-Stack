@@ -4,8 +4,9 @@
 // burning beside it, with the menu over it: Continue (or Start, the first
 // time), Career, Daily tour, Saves and Settings, and Credits in the fine print.
 // The drawing is a small SVG bundled into the page, so it shows at once, even
-// offline and on the Flat graphics setting. Later the live 3D rig fades in over
-// it (`sceneHost`), drawn by the cab window's stage from a set camera.
+// offline and on the Flat graphics setting. The live 3D rig then fades in over
+// it (`sceneHost`), drawn by the cab window's stage from a camera shot
+// (src/render/titleShot.ts), wherever the phone can draw 3D.
 //
 // Like every screen, it only reads the session (through the view main.ts
 // hands it) and calls back; it never changes the game itself.
