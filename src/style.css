@@ -1612,6 +1612,56 @@ button {
   color: var(--danger);
 }
 
+/* "How it really works" cards: plain text, a tap to open each. */
+.report__explain-box {
+  display: grid;
+  gap: 4px;
+}
+
+.report__explain-box .overlay__subtitle {
+  margin: 0;
+}
+
+.report__explain {
+  display: grid;
+  gap: 4px;
+}
+
+.report__explainer {
+  border-top: 1px solid var(--cab-line);
+}
+
+.report__explainer summary {
+  list-style: none;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* A plus or minus at the end says the card opens and closes. */
+.report__explainer summary::-webkit-details-marker {
+  display: none;
+}
+
+.report__explainer summary::after {
+  content: '+';
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-dim);
+}
+
+.report__explainer[open] summary::after {
+  content: '\2212';
+}
+
+.report__explainer p {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
 .report__head {
   display: flex;
   flex-wrap: wrap;

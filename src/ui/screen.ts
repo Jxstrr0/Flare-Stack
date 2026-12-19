@@ -63,6 +63,7 @@ import { createCareerScreen } from './career';
 import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import { createReport } from './report';
+import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
 import { createSlotControls } from './slots';
@@ -122,6 +123,8 @@ export interface ScreenHooks {
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
   onHireCrew: (index: number) => void;
   /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
+  /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
+  explainers?: (session: Session) => ExplainerId[];
   pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
 }
 
@@ -604,7 +607,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ],
   );
   // The end-of-well report covers the cab once the well is handed over or lost.
-  const report = createReport({ onAgain: () => hooks.onRestart() });
+  const report = createReport({ onAgain: () => hooks.onRestart(), explainers: () => hooks.explainers?.(getSession()) ?? [] });
 
   // The plan screen covers the cab before spud; the pause card opens over it from Menu.
   const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true) });

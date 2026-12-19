@@ -96,8 +96,10 @@ import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
+import { createExplainers } from './game/explainers';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
+import { createHaptics } from './audio/haptics';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
 import type { MusicInput } from './audio/musicplayer';
 import { stoppedWork } from './sim/crew';
@@ -226,6 +228,7 @@ async function boot(): Promise<void> {
   function replaceTour(next: Session): void {
     session = next;
     sound.reset();
+    haptics.reset();
     paused = true;
     finishNoted = session.tour.mode === 'done';
     dailyNoted = ended(session.tour);
@@ -259,8 +262,21 @@ async function boot(): Promise<void> {
   });
 
   const sound = createSound();
+  // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
+  const haptics = createHaptics();
+  // "How it really works" (src/game/explainers.ts): which hazards the player
+  // has met, for a card on the report the first time. Kept per player, not
+  // in the save; private mode can block localStorage outright.
+  const explainers = createExplainers(() => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  });
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
+    explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
     onPause(p: boolean): void {
       if (p) return pause();
       paused = false;
@@ -284,6 +300,7 @@ async function boot(): Promise<void> {
       const career = session.career;
       session = { ...newTour(session.settings), career, ...(session.scene ? { scene: session.scene } : {}) };
       sound.reset();
+    haptics.reset();
       paused = false;
       finishNoted = false;
       if (!session.planning) noteStarted('again');
@@ -381,6 +398,7 @@ async function boot(): Promise<void> {
       careerOpen = false;
       careerChange = null;
       sound.reset();
+    haptics.reset();
       paused = false;
       finishNoted = false;
       lastMoment = momentKey(session.tour);
@@ -422,6 +440,7 @@ async function boot(): Promise<void> {
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
       sound.reset();
+    haptics.reset();
       paused = false;
       lastMoment = momentKey(session.tour);
       noteStarted('spud');
@@ -663,6 +682,7 @@ async function boot(): Promise<void> {
     // The clock stands still on the plan screen too, until spud.
     if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      explainers.watch(session.tour);
       // A career well handed over or lost is paid into the career at once.
       if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) payCareer();
       if (!dailyNoted && ended(session.tour) && isDaily()) {
@@ -722,6 +742,7 @@ async function boot(): Promise<void> {
     }
     const still = paused || !!session.planning;
     sound.update(session.tour, session.settings.sound, still);
+    haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);

@@ -1,0 +1,58 @@
+// The phone buzz (milestone 12): the alarms you can feel. A kick lighting
+// the KICK lamp, a stuck string turning DRAG red, the H2S siren, shutting in
+// and a blowout each buzz the phone, from the same cues the sound uses
+// (src/audio/cues.ts). Patterns are in src/data/tuning/haptics.json.
+//
+// Only where the browser has the Vibration API: Android browsers do, iPhone
+// browsers don't, so on an iPhone this quietly does nothing and the pause
+// card hides its switch. Never buzzes on a paused tour or a test scene.
+
+import tuning from '../data/tuning/haptics.json';
+import type { TourState } from '../sim/tour';
+import { cuesBetween, snapshot, type Cue, type SoundSnapshot } from './cues';
+
+type Buzzing = keyof typeof tuning.patterns;
+
+/** The buzz for a frame's cues: the strongest one in `order`, or null. Pure. */
+export function buzzFor(cues: readonly Cue[]): number[] | null {
+  for (const kind of tuning.order as Buzzing[]) {
+    if (cues.some((c) => c.kind === kind)) return tuning.patterns[kind];
+  }
+  return null;
+}
+
+/** True where this browser can buzz the phone. */
+export function canBuzz(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+}
+
+export interface Haptics {
+  /** Call each frame: buzzes on new cues when `on` and the clock is running. */
+  update(state: TourState, on: boolean, still: boolean, nowMs: number): void;
+  /** Forgets the last frame (a new tour), so it doesn't buzz for what was already lit. */
+  reset(): void;
+}
+
+export function createHaptics(): Haptics {
+  let prev: SoundSnapshot | null = null;
+  let lastBuzz = -Infinity;
+  return {
+    update(state, on, still, nowMs) {
+      const next = snapshot(state);
+      const cues = prev ? cuesBetween(prev, next) : [];
+      prev = next;
+      if (!on || still || !canBuzz() || nowMs - lastBuzz < tuning.gapMs) return;
+      const pattern = buzzFor(cues);
+      if (!pattern) return;
+      lastBuzz = nowMs;
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Some browsers refuse until the page has been tapped: no buzz this time.
+      }
+    },
+    reset() {
+      prev = null;
+    },
+  };
+}

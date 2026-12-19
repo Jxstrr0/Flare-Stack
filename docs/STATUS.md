@@ -324,7 +324,20 @@ finish through the end (19 Dec 2026). The parts that don't wait on
 milestone 11 come first.
 
 - [x] Daily tour on a shared seed (`docs/DAILY.md`)
-- [ ] Endgame (Kelbo's pick)
+- [x] Endgame picked by Kelbo (19 Dec 2026): legend wells, then a finale.
+      Rules page `docs/rules/LEGENDS.md`
+- [ ] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
+      Black Dune Deep), the finale card, and the Legend wells board (after
+      milestone 11's Rig manager)
+- [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
+      Arctic rig
+- [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
+- [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026)
+- [ ] Crew personalities: named hands who remember your record (Kelbo,
+      19 Dec 2026)
+- [x] "How it really works" cards after each new hazard (Kelbo,
+      19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
+      milestone 11's semi-submersible
 - [ ] Polish pass
 - [ ] The balance bot across the whole career, once milestone 11 lands
 - [ ] Public listing: Kelbo's call

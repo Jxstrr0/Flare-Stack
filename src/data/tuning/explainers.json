@@ -1,0 +1,7 @@
+{
+  "about": "The \"How it really works\" cards (milestone 12, docs/EXPLAINERS.md), read by src/game/explainers.ts. The first time a player meets a hazard, the end-of-well report adds a short card on how it works on a real rig. A hazard counts as met when its sign shows during the well: a kick shut in; mud lost past lossBbl in all, or the LOSS lamp lit; water from a shallow water flow in the returns; H2S at the H2S lamp's amber; the string stuck; open salt closed in past saltTightPct or washed out past saltWashoutPct; the bottom of the hole at the TEMP lamp's amber; the floorhand's freeze-up warning; mud lost underground; any crew incident, a near miss included; the well lost. Each card shows once per player (localStorage flarestack.explained.v1), and at most maxCards on one report; the rest wait for a later well.",
+  "lossBbl": 10,
+  "saltTightPct": 10,
+  "saltWashoutPct": 10,
+  "maxCards": 3
+}

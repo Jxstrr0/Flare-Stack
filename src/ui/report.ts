@@ -13,6 +13,7 @@ import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport } from '../game/report';
 import { dailyDateOf, dailyScore } from '../game/daily';
 import { dayLabel } from './daily';
+import type { ExplainerId } from '../game/explainers';
 import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
 import { el, setData, setText, svg } from './dom';
@@ -284,7 +285,11 @@ export interface ReportCard {
 }
 
 /** The end-of-well card: it covers the cab once the well is handed over or lost. */
-export function createReport(hooks: { onAgain: () => void }): ReportCard {
+export function createReport(hooks: {
+  onAgain: () => void;
+  /** The "How it really works" cards new to this player on the finished well (src/game/explainers.ts). */
+  explainers?: () => ExplainerId[];
+}): ReportCard {
   const kicker = el('p', { class: 'report__kicker' });
   const assisted = el('span', { class: 'report__assisted', hidden: true });
   const title = el('h2', { id: 'done-title', class: 'overlay__title report__title' });
@@ -326,6 +331,12 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
   // One line per kick, with its grade as a chip (the word says it; the colour only backs it up).
   const kicksTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('done.kicks')]);
   const kicks = el('ul', { class: 'report__kicks', hidden: true });
+  // "How it really works": a short card for each hazard met for the first
+  // time, the first one open, the rest a tap away.
+  const explainTitle = el('h3', { class: 'overlay__subtitle' }, [t('explain.title')]);
+  const explainNote = el('p', { class: 'overlay__fine' }, [t('explain.note')]);
+  const explainList = el('div', { class: 'report__explain' });
+  const explainBox = el('section', { class: 'report__explain-box', hidden: true }, [explainTitle, explainNote, explainList]);
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
   again.addEventListener('click', () => hooks.onAgain());
   // Share: the report as a picture (src/ui/shareCard.ts), loaded only when asked for.
@@ -367,6 +378,7 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
           safetyList,
           kicksTitle,
           kicks,
+          explainBox,
           el('div', { class: 'report__actions' }, [share, again]),
           shareNote,
         ]),
@@ -438,6 +450,17 @@ export function createReport(hooks: { onAgain: () => void }): ReportCard {
           el('li', {}, [
             el('span', { class: 'report__grade', 'data-level': k.level }, [k.grade]),
             el('span', {}, [k.text]),
+          ]),
+        ),
+      );
+
+      const cards = hooks.explainers?.() ?? [];
+      explainBox.hidden = cards.length === 0;
+      explainList.replaceChildren(
+        ...cards.map((id, i) =>
+          el('details', { class: 'report__explainer', open: i === 0 }, [
+            el('summary', {}, [tDynamic(`explain.${id}.title`)]),
+            el('p', {}, [tDynamic(`explain.${id}.body`)]),
           ]),
         ),
       );
