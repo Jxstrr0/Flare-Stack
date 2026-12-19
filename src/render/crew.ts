@@ -14,15 +14,30 @@ import { CREW, crewAt, type CrewMember, type Vec3 } from './blowout';
 
 const K = tuning.crew;
 
+/**
+ * What the floorhands are doing: nothing to do (at their spots), the slips
+ * (at the table: setting them, pulling them, standing by while the top drive
+ * climbs or the iron roughneck works), or the hand tongs (at the handles).
+ */
+export type CrewWork = 'none' | 'slips' | 'tongs';
+
+/** Where a hand stands for a piece of work (their own spot when it isn't theirs). */
+export function spotFor(m: CrewMember, work: CrewWork): Vec3 {
+  if (work === 'tongs' && m.workAt) return m.workAt;
+  if (work !== 'none' && m.slipsAt) return m.slipsAt;
+  return m.at;
+}
+
 export interface Crew {
   group: THREE.Group;
   /** Where each hand stands now, for the blowout to start their routes from. */
   positions(): Vec3[];
   /**
-   * Moves the crew. `working` while a connection is on (the floorhands step in
-   * to the table); `blowout` is the crew's escape, if the well is lost.
+   * Moves the crew. `work` is what the floorhands are doing at a connection
+   * or trip (they step in to the table or the tongs); `blowout` is the crew's
+   * escape, if the well is lost.
    */
-  update(dt: number, clock: number, working: boolean, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
+  update(dt: number, clock: number, work: CrewWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
   /** Longlight-coloured hard hats for a Supporter (looks only), or the everyday ones. */
   setSupporter(yes: boolean): void;
   dispose(): void;
@@ -117,7 +132,7 @@ export function createCrew(): Crew {
   return {
     group,
     positions: () => figures.map((f) => [f.pos.x, f.pos.y, f.pos.z] as Vec3),
-    update(dt, clock, working, blowout, still) {
+    update(dt, clock, work, blowout, still) {
       if (blowout) {
         const poses = crewAt(blowout.t, blowout.crew);
         poses.forEach((p, i) => {
@@ -133,15 +148,16 @@ export function createCrew(): Crew {
       figures.forEach((f, i) => {
         const m = CREW[i]!;
         f.root.visible = true;
-        const spot = working && m.workAt ? m.workAt : m.at;
+        const spot = spotFor(m, work);
+        const busy = spot !== m.at;
         target.set(...spot);
         const away = target.distanceTo(f.pos);
         if (still || away < 0.02) {
           f.pos.copy(target);
           // Face the table, with a small idle sway.
           f.heading = Math.atan2(-f.pos.x, -f.pos.z);
-          const busy = working && m.workAt ? 0.35 + Math.sin(clock * 2.2 + f.phase) * 0.08 : 0;
-          pose(f, 0, still ? 0 : busy + Math.sin(clock * 0.7 + f.phase) * 0.02);
+          const lean = busy ? 0.35 + Math.sin(clock * 2.2 + f.phase) * 0.08 : 0;
+          pose(f, 0, still ? 0 : lean + Math.sin(clock * 0.7 + f.phase) * 0.02);
           return;
         }
         const step = Math.min(away, WALK * dt);

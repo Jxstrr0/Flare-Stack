@@ -103,9 +103,14 @@ runs ahead:
 4. **Make up:** the hand tongs swing in from their lines either side of the
    table, the spinner spins the joint up, the tongs bite and torque it, and
    swing back out. A rig with the iron roughneck sends it in from its
-   pedestal instead, with its own sound. The floorhands stand at the tong
-   handles (render.json `crew` `workAt`).
+   pedestal instead, with its own sound.
 5. The slips come out and the top drive follows the sim back down.
+
+The floorhands move with the work (`spotFor` in `src/render/crew.ts`): at
+the table for the slips (`slipsAt` in render.json `crew`), standing by there
+while the top drive climbs or the roughneck works, and out at the tong
+handles (`workAt`) while the hand tongs swing in. With the pipe handler
+working they stay clear, as before. No one is ever hurt on screen.
 
 While the crew works, the window holds the top drive and keeps the slips
 set and the new stand hanging, even though the sim is already drilling. On

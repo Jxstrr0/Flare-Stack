@@ -846,7 +846,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The crew works the connection, or clears the rig.
     handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
-    crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
+    // The floorhands: at the table for the slips, at the tong handles while
+    // the hand tongs make the joint up; with the pipe handler working, clear.
+    const handsOn = pose.slips && !handler.handsOff();
+    const crewWork = !handsOn ? 'none' : (work.step === 'makeUp' || work.step === 'trip') && !roughneck ? 'tongs' : 'slips';
+    crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.

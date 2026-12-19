@@ -164,10 +164,10 @@
     "flood": "#ffd9a8"
   },
   "crew": {
-    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (workAt: at the tong handles, clear of the tongs' swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
+    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
     "members": [
-      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
-      {"id": "floorhand2", "at": [1.2, 0, -0.9], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
+      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "slipsAt": [-0.75, 0, 0.45], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
+      {"id": "floorhand2", "at": [1.2, 0, -0.9], "slipsAt": [0.75, 0, 0.45], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
       {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
     ],
     "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"}

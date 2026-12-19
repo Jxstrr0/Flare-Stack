@@ -114,3 +114,29 @@ describe('the tools face away from the pipe', () => {
     expect(armAngle(0, -1)).toBeCloseTo(Math.PI / 2);
   });
 });
+
+describe('the floorhands', () => {
+  it('work the slips at the table, the tongs at the handles, and stay put otherwise', async () => {
+    const { spotFor } = await import('../../src/render/crew');
+    const { CREW } = await import('../../src/render/blowout');
+    const hand = CREW.find((m) => m.id === 'floorhand1')!;
+    const motorhand = CREW.find((m) => m.id === 'motorhand')!;
+    expect(spotFor(hand, 'none')).toBe(hand.at);
+    expect(spotFor(hand, 'slips')).toBe(hand.slipsAt);
+    expect(spotFor(hand, 'tongs')).toBe(hand.workAt);
+    expect(spotFor(motorhand, 'tongs')).toBe(motorhand.at);
+  });
+
+  it('stand at the tong handles clear of the tongs as they swing in', () => {
+    // Each tong's arm runs 1.4 m from the pipe toward its park spot; the
+    // hand on that side stands past the arm's end.
+    const [px, pz] = T.tongPark as [number, number];
+    for (const id of ['floorhand1', 'floorhand2']) {
+      const m = tuning.crew.members.find((c) => c.id === id)!;
+      const [x, , z] = m.workAt as number[];
+      expect(Math.sign(x)).toBe(Math.sign(id === 'floorhand1' ? -px : px));
+      expect(Math.hypot(x, z)).toBeGreaterThan(1.4);
+      expect(Math.hypot(x, z)).toBeLessThan(Math.hypot(px, pz) + 0.6);
+    }
+  });
+});

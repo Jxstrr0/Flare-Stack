@@ -382,7 +382,7 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       snow muffling, shaker, flowline, kick hiss and flare roar (`docs/SOUND.md`)
 - [x] Floor tools: hand tongs, iron roughneck and elevators at each connection
       and trip stand, with their sounds (`docs/RIG.md`)
-- [ ] Crew hands-on work: floorhands moving with the slips and tongs
+- [x] Crew hands-on work: floorhands at the slips, then at the tong handles
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
 
