@@ -16,7 +16,7 @@
     "lostTime": 0.00008
   },
   "multipliers": {
-    "about": "fast: the fast button is on. freeze: a freeze-up warning is up. tired: rises from 1 at tiredFromHour to tiredMax at tiredFullHour of the crew's tour. secondHand: second-hand kit the task touches. kit: the kit that makes the task safer (iron roughneck on connections and trip stands, heated floor on slips and steaming).",
+    "about": "fast: the fast button is on. freeze: a freeze-up warning is up. tired: rises from 1 at tiredFromHour to tiredMax at tiredFullHour of the crew's tour. secondHand: second-hand kit the task touches. kit: the kit that makes the task safer (iron roughneck on connections and trip stands, pipe handler on trip stands and casing joints, heated floor on slips and steaming), each by its upgrades.json incidentFactor (this kit value when it has none). A task's kit is one id or a list.",
     "fast": 2,
     "freeze": 3,
     "tiredFromHour": 8,
@@ -28,8 +28,8 @@
   "tasks": {
     "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing. sourGas never rolls: an H2S exposure comes from the reading (src/sim/h2s.ts). craneLift (offshore, docs/rules/GREYBANKS.md section 4) is a load swung aboard from the supply boat: every casing job and every craneLiftBbl of new mud; its chance goes up with the sea (× 1 + Hs / sea.json craneSeaFt). riserUnload (the semi, section 6) is gas past the stack throwing the riser\u2019s mud up through the rotary table with the diverter not lined up, at offshore.json riserUnloadFactor times the chance.",
     "connection": { "what": ["pinchedHand", "slipOnFloor"], "kit": "ironRoughneck" },
-    "tripStand": { "what": ["struckByPipe", "slipOnFloor"], "kit": "ironRoughneck" },
-    "casingJoint": { "what": ["backStrain", "slipOnFloor"], "kit": null },
+    "tripStand": { "what": ["struckByPipe", "slipOnFloor"], "kit": ["ironRoughneck", "pipeHandler"] },
+    "casingJoint": { "what": ["backStrain", "slipOnFloor"], "kit": "pipeHandler" },
     "mixMud": { "what": ["chemicalSplash", "backStrain"], "kit": null },
     "steamLines": { "what": ["slipOnFloor"], "kit": "heatedFloor" },
     "sourGas": { "what": ["gasExposure"], "kit": null },

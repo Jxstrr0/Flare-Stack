@@ -79,7 +79,7 @@ import {
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
-import { bounceFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, type KitItem } from './kit';
+import { bounceFactor, casingRunFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
 import { callFactor, connectionFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
@@ -1064,7 +1064,7 @@ export function act(state: TourState, action: Action): boolean {
     case 'bitTrip':
       if (state.mode !== 'drilling' && state.mode !== 'td' && state.mode !== 'casingPoint') return false;
       state.mode = 'trip';
-      state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
+      state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) * 3600;
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
 
@@ -2479,7 +2479,8 @@ function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, st
     state.casing.paid = true;
   }
   craneLift(state, well, region, streams.incident);
-  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+  // The pipe handler speeds the trips and the run; the cement sets in its own time.
+  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
   state.mode = 'casing';
   state.modeSecondsLeft = hours * 3600;
   say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);

@@ -112,7 +112,7 @@ one roll u per task:  u < p_lostTime                        → lost-time incide
 | `freeze` | ×3 | a freeze-up warning is up and not dealt with |
 | `tired` | ×1 to ×1.5 | rising from hour 8 to hour 12 of the crew's tour (tours change at 06:00 and 18:00) |
 | `secondHand` | ×1.25 | second-hand kit that the task touches |
-| `kit` | ×0.5 | iron roughneck on connections and trip stands; heated floor on slips (`what` = slip) and on `steamLines` |
+| `kit` | ×0.5 or ×0.4 | iron roughneck (×0.5) on connections and trip stands; pipe handler (×0.4) on trip stands and casing joints; heated floor (×0.5) on slips (`what` = slip) and on `steamLines`. Kit on the same task multiplies |
 
 Starting chances per task (`safety.json`, `base`): near miss 0.003,
 recordable 0.0003, lost-time 0.00008. The practice well is about 450 crew

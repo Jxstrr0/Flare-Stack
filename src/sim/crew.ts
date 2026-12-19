@@ -14,7 +14,7 @@ import safety from '../data/tuning/safety.json';
 import h2sTuning from '../data/tuning/h2s.json';
 import type { RegionSpec, WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
-import { hasKit, freezeFactor, secondHandKit, type KitId } from './kit';
+import { hasKit, freezeFactor, KIT_DATA, secondHandKit, type KitId } from './kit';
 import { incidentFactor } from './crewskill';
 import heatTuning from '../data/tuning/heat.json';
 import { say } from './radio';
@@ -176,9 +176,10 @@ export function startSteaming(state: TourState, well: WellSpec, rng: Rng): boole
   return true;
 }
 
-/** The kit a task touches, if any. */
-function taskKit(task: CrewTask): KitId | null {
-  return (safety.tasks[task].kit as KitId | null) ?? null;
+/** The kit a task touches (safety.json gives one id, a list or none). */
+function taskKit(task: CrewTask): KitId[] {
+  const kit = safety.tasks[task].kit as KitId | KitId[] | null;
+  return kit === null ? [] : Array.isArray(kit) ? kit : [kit];
 }
 
 /**
@@ -222,10 +223,11 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     riserGas: riserFactor,
   };
   let kit = 1;
-  const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, taskKit(task)] : [taskKit(task)];
+  const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, ...taskKit(task)] : taskKit(task);
   for (const id of touched) {
-    if (!id || !hasKit(state.kit, id)) continue;
-    kit *= m.kit;
+    if (!hasKit(state.kit, id)) continue;
+    // Each piece of kit by its own factor (the pipe handler cuts more than the rest).
+    kit *= KIT_DATA[id].incidentFactor ?? m.kit;
     if (secondHandKit(state.kit, id)) factors.secondHandKit = m.secondHand;
   }
   // The crew's skill comes after the other multipliers (docs/rules/OSSARA.md, section 7).

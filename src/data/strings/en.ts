@@ -654,6 +654,8 @@ export const en = {
   'upgrade.gasDetector.effect': 'Gas shown live, with connection and trip gas called on the radio.',
   'upgrade.ironRoughneck.name': 'Iron roughneck',
   'upgrade.ironRoughneck.effect': 'Connections take half the time, with half the connection incidents.',
+  'upgrade.pipeHandler.name': 'Automatic pipe handler',
+  'upgrade.pipeHandler.effect': 'A catwalk machine and a racker in the mast move the pipe, so nobody handles it by hand: trips and casing runs take a quarter less time, connections a bit less, and incidents on trips and casing drop by more than half.',
   'upgrade.heatedFloor.name': 'Heated, winterized floor',
   'upgrade.heatedFloor.effect': 'Halves slips and freeze-up incidents on the floor.',
   'upgrade.extraPump.name': 'Extra mud pump',

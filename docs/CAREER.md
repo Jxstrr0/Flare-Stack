@@ -101,6 +101,7 @@ two taps on the career screen) costs `quitReputation` (5).
 | Electronic pit sensors | $40k | travels | live pit gauge, 5 bbl alarm |
 | Gas detector | $60k | travels | gas units live |
 | Iron roughneck | $120k | rig | connections take half the time, half the connection incidents |
+| Automatic pipe handler | $130k | rig | trips and casing runs ×0.75, connections ×0.85, trip and casing incidents ×0.4 |
 | Heated floor | $70k | rig | freeze-ups build half as fast, half the slips |
 | Extra mud pump | $110k | rig | pump range top ×1.5 |
 | Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
