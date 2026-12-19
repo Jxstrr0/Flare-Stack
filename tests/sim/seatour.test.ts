@@ -7,7 +7,8 @@ import { forgetSavedWells, REGIONS, useSavedWell } from '../../src/sim/data';
 import { generateWell, templateById } from '../../src/sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { seaNowFt, wellTempF } from '../../src/sim/seatour';
-import { timeScale } from '../../src/sim/clock';
+import { timeScale, warningSign } from '../../src/sim/clock';
+import { lamps } from '../../src/sim/alarms';
 import { temperatureF } from '../../src/sim/drilling';
 
 afterEach(() => forgetSavedWells());
@@ -62,6 +63,21 @@ describe('the sea on a jackup tour', () => {
     expect(tour.radio.calls.some((c) => c.key === 'radio.weatherClear')).toBe(true);
     // The casing was paid for once.
     expect(tour.money.casing).toBeGreaterThan(0);
+  });
+
+  it('keeps the weather pace through a high DRAG reading: nobody can work the pipe while waiting to run casing', () => {
+    const tour = jackupTour();
+    tour.mode = 'casingPoint';
+    setSea(tour, 1.5, -1.5);
+    act(tour, 'runCasing');
+    expect(tour.sea?.waitingFor).toBe('casing');
+    tour.hole.cuttingsPct = 60;
+    expect(lamps(tour).drag).toBe('danger');
+    expect(warningSign(tour)).toBe(true);
+    expect(timeScale(tour, 'normal')).toBe(1440);
+    // A real sign still brings the clock back: a pit gain.
+    tour.pit.shownBbl = 10;
+    expect(timeScale(tour, 'normal')).toBeLessThan(1440);
   });
 
   it('runs the casing at once in a calm sea', () => {

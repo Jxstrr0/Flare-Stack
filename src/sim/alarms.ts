@@ -85,12 +85,13 @@ export function anyLampLit(state: TourState): boolean {
  * red. HOLE, BIT, TEMP and COST never slow it, nor does CREW for a crew
  * member down or a lost-time stop (the clock runs through those).
  */
-export function slowsClock(state: TourState): boolean {
+export function slowsClock(state: TourState, withDrag = true): boolean {
   const all = lamps(state);
   const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
   // DRAG red slows it too, except for stuck pipe: that's known, and the
-  // driller is jarring or the crew fishing, not watching for it.
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || (all.drag === 'danger' && !state.stuck.pipe);
+  // driller is jarring or the crew fishing, not watching for it. A weather
+  // wait leaves DRAG out too (withDrag false): the pipe can't be worked then.
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || (withDrag && all.drag === 'danger' && !state.stuck.pipe);
 }
 
 /**
