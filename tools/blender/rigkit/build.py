@@ -73,7 +73,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", default="")
     p.add_argument("--no-bake", action="store_true")
     p.add_argument("--look", default="", help="render a picture from the driller's seat to this PNG and stop")
-    p.add_argument("--look-at", default="seat", help="seat | lease | floor (where --look stands)")
+    p.add_argument("--look-at", default="seat", help="seat | lease | left | floor (where --look stands)")
     p.add_argument("--threads", type=int, default=0)
     return p.parse_args(argv)
 
@@ -209,7 +209,10 @@ def look(path: str, r: land.Rig, where: str) -> None:
     elif where == "floor":
         eye, at, fov = P(4.0, 1.7, 4.0), P(0.0, 2.0, -3.0), 75
     else:
-        eye, at, fov = P(38.0, 14.0, 34.0), P(-2.0, 2.0, -4.0), 55
+        # Stand further back for the taller rigs, so the whole mast fits.
+        k = max(1.0, r.mast_h / 24.0)
+        sx = -1.0 if where == "left" else 1.0  # "left": the stair and mud tank side
+        eye, at, fov = P(sx * 38.0 * k, 14.0 * k, 34.0 * k), P(-2.0 * sx, r.mast_h * 0.42 - 4.0, -4.0), 58
     cam.location = eye
     cam.rotation_euler = (at - eye).to_track_quat("-Z", "Y").to_euler()
     cam.data.angle = math.radians(fov)

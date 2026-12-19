@@ -1,5 +1,5 @@
 {
-  "about": "The rig kit (rig v2, tools/blender/rigkit/): one entry per rig style. Lengths in metres in the game's frame (y up, the well centre at x 0 z 0 on the rig floor, the doghouse toward +z, the V-door toward -z). floorHalf, floorHeight, mastHeight, mastBaseHalf, mastTopHalf and mastPanel match src/data/tuning/render.json's rig block for the single, so the parts the game moves (top drive, block, pipe, slips) still line up. rackingBoardY is the monkeyboard's height (a stand's length plus a little), guideRailZ where the top drive's rails run, standpipeTop the gooseneck's height, doghouseGap the walkway from the floor's edge to the driller's cabin, padHalf the lease pad's half-width, flare where the flare stack stands (x, z), floods the floodlights (the same as render.json's floods).",
+  "about": "The rig kit (rig v2, tools/blender/rigkit/): one entry per rig style. Lengths in metres in the game's frame (y up, the well centre at x 0 z 0 on the rig floor, the doghouse toward +z, the V-door toward -z). floorHalf, floorHeight, mastHeight, mastBaseHalf, mastTopHalf and mastPanel match src/data/tuning/render.json's rig block for the single, so the parts the game moves (top drive, block, pipe, slips) still line up. rackingBoardY is the monkeyboard's height (a stand's length plus a little), guideRailZ where the top drive's rails run, standpipeTop the gooseneck's height, doghouseGap the walkway from the floor's edge to the driller's cabin, padHalf the lease pad's half-width, flare where the flare stack stands (x, z), floods the floodlights (the same as render.json's floods for the single). bopRams, mudPumps and genSets size the BOP stack, the pump row and the power house (2, 2 and 2 when left out); rampRun is how far the V-door ramp runs out to the catwalk (11 when left out), longer on a high floor. The double carries 62 ft stands, the triple and heavy 93 ft (src/data/rigs.json), so their racking boards sit a stand up and their masts have room for the top drive above it.",
   "rigs": {
     "single": {
       "floorHalf": 5,
@@ -18,6 +18,75 @@
         { "x": -2.6, "y": 5.5, "z": 2.6 },
         { "x": 2.6, "y": 5.5, "z": 2.6 },
         { "x": 0, "y": 13, "z": -2.0 }
+      ]
+    },
+    "double": {
+      "floorHalf": 5.8,
+      "floorHeight": 5.5,
+      "mastHeight": 37,
+      "mastBaseHalf": 3.4,
+      "mastTopHalf": 1.0,
+      "mastPanel": 3.4,
+      "rackingBoardY": 19.6,
+      "guideRailZ": -0.75,
+      "standpipeTop": 22.5,
+      "doghouseGap": 5.4,
+      "padHalf": 33,
+      "flare": [26, -48],
+      "bopRams": 2,
+      "mudPumps": 2,
+      "genSets": 3,
+      "rampRun": 12,
+      "floods": [
+        { "x": -3.16, "y": 5.5, "z": 3.16 },
+        { "x": 3.16, "y": 5.5, "z": 3.16 },
+        { "x": 0, "y": 18, "z": -2.12 }
+      ]
+    },
+    "triple": {
+      "floorHalf": 7.0,
+      "floorHeight": 7.6,
+      "mastHeight": 44,
+      "mastBaseHalf": 4.0,
+      "mastTopHalf": 1.1,
+      "mastPanel": 3.6,
+      "rackingBoardY": 28.8,
+      "guideRailZ": -0.75,
+      "standpipeTop": 32.5,
+      "doghouseGap": 5.4,
+      "padHalf": 36,
+      "flare": [28, -52],
+      "bopRams": 3,
+      "mudPumps": 3,
+      "genSets": 4,
+      "rampRun": 15,
+      "floods": [
+        { "x": -3.72, "y": 6, "z": 3.72 },
+        { "x": 3.72, "y": 6, "z": 3.72 },
+        { "x": 0, "y": 25, "z": -2.23 }
+      ]
+    },
+    "heavy": {
+      "floorHalf": 7.5,
+      "floorHeight": 9.0,
+      "mastHeight": 46,
+      "mastBaseHalf": 4.3,
+      "mastTopHalf": 1.2,
+      "mastPanel": 3.6,
+      "rackingBoardY": 28.8,
+      "guideRailZ": -0.75,
+      "standpipeTop": 33.0,
+      "doghouseGap": 5.4,
+      "padHalf": 38,
+      "flare": [30, -54],
+      "bopRams": 4,
+      "mudPumps": 3,
+      "genSets": 4,
+      "rampRun": 17,
+      "floods": [
+        { "x": -4.02, "y": 6, "z": 4.02 },
+        { "x": 4.02, "y": 6, "z": 4.02 },
+        { "x": 0, "y": 26, "z": -2.42 }
       ]
     }
   }
