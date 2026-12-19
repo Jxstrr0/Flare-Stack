@@ -402,7 +402,11 @@ async function main() {
           localStorage.setItem('flarestack.analytics', 'off');
           if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
         }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
-        await page.goto(URL + (scene.query ?? ''));
+        // Flat graphics: this check is about the page's words and boxes, and a
+        // software-drawn 3D view (the start screen's is full-screen) only slows
+        // it down. The 3D window check (render-check.mjs) covers the 3D view.
+        const query = scene.query ?? '';
+        await page.goto(URL + query + (query.includes('?') ? '&' : '?') + 'gfx=flat');
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);
         // Every visit opens on the start screen (src/ui/title.ts): Continue
