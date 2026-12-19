@@ -1,0 +1,147 @@
+{
+  "about": "Frostbank's hardest well: 13,200 ft, close to the Arctic rig's reach, with a flagged transition from 9,200 to 10,000 ft over a 12 ppg gas sand, hydrates at the base of the permafrost and a shallow gas sand under them. A late-season start makes it a race against the road.",
+  "id": "frostbank-06",
+  "region": "frostbank",
+  "operator": "skarholt",
+  "rig": "arctic",
+  "bit": "pdc",
+  "tdFt": 13200,
+  "shoeFt": 600,
+  "startDepthFt": 600,
+  "startMudPpg": 9.0,
+  "permafrostBaseFt": 1700,
+  "casingAboveLayer": [
+    5,
+    8
+  ],
+  "contracts": [
+    "daywork",
+    "footage",
+    "turnkey"
+  ],
+  "needs": {
+    "reputation": 92
+  },
+  "possibleTransition": {
+    "topFt": 9200,
+    "baseFt": 10000
+  },
+  "vary": {
+    "depthPct": 0.04,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1520,
+      "porePpg": 8.5,
+      "fracPpg": 10.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1520,
+      "baseFt": 1720,
+      "porePpg": 8.6,
+      "fracPpg": 11.0,
+      "cPerm": 0,
+      "hydrate": true
+    },
+    {
+      "rock": "shale",
+      "topFt": 1720,
+      "baseFt": 2200,
+      "porePpg": 8.7,
+      "fracPpg": 11.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2200,
+      "baseFt": 2300,
+      "porePpg": 9.0,
+      "fracPpg": 11.8,
+      "cPerm": 0.012,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2300,
+      "baseFt": 2900,
+      "porePpg": 8.9,
+      "fracPpg": 12.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 2900,
+      "baseFt": 3300,
+      "porePpg": 8.9,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 3300,
+      "baseFt": 8700,
+      "porePpg": 9.4,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 8700,
+      "baseFt": 9200,
+      "porePpg": 9.6,
+      "fracPpg": 15.8,
+      "cPerm": 0,
+      "hard": [
+        1.1,
+        1.4
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 9200,
+      "baseFt": 10000,
+      "porePpg": 10.8,
+      "fracPpg": 15.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 10000,
+      "baseFt": 12400,
+      "porePpg": 11.6,
+      "fracPpg": 16.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 12400,
+      "baseFt": 12700,
+      "porePpg": 12.0,
+      "fracPpg": 16.4,
+      "cPerm": 0.018,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 12700,
+      "baseFt": 13800,
+      "porePpg": 11.8,
+      "fracPpg": 16.6,
+      "cPerm": 0
+    }
+  ]
+}

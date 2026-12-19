@@ -47,6 +47,10 @@
 //                  the semi, a greybanks-09 well in 2,880 ft of water, ten
 //                  minutes drilled, shut in at the seabed with 6 bbl of gas
 //                  past the stack, rising in the riser at 2,280 ft
+//   v18.json       the first save on the Arctic winter rig: a Rig manager
+//                  on a frostbank-06 well started at 23:00 on 9 April, ten
+//                  minutes drilled, the road-softening call made, fifty
+//                  minutes before this winter's deadline
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -440,6 +444,31 @@ describe('the depth log (version 7)', () => {
     const gas = JSON.parse(fixture('v17.json'));
     gas.tour.riser.gas = { pv: 'lots' };
     expect(() => migrate(gas)).toThrow(SaveFormatError);
+  });
+
+  it('loads v18.json on the ice road, and the road goes soft fifty minutes on', () => {
+    const save = migrate(JSON.parse(fixture('v18.json')));
+    expect(save.well.rig).toBe('arctic');
+    expect(save.well.season).toEqual({ openDay: 6, softDay: 103 });
+    expect(save.tour.arctic).toMatchObject({ softWarned: true, stranded: false, chill: false, gel: null });
+    const session = sessionFromSave(save, settings());
+    const drill: Inputs = { wobKlb: 30, rpm: 140, gpm: 700, mudTargetPpg: 9.0, chokeOpen: 0 };
+    for (let i = 0; i < 4000 && session.tour.mode !== 'done'; i++) step(session.tour, drill, 1);
+    expect(session.tour.arctic!.stranded).toBe(true);
+    expect(session.tour.seconds).toBeCloseTo(3600, -1);
+  });
+
+  it('loads every older save with no Arctic state', () => {
+    for (const name of ['v17.json', 'v16.json', 'v8.json']) expect(migrate(JSON.parse(fixture(name))).tour.arctic).toBeNull();
+  });
+
+  it('refuses a bent Arctic record', () => {
+    const flag = JSON.parse(fixture('v18.json'));
+    flag.tour.arctic.stranded = 'nearly';
+    expect(() => migrate(flag)).toThrow(SaveFormatError);
+    const gel = JSON.parse(fixture('v18.json'));
+    gel.tour.arctic.gel = { fullPsi: 200 };
+    expect(() => migrate(gel)).toThrow(SaveFormatError);
   });
 
   it('loads an older career between pads, with a 3-star crew', () => {

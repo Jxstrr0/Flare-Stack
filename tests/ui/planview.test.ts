@@ -147,3 +147,34 @@ describe('a semi-submersible well on the plan screen', () => {
     }
   });
 });
+
+describe('a Frostbank well on the plan screen', () => {
+  it('gives the ice road: the forecast thaw, the day the rig must be out, the days left against par', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells } = await import('../../src/sim/data');
+    const { createTour } = await import('../../src/sim/tour');
+    const { iceRoadLines, seaLines } = await import('../../src/ui/planview');
+    const base = generateWell(templateById('frostbank-06')!, 'plan-ice');
+    try {
+      // 2 April, 6 am: ten days before the rig must be out on 12 April.
+      const late = { ...base, id: 'late-ice', start: { month: 4, day: 2, minute: 360 } };
+      useSavedWell(late);
+      const lines = iceRoadLines(createTour(late.id, 'plan-ice'), late)!;
+      expect(lines[0]).toContain('forecast to go soft Apr 15');
+      expect(lines[0]).toContain('off the island by Apr 12');
+      expect(lines[0]).toMatch(/^Ice road: .* 9 days of road left/);
+      expect(lines[1]).toMatch(/late-season start/);
+      // Mid-January has road to spare: no late-start line.
+      const early = { ...base, id: 'early-ice', start: { month: 1, day: 15, minute: 360 } };
+      useSavedWell(early);
+      expect(iceRoadLines(createTour(early.id, 'plan-ice'), early)).toHaveLength(1);
+      // Frostbank is on land: no sea lines. And no ice road anywhere else.
+      expect(seaLines(createTour(early.id, 'plan-ice'), early, 'oilfield')).toBeNull();
+      forgetSavedWells();
+      expect(iceRoadLines(createTour('practice', 'x'), (await import('../../src/sim/data')).WELLS.practice!)).toBeNull();
+    } finally {
+      forgetSavedWells();
+    }
+  });
+});
+

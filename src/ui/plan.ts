@@ -22,7 +22,7 @@ import { defaultChoices, sectionsOf, type ContractType, type MudSystem, type Pla
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
-import { BITS, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
+import { BITS, iceRoadLines, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
   root: HTMLElement;
@@ -362,7 +362,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       const record = safetyLine(session.career);
       safety.hidden = record === null;
       setText(safety, record ?? '');
-      const seaText = well ? seaLines(session.tour, well, units) : null;
+      // Offshore, the sea; on Frostbank, the ice road (the same line on the plan screen).
+      const seaText = well ? (seaLines(session.tour, well, units) ?? iceRoadLines(session.tour, well)) : null;
       sea.hidden = seaText === null;
       setText(sea, seaText?.join(' ') ?? '');
       if (!well || !choices) return;

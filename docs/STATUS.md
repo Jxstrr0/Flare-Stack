@@ -292,9 +292,15 @@ lands after those.
 - [x] The semi-submersible, part 2: the subsea BOP, gas in the riser and
       the Divert button, the choke line's friction on the kill sheet, the
       emergency disconnect (save version 17)
-- [ ] The Arctic winter rig: the ice-road season clock, permafrost and the
-      mud chiller, gas hydrates and the Glycol button, cold-gelled mud
-      (Frostbank is built by the Coldspring thread after 0.8.0.0)
+- [x] Frostbank, part 1: the Arctic winter rig ($4M, $60k a day, Rig
+      manager, enclosed: freeze-ups at a quarter of the open rate), six
+      wells for Copperline Gas and Skarholt Offshore with permafrost and
+      hydrate layers, the ice-road season clock (start dates, the true thaw,
+      the softening call, a suspended well and the summer barge), the cold
+      rule on outside work, the ice road on the plan screen (save version 18)
+- [ ] Frostbank, part 2: permafrost thaw and the Chill switch, hydrate gas,
+      hydrate plugs in the choke and the Glycol button, cold-gelled mud
+      (no save change: part 1 keeps their state)
 - [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
       and call-outs (its own save version)
 - [ ] The balance bot on Grey Banks
