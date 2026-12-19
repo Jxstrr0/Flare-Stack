@@ -139,3 +139,34 @@ To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
 `--look picture.png --look-at seat|floor|lease` renders a quick view
 without baking, for checking the build by eye. A full bake takes about
 half an hour on four cores; `--quality preview` takes about two minutes.
+
+## Crew v2: Rocketbox people (behind `?rig=v2`)
+
+Kelbo picked Microsoft Rocketbox people for the crew (19 Dec 2026; MIT
+licence). `tools/blender/rigkit/crew.py` takes three of Rocketbox's
+construction workers (two floorhands and the motorhand: blue coveralls, a
+hi-vis vest, an orange vest), shrinks their colour maps to phone sizes,
+turns the hard hats grey so the game can paint them (Longlight colours for
+a Supporter), and adds five of Rocketbox's own moves: idle, look about,
+work at waist height, walk and run, all on the spot. Their animation files
+use the same skeleton, but its bones rest at slightly different angles, so
+the moves are copied bone by bone in the world and baked, not copied as
+numbers. About 8,000 to 9,400 triangles a person; the pack is 1.6 MB.
+
+The Rocketbox files never enter this repo. To rebuild, check out
+github.com/microsoft/Microsoft-Rocketbox (a sparse checkout of the three
+avatars and the animation files named in `crew.py` is enough), then:
+
+    cd tools/blender/rigkit
+    blender -b --factory-startup --python crew.py -- --rocketbox <checkout>
+    cd ../../.. && node scripts/rigkit-pack.mjs --crew
+
+`--look picture.png` renders the three for a check by eye. The folder is
+`crew-<hash>` on the assets host, with Rocketbox's MIT notice beside the
+files; `kit-packs.json` names it.
+
+In the game, `src/render/rigkit/kitCrew.ts` wraps the first crew
+(`crew.ts`): the box figures still decide where everyone goes (their spots,
+connections, the blowout escape), and a person stands where each box is,
+playing the move that fits its speed. The boxes show until the people
+load, and stay if they never do. Nobody falls or gets hurt on screen.
