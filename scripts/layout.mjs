@@ -180,6 +180,8 @@ const SCENES = [
       await page.click(`.menu-tab >> nth=${i}`);
     },
   })),
+  // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.
+  { name: 'photo mode', root: '.photo', open: async (page) => { await pausePage(page, 'Photo mode'); await page.waitForSelector('.photo'); } },
   { name: 'settings, game, metric', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Settings') },
   // The plan screen opens a new tour on any well but the guided one.
   { name: 'plan screen', well: 'practice', root: '.plan', open: async () => {} },
