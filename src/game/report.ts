@@ -15,7 +15,7 @@ import type { Settlement } from './economy';
 export type { Settlement };
 
 /** How the well went, in one word: the report's chip and the share card's colour. */
-export type Verdict = 'clean' | 'handedOver' | 'writeUp' | 'suspended' | 'lost';
+export type Verdict = 'clean' | 'handedOver' | 'handedBack' | 'writeUp' | 'suspended' | 'lost';
 
 export interface ReportKick {
   n: number;
@@ -120,6 +120,8 @@ export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vs
   // The ice road went soft first (Frostbank): the well waits for next winter.
   if (tour.arctic?.stranded) return 'suspended';
   if (grades.writeUp > 0) return 'writeUp';
+  // A call-out: the kick killed, the well back with its own crew (par and budget are the whole well's).
+  if (tour.chair) return 'handedBack';
   // A clean well is under par and budget with nobody hurt (a near miss is not an injury).
   const hurt = tour.crew.incidents.some((i) => i.kind !== 'nearMiss');
   if (!hurt && spent(tour) <= tour.plan.budget && vsPar <= 0) return 'clean';

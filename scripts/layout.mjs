@@ -20,6 +20,8 @@
 //     a list that scrolls down may cut its last line, since you can scroll),
 //   - text running off the side of the screen, or the page scrolling sideways,
 //   - two pieces of text drawn on top of each other.
+// Each visit opens on the start screen; the check taps Continue first unless
+// a scene has `title: true`.
 // At normal text the cab screen must also fit 360 x 560 with no scrolling.
 // At big text the page may scroll down, but nothing may be cut off or overlap
 // (Kelbo, 17 Dec 2026). 150% text is checked too, where the big-text layout
@@ -87,6 +89,23 @@ const TEXT_SIZES = [
  * tour (src/game/scenes.ts), for screens that take minutes of play to reach.
  */
 const SCENES = [
+  // The start screen, for a new player and for one with a career under way.
+  { name: 'start screen', title: true, root: '.title', open: async () => {} },
+  { name: 'start screen, metric', title: true, units: 'metric', root: '.title', open: async () => {} },
+  {
+    name: 'start screen, from the pause card',
+    root: '.title',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.menu-item:has-text("Main menu")');
+    },
+  },
+  {
+    name: 'settings from the start screen',
+    title: true,
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => page.click('.title__button--settings'),
+  },
   { name: 'cab, rig view', open: async () => {} },
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
@@ -137,6 +156,16 @@ const SCENES = [
       await page.click('.icon-button');
       await page.click('.overlay--cover button:has-text("Career")');
       await page.click('.career button:has-text("Start a career")');
+    },
+  },
+  {
+    // A Rig manager's career screen: the Fleet card with three rigs, send buttons on the board.
+    name: 'career screen, fleet',
+    query: '?scene=fleet',
+    root: '.career',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
     },
   },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
@@ -376,6 +405,9 @@ async function main() {
         await page.goto(URL + (scene.query ?? ''));
         await page.waitForSelector('.screen');
         await page.evaluate(() => document.fonts.ready);
+        // Every visit opens on the start screen (src/ui/title.ts): Continue
+        // goes past it, except for the scenes that check it.
+        if (!scene.title && (await page.locator('.title:not([hidden])').count())) await page.click('.title__button--continue');
         await page.waitForTimeout(400); // a few frames, so every readout has its words
         if (viewport.landscape && !scene.name.startsWith('guide card')) {
           const brakeMoment = page.locator('.guide:not([hidden])');

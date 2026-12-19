@@ -40,6 +40,29 @@ all, fetched once sound starts (never the first load). Credits are in
   kept the old one offline fetch the new one, add its ledger row, run
   `npm run credits`, and update `MACHINERY_FILES` and `loopSeconds`.
 
+## The pipe handler (19 Dec 2026)
+
+Six ElevenLabs sound effects (`eleven_text_to_sound_v3`, one take each, 28
+credits; Kelbo's yes on 19 Dec 2026) in `public/packs/handler/`, about
+117 kB. Only rigs with the pipe handler upgrade ever fetch them: all six load
+the first time one is wanted.
+
+| Line id | File | Plays when |
+| --- | --- | --- |
+| DOG-SFX-HND-0001 | `dog-sfx-hnd-0001-trough-lift.mp3` | the catwalk trough starts up the V-door ramp |
+| DOG-SFX-HND-0002 | `dog-sfx-hnd-0002-trough-lower.mp3` | the trough starts back down |
+| DOG-SFX-HND-0003 | `dog-sfx-hnd-0003-pipe-slide.mp3` | the trough is up and the joint slides up it |
+| DOG-SFX-HND-0004 | `dog-sfx-hnd-0004-racker-motor.mp3` | the racker starts each move on a trip |
+| DOG-SFX-HND-0005 | `dog-sfx-hnd-0005-gripper-clamp.mp3` | the racker grips a stand at the well centre |
+| DOG-SFX-HND-0006 | `dog-sfx-hnd-0006-gripper-release.mp3` | the racker lets the stand go at the setback |
+
+- **Timed by the 3D scene.** The machines' moves live in
+  `src/render/rigkit/handler.ts`, so it posts each sound as a move starts
+  (`src/audio/handlersounds.ts`, a small queue) and the synth plays what was
+  posted that frame on the machinery bus. No rig v2, no handler sounds.
+- Trimmed, evened to about -16 LUFS, mono 32 kHz 64 kbps. Levels and the
+  racker's timing are in `src/data/tuning/handler.json`; tune by ear.
+
 ## The phone buzz (milestone 12)
 
 Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the

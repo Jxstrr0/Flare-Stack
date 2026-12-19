@@ -52,6 +52,13 @@ export interface MenuPages {
   current(): MenuPageId | null;
   /** Opens a tab on the Settings page (and the page). */
   showTab(id: SettingsTabId): void;
+  /**
+   * Opens a page from somewhere else (the start screen): its Back button, and
+   * Escape, call `back` instead of showing the menu page.
+   */
+  openFrom(id: MenuPageId, back: () => void): void;
+  /** Goes back from the page showing: the menu page, or where openFrom came from. */
+  back(): void;
 }
 
 export interface MenuParts {
@@ -85,6 +92,8 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
   let tab: SettingsTabId = 'game';
   /** The menu row that opened the page showing, to hand focus back to on Back. */
   let opener: HTMLElement | null = null;
+  /** Set while a page was opened from outside the card (openFrom). */
+  let backTo: (() => void) | null = null;
 
   const mainPage = el('section', { class: 'menu-page menu-page--main', 'aria-labelledby': titleId }, [
     ...parts.main,
@@ -140,7 +149,7 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
     const back = el('button', { class: 'menu-back', type: 'button', 'aria-label': t('menu.back') }, [
       el('span', { class: 'menu-back__chevron', 'aria-hidden': 'true' }),
     ]);
-    back.addEventListener('click', () => show(null));
+    back.addEventListener('click', () => goBack());
     const title = el('h2', { class: 'overlay__title menu-page__title', id: `menu-title-${id}`, tabindex: '-1' }, [
       t(PAGE_TITLE[id]),
     ]);
@@ -159,7 +168,15 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
 
   const root = el('div', { class: 'overlay__card menu', 'data-page': 'main' }, [mainPage, ...pageRoots.values()]);
 
+  function goBack(): void {
+    const to = backTo;
+    backTo = null;
+    if (to) to();
+    else show(null);
+  }
+
   function show(id: MenuPageId | null): void {
+    if (id === null) backTo = null;
     if (id === page) return;
     const from = page;
     page = id;
@@ -187,5 +204,11 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
       show('settings');
       selectTab(id, false);
     },
+    openFrom(id, back) {
+      show(id);
+      opener = null;
+      backTo = back;
+    },
+    back: goBack,
   };
 }

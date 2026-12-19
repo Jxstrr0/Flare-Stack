@@ -1,0 +1,31 @@
+{
+  "about": "The pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts) and its sounds (src/audio/handlersounds.ts). liftSeconds is how long the catwalk trough takes to go up (or down) the V-door ramp. tripCycleSeconds must match the trip pose in src/render/pose.ts (one stand up the derrick and back down; a test checks it): the racker runs one cycle per stand. rack gives where in that cycle (0 to 1) the racker grips the stand at the well centre and lets it go at the setback, and when its motor starts each move. Sound levels are gains on the machinery bus; the files are evened to about -16 LUFS, near the slips recording (slipsLevel 0.35 in audio.json). Tune by ear.",
+  "liftSeconds": 1.1,
+  "tripCycleSeconds": 9,
+  "rack": {
+    "gripAt": 0.5,
+    "releaseAt": 0.96,
+    "motorAt": [0.03, 0.53]
+  },
+  "sound": {
+    "pack": "packs/handler/",
+    "files": {
+      "troughLift": "dog-sfx-hnd-0001-trough-lift",
+      "troughLower": "dog-sfx-hnd-0002-trough-lower",
+      "pipeSlide": "dog-sfx-hnd-0003-pipe-slide",
+      "rackerMotor": "dog-sfx-hnd-0004-racker-motor",
+      "clamp": "dog-sfx-hnd-0005-gripper-clamp",
+      "release": "dog-sfx-hnd-0006-gripper-release"
+    },
+    "levels": {
+      "troughLift": 0.4,
+      "troughLower": 0.4,
+      "pipeSlide": 0.3,
+      "rackerMotor": 0.22,
+      "clamp": 0.3,
+      "release": 0.28
+    },
+    "lateSeconds": 0.4,
+    "maxQueued": 12
+  }
+}
