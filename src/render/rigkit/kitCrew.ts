@@ -1,5 +1,5 @@
 // Crew v2: the floor crew as Microsoft Rocketbox people (MIT; Kelbo's pick,
-// 19 Dec 2026), shown with rig v2 (?rig=v2). Built and packed by
+// 19 Dec 2026), shown with rig v2 (the default). Built and packed by
 // tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs --crew; the pack
 // lives on the studio's assets host (kit-packs.json says which folder).
 //
