@@ -158,6 +158,16 @@ const SCENES = [
       await page.click('.career button:has-text("Start a career")');
     },
   },
+  {
+    // A Rig manager's career screen: the Fleet card with three rigs, send buttons on the board.
+    name: 'career screen, fleet',
+    query: '?scene=fleet',
+    root: '.career',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
+    },
+  },
   { name: 'gauges, page 2', open: async (page) => gaugePage(page, 1) },
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   // The section page shows only on a directional well (a Fireweed horizontal, mid-slide).
