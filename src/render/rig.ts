@@ -32,6 +32,7 @@ import { weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
+import { windOver } from './plume';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -726,6 +727,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       camera,
       flicker: flickerClock,
       dt,
+      wind: windOver(w.cloud, w.snowfall),
       settled: pinnedHour !== null,
     });
     for (const f of floods) {

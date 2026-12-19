@@ -23,7 +23,7 @@
     "maxOpacity": 0.4
   },
   "flare": {
-    "about": "The flare stack out past the lease (kit.json flare, the same spot on both rigs). at is its foot (x, z); tipM how high the flame sits above the rig floor. The pilot burns day and night (pilotM tall). Gas at the shakers and gas sent to the flare (vented through the gas buster during a kill) grow the flame toward maxM: ventBblMin of vented gas a minute is full size, and gasUnits of gas at the shakers adds up to gasShare of it. The flame eases toward its size at easePerSecond (real seconds). glowM is the halo round it at night; skyGlowM the orange wash on the low sky behind it while it burns hard. stackColour is the old rig's code-built stack (rig v2 has its own).",
+    "about": "The flare stack out past the lease (kit.json flare, the same spot on both rigs). at is its foot (x, z); tipM how high the flame sits above the rig floor. The pilot burns day and night (pilotM tall). Gas at the shakers and gas sent to the flare (vented through the gas buster during a kill) grow the flame toward maxM: ventBblMin of vented gas a minute is full size, and gasUnits of gas at the shakers adds up to gasShare of it. The flame eases toward its size at easePerSecond (real seconds). glowM is the halo round it at night; skyGlowM the orange wash on the low sky behind it while it burns hard. stackColour is the old rig's code-built stack (rig v2 has its own). The flame's colour follows how hard it burns: the pilot is pilotColour with a blue root (pilotCore); by yellowAt of full burn it is flameColour with a coreColour root; past sootFrom it deepens toward sootColour and trails black smoke (smoke: a plume, src/render/plume.ts; puffs per stack, lifeS real seconds, riseMps, spreadM, startM and endM puff widths, opacity at full smoke, colour in daylight). leanPerMps is how far the flame's top bends per m/s of wind across the view (lease.json wind).",
     "at": [
       24,
       -44
@@ -39,7 +39,23 @@
     "skyGlowM": 60,
     "stackColour": "#2c3036",
     "flameColour": "#ff9a3c",
-    "coreColour": "#fff1c4"
+    "coreColour": "#fff1c4",
+    "pilotColour": "#ffb877",
+    "pilotCore": "#8fb4ff",
+    "yellowAt": 0.35,
+    "sootFrom": 0.55,
+    "sootColour": "#ff5a14",
+    "leanPerMps": 0.08,
+    "smoke": {
+      "puffs": 28,
+      "lifeS": 7,
+      "riseMps": 5,
+      "spreadM": 3,
+      "startM": 1.6,
+      "endM": 9,
+      "opacity": 0.45,
+      "colour": "#2a2725"
+    }
   },
   "frost": {
     "about": "Frost on the doghouse glass on cold nights. It grows from the edges of the pane when the air is colder than startF and the sky is dark, fullest at fullF and below, taking growMinutes of game time to come in fully and clearMinutes to go once the sun is up or the air warms. The heater keeps clearCentre of the pane (a share of its height, centred low where the driller looks) clear. maxOpacity caps how white it gets.",
