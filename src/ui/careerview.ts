@@ -12,6 +12,7 @@ import {
   kitPrice,
   lockedTemplates,
   pastBankLine,
+  playerCanDrill,
   promotionProgress,
   RANKS,
   rigCost,
@@ -25,6 +26,9 @@ import {
   type UpgradeId,
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
+import fleetTuning from '../data/tuning/fleet.json';
+import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
+import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
 import type { ContractType } from '../sim/plan';
@@ -42,6 +46,23 @@ export interface OfferCard {
   contracts: string;
   /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after; null for a single well. */
   pad: string | null;
+  /** True when the rig the player sits in can drill it (a fleet's board holds wells for its other rigs too). */
+  take: boolean;
+  /** Said when only a fleet rig can drill it. */
+  takeNote: string | null;
+  /** A button for each stacked fleet rig that could drill it. */
+  send: { uid: number; label: string }[];
+}
+
+/** One of Sundog's rigs on the Fleet card. */
+export interface FleetRigCard {
+  uid: number;
+  title: string;
+  status: string;
+  /** Null for the rig the player sits in, or one that is working. */
+  sitIn: string | null;
+  /** Null for the rig the player sits in, or one that is working. */
+  sell: string | null;
 }
 
 export interface CareerView {
@@ -67,6 +88,12 @@ export interface CareerView {
   /** On a pad, between its wells: where the pad stands and the button to walk away. */
   pad: { line: string; quit: string } | null;
   shop: { items: ShopItem[]; rigs: RigOfferView[] };
+  /** The Fleet card, for a Rig manager: every rig Sundog owns and what each is doing. */
+  fleet: { line: string; rigs: FleetRigCard[] } | null;
+  /** What the fleet did while the last well was drilled, one line a rig; empty without one. */
+  fleetReport: string[];
+  /** A fleet rig's kick waiting on the player: take the chair or leave it to the crew. */
+  callout: { title: string; line: string; take: string; leave: string } | null;
 }
 
 /** A crew for hire on the Crew card. */
@@ -107,6 +134,8 @@ export interface RigOfferView {
   facts: string;
   /** Null while the rank can't own it yet. */
   buy: ShopButton | null;
+  /** A Rig manager with a free slot buys it into the fleet outright (no trade-in); null otherwise. */
+  addToFleet: ShopButton | null;
   /** Why it can't be bought yet, or what happens to the rig kit. */
   note: string;
 }
@@ -138,7 +167,90 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
         }
       : null,
     shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
+    fleet: fleetCard(career, f),
+    fleetReport: change ? change.fleet.map((r) => fleetLine(r, f)) : [],
+    callout: calloutCard(career, f),
   };
+}
+
+/** The call-out card: which rig, which well, where the sand is, and the two ways out. */
+function calloutCard(career: Career, f: Formatter): CareerView['callout'] {
+  const c = career.callout;
+  const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
+  if (!c || !rig) return null;
+  return {
+    title: t('career.callout.title', { uid: num(rig.uid) }),
+    line: t('career.callout.line', {
+      uid: num(rig.uid),
+      rig: tDynamic(`report.rig.${rig.rig}`).toLowerCase(),
+      well: wellNameOf(`${c.job.templateId}~${c.job.wellSeed}`),
+      depth: f.full(f.depth, c.depthFt),
+      stars: num(rig.crew.stars),
+    }),
+    take: t('career.callout.take'),
+    leave: t('career.callout.leave'),
+  };
+}
+
+/** The Fleet card: from Rig manager, each rig Sundog owns, where the player sits, and what the others do. */
+function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
+  if (career.rank !== 'manager') return null;
+  const slots = fleetSlots(career);
+  const owned = 1 + career.fleet.length;
+  const parts = [t('career.fleet.line', { have: num(owned), slots: num(slots), share: num(Math.round(fleetTuning.stackedShare * 100)) })];
+  if (slots < fleetTuning.moreSlots) parts.push(t('career.fleet.more', { wells: num(fleetTuning.moreAtWells), rep: num(fleetTuning.moreAtReputation) }));
+  const here: FleetRigCard = {
+    uid: career.rigUid,
+    title: t('career.fleet.rig', { uid: num(career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
+    status: t('career.fleet.here', { stars: num(career.crew.stars) }),
+    sitIn: null,
+    sell: null,
+  };
+  const others = career.fleet.map((r): FleetRigCard => {
+    const title = t('career.fleet.rig', { uid: num(r.uid), rig: tDynamic(`report.rig.${r.rig}`) });
+    if (r.job) {
+      return {
+        uid: r.uid,
+        title,
+        status: t('career.fleet.working', { well: wellNameOf(`${r.job.templateId}~${r.job.wellSeed}`), contract: tDynamic(`contract.${r.job.contract}`).toLowerCase(), stars: num(r.crew.stars) }),
+        sitIn: null,
+        sell: null,
+      };
+    }
+    return {
+      uid: r.uid,
+      title,
+      status: t('career.fleet.stacked', { money: f.money(Math.round(fleetTuning.stackedShare * RIGS[r.rig].dayRate)), stars: num(r.crew.stars) }),
+      sitIn: career.pad ? null : t('career.fleet.sitIn'),
+      sell: t('career.fleet.sell', { price: f.money(Math.round(r.rigSpent * careerTuning.tradeInShare)) }),
+    };
+  });
+  return { line: parts.join(' '), rigs: [here, ...others] };
+}
+
+/** One rig's line on the fleet report: its off-screen well, or what it cost stacked. */
+function fleetLine(r: FleetResult, f: Formatter): string {
+  const rig = num(r.uid);
+  if (r.callout) return t('career.fleet.report.callout', { uid: rig });
+  if (!r.well) return t('career.fleet.report.stacked', { uid: rig, money: f.money(-r.stackedDollars) });
+  const w = r.well;
+  const well = wellNameOf(w.wellId);
+  const money = w.profit < 0 ? f.money(w.profit) : `+${f.money(w.profit)}`;
+  const rep = w.reputationChange > 0 ? `+${num(w.reputationChange)}` : num(w.reputationChange);
+  const parts = [t(w.outcome === 'lost' ? 'career.fleet.report.lost' : 'career.fleet.report.well', { uid: rig, well, money, rep })];
+  // A call-out: the player killed its kick in the chair.
+  if (w.chair) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.chairWriteUp' : 'career.fleet.report.chair'));
+  else if (r.kicks > 0) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.writeUp' : 'career.fleet.report.kick'));
+  if (w.lostTime > 0) parts.push(t('career.fleet.report.lostTime'));
+  else if (w.recordables > 0) parts.push(t('career.fleet.report.recordable'));
+  return parts.join(' ');
+}
+
+/** The lease name for a logged well id ("ossara-02~seed"), or the id itself if its template is gone. */
+function wellNameOf(wellId: string): string {
+  const [templateId, seed] = wellId.split('~');
+  const template = templateById(templateId ?? '');
+  return template && seed !== undefined ? wellName(generateWell(template, seed)) : wellId;
 }
 
 function shopItems(career: Career, f: Formatter): ShopItem[] {
@@ -184,6 +296,7 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
       buy: allowed
         ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: career.money >= cost }
         : null,
+      addToFleet: fleetButton(career, rig, f),
       note: [
         allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
         // One sentence for everything built in: "Comes with its own autodriller, iron roughneck and gas detector, new."
@@ -195,12 +308,26 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
   });
 }
 
+/** A Rig manager with a free fleet slot can buy a rig outright into the fleet. */
+function fleetButton(career: Career, rig: RigId, f: Formatter): ShopButton | null {
+  if (career.rank !== 'manager' || !careerTuning.rigs.manager.includes(rig) || 1 + career.fleet.length >= fleetSlots(career)) return null;
+  const price = RIGS[rig].price;
+  return { label: t('career.rig.addFleet', { price: f.money(price) }), price, affordable: career.money >= price };
+}
+
 /** Joins kit names the Canadian English way: "a, b and c". */
 const KIT_LIST = new Intl.ListFormat('en-CA', { style: 'long', type: 'conjunction' });
 
 function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
-  const well = wellForOffer(career, offer);
+  const take = playerCanDrill(career, offer);
+  // A well only a fleet rig can drill shows the rig it was planned for.
+  const template = templateById(offer.templateId);
+  const well = take || !template ? wellForOffer(career, offer) : generateWell(template, offer.wellSeed);
   return {
+    take,
+    // A pad is drilled from the chair, so it can't be sent: the player moves to a rig that can drill it.
+    takeNote: take ? null : t(offer.pad ? 'career.offer.padMove' : 'career.offer.fleetOnly'),
+    send: idleRigsFor(career, offer).map((r) => ({ uid: r.uid, label: t('career.fleet.send', { uid: num(r.uid) }) })),
     offer,
     title: wellName(well),
     facts: t('career.offer.facts', {
@@ -282,6 +409,8 @@ function changeLine(change: CareerChange, f: Formatter): string {
   if (change.walking) parts.push(t('career.change.walking', { hours: num(careerTuning.pads.walkHours) }));
   if (change.crewStar > 0) parts.push(t('career.change.crewUp', { stars: num(change.career.crew.stars) }));
   if (change.crewStar < 0) parts.push(t('career.change.crewDown', { stars: num(change.career.crew.stars) }));
+  const others = change.fleet.filter((r) => r.well).length;
+  if (others > 0) parts.push(t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) }));
   if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
   return parts.join(' ');
 }

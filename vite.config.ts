@@ -48,7 +48,7 @@ function securityPolicy(): Plugin {
 }
 
 /** Files in public/ the worker stores on install (they are not in the bundle). */
-const PUBLIC_CORE = ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+const PUBLIC_CORE = ['manifest.webmanifest', 'icons/icon.svg', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 // Adapted from SeasonTicket vite.config.ts (17 Dec 2026).
 /** Writes sw.js beside the built game, listing the files to keep for offline play (src/pwa). */

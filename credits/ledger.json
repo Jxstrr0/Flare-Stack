@@ -1793,6 +1793,72 @@
       "changes": "2048 px TGA colour map shrunk to 128 px JPEG; turned grey so the game can paint the hard hat by tools/blender/rigkit/crew.py",
       "fetched": "2026-12-19",
       "used_in": "crew v2: the motorhand (orange vest)"
+    },
+    {
+      "id": "sfx-hnd-001",
+      "file": "packs/handler/dog-sfx-hnd-0001-trough-lift.mp3",
+      "title": "DOG-SFX-HND-0001, pipe handler: the catwalk trough lifting",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation BLOQQU63BIKKg5lB16k2; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-hnd-002",
+      "file": "packs/handler/dog-sfx-hnd-0002-trough-lower.mp3",
+      "title": "DOG-SFX-HND-0002, pipe handler: the catwalk trough lowering",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation s2SvlQVAPkHoJqwd9pE0; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-hnd-003",
+      "file": "packs/handler/dog-sfx-hnd-0003-pipe-slide.mp3",
+      "title": "DOG-SFX-HND-0003, pipe handler: a joint of pipe sliding up the trough",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation JunGbBTua0BG2CLpi8tg; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-hnd-004",
+      "file": "packs/handler/dog-sfx-hnd-0004-racker-motor.mp3",
+      "title": "DOG-SFX-HND-0004, pipe handler: the pipe racker’s motor",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation IiL7THCnrEcdFGF9C9t8; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-hnd-005",
+      "file": "packs/handler/dog-sfx-hnd-0005-gripper-clamp.mp3",
+      "title": "DOG-SFX-HND-0005, pipe handler: the racker’s grippers closing on a stand",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation sPTPhhpTegLEdjx5PuXd; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-hnd-006",
+      "file": "packs/handler/dog-sfx-hnd-0006-gripper-release.mp3",
+      "title": "DOG-SFX-HND-0006, pipe handler: the racker’s grippers letting go",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation VOjJbLABo9Krmutt8PUd; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
     }
   ]
 }
