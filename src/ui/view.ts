@@ -2,6 +2,7 @@
 // levels. No DOM here, so tests can check every line the player can read.
 // screen.ts puts these values on the page.
 
+import { shownRigName } from '../game/rigLook';
 import { t, tDynamic, type StringKey } from '../data/strings';
 import alarmTuning from '../data/tuning/alarms.json';
 import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
@@ -762,12 +763,14 @@ function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['act
  * The well report, built once per finished well and unit system: a finished
  * tour doesn't change, and working out par's curve every frame would be waste.
  */
-let reportCache: { tour: TourState; seconds: number; units: Units; view: ReportView } | null = null;
+let reportCache: { tour: TourState; seconds: number; units: Units; rig: string | null; view: ReportView } | null = null;
 function finishedReport(state: TourState, f: Formatter): ReportView {
   const c = reportCache;
-  if (c && c.tour === state && c.seconds === state.seconds && c.units === f.units) return c.view;
-  const view = reportView(buildReport(state, settle(state)), f);
-  reportCache = { tour: state, seconds: state.seconds, units: f.units, view };
+  // The rig's name in the line at the top (and on the share card), on a career well.
+  const rig = shownRigName();
+  if (c && c.tour === state && c.seconds === state.seconds && c.units === f.units && c.rig === rig) return c.view;
+  const view = reportView(buildReport(state, settle(state)), f, rig);
+  reportCache = { tour: state, seconds: state.seconds, units: f.units, rig, view };
   return view;
 }
 
