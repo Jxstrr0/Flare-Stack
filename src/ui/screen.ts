@@ -1025,6 +1025,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         }
       }
       (gauges.get('ecd') as Gauge).band(view.ecdBand.pore, view.ecdBand.frac);
+      for (const id of GAUGES) (gauges.get(id) as Gauge).zones(view.zones[id] ?? null);
       // During a kill the SPP gauge marks where drillpipe pressure should be.
       (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
       (gauges.get('zone') as Gauge).band(view.zoneBand.from, view.zoneBand.to);

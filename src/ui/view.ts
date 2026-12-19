@@ -48,6 +48,16 @@ export interface GaugeView {
   spoken: string;
 }
 
+/**
+ * Where trouble starts on a gauge's bar, in the gauge's own (oilfield)
+ * units: the readings that light its lamp amber (warn) or red (danger),
+ * each as from-to spans. Gauges without a lamp have none.
+ */
+export interface GaugeZones {
+  warn: [number, number][];
+  danger: [number, number][];
+}
+
 export interface RadioView {
   id: number;
   speaker: string;
@@ -90,6 +100,8 @@ export interface CabView {
   /** A directional well: the section gauge page shows, and its zone gauge's band (ft about the centre line). */
   directional: boolean;
   zoneBand: { from: number | null; to: number | null };
+  /** Each gauge's amber and red zones (gauges with none are left out). */
+  zones: Partial<Record<GaugeId, GaugeZones>>;
   /** The Kill sheet view in the cab window. */
   killSheet: KillSheetView;
   helper: string;
@@ -230,6 +242,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
         : { from: live.killTargetPsi - wellTuning.kill.coachTolerancePsi, to: live.killTargetPsi + wellTuning.kill.coachTolerancePsi },
     directional: section !== null,
     zoneBand: section ? { from: -section.halfFt, to: section.halfFt } : { from: null, to: null },
+    zones: gaugeZones(state, pore, frac, section),
     killSheet: killSheetView(state, f, own),
     // A section gauge chosen on an earlier, directional well: back to the pit.
     helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own),
@@ -315,6 +328,51 @@ function gaugeViews(
     h2s: g('gauge.h2s', state.h2s.ppm, num(state.h2s.ppm), t('unit.ppm'), toGauge(lampLevels.h2s)),
     ...sectionGauges(section, f, g),
   };
+}
+
+/** Far enough past any gauge's end that a zone runs off it. */
+const PAST = 1e9;
+
+/**
+ * Each gauge's amber and red zones: the same lines its lamp lights at
+ * (alarms.json), so the bar shows how close a reading is to trouble before
+ * it gets there. ECD's come from the forecast window it already shades:
+ * red outside it, amber within the thin margin inside each edge. The zone
+ * gauge's from the target zone, once landed.
+ */
+export function gaugeZones(state: TourState, pore: number | null, frac: number | null, section: SectionReading | null): Partial<Record<GaugeId, GaugeZones>> {
+  const a = alarmTuning;
+  const up = (warn: number, danger: number): GaugeZones => ({ warn: [[warn, danger]], danger: [[danger, PAST]] });
+  const down = (warn: number, danger: number): GaugeZones => ({ warn: [[danger, warn]], danger: [[-PAST, danger]] });
+  const bg = state.gas.backgroundUnits;
+  const zones: Partial<Record<GaugeId, GaugeZones>> = {
+    pit: up(a.kick.warnGainBbl, a.kick.dangerGainBbl),
+    gas: up(bg + a.gas.warnOverBackground, bg + a.gas.dangerOverBackground),
+    h2s: up(a.h2s.warnPpm, a.h2s.dangerPpm),
+    temp: up(a.temp.warnF, a.temp.dangerF),
+    drag: up(a.drag.warnPct, a.drag.dangerPct),
+    hole: down(a.hole.warnPct, a.hole.dangerPct),
+    bit: down(a.bit.warnPct, a.bit.dangerPct),
+  };
+  // Either edge of the window may be unknown (no pore pressure forecast yet).
+  if (pore !== null || frac !== null) {
+    const thin = pore !== null && frac !== null ? Math.min(a.ecdGauge.thinMarginPpg, Math.max(0, frac - pore) / 2) : a.ecdGauge.thinMarginPpg;
+    const ecd: GaugeZones = { warn: [], danger: [] };
+    if (pore !== null) {
+      ecd.warn.push([pore, pore + thin]);
+      ecd.danger.push([-PAST, pore]);
+    }
+    if (frac !== null) {
+      ecd.warn.push([frac - thin, frac]);
+      ecd.danger.push([frac, PAST]);
+    }
+    zones.ecd = ecd;
+  }
+  if (section?.landed && !section.dark) {
+    const h = section.halfFt;
+    zones.zone = { warn: [[-h, -h / 2], [h / 2, h]], danger: [[-PAST, -h], [h, PAST]] };
+  }
+  return zones;
 }
 
 /**
