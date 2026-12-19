@@ -13,6 +13,7 @@ import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, rigOf, sectionReading,
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
 import { seaNowFt } from '../sim/seatour';
+import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
 import { buildReport } from '../game/report';
 import { settle } from '../game/economy';
@@ -652,11 +653,23 @@ export function steamDue(state: TourState): boolean {
  * What the casing button does now: steam frozen lines first, then treat the
  * mud for H2S when the lamp is lit with no scavenger in it, else run casing.
  */
-export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'runCasing' {
+export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'chill' | 'runCasing' {
   if (steamDue(state)) return 'steamLines';
   if (treatDue(state)) return 'treatMud';
   if (state.stuck.pipe) return 'jar';
+  if (chillDue(state)) return 'chill';
   return 'runCasing';
+}
+
+/**
+ * True when the casing button is the Chill switch (docs/rules/FROSTBANK.md,
+ * section 4): on the Arctic rig while permafrost or a hydrate is open (or the
+ * chiller is still on), and not when it's time to run casing.
+ */
+function chillDue(state: TourState): boolean {
+  const a = state.arctic;
+  if (!a || state.mode === 'td' || state.mode === 'casingPoint' || state.mode === 'done' || state.mode === 'lost') return false;
+  return a.chill || chillUseful(state, getWell(state.wellId));
 }
 
 /**
@@ -664,7 +677,8 @@ export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar
  * section 6): Disconnect when a storm is called, Divert with gas in the
  * riser, else a flow check.
  */
-export function flowCheckAction(state: TourState): 'disconnect' | 'divert' | 'flowCheck' {
+export function flowCheckAction(state: TourState): 'disconnect' | 'divert' | 'glycol' | 'flowCheck' {
+  if (glycolOffered(state)) return 'glycol';
   const r = state.riser;
   if (r && r.calledAt !== null && !r.eds) return 'disconnect';
   if (r?.gas) return 'divert';
@@ -683,6 +697,13 @@ function riserAction(state: TourState): ActionView | null {
   if (r.calledAt !== null) return { label: t('action.disconnect'), enabled: !over, hold: true };
   if (r.gas) return { label: t(r.diverting ? 'action.diverting' : 'action.divert'), enabled: !r.diverting && !over, hold: false };
   return null;
+}
+
+/** The flow check button shut in on Frostbank with ice in the choke: Glycol, or the glycol going in. */
+function glycolAction(state: TourState): ActionView | null {
+  if (!glycolOffered(state)) return null;
+  const going = (state.arctic?.glycolLeft ?? 0) > 0;
+  return { label: t(going ? 'action.glycolIn' : 'action.glycol'), enabled: !going, hold: false };
 }
 
 /** What the bit trip button does now: fish for stuck pipe, else a bit trip. */
@@ -707,14 +728,16 @@ function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['act
   // The riser off in a storm: nothing to do but wait for it to latch back up.
   const off = !!state.riser?.eds;
   const views: CabView['actions'] = {
-    flowCheck: riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
+    flowCheck: glycolAction(state) ?? riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
     shutIn:
       m === 'shutIn'
         ? { label: t('action.openUp'), enabled: !off, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
     // A freeze-up turns the casing button into Steam lines until the lines
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
-    casing: casingAction(state) !== 'runCasing'
+    casing: casingAction(state) === 'chill'
+      ? { label: t(state.arctic?.chill ? 'action.chillOff' : 'action.chill'), enabled: true, hold: false }
+      : casingAction(state) !== 'runCasing'
       ? { label: t(casingAction(state) === 'steamLines' ? 'action.steamLines' : 'action.treatMud'), enabled: m !== 'done' && m !== 'lost', hold: false }
       : state.sea?.waitingFor
         ? // Offshore, the crew is waiting on weather to bring the casing aboard: the sea now.
