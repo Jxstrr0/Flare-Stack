@@ -163,5 +163,5 @@
     }
   ],
   "quietDrillingScale": 2.5,
-  "killCirculationMaxRealMinutes": 3
+  "killCirculationMaxRealMinutes": 2
 }

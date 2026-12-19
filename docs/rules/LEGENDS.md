@@ -64,10 +64,19 @@ so they come once those land. The other four can be built now.
   10,000 ft and Black Dune Deep 20,000 ft, not the deeper first ideas.
 - A flagged transition zone is always real on a legend (`transitionChance`
   1), and the forecast is the same every attempt (`vary` all zero).
-- Thunderhead Deep and Black Dune Deep play their quiet drilling at 2.5x
-  and cap a kill circulation at 3 real minutes: a well's own
-  `quietDrillingScale` and `killCirculationMaxRealMinutes` override its
-  region's. Without that they played 70 to 90 minutes.
+- Thunderhead Deep, Black Dune Deep and Storm Gate play their quiet
+  drilling at 2.5x (Last Road 2x) and cap a kill circulation at a few real
+  minutes (3 on Thunderhead and Last Road, 2 on Black Dune and Storm Gate):
+  a well's own `quietDrillingScale` and `killCirculationMaxRealMinutes`
+  override its region's. Without that they played 70 to 90 minutes.
+- Waiting on weather to run casing offshore, the clock no longer drops to
+  played speed for a DRAG reading (`warningSign(state, false)` in
+  `clock.ts`): nobody can work the pipe then, and on Storm Gate it held the
+  clock at 1x for 15 real minutes of storm with nothing to do. Any other
+  sign still brings the clock back.
+- The bot drills each legend with the kit a player who got that far would
+  have (`botKit` in legends.json): the pit sensors and gas detector go with
+  Sundog from rig to rig, so Storm Gate gets them as well as shakers.
 - The bot's results are in `docs/BALANCE-LEGENDS.md`.
 - The board (`legendBoard` in `src/game/career.ts`) sits above the regular
   offers on the career screen for a Rig manager, hidden while a pad is on.
@@ -96,13 +105,15 @@ so they come once those land. The other four can be built now.
 - A template's pressures below a flagged transition are written before the
   rise: the well checker adds up to 1.5 ppg below the band's top, so the
   forecast there leaves room for it.
-- Where the bot misses its targets (19 Dec run): the greedy driver hands
-  over more than 1 in 5 on all four (Coldspring and Fireweed 5 of 5), though
-  on Coldspring every greedy well loses money. Long Reach is the easy one
-  for a greedy hand. The careful driver sticks the pipe on two Long Reach
-  seeds (its flow checks leave the string still, which sticks it at a high
-  mud weight), the same thing that makes the regular Fireweed wells lose
-  money for it. Both wait for the balance run across the whole career.
+- Where the bot stands (19 Dec run on 0.10.0.0's main, 5 seeds each): the
+  careful driver meets every target on all six (4 or 5 of 5 handed over,
+  38 to 50 real minutes, 2x the pay or more). The greedy driver hands over
+  more than 1 in 5 on every legend (2 of 5 on Old Nine, 4 or 5 of 5 on the
+  rest), though on Coldspring every greedy well loses money. That one is
+  Kelbo's call: either the legends need a sharper edge for a hand who
+  drives hard, or the target is the wrong one for wells that are hard
+  because they are long. The whole-career run (docs/BALANCE-CAREER.md)
+  plays the legends inside a career.
 
 ## 3. The finale
 

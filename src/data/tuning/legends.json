@@ -8,7 +8,7 @@
     "coldspring": ["pvt", "gasDetector", "autodriller", "extraPump", "shakers"],
     "fireweed": ["pvt", "gasDetector", "autodriller", "extraPump", "shakers"],
     "ossara": ["pvt", "gasDetector", "autodriller", "extraPump", "shakers", "hiTempMwd"],
-    "greyBanks": ["shakers"],
+    "greyBanks": ["pvt", "gasDetector", "shakers"],
     "frostbank": ["gasDetector", "shakers"]
   }
 }

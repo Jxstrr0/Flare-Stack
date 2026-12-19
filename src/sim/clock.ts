@@ -26,12 +26,12 @@ export type Speed = 'normal' | 'fast';
  * A warning sign the crew would stop for: a lamp that slows the clock, a pit
  * gain, gas coming up, or the well flowing with the pumps off.
  */
-export function warningSign(state: TourState): boolean {
+export function warningSign(state: TourState, withDrag = true): boolean {
   const gas = shownGasUnits(state);
   const at = callThresholds(state.assists);
   const pumpsOff = state.live.gpm <= 0;
   return (
-    slowsClock(state) ||
+    slowsClock(state, withDrag) ||
     state.pit.shownBbl >= at.pitGainBbl ||
     gas >= at.gasUnits ||
     (pumpsOff && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin)
@@ -84,7 +84,11 @@ export function timeScale(state: TourState, speed: Speed): number {
       return warningSign(state) ? time.played : time.crew.casing;
     case 'casingPoint':
       // Offshore, waiting on weather to bring the casing aboard: a day in a minute.
-      if (state.sea?.waitingFor && !warningSign(state)) return time.crew.waitOnWeather;
+      // DRAG doesn't count here: waiting on weather to run casing, nobody
+      // can work the pipe, so a drag reading would only hold the clock at
+      // played speed for days of weather with nothing to do (the
+      // Storm Gate balance run found 15 real minutes of it).
+      if (state.sea?.waitingFor && !warningSign(state, false)) return time.crew.waitOnWeather;
       if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
     case 'leakOff':
