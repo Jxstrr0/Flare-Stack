@@ -9,7 +9,9 @@
 //   - the Flat choice (?gfx=flat) draws no 3D at all;
 //   - nothing draws while the Hole view covers the window;
 //   - snow (?weather=snow) draws within budget;
-//   - a phone on its side draws the inside of the doghouse, within budget;
+//   - a phone on its side draws the inside of the doghouse, within budget,
+//     with the shaker camera's monitor in the corner (whole frames, its
+//     picture included, stay in budget too; it stays off on Lite);
 //   - in a blowout (?scene=blowout) the end-of-tour card waits for the
 //     scene (the spray, the crew clearing the floor, the fire), then shows;
 //   - rig v2 (the default since 19 Dec 2026) loads its pack from the
@@ -114,7 +116,11 @@ async function readout(page) {
   const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? NaN);
   const tris = Number(/tris ([\d.]+)k/.exec(text)?.[1] ?? NaN) * 1000;
   const rig = /rig ([a-z-]+)/.exec(text)?.[1] ?? '';
-  return { tier, calls, tris, rig, text };
+  // The heaviest whole frame of the last second or two: the window plus the
+  // shaker camera's picture when one is due (src/render/shakercam.ts).
+  const frameCalls = Number(/frame (\d+)/.exec(text)?.[1] ?? NaN);
+  const frameTris = Number(/frame \d+ · ([\d.]+)k/.exec(text)?.[1] ?? NaN) * 1000;
+  return { tier, calls, tris, rig, text, frameCalls, frameTris };
 }
 
 async function main() {
@@ -135,7 +141,12 @@ async function main() {
       if (packsUnreachable) console.log(`${tier}: the assets host could not be reached from here; rig v2's pack not checked`);
       if (!(r.tris <= BUDGET[tier].tris)) fail(`${tier}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
       if (!(r.calls <= BUDGET[tier].calls)) fail(`${tier}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
-      console.log(`${tier}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (!(r.frameTris <= BUDGET[tier].tris)) fail(`${tier}: ${r.frameTris} triangles in a whole frame (shaker camera included), over ${BUDGET[tier].tris}`);
+      if (!(r.frameCalls <= BUDGET[tier].calls)) fail(`${tier}: ${r.frameCalls} draw calls in a whole frame (shaker camera included), over ${BUDGET[tier].calls}`);
+      // The shaker camera stays off on Lite (no room in its budget).
+      const monitor = await page.locator('.cab').getAttribute('data-monitor');
+      if (tier === 'lite' && monitor !== 'off') fail(`lite: the shaker camera shows (data-monitor "${monitor}")`);
+      console.log(`${tier}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles; whole frame ${r.frameCalls} calls, ${Math.round(r.frameTris / 1000)}k`);
       if (SHOTS) await page.locator('.cab').screenshot({ path: `layout-shots/3d-${tier}.png` });
 
       if (tier === 'full') {
@@ -178,7 +189,12 @@ async function main() {
       const r = await readout(page);
       if (!(r.tris <= BUDGET.full.tris)) fail(`landscape cab: ${r.tris} triangles, over ${BUDGET.full.tris}`);
       if (!(r.calls <= BUDGET.full.calls)) fail(`landscape cab: ${r.calls} draw calls, over ${BUDGET.full.calls}`);
-      console.log(`landscape cab: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (!(r.frameTris <= BUDGET.full.tris)) fail(`landscape cab: ${r.frameTris} triangles in a whole frame, over ${BUDGET.full.tris}`);
+      if (!(r.frameCalls <= BUDGET.full.calls)) fail(`landscape cab: ${r.frameCalls} draw calls in a whole frame, over ${BUDGET.full.calls}`);
+      // The shaker camera's monitor shows in the landscape cab, on rig v2's lease.
+      const monitor = await page.locator('.cab').getAttribute('data-monitor');
+      if (r.rig === 'baked' && monitor !== 'on') fail(`landscape cab: the shaker camera does not show (data-monitor "${monitor}")`);
+      console.log(`landscape cab: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles; whole frame ${r.frameCalls} calls, ${Math.round(r.frameTris / 1000)}k; shaker camera ${monitor}`);
       if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-landscape.png' });
       for (const e of errors) fail(`landscape cab: page error: ${e}`);
       await context.close();
@@ -212,7 +228,9 @@ async function main() {
       const tier = r.tier === 'lite' ? 'lite' : 'full';
       if (!(r.tris <= BUDGET[tier].tris)) fail(`${name}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
       if (!(r.calls <= BUDGET[tier].calls)) fail(`${name}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
-      console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      if (!(r.frameTris <= BUDGET[tier].tris)) fail(`${name}: ${r.frameTris} triangles in a whole frame, over ${BUDGET[tier].tris}`);
+      if (!(r.frameCalls <= BUDGET[tier].calls)) fail(`${name}: ${r.frameCalls} draw calls in a whole frame, over ${BUDGET[tier].calls}`);
+      console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles; whole frame ${r.frameCalls} calls, ${Math.round(r.frameTris / 1000)}k`);
       for (const e of errors) fail(`${name}: page error: ${e}`);
       await context.close();
     }

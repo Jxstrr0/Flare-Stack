@@ -406,10 +406,11 @@ milestone 11 come first.
 - [x] "How it really works" cards after each new hazard (Kelbo,
       19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
       milestone 11's semi-submersible
-- [ ] Life round the lease (Kelbo, 19 Dec 2026): the flare's colour and
-      smoke with gas (`docs/NIGHT.md`), mud over the shakers, steam and
-      exhaust, heat shimmer in Ossara, lease lights at dusk and trucks at
-      crew change
+- [x] Life round the lease (Kelbo, 19 Dec 2026; `docs/LEASE.md`): the
+      flare's colour and smoke with gas (`docs/NIGHT.md`), mud over the
+      shakers, steam and exhaust, heat shimmer in Ossara, lease lights at
+      dusk and trucks at crew change, and the shaker camera's monitor in
+      the cab (Kelbo's pick)
 - [ ] Polish pass
 - [ ] The balance bot across the whole career, once milestone 11 lands
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.

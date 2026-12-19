@@ -36,6 +36,8 @@ import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
+import { createShakerCam } from './shakercam';
+import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -120,6 +122,14 @@ export interface RigScene {
    * it back in the seat. Cheap to call every frame.
    */
   setShot(shot: Shot | null): void;
+  /**
+   * Draws the shaker camera's picture over the window just drawn
+   * (src/render/shakercam.ts), when it shows: in the driller's seat, on rig
+   * v2's lease, with room in the window, on the Full tier (`lite` takes
+   * liteFps pictures a second: none). Returns whether the monitor is on
+   * screen.
+   */
+  drawMonitor(renderer: THREE.WebGLRenderer, lite: boolean): boolean;
   dispose(): void;
 }
 
@@ -580,6 +590,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   lease.group.visible = false;
   scene.add(lease.group);
   owned.push(lease);
+  // The shaker camera (src/render/shakercam.ts): the shakers behind the
+  // driller, as a small live picture in the corner of the window.
+  const shakerCam = createShakerCam(R.floorHeight);
+  owned.push(shakerCam);
   /** The window's height in device pixels (the lease's glows are sized by it). */
   let pixelHeight = 600;
   // The rig's paint and its name banner (src/render/paint.ts), following the
@@ -900,6 +914,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
     viewPx = { height, pixelRatio };
+    shakerCam.resize(width, height, clearBand);
     if (shot) applyShot();
     scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
@@ -982,6 +997,30 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         scaleParticles();
         frame.visible = true;
       }
+    },
+    drawMonitor(r, lite) {
+      const fps = lite ? leaseTuning.shakerCam.liteFps : leaseTuning.shakerCam.fps;
+      if (shot || !useKit() || rigKind !== 'baked' || fps <= 0) {
+        shakerCam.reset();
+        return false;
+      }
+      // The picture is the outside only: no doghouse inside or window frame.
+      // Particles and glows are sized for the picture while it is taken.
+      const cabinWas = cabin.group.visible;
+      const frameWas = frame.visible;
+      cabin.group.visible = false;
+      frame.visible = false;
+      const camFov = shakerCam.camera.fov;
+      const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
+      snow.uniforms.uScale!.value = pxPerM;
+      fx.setScale(pxPerM);
+      lease.resize(leaseTuning.shakerCam.heightPx, camFov);
+      shakerCam.draw(r, scene, realClock, flickerClock, fps);
+      cabin.group.visible = cabinWas;
+      frame.visible = frameWas;
+      scaleParticles();
+      lease.resize(pixelHeight, camera.fov);
+      return shakerCam.box !== null;
     },
     setSupporter(yes) {
       crew.setSupporter(yes);

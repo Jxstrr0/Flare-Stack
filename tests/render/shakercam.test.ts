@@ -1,0 +1,64 @@
+// The shaker camera's monitor in the corner of the 3D window (src/render/shakercam.ts).
+
+import { describe, expect, it } from 'vitest';
+import lease from '../../src/data/tuning/lease.json';
+import { createShakerCam, monitorBox, pictureDue } from '../../src/render/shakercam';
+
+const S = lease.shakerCam;
+const whole = { bottom: -1, top: 1 };
+
+describe('where the monitor sits', () => {
+  it('goes top right of the clear part, at the camera picture shape', () => {
+    // A landscape cab window, 450 x 210, with chips on top and tabs below.
+    const clear = { bottom: -0.55, top: 0.6 };
+    const box = monitorBox(450, 210, clear)!;
+    expect(box).not.toBeNull();
+    expect(box.x + box.w).toBe(450 - S.marginCss);
+    const top = 210 - box.y - box.h;
+    expect(top).toBeCloseTo(((1 - clear.top) / 2) * 210 + S.marginCss, 0);
+    // Inside the clear part.
+    expect(top + box.h).toBeLessThanOrEqual(((1 - clear.bottom) / 2) * 210 - S.marginCss + 1);
+    expect(box.w / box.h).toBeCloseTo(S.widthPx / S.heightPx, 1);
+  });
+
+  it('is at most maxCss wide on a big screen', () => {
+    expect(monitorBox(1280, 720, whole)!.w).toBe(S.maxCss);
+  });
+
+  it('shrinks to fit a short clear part', () => {
+    const box = monitorBox(800, 200, { bottom: -0.2, top: 0.8 })!;
+    // The clear part is 100 px tall: the monitor fits inside its margins.
+    expect(box.h).toBeLessThanOrEqual(100 - 2 * S.marginCss);
+  });
+
+  it('hides when there is no room (a small phone held upright)', () => {
+    expect(monitorBox(360, 80, whole)).toBeNull();
+    expect(monitorBox(360, 400, { bottom: 0.3, top: 0.5 })).toBeNull();
+    expect(monitorBox(S.minWidthCss - 1, 400, whole)).toBeNull();
+  });
+});
+
+describe('pictures a second', () => {
+  it('takes the first picture at once, then fps a second', () => {
+    expect(pictureDue(null, S.fps)).toBe(true);
+    expect(pictureDue(0.5 / S.fps, S.fps)).toBe(false);
+    expect(pictureDue(1 / S.fps, S.fps)).toBe(true);
+  });
+});
+
+describe('the camera', () => {
+  it('stands over the shakers and looks down at their screens', () => {
+    const cam = createShakerCam(5.5);
+    expect(cam.camera.position.y).toBeCloseTo(-5.5 + S.at[1]!);
+    const ahead = cam.camera.getWorldDirection(cam.camera.position.clone());
+    expect(ahead.y).toBeLessThan(0);
+    // Toward the screens (x about -10.6, z about 7) from its post.
+    expect(ahead.x).toBeLessThan(0);
+    expect(ahead.z).toBeGreaterThan(0);
+    cam.resize(450, 210, whole);
+    expect(cam.box).not.toBeNull();
+    cam.resize(360, 60, whole);
+    expect(cam.box).toBeNull();
+    cam.dispose();
+  });
+});
