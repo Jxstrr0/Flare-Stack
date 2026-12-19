@@ -97,8 +97,12 @@ export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
 
 const GRADE_LEVEL: Record<KickGrade, ReportLevel> = { good: 'ok', fair: 'warn', writeUp: 'danger' };
 
-/** The report in words, in the player's units. */
-export function reportView(report: WellReport, f: Formatter): ReportView {
+/**
+ * The report in words, in the player's units. `rigName` is the career rig's
+ * name (src/game/rigLook.ts), for the line at the top and the share card;
+ * null off the career.
+ */
+export function reportView(report: WellReport, f: Formatter, rigName: string | null = null): ReportView {
   const lost = report.verdict === 'lost';
   const s = report.settlement;
   return {
@@ -106,7 +110,7 @@ export function reportView(report: WellReport, f: Formatter): ReportView {
     kicker: t('report.kicker', {
       well: wellName(getWell(report.wellId)),
       region: tDynamic(`region.${report.region}`),
-      rig: tDynamic(`report.rig.${report.rig}`),
+      rig: rigName ? t('report.rigNamed', { name: rigName, rig: tDynamic(`report.rig.${report.rig}`).toLowerCase() }) : tDynamic(`report.rig.${report.rig}`),
     }),
     title: tDynamic(`report.title.${report.verdict}`),
     level: lost ? 'danger' : report.verdict === 'writeUp' || report.verdict === 'suspended' ? 'warn' : 'ok',

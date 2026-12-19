@@ -855,6 +855,7 @@ export const en = {
   'graphics.fps30': '30 (saves battery)',
   // End-of-well report (milestone 5): src/ui/report.ts. The share card's lines are share.*.
   'report.kicker': '{well} · {region} · {rig}',
+  'report.rigNamed': '{name} ({rig})',
   'report.rig.single': 'Single rig',
   'report.rig.double': 'Double rig',
   'report.rig.triple': 'Triple rig',

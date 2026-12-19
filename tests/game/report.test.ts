@@ -127,6 +127,12 @@ describe('the well report', () => {
     expect(reportView(report(s), formatter('oilfield')).assisted).toBe('Assisted');
   });
 
+  it('names the career rig in the line at the top, and leaves it out off the career', () => {
+    const s = handedOver();
+    expect(reportView(report(s), formatter('oilfield'), 'Northern Lass').kicker).toMatch(/ · Northern Lass \([a-z ]+\)$/);
+    expect(reportView(report(s), formatter('oilfield')).kicker).not.toMatch(/Northern Lass/);
+  });
+
   it('shows a lateral\u2019s in-zone share, amber on the share card under 70%', () => {
     const s = handedOver();
     expect(report(s).inZonePct).toBeNull();
