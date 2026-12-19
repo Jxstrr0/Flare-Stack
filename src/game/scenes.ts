@@ -99,10 +99,10 @@ function playLateral(): { tour: TourState; inputs: Inputs } {
 }
 
 /**
- * Grey Banks' first jackup well in a December sea (the seed is picked for
- * its storm). The weather scene picks it up just above the casing point,
- * drills down to it and asks for casing: the sea is over the crane's limit,
- * so the crew waits on weather.
+ * Grey Banks' first jackup well in a December sea. The weather scene picks
+ * it up just above the casing point, sets a 16 ft winter sea by hand (as the
+ * storm scene does), drills down to it and asks for casing: the sea is over
+ * the crane's limit, so the crew waits on weather.
  */
 function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs } {
   const well = generateWell(templateById('greybanks-01')!, 'scene-2');
@@ -115,6 +115,10 @@ function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs }
   }
   useSavedWell({ ...well, id: 'scene-sea', startDepthFt: casingFt - 30, startMudPpg: 9.6, truthIsForecast: true });
   const tour = createTour('scene-sea', 'scene');
+  const sea = tour.sea!.sea;
+  const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
+  sea.prevX = Math.log(16 / meanFt);
+  sea.x = sea.x.map(() => sea.prevX);
   runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.mode === 'casingPoint');
   act(tour, 'runCasing');
   return { tour, inputs: idle };
