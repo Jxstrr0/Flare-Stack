@@ -7,8 +7,11 @@ and smoke are with the rest of the night lighting in `docs/NIGHT.md`.
 
 | Piece | What the player sees | Driven by |
 | --- | --- | --- |
-| Wind | Smoke (and later steam and exhaust) drifts the way the baked windsocks point: a light breeze on a clear day, stronger under cloud and in a snowstorm. | The sky's cloud and falling snow (`wind`, `src/render/plume.ts` `windOver`). |
+| Wind | Smoke, steam and exhaust drift the way the baked windsocks point: a light breeze on a clear day, stronger under cloud and in a snowstorm. | The sky's cloud and falling snow (`wind`, `src/render/plume.ts` `windOver`). |
 | Mud over the shakers | Mud coming back up the hole runs over the shale shaker's screens on rig v2's mud tank: the pool spreads part way down them and ripples down the slope, drilled cuttings creep off the far end and drop onto the tank while the bit makes hole, and gas in the mud froths. On a kick the well gives back more than the pumps put in, so the pool surges down the screens and, past about 135% returns, spills off the end. Pumps off, the screens drain. Oil-based mud is darker. | `tour.live.flowOutBblMin`, `returnsPct`, `ropFtHr`, gas units and the plan's mud (`shaker`, `src/render/mudflow.ts`). The first rig (`?rig=v1`) has no shaker, so nothing shows there. |
+| Diesel exhaust | A faint grey haze drifts off the gen sets' stacks, thicker while the rig works hard (hoisting, or the pumps toward full rate). | Pump rate and the mode (`exhaust`, `src/render/exhaust.ts`). |
+| Cold-day steam | Below 40 °F (full by 0 °F) the gen sets' exhaust turns into white plumes, and the boiler house stack and the shacks' heater vents steam too. Warm mud coming back steams off the shaker and rises round the rotary table, right in front of the driller. Steam stays white under the floods at night. | Air temperature, and the returns for the mud steam (`exhaust`). |
+| Heat shimmer | On a hot day (above 85 °F, full by 100 °F: Ossara's desert in summer) shimmering pools of sky lie on the far ground, a desert mirage. Gone at night. | Air temperature and the sky's light (`exhaust` mirage). |
 
 The shakers sit on the mud tank beside the doghouse, behind the driller:
 photo mode, or turning the head in the landscape cab, shows them.

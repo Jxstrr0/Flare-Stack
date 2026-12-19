@@ -34,6 +34,7 @@ import type { Gaze } from './gaze';
 import { createNightFx } from './night';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
+import { createExhaust } from './exhaust';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -567,6 +568,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const mudFlow = createMudFlow(R.floorHeight);
   scene.add(mudFlow.mesh);
   owned.push(mudFlow);
+  // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
+  const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
+  scene.add(exhaust.group);
+  owned.push(exhaust);
   // The rig's paint and its name banner (src/render/paint.ts), following the
   // look of the rig being drilled (src/game/rigLook.ts).
   const painter = createRigPaint();
@@ -720,6 +725,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // (src/render/night.ts), which also moves the beams, flare and frost on.
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodLight);
+    const wind = windOver(w.cloud, w.snowfall);
     const sodium = night.update({
       seconds: state.seconds,
       floods: look.floods,
@@ -732,7 +738,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       camera,
       flicker: flickerClock,
       dt,
-      wind: windOver(w.cloud, w.snowfall),
+      wind,
       settled: pinnedHour !== null,
     });
     // The shaker is part of rig v2's bake: no mud before it has loaded, or on the first rig.
@@ -748,6 +754,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         dt,
       });
     } else mudFlow.mesh.visible = false;
+    // The gen sets and boiler are rig v2's: wait for its bake (the first rig has only the rotary's steam).
+    exhaust.group.visible = !useKit() || rigKind === 'baked';
+    if (exhaust.group.visible) {
+      exhaust.update({
+        airTempF: state.live.airTempF,
+        gpm: state.live.gpm,
+        hoisting: state.mode === 'trip' || state.mode === 'casing' || state.mode === 'connection',
+        flowOutBblMin: state.live.flowOutBblMin,
+        dark: 1 - skyLight,
+        wind,
+        lit,
+        sky: skyUniforms.uTop.value,
+        time: flickerClock,
+      });
+    }
     for (const f of floods) {
       f.visible = look.floods;
       f.intensity = tuning.floods.intensity * sodium.floodLevel;
