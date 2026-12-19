@@ -82,12 +82,15 @@ export function deadlineDay(season: Season): number {
  * Never before the forecast open day plus the clamp (the road is open
  * then, whatever the truth).
  */
-export function drawStartDay(parDays: number, rng: Rng): number {
+export function drawStartDay(parDays: number, rng: Rng, alwaysLate = false): number {
   const forecast = forecastSeason();
   const earliest = forecast.openDay + tuning.seasonClampDays;
   const deadline = deadlineDay(forecast) - tuning.seasonClampDays;
+  // Both draws are made either way, so the stream reads the same.
   const late = rng.chance(tuning.lateShare);
   const slack = rng.range(tuning.slackMin, tuning.slackMax);
+  // Always late (Last Road): the least road an offer ever has, slackMin times par.
+  if (alwaysLate) return Math.max(earliest, deadline - tuning.slackMin * parDays);
   if (late) return Math.max(earliest, deadline - slack * parDays);
   const latest = deadline - tuning.slackMax * parDays;
   return latest <= earliest ? earliest : rng.range(earliest, latest);
