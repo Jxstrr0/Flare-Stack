@@ -6,7 +6,8 @@
 //     picked by the player or by Auto, which steps down when frames drop;
 //   - a frame cap: 60, or 30 to save battery and heat on a long tour;
 //   - it draws only while the Rig view is showing, the game isn't paused
-//     and the page is visible;
+//     and the page is visible (or, with a shot set, whenever the page is
+//     visible: see src/render/shot.ts);
 //   - graphics loss: when the phone takes the graphics away (iOS does this
 //     to a page in the background), the flat drawing shows at once and the
 //     3D window rebuilds itself when it can;
@@ -22,6 +23,7 @@ import { blowoutTimes } from './blowout';
 import { isSupporter, onSupporter } from '../game/supporter';
 import { createRigScene, type RigScene } from './rig';
 import type { CabinInput } from './cabin';
+import type { Shot } from './shot';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import renderTuning from '../data/tuning/render.json';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
@@ -51,6 +53,15 @@ export interface Stage {
   holdingDone(state: TourState): boolean;
   /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
   look(rightDeg: number, upDeg: number): void;
+  /**
+   * Puts the camera at a shot (src/render/shot.ts) instead of the driller's
+   * seat, or back in the seat with null. While a shot is set the stage draws
+   * even when the game is paused or another cab tab is showing. Cheap to
+   * call every frame.
+   */
+  setShot(shot: Shot | null): void;
+  /** The renderer, scene and camera of the last drawn frame (for taking a picture of it); null while nothing is drawn. */
+  view(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null;
   dispose(): void;
 }
 
@@ -84,6 +95,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   let noGl = false;
   let width = 0;
   let height = 0;
+  let shot: Shot | null = null;
 
   const overlay = perf ? document.createElement('div') : null;
   if (overlay) {
@@ -144,6 +156,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       rig = createRigScene(renderer, next === 'lite' || window.matchMedia('(pointer: coarse)').matches);
       // A Supporter's crew kit (looks only), kept in step if the answer changes.
       rig.setSupporter(isSupporter());
+      rig.setShot(shot);
     }
     sizeTo(width, height);
   }
@@ -268,10 +281,18 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     look(rightDeg, upDeg) {
       if (cabinOn) turnGaze(gaze, -rightDeg, upDeg);
     },
+    setShot(next) {
+      shot = next;
+      rig?.setShot(next);
+    },
+    view() {
+      if (!renderer || !rig || lost || lastDrawMs === null) return null;
+      return { renderer, scene: rig.scene, camera: rig.camera };
+    },
     holdingDone(state) {
       // Only while the 3D window is up on the Rig tab: flat, another tab or
       // lost graphics show the card at once.
-      if (!state.lost || lost || tier === 'flat' || lastView !== 'rig') return false;
+      if (!state.lost || lost || tier === 'flat' || lastView !== 'rig' || shot !== null) return false;
       if (sceneT === null) return lastDrawMs !== null; // starts on the next drawn frame
       return sceneT < (rig?.cardAt ?? blowoutTimes(state.lost.reason).cardAt);
     },
@@ -291,7 +312,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       lastView = input.view;
       if (!input.state.lost) sceneT = null;
       const visible = document.visibilityState === 'visible';
-      const drawing = renderer !== null && rig !== null && rig.ready && !lost && input.view === 'rig' && !input.paused && visible;
+      // A shot draws whatever the tab and the pause; the seat only on the Rig tab, playing.
+      const wanted = shot !== null || (input.view === 'rig' && !input.paused);
+      const drawing = renderer !== null && rig !== null && rig.ready && !lost && wanted && visible;
       if (!drawing) {
         // Measuring starts over when drawing resumes (the first frames back are slow).
         if (lastDrawMs !== null) governor?.reset();
@@ -308,7 +331,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
       scene.update(input.state, dt, reducedMotion.matches, sceneT);
       scene.setCabin(input.cabin ?? null);
-      cabinOn = !!input.cabin;
+      cabinOn = !!input.cabin && shot === null;
       if (!cabinOn) Object.assign(gaze, createGaze());
       settleGaze(gaze, dt, held !== null);
       scene.setGaze(gaze);
