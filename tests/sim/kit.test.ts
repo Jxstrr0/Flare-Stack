@@ -7,9 +7,9 @@ import { NO_ASSISTS, setAssists } from '../../src/sim/assists';
 import { steadyFastDrops, timeScale } from '../../src/sim/clock';
 import { createColumn } from '../../src/sim/column';
 import { layerAt } from '../../src/sim/data';
-import type { KitItem } from '../../src/sim/kit';
+import { casingRunFactor, tripFactor, type KitItem } from '../../src/sim/kit';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
-import { createTour, FREE_PLAY_KIT, geometryOf, getWell, rigOf, shownGasUnits, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, FREE_PLAY_KIT, geometryOf, getWell, rigOf, shownGasUnits, step, type Inputs, type TourState } from '../../src/sim/tour';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
 
@@ -97,6 +97,25 @@ describe('rig kit', () => {
     for (let i = 0; i < 600 && s.mode !== 'connection'; i++) step(s, GOOD, 1);
     expect(s.mode).toBe('connection');
     expect(s.modeSecondsLeft).toBeLessThanOrEqual(120);
+  });
+
+  it('the pipe handler speeds trips, casing runs and connections', () => {
+    const plain = createTour('practice', 'ph', undefined, []);
+    const handler = createTour('practice', 'ph', undefined, kit('pipeHandler'));
+    const both = createTour('practice', 'ph', undefined, kit('pipeHandler', 'ironRoughneck'));
+    expect(rigOf(handler).connectionMinutes).toBeCloseTo(rigOf(plain).connectionMinutes * 0.85, 6);
+    // On top of the iron roughneck: 4 min x 0.5 x 0.85.
+    expect(rigOf(both).connectionMinutes).toBeCloseTo(1.7, 6);
+    expect(tripFactor(handler.kit)).toBe(0.75);
+    expect(casingRunFactor(handler.kit)).toBe(0.75);
+    expect(tripFactor(plain.kit)).toBe(1);
+    // A bit trip from the same depth takes three quarters of the time.
+    for (const s of [plain, handler]) {
+      s.mode = 'drilling';
+      act(s, 'bitTrip');
+    }
+    expect(plain.mode).toBe('trip');
+    expect(handler.modeSecondsLeft / plain.modeSecondsLeft).toBeCloseTo(0.75, 6);
   });
 
   it('better shakers slow the mud creep', () => {

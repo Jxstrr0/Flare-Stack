@@ -174,6 +174,9 @@ const SCENES = [
   // The semi's riser: gas past the stack (Divert), and a storm called (Disconnect).
   { name: 'gas in the riser', query: '?scene=riserGas', open: async () => {} },
   { name: 'disconnect called', query: '?scene=disconnect', open: async () => {} },
+  // Frostbank: the plan's ice-road line on a late start, and a well suspended when the road went soft.
+  { name: 'frostbank plan', query: '?scene=frostPlan', root: '.plan', open: async () => {} },
+  { name: 'road gone soft', query: '?scene=roadGone', root: '.overlay:not(.overlay--cover)', open: async () => {} },
   {
     name: 'lamps, page 2',
     open: async (page) => {

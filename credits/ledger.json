@@ -46,6 +46,39 @@
       "used_in": "derrick, steel, tanks and buildings (worn paint)"
     },
     {
+      "id": "tex-004",
+      "file": "tools/blender/rigkit/textures/planks.jpg",
+      "title": "Planks 012",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=Planks012",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG colour map turned into a 512 px grey detail map by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: timber rig mats"
+    },
+    {
+      "id": "tex-005",
+      "file": "tools/blender/rigkit/textures/siding.jpg",
+      "title": "Corrugated Steel 007 A",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=CorrugatedSteel007A",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG normal and colour maps turned into a 512 px grey detail map of the ribs by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: ribbed siding on the lease shacks"
+    },
+    {
+      "id": "tex-006",
+      "file": "tools/blender/rigkit/textures/grime.jpg",
+      "title": "Rust 004",
+      "author": "ambientCG",
+      "source_url": "https://ambientcg.com/view?id=Rust004",
+      "licence": "CC0-1.0",
+      "changes": "1K JPG colour map turned into a 512 px grey detail map by tools/blender/rigkit/textures.py; tinted by each material's colour in the game",
+      "fetched": "2026-12-19",
+      "used_in": "rig v2: worn dark steel and pipe"
+    },
+    {
       "id": "lib-001",
       "file": "npm:three",
       "title": "three.js",
@@ -1617,6 +1650,149 @@
       "changes": "generation RvVAXURQ4GpUAWgjh3K7; loudness evened to -18 LUFS, 96 kbps MP3; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/music/). Licence basis: Eleven Music terms of 9 Oct 2026, Creator plan, an Indie Game (not a Studio Game)",
       "fetched": "2026-12-18",
       "used_in": "region music: well report: a lost well"
+    },
+    {
+      "id": "crew-001",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/floorhand1.glb",
+      "title": "Rocketbox Construction_Male_03, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "retargeted moves baked onto the avatar's own skeleton, played on the spot; colour maps only; quantized glb by tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs --crew; MIT notice in LICENSE-rocketbox.txt beside it on the studio's assets host (Jxstrr0/longlight-assets files/flarestack/rigkit/)",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (blue coveralls)"
+    },
+    {
+      "id": "crew-002",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/floorhand2.glb",
+      "title": "Rocketbox Construction_Female_01, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "retargeted moves baked onto the avatar's own skeleton, played on the spot; colour maps only; quantized glb by tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs --crew; MIT notice in LICENSE-rocketbox.txt beside it on the studio's assets host (Jxstrr0/longlight-assets files/flarestack/rigkit/)",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (hi-vis vest)"
+    },
+    {
+      "id": "crew-003",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/motorhand.glb",
+      "title": "Rocketbox Construction_Male_07, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "retargeted moves baked onto the avatar's own skeleton, played on the spot; colour maps only; quantized glb by tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs --crew; MIT notice in LICENSE-rocketbox.txt beside it on the studio's assets host (Jxstrr0/longlight-assets files/flarestack/rigkit/)",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the motorhand (orange vest)"
+    },
+    {
+      "id": "crew-004",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_body.jpg",
+      "title": "Rocketbox Construction_Female_01, body colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 512 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (hi-vis vest)"
+    },
+    {
+      "id": "crew-005",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_head.jpg",
+      "title": "Rocketbox Construction_Female_01, head colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 256 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (hi-vis vest)"
+    },
+    {
+      "id": "crew-006",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_helmet.jpg",
+      "title": "Rocketbox Construction_Female_01, helmet colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 128 px JPEG; turned grey so the game can paint the hard hat by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (hi-vis vest)"
+    },
+    {
+      "id": "crew-007",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_body.jpg",
+      "title": "Rocketbox Construction_Male_03, body colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 512 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (blue coveralls)"
+    },
+    {
+      "id": "crew-008",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_head.jpg",
+      "title": "Rocketbox Construction_Male_03, head colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 256 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (blue coveralls)"
+    },
+    {
+      "id": "crew-009",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_helmet.jpg",
+      "title": "Rocketbox Construction_Male_03, helmet colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 128 px JPEG; turned grey so the game can paint the hard hat by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (blue coveralls)"
+    },
+    {
+      "id": "crew-010",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_tools.jpg",
+      "title": "Rocketbox Construction_Male_03, tools colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 128 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the floorhand (blue coveralls)"
+    },
+    {
+      "id": "crew-011",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_body.jpg",
+      "title": "Rocketbox Construction_Male_07, body colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 512 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the motorhand (orange vest)"
+    },
+    {
+      "id": "crew-012",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_head.jpg",
+      "title": "Rocketbox Construction_Male_07, head colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 256 px JPEG by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the motorhand (orange vest)"
+    },
+    {
+      "id": "crew-013",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_helmet.jpg",
+      "title": "Rocketbox Construction_Male_07, helmet colour map",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "2048 px TGA colour map shrunk to 128 px JPEG; turned grey so the game can paint the hard hat by tools/blender/rigkit/crew.py",
+      "fetched": "2026-12-19",
+      "used_in": "crew v2: the motorhand (orange vest)"
     }
   ]
 }

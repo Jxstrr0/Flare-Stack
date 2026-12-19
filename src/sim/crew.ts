@@ -12,9 +12,11 @@
 
 import safety from '../data/tuning/safety.json';
 import h2sTuning from '../data/tuning/h2s.json';
-import type { RegionSpec, WellSpec } from './data';
+import arcticTuning from '../data/tuning/arctic.json';
+import { coldFactor } from './arctic';
+import { REGIONS, RIGS, type RegionSpec, type WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
-import { hasKit, freezeFactor, secondHandKit, type KitId } from './kit';
+import { hasKit, freezeFactor, KIT_DATA, secondHandKit, type KitId } from './kit';
 import { incidentFactor } from './crewskill';
 import heatTuning from '../data/tuning/heat.json';
 import { say } from './radio';
@@ -133,6 +135,18 @@ export function stoppedWork(state: TourState): boolean {
 }
 
 /**
+ * How fast the lines ice up against the open floor: the heated floor's
+ * share, or on the Arctic winter rig, enclosed and heated, arcticFreeze
+ * (docs/rules/FROSTBANK.md section 2).
+ */
+function enclosedFreeze(state: TourState, well: WellSpec): number {
+  return RIGS[well.rig]?.arctic ? arcticTuning.arcticFreeze : freezeFactor(state.kit);
+}
+
+/** Crew work outside the Arctic rig's enclosure: steaming lines, casing off the pipe rack (FROSTBANK.md section 6). */
+const OUTSIDE_TASKS: readonly CrewTask[] = ['steamLines', 'casingJoint'];
+
+/**
  * Freeze-ups (rules page, section 2): below freezing with the pumps off the
  * lines ice up; pumping melts them; steaming clears them. Crew jobs (trips,
  * casing, the leak-off test) don't count: the crew drains the lines first.
@@ -155,7 +169,7 @@ export function updateFreeze(state: TourState, well: WellSpec, airF: number, gpm
     return;
   }
   if (gpm > 0) fr.ice = Math.max(0, fr.ice - f.meltPerMin * minutes);
-  else if (airF < f.freezeBelowF) fr.ice += ((f.freezeBelowF - airF) / (f.freezeBelowF - f.refF)) * freezeFactor(state.kit) * minutes;
+  else if (airF < f.freezeBelowF) fr.ice += ((f.freezeBelowF - airF) / (f.freezeBelowF - f.refF)) * enclosedFreeze(state, well) * minutes;
   if (fr.ice >= f.frozenAt) {
     say(state.radio, t, 'toolpush', 'radio.frozen', 'danger', {}, 0);
     fr.warned = true;
@@ -176,9 +190,10 @@ export function startSteaming(state: TourState, well: WellSpec, rng: Rng): boole
   return true;
 }
 
-/** The kit a task touches, if any. */
-function taskKit(task: CrewTask): KitId | null {
-  return (safety.tasks[task].kit as KitId | null) ?? null;
+/** The kit a task touches (safety.json gives one id, a list or none). */
+function taskKit(task: CrewTask): KitId[] {
+  const kit = safety.tasks[task].kit as KitId | KitId[] | null;
+  return kit === null ? [] : Array.isArray(kit) ? kit : [kit];
 }
 
 /**
@@ -220,12 +235,15 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
     heavySea: seaFactor,
     // Gas past the stack unloading the riser onto the floor (Grey Banks, the semi).
     riserGas: riserFactor,
+    // Under -22 °F outside the Arctic rig's enclosure (Frostbank, docs/rules/FROSTBANK.md section 6).
+    cold: state.arctic ? coldFactor(airTempF(state, well, REGIONS[well.region] as RegionSpec), OUTSIDE_TASKS.includes(task)) : 1,
   };
   let kit = 1;
-  const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, taskKit(task)] : [taskKit(task)];
+  const touched = what === 'slipOnFloor' && task !== 'steamLines' ? ['heatedFloor' as KitId, ...taskKit(task)] : taskKit(task);
   for (const id of touched) {
-    if (!id || !hasKit(state.kit, id)) continue;
-    kit *= m.kit;
+    if (!hasKit(state.kit, id)) continue;
+    // Each piece of kit by its own factor (the pipe handler cuts more than the rest).
+    kit *= KIT_DATA[id].incidentFactor ?? m.kit;
     if (secondHandKit(state.kit, id)) factors.secondHandKit = m.secondHand;
   }
   // The crew's skill comes after the other multipliers (docs/rules/OSSARA.md, section 7).
@@ -246,7 +264,9 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
       cause = id;
     }
   }
-  const incident: Incident = { kind, task, cause, what, atSeconds: Math.round(state.seconds), tourHour: Math.round(hour * 10) / 10, depthFt: Math.round(state.holeDepthFt) };
+  // Frostbite: the cold names the injury as well as the cause.
+  const hurt: IncidentWhat = cause === 'cold' ? 'coldExposure' : what;
+  const incident: Incident = { kind, task, cause, what: hurt, atSeconds: Math.round(state.seconds), tourHour: Math.round(hour * 10) / 10, depthFt: Math.round(state.holeDepthFt) };
   applyIncident(state, well, incident);
   return incident;
 }

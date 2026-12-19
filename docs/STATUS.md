@@ -292,9 +292,15 @@ lands after those.
 - [x] The semi-submersible, part 2: the subsea BOP, gas in the riser and
       the Divert button, the choke line's friction on the kill sheet, the
       emergency disconnect (save version 17)
-- [ ] The Arctic winter rig: the ice-road season clock, permafrost and the
-      mud chiller, gas hydrates and the Glycol button, cold-gelled mud
-      (Frostbank is built by the Coldspring thread after 0.8.0.0)
+- [x] Frostbank, part 1: the Arctic winter rig ($4M, $60k a day, Rig
+      manager, enclosed: freeze-ups at a quarter of the open rate), six
+      wells for Copperline Gas and Skarholt Offshore with permafrost and
+      hydrate layers, the ice-road season clock (start dates, the true thaw,
+      the softening call, a suspended well and the summer barge), the cold
+      rule on outside work, the ice road on the plan screen (save version 18)
+- [ ] Frostbank, part 2: permafrost thaw and the Chill switch, hydrate gas,
+      hydrate plugs in the choke and the Glycol button, cold-gelled mud
+      (no save change: part 1 keeps their state)
 - [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
       and call-outs (its own save version)
 - [ ] The balance bot on Grey Banks
@@ -315,6 +321,22 @@ forward from the backlog (Kelbo, 18 Dec 2026).
 - [x] Stuck pipe: differential, pack-off and tight salt; jar it, fish it or
       sidetrack (save version 16, `docs/SIM.md`)
 - [x] Release 0.9.1.0
+
+## Visual push: rig v2 and crew v2 (in progress)
+
+Kelbo asked for much more real rigs and people (19 Dec 2026): built in
+Blender by script, CC0 only, with an automatic pipe handler as an upgrade,
+night lighting, a photo mode and rig names and paint. Rig v2 is in
+`docs/RIG.md`.
+
+- [x] The Esker single in the rig kit, behind `?rig=v2`
+- [x] Crew v2: Rocketbox people (Kelbo's pick), behind `?rig=v2`
+- [ ] The pipe handler upgrade: the catwalk machine and racker in 3D,
+      fewer floor incidents, faster trips and connections
+- [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
+- [ ] Photo mode
+- [ ] Rig names and paint (save version 21)
+- [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
 
 ## Milestone 12: version 1.0 (in progress)
 

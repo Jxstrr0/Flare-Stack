@@ -102,6 +102,24 @@ describe('the well report', () => {
     expect(r.lostReason).toBe('openFlow');
   });
 
+  it('suspends a Frostbank well the ice road left unfinished: amber, no par, the barge on the bill', async () => {
+    const { sceneSession } = await import('../../src/game/scenes');
+    const { forgetSavedWells } = await import('../../src/sim/data');
+    try {
+      const { tour } = sceneSession('roadGone', {} as never);
+      const report = buildReport(tour, settle(tour));
+      expect(report.verdict).toBe('suspended');
+      const v = reportView(report, formatter('oilfield'));
+      expect(v.title).toBe('Well suspended: the road went soft');
+      expect(v.level).toBe('warn');
+      expect(v.note).toMatch(/^The ice road went soft before TD/);
+      expect(v.heroNote).not.toMatch(/par/);
+      expect(v.money.rows.map((r) => r[0])).toContain('Barging the rig out in summer');
+    } finally {
+      forgetSavedWells();
+    }
+  });
+
   it('carries the Assisted mark when the tour says an assist was on', () => {
     const s = handedOver();
     s.assistedEver = true;
