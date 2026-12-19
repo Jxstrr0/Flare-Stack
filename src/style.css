@@ -3267,6 +3267,27 @@ a.studio__link {
   }
 }
 
+/* --- The finale (src/ui/finale.ts) ------------------------------------------ */
+.finale__body {
+  display: grid;
+  gap: 8px;
+}
+
+.finale__line {
+  margin: 0;
+}
+
+.finale__credits {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  /* A credit can be one long file name: let it break anywhere. */
+  overflow-wrap: anywhere;
+}
+
 /* --- The pause card's pages (src/ui/menu.ts) -------------------------------------
  * A short menu page (Resume and a list of rows), and a page for each row with a
  * Back button. Settings has tabs: a row of them on a phone, a column down the
