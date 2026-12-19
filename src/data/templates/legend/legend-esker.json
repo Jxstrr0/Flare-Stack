@@ -4,6 +4,7 @@
   "region": "esker",
   "operator": "gullwing",
   "rig": "single",
+  "bare": true,
   "bit": "pdc",
   "tdFt": 5500,
   "shoeFt": 450,

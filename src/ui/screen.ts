@@ -135,6 +135,8 @@ export interface ScreenHooks {
   /** A fleet rig's call-out: take the chair on its kick, or leave it to its crew. */
   onTakeChair: () => void;
   onLeaveCallout: () => void;
+  /** Plays the finale again from the career screen. */
+  onFinale: () => void;
   /** Saves a rig's name and paint from the career screen (looks only). */
   onRigLook: (uid: number, look: RigLook) => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
@@ -711,6 +713,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onSitIn: (uid) => hooks.onSitIn(uid),
     onTakeChair: () => hooks.onTakeChair(),
     onLeaveCallout: () => hooks.onLeaveCallout(),
+    onFinale: () => hooks.onFinale(),
     onRigLook: (uid, look) => hooks.onRigLook(uid, look),
   });
   const root = el('main', { class: 'screen' }, [

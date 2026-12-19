@@ -370,7 +370,8 @@ milestone 11 come first.
       Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
 - [x] The finale card (`src/ui/finale.ts`, `?scene=finale`); it opens from
       the career once the Legend wells board lands
-- [ ] The Legend wells board (after milestone 11's Rig manager)
+- [x] The Legend wells board, the legend fee and reputation, and the finale
+      opening from the career (save version 21)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)

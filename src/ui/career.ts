@@ -48,6 +48,8 @@ export interface CareerHooks {
   onTakeChair: () => void;
   /** Rig manager: leaves the call-out to the rig's crew. */
   onLeaveCallout: () => void;
+  /** Plays the finale again (its button shows once it has played). */
+  onFinale: () => void;
   /** Saves rig `uid`'s name and paint (looks only). */
   onRigLook: (uid: number, look: RigLook) => void;
 }
@@ -124,6 +126,13 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     el('div', { class: 'career__buys' }, [calloutTake, calloutLeave]),
   ]);
   calloutTitle.id = 'career-callout';
+  // The Legend wells board (Rig manager, docs/rules/LEGENDS.md): above the regular offers.
+  const legendsTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.legends.title')]);
+  const legendsLine = el('p', { class: 'overlay__fine', hidden: true });
+  const legendsList = el('ul', { class: 'career__board', hidden: true });
+  const finaleButton = el('button', { class: 'choice', type: 'button', hidden: true });
+  finaleButton.addEventListener('click', () => hooks.onFinale());
+  let legendOffers: (Offer | null)[] = [];
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
   const rigStatus = el('p', { class: 'career__status', role: 'status' });
   const rigs = el('ul', { class: 'career__board' });
@@ -139,6 +148,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       reputation,
       promotion,
       safety,
+      finaleButton,
+      legendsTitle,
+      legendsLine,
+      legendsList,
       boardTitle,
       busy,
       padLine,
@@ -254,6 +267,26 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(reputation, view.reputation);
     setText(promotion, view.promotion);
     setText(safety, view.safety);
+    legendsTitle.hidden = legendsLine.hidden = legendsList.hidden = view.legends === null;
+    setText(legendsLine, view.legends?.line ?? '');
+    legendOffers = (view.legends?.wells ?? []).map((card) => card.offer);
+    legendsList.replaceChildren(
+      ...(view.legends?.wells ?? []).map((card, i) => {
+        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell || !card.offer }, [t('career.legends.take')]);
+        take.addEventListener('click', () => {
+          const offer = legendOffers[i];
+          if (offer) hooks.onTake(offer);
+        });
+        return el('li', { class: 'career__offer', 'data-done': card.done ? 'true' : 'false' }, [
+          el('span', { class: 'career__offer-title' }, [card.title]),
+          el('span', { class: 'career__offer-facts' }, [card.facts]),
+          el('span', { class: 'career__offer-facts' }, [card.state]),
+          take,
+        ]);
+      }),
+    );
+    finaleButton.hidden = view.finale === null;
+    setText(finaleButton, view.finale ?? '');
     offers = view.offers.map((card) => card.offer);
     board.replaceChildren(
       ...view.offers.map((card, i) => {

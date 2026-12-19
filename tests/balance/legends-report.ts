@@ -26,7 +26,7 @@ export function legendsReport(legends: LegendRuns[], seeds: number, feeScale: nu
     '',
     `Written by \`BALANCE_REGION=legends npm run balance\`: ${seeds} seeds a driver, turnkey, the region's usual kit (Old Nine on the bare single). Targets from docs/rules/LEGENDS.md, section 7.`,
     '',
-    `"Pays" is the careful driver's median turnkey profit with the legend fee (x${feeScale}), against the region's hardest regular well on the same seeds and contract.`,
+    `"Pays" is the careful driver's median turnkey profit with the legend fee (x${feeScale}, priced into the plan), against the region's hardest regular well on the same seeds and contract.`,
     '',
     '| Well | Careful handed over (target 3 of 5 or better) | Greedy handed over (target under 1 in 5) | Careful real minutes, median (target 30 to 50) | Pays, legend vs normal (target 2x or more) |',
     '| --- | --- | --- | --- | --- |',
@@ -34,7 +34,7 @@ export function legendsReport(legends: LegendRuns[], seeds: number, feeScale: nu
   for (const l of legends) {
     const ok = l.careful.filter((r) => r.outcome === 'handedOver');
     // The legend fee scales the fee; the costs stay what they were.
-    const legendPay = median(ok.map((r) => r.settlement.profit + r.settlement.fee * (feeScale - 1)));
+    const legendPay = median(ok.map((r) => r.settlement.profit));
     const normalPay = median(l.normal.filter((r) => r.outcome === 'handedOver').map((r) => r.settlement.profit));
     lines.push(
       `| ${l.id} | ${handed(l.careful)} of ${l.careful.length} | ${handed(l.greedy)} of ${l.greedy.length} | ${median(l.careful.map((r) => r.realMinutes)).toFixed(0)} | ${money(legendPay)} vs ${money(normalPay)} |`,
@@ -44,7 +44,7 @@ export function legendsReport(legends: LegendRuns[], seeds: number, feeScale: nu
     '',
     '## Every run',
     '',
-    '| Well | Driver | Seed | Outcome | Real min | Rig hours | Kicks | Biggest kick, bbl | Near miss / recordable / lost time | Profit before the legend fee |',
+    '| Well | Driver | Seed | Outcome | Real min | Rig hours | Kicks | Biggest kick, bbl | Near miss / recordable / lost time | Profit, legend fee included |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const l of legends) {

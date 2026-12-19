@@ -36,7 +36,7 @@ import { advance, steadyFastDrops } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
-import type { CareerChange, Offer, ShopRefusal, UpgradeId } from './game/career';
+import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
 import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
@@ -494,6 +494,9 @@ async function boot(): Promise<void> {
       storeSlot();
       mount();
     },
+    onFinale(): void {
+      openFinale();
+    },
     onLeaveCallout(): void {
       const change = leaveCalloutFor(session);
       if (!change) return;
@@ -550,6 +553,41 @@ async function boot(): Promise<void> {
     careerOpen = open;
     screen.showCareer(open, careerChange);
     if (open && session.career) sound.event('jobBoard', session.career.log.length);
+    // The last legend well handed over: the finale plays once, over the career screen.
+    if (open && session.career && !session.scene && finaleDue(session.career)) openFinale();
+  }
+  /**
+   * The finale card (src/ui/finale.ts, loaded only when it opens), over
+   * whatever is on screen. The whole finale for the career (and it counts as
+   * seen once closed), or only the credits for the start screen's link.
+   */
+  let finaleOpen = false;
+  function openFinale(creditsOnly = false, onClosed: () => void = () => {}): void {
+    if (finaleOpen) return;
+    finaleOpen = true;
+    void import('./ui/finale').then(({ createFinale, gameCredits, finaleView }) => {
+      const card = createFinale();
+      app.append(card.root);
+      const close = (): void => {
+        card.root.remove();
+        finaleOpen = false;
+        onClosed();
+      };
+      const career = session.career;
+      if (creditsOnly || !career) {
+        card.showCredits(gameCredits(), close);
+        return;
+      }
+      card.show(finaleView(career, career.legends, formatter(session.settings.units)), () => {
+        if (session.career && !session.career.finaleSeen) {
+          session.career = seeFinale(session.career);
+          saveSession(session);
+          storeSlot();
+        }
+        close();
+        screen.showCareer(careerOpen, careerChange);
+      });
+    });
   }
   /** Pays a finished career well in (once), with the office's calls about it. */
   function payCareer(): void {
@@ -686,6 +724,10 @@ async function boot(): Promise<void> {
     onSettings() {
       hideTitle();
       screen.openPage('settings', showTitle);
+    },
+    onCredits() {
+      hideTitle();
+      openFinale(true, showTitle);
     },
   });
   document.body.append(title.root);
