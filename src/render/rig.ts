@@ -20,6 +20,9 @@ import { gasUnits, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { followQuill, rigPose, shownPose } from './pose';
 import { createRotary } from './rotary';
+import { createFloorWork } from './floorwork';
+import { createFloorTools } from './floortools';
+import { postFloorSound } from '../audio/floorsounds';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -540,6 +543,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // Rotary table, master bushing and slips (rotary.ts).
   const rotary = own(createRotary(C));
   scene.add(rotary.group);
+  // Tongs, iron roughneck and elevators (floortools.ts), worked by floorwork.ts.
+  const tools = own(createFloorTools(C, R.mastHeight * 0.35));
+  scene.add(tools.group);
+  hoist.add(tools.elevators);
+  const floorWork = createFloorWork();
+  let lastSlips = false;
 
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
@@ -786,8 +795,34 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    shownQuill = shownQuill === null || still ? simPose.quillM : followQuill(shownQuill, simPose.quillM, dt);
-    const pose = shownPose(simPose, shownQuill);
+    // The floor crew's steps at a connection or on a trip stand (floorwork.ts):
+    // they may hold the top drive and the slips while the joint is made up.
+    const roughneck = hasKit(state.kit, 'ironRoughneck');
+    const behind = shownQuill !== null && shownQuill < simPose.quillM - 0.3;
+    const work = floorWork.step(
+      {
+        connection: state.mode === 'connection' || behind,
+        drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
+        tripping: state.mode === 'trip' || state.mode === 'casing',
+        slips: lastSlips,
+        atTable: shownQuill !== null && shownQuill <= tuning.rig.stickUp + 0.3,
+        caughtUp: !behind,
+        // The trip pose sets the slips while the top drive is in the bottom 8%
+        // of its travel: with its easing, about 17% of each stand's cycle.
+        tripSlipsSeconds: simPose.cycleS * 0.17,
+        roughneck,
+      },
+      dt,
+      still,
+    );
+    for (const sound of work.sounds) postFloorSound(sound);
+    if (shownQuill === null || still) shownQuill = simPose.quillM;
+    else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt);
+    const caught = shownPose(simPose, shownQuill);
+    const pose = work.holdSlips
+      ? { ...caught, slips: true, newJoint: work.step === 'latch' || work.step === 'makeUp', rpm: work.rpm ?? caught.rpm }
+      : { ...caught, rpm: work.rpm ?? caught.rpm };
+    lastSlips = pose.slips;
     const q = pose.quillM;
     hoist.position.y = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
@@ -804,9 +839,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
     rotary.update(pose.slips, dt, still);
+    tools.update(work, roughneck);
 
     // The crew works the connection, or clears the rig.
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt, realClock, still);
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
     crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
