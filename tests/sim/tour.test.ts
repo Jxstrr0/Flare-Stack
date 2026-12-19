@@ -502,6 +502,21 @@ describe('game clock (plan v2 speeds)', () => {
     expect(timeScale(p, 'normal')).toBe(60);
   });
 
+  it("lets a legend well set its own quiet clock and kill cap over the region's", async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    const { useSavedWell, forgetSavedWells } = await import('../../src/sim/data');
+    const { killCirculationScale } = await import('../../src/sim/clock');
+    const well = generateWell(templateById('legend-ossara')!, 'pace');
+    expect(well.quietDrillingScale).toBe(2.5);
+    useSavedWell(well);
+    const s = createTour(well.id, 'pace');
+    s.mode = 'drilling';
+    expect(timeScale(s, 'normal')).toBe(150);
+    s.killSheet = { strokesToBit: 3000, strokesBitToSurface: 9000, scrSpm: 40 } as typeof s.killSheet;
+    expect(killCirculationScale(s)).toBeCloseTo((300 * 60) / (3 * 60), 6); // a 300-minute circulation in 3 real minutes
+    forgetSavedWells();
+  });
+
   it('runs routine connections at 240x, played ones at 15x on a warning sign', () => {
     const s = createTour('practice', 'crew');
     s.mode = 'connection';

@@ -8,6 +8,8 @@
 //   BALANCE_REGION=coldspring npm run balance
 //                                        Coldspring Foothills instead:
 //                                        docs/BALANCE-COLDSPRING.md
+//   BALANCE_REGION=legends npm run balance
+//                                        the legend wells: docs/BALANCE-LEGENDS.md
 
 import { spawnSync } from 'node:child_process';
 
@@ -15,6 +17,7 @@ const result = spawnSync('npx', ['vitest', 'run', 'tests/balance/balance.test.ts
   stdio: 'inherit',
   env: { ...process.env, BALANCE: 'full' },
 });
-const file = process.env.BALANCE_REGION === 'coldspring' ? 'docs/BALANCE-COLDSPRING.md' : 'docs/BALANCE.md';
+const FILES = { coldspring: 'docs/BALANCE-COLDSPRING.md', legends: 'docs/BALANCE-LEGENDS.md' };
+const file = FILES[process.env.BALANCE_REGION] ?? 'docs/BALANCE.md';
 if (result.status === 0) console.log(`Balance report written to ${file}`);
 process.exit(result.status ?? 1);

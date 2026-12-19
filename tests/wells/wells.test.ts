@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { RIGS, WELLS, type WellSpec } from '../../src/sim/data';
-import { generateWell, TEMPLATES, templateById } from '../../src/sim/templates';
+import { generateWell, LEGENDS, TEMPLATES, templateById } from '../../src/sim/templates';
 import { checkTemplate, checkWell } from '../../src/sim/wellcheck';
 import { hasString } from '../../src/data/strings';
 import { createTour, step } from '../../src/sim/tour';
@@ -38,6 +38,22 @@ describe('the well checker', () => {
   it('passes the Grey Banks jackup templates over 50 seeds each', () => {
     expect(greyBanks.length).toBeGreaterThanOrEqual(5);
     for (const t of greyBanks) expect(checkTemplate(t)).toEqual([]);
+  });
+
+  it('passes the legend wells, each the same forecast on every seed (docs/rules/LEGENDS.md)', () => {
+    expect(LEGENDS.length).toBeGreaterThanOrEqual(4);
+    for (const t of LEGENDS) {
+      expect(t.legend, t.id).toBe(true);
+      expect(t.contracts, t.id).toEqual(['turnkey']);
+      expect(checkTemplate(t)).toEqual([]);
+      const a = generateWell(t, 'a');
+      const b = generateWell(t, 'b');
+      expect(a.layers, t.id).toEqual(b.layers);
+      expect(a.tdFt, t.id).toBe(b.tdFt);
+      expect(hasString(`legend.${t.id}`), t.id).toBe(true);
+      // Never on the regular job board.
+      expect(Object.values(TEMPLATES).flat().some((x) => x.id === t.id), t.id).toBe(false);
+    }
   });
 
   it('catches an offshore well with no water, water too deep for its rig, or a shoe too near the seabed', () => {

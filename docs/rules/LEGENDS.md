@@ -41,14 +41,41 @@ The operators are the career's own.
 | Well | Region and rig | Operator | What makes it the hardest |
 | --- | --- | --- | --- |
 | **Old Nine** | Esker Plains, the single | Gullwing Petroleum | Bare starter single in a January cold snap: shallow water flows in three sands, freeze-ups all tour, a transition zone that's real, and a narrow window at the bottom. The kit Sundog owns doesn't go: it's the single as it came. |
-| **Thunderhead Deep** | Coldspring Foothills, the triple | Red Coulee Resources | 16,400 ft. The sourest gas in the game, hard dolomite above a high-pressure zone, and a window under 0.6 ppg wide at the bottom. |
-| **Long Reach** | Fireweed Basin, the triple | Copperline Gas | The longest lateral in the game (about 3 miles) in a thin target zone, with the shale overpressured above the curve. Torque and drag at the rig's limit. |
-| **Black Dune Deep** | Ossara Dunes, the heavy desert rig | Ossara National Oil | 21,000 ft under the thickest salt, pressure under the salt that reads high, and bottom-hole heat past the standard MWD. |
+| **Thunderhead Deep** | Coldspring Foothills, the triple | Red Coulee Resources | 16,000 ft, the deepest the foothills allow. The sourest gas in the game, hard dolomite above a high-pressure zone, and a window under 0.6 ppg wide at the bottom. |
+| **Long Reach** | Fireweed Basin, the triple | Copperline Gas | A 10,000 ft lateral, the longest the basin allows, in a 30 ft zone, with the shale overpressured above the curve. Torque and drag at the rig's limit. |
+| **Black Dune Deep** | Ossara Dunes, the heavy desert rig | Ossara National Oil | 20,000 ft under the thickest salt (4,200 ft), pressure under the salt that reads high, and bottom-hole heat past the standard MWD. |
 | **Storm Gate** | Grey Banks, the semi-submersible | Skarholt Offshore | Deep water in winter: shallow gas, gas in the riser, the narrowest riser margin, and storms that force a disconnect. |
 | **Last Road** | Frostbank, the Arctic rig | Skarholt Offshore | Started late, so the ice road may close before TD. Hydrates, permafrost and cold-gelled mud. |
 
 Storm Gate and Last Road use milestone 11's semi-submersible and Arctic rig,
 so they come once those land. The other four can be built now.
+
+## As built (19 Dec 2026)
+
+- The four land legends are `legend-esker`, `legend-coldspring`,
+  `legend-fireweed` and `legend-ossara` in `src/data/templates/legend/`,
+  listed in `LEGENDS` (`src/sim/templates.ts`), apart from `TEMPLATES` so
+  the regular board never offers them. Their names are in the string table
+  (`legend.<id>`), and a legend well's name on every screen is its own
+  ("Old Nine, Gullwing Petroleum").
+- Each stays inside its region's depth and lateral limits, so the well
+  checker holds them to the same rules as every other well: the worst seed
+  can still be drilled. That's why Thunderhead Deep is 16,000 ft, Long Reach
+  10,000 ft and Black Dune Deep 20,000 ft, not the deeper first ideas.
+- A flagged transition zone is always real on a legend (`transitionChance`
+  1), and the forecast is the same every attempt (`vary` all zero).
+- Thunderhead Deep and Black Dune Deep play their quiet drilling at 2.5x
+  and cap a kill circulation at 3 real minutes: a well's own
+  `quietDrillingScale` and `killCirculationMaxRealMinutes` override its
+  region's. Without that they played 70 to 90 minutes.
+- The bot's results are in `docs/BALANCE-LEGENDS.md`.
+- Where the bot misses its targets (19 Dec run): the greedy driver hands
+  over more than 1 in 5 on all four (Coldspring and Fireweed 5 of 5), though
+  on Coldspring every greedy well loses money. Long Reach is the easy one
+  for a greedy hand. The careful driver sticks the pipe on two Long Reach
+  seeds (its flow checks leave the string still, which sticks it at a high
+  mud weight), the same thing that makes the regular Fireweed wells lose
+  money for it. Both wait for the balance run across the whole career.
 
 ## 3. The finale
 

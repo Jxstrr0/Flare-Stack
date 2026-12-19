@@ -209,6 +209,9 @@ export interface WellSpec {
   tempGradientPer100Ft?: number;
   /** This well's own chance of a real transition zone, if not the region's. */
   transitionChance?: number;
+  /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
+  quietDrillingScale?: number;
+  killCirculationMaxRealMinutes?: number;
   /** The rock is exactly as forecast: no offsets, no transition zone (the guided first tour). */
   truthIsForecast?: boolean;
   /** Where the guided tour's toolpush calls the drilling break and asks for a flow check, ft. */
