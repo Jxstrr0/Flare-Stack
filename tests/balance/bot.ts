@@ -160,7 +160,7 @@ function kill(tour: TourState, style: Style, mud: number, clock: Clock): number 
     const wait = Math.max(2, Math.ceil(2 * (tour.holeDepthFt / 1000) * wellTuning.standpipe.lagSecondsPer1000Ft));
     for (let i = 0; i < 12 * 3600 && tour.kill?.phase !== 'check' && tour.kill?.phase !== 'dead' && !ended(tour); i++) {
       if (linesFrozen(tour)) act(tour, 'steamLines');
-      tick({ wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: sheet.mixPpg, chokeOpen: choke });
+      tick({ wobKlb: 0, rpm: 0, gpm: (slowRateGpm() * sheet.scrSpm) / wellTuning.kill.scrSpm, mudTargetPpg: sheet.mixPpg, chokeOpen: choke });
       const target = tour.live.killTargetPsi === null ? null : tour.live.killTargetPsi + style.killMarginPsi;
       if (target !== null && i > 5 && i % wait === 0) choke = Math.min(1, Math.max(0, choke + style.chokeGain * 4 * (tour.live.sppPsi - target)));
     }

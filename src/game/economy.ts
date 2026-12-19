@@ -22,7 +22,8 @@ export type ReputationReason =
   | 'lostTime'
   | 'h2sExposure'
   | 'inZone'
-  | 'outOfZone';
+  | 'outOfZone'
+  | 'riserDamage';
 
 export interface Settlement {
   contract: ContractType;
@@ -54,7 +55,7 @@ export function settle(tour: TourState): Settlement {
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
   const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : 0;
   // Other: fishing tools, string left in the hole and whipstocks after stuck pipe.
-  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars };
+  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars + (tour.riser?.dollars ?? 0) };
   const consumables = costs.bits + costs.mud + costs.casing + costs.other;
   const wellCost = costs.rig + consumables;
 
@@ -141,5 +142,7 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
     if (i.kind === 'recordable') reasons.push(i.what === 'gasExposure' ? { id: 'h2sExposure', change: r.h2sExposure } : { id: 'recordable', change: r.recordable });
   }
   for (let i = 0; i < incidentsOf(tour, 'lostTime'); i++) reasons.push({ id: 'lostTime', change: r.lostTime });
+  // The semi stayed latched past the latch limit and bent its riser (Grey Banks).
+  if (tour.riser?.bent) reasons.push({ id: 'riserDamage', change: r.riserDamage });
   return { change: reasons.reduce((sum, x) => sum + x.change, 0), reasons };
 }

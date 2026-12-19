@@ -88,6 +88,14 @@ export interface KillSheet {
    * (docs/rules/FIREWEED.md section 2). Without it the line is straight.
    */
   schedule?: { strokes: number; psi: number }[];
+  /**
+   * On the semi-submersible with the BOP shut at the seabed: the choke
+   * line's friction at the kill rate, psi, and the casing pressure to hold
+   * while the pumps come up to it, SICP − CLF (docs/rules/GREYBANKS.md,
+   * section 6). Missing on every other rig.
+   */
+  clfPsi?: number;
+  startCasingPsi?: number;
 }
 
 export function makeKillSheet(p: {
@@ -105,12 +113,23 @@ export function makeKillSheet(p: {
   /** Directional wells: the bit's TVD, and where the hole bends (MD and TVD at the KOP and the end of the curve). */
   tvdFt?: number;
   bends?: { md: number; tvd: number }[];
+  /**
+   * The semi: choke line friction at the slow rate, psi, and the share of
+   * the slow rate to kill at (below 1 when the friction would be more than
+   * the shut-in casing pressure). Friction goes as rate^1.8, so the slow
+   * rate's pressure and the line's friction both scale by share^1.8.
+   */
+  clfPsi?: number;
+  rateShare?: number;
 }): KillSheet {
   const tvd = p.tvdFt ?? p.depthFt;
   const killPpg = killMudPpg(p.mudPpg, p.sidppPsi, tvd);
   const mixPpg = mixedKillMudPpg(killPpg);
-  const icp = icpPsi(p.sidppPsi, p.scr.psi);
-  const fcp = fcpPsi(p.scr.psi, mixPpg, p.mudPpg);
+  const share = p.rateShare ?? 1;
+  const frictionScale = Math.pow(share, tuning.annularFriction.flowExponent);
+  const scrPsi = p.scr.psi * frictionScale;
+  const icp = icpPsi(p.sidppPsi, scrPsi);
+  const fcp = fcpPsi(scrPsi, mixPpg, p.mudPpg);
   const toBit = strokesFor(p.stringBbl);
   const sheet: KillSheet = {
     atSeconds: p.atSeconds,
@@ -121,8 +140,8 @@ export function makeKillSheet(p: {
     mudPpg: p.mudPpg,
     killPpg,
     mixPpg,
-    scrSpm: tuning.kill.scrSpm,
-    scrPsi: p.scr.psi,
+    scrSpm: Math.round(tuning.kill.scrSpm * share),
+    scrPsi,
     scrDepthFt: p.scr.depthFt,
     icpPsi: icp,
     fcpPsi: fcp,
@@ -131,6 +150,10 @@ export function makeKillSheet(p: {
     maaspPsi: maaspPsi(p.shoePpg, p.mudPpg, p.shoeFt),
     maaspKillPsi: maaspPsi(p.shoePpg, mixPpg, p.shoeFt),
   };
+  if (p.clfPsi !== undefined) {
+    sheet.clfPsi = p.clfPsi * frictionScale;
+    sheet.startCasingPsi = Math.max(0, p.sicpPsi - sheet.clfPsi);
+  }
   if (p.tvdFt !== undefined && p.bends && p.bends.length) {
     sheet.tvdFt = tvd;
     sheet.schedule = horizontalSchedule({ ...p, tvdFt: tvd, bends: p.bends }, icp, fcp, toBit);

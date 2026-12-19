@@ -315,6 +315,20 @@ export const MIGRATIONS: readonly Migration[] = [
       };
     },
   },
+  {
+    // 0.10.0.0: the semi-submersible's riser. A tour on the semi gets a riser
+    // still latched with nothing in it; any shut-in under way carries on with
+    // the riser open to the hole, as it was saved. Every other rig has none.
+    from: 16,
+    to: 17,
+    up(raw) {
+      const { tour, well } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v16 tour');
+      const semi = isRecord(well) && well.rig === 'semi';
+      const riser = semi ? { isolated: false, gas: null, diverting: false, eds: null, calledAt: null, bent: false, unloads: 0, dollars: 0 } : null;
+      return { ...raw, tour: { ...tour, version: 17, riser } };
+    },
+  },
 ];
 
 /**
@@ -409,6 +423,24 @@ function check(raw: Raw): SaveData {
       typeof pipe.sidetrack !== 'boolean')
   ) {
     throw new SaveFormatError('tour stuck pipe');
+  }
+  // The semi's riser: latched or coming off, any gas past the stack, what it cost.
+  const riser = tour.riser;
+  if (riser !== null) {
+    if (
+      !isRecord(riser) ||
+      typeof riser.isolated !== 'boolean' ||
+      typeof riser.diverting !== 'boolean' ||
+      typeof riser.bent !== 'boolean' ||
+      !isNumber(riser.unloads) ||
+      !isNumber(riser.dollars) ||
+      (riser.calledAt !== null && !isNumber(riser.calledAt)) ||
+      (riser.gas !== null && (!isRecord(riser.gas) || !isNumber(riser.gas.pv) || !isNumber(riser.gas.ft))) ||
+      (riser.eds !== null &&
+        (!isRecord(riser.eds) || (riser.eds.phase !== 'unlatching' && riser.eds.phase !== 'off' && riser.eds.phase !== 'relatching') || !isNumber(riser.eds.secondsLeft)))
+    ) {
+      throw new SaveFormatError('tour riser');
+    }
   }
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {

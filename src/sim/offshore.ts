@@ -99,3 +99,24 @@ export function drainedPsi(startPsi: number, flowingMinutes: number): number {
 export function riserUnloads(gasBblNearSurface: number): boolean {
   return gasBblNearSurface > tuning.unloadBbl;
 }
+
+/**
+ * The share of the slow rate to kill at on the semi (rules page, section 6):
+ * 1 while choke line friction is no more than the shut-in casing pressure,
+ * else the rate whose friction matches it (CLF goes as rate^1.8), never
+ * below minKillRateShare.
+ */
+export function killRateShare(sicpPsi: number, clfPsi: number): number {
+  if (clfPsi <= sicpPsi || clfPsi <= 0) return 1;
+  const { flowExponent } = well.annularFriction;
+  return Math.max(tuning.minKillRateShare, Math.pow(Math.max(0, sicpPsi) / clfPsi, 1 / flowExponent));
+}
+
+/**
+ * Gas in the open riser, bbl at a depth: its pressure times volume stays the
+ * same (Boyle), at the riser's own pressure, the air plus the mud above it:
+ *   V = PV / (14.7 + 0.052 × MW × depth)
+ */
+export function riserGasBbl(pv: number, mudPpg: number, depthFt: number): number {
+  return pv / (well.fluids.atmosphericPsi + PSI_PER_FT_PER_PPG * mudPpg * Math.max(0, depthFt));
+}

@@ -17,6 +17,10 @@
 //   ?scene=semiPlan    the plan screen for a deep-water well on the semi
 //   ?scene=semiStorm   that well drilling in a storm: the bit off bottom,
 //                      waiting on weather past the heave compensator
+//   ?scene=riserGas    that well shut in at the seabed with gas past the
+//                      stack, rising in the riser: Divert on the button
+//   ?scene=disconnect  that well with a storm over the latch limit called:
+//                      Disconnect on the button
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //
@@ -26,7 +30,9 @@
 
 import drilling from '../data/tuning/drilling.json';
 import { setAssists } from '../sim/assists';
-import { REGIONS, useSavedWell } from '../sim/data';
+import { REGIONS, RIGS, useSavedWell } from '../sim/data';
+import { addAtTop, influx, mud, takeTop } from '../sim/column';
+import { riserAnnulusBblPerFt } from '../sim/offshore';
 import { slowRateGpm } from '../sim/kill';
 import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
@@ -35,7 +41,7 @@ import { act, createTour, step, type Inputs, type TourState } from '../sim/tour'
 import { newCareer } from './career';
 import { positionsFor, type Session, type Settings } from './session';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -101,11 +107,16 @@ function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs }
   return { tour, inputs: idle };
 }
 
+/** The semi's scenes. */
+type SemiScene = 'semiPlan' | 'semiStorm' | 'riserGas' | 'disconnect';
+
 /**
  * Grey Banks' deepest-water well on the semi. The storm scene drills a
- * minute, then the sea gets up past the heave compensator's limit.
+ * minute, then the sea gets up past the heave compensator's limit. The
+ * riser scenes drill a minute in a calm sea, then set their moment by hand
+ * (as the stuck scene does): gas past the stack, or a storm called.
  */
-function playSemi(id: 'semiPlan' | 'semiStorm'): { tour: TourState; inputs: Inputs } {
+function playSemi(id: SemiScene): { tour: TourState; inputs: Inputs } {
   const well = generateWell(templateById('greybanks-09')!, 'scene-2');
   useSavedWell({ ...well, id: 'scene-semi' });
   const tour = createTour('scene-semi', 'scene');
@@ -121,6 +132,28 @@ function playSemi(id: 'semiPlan' | 'semiStorm'): { tour: TourState; inputs: Inpu
     sea.x = sea.x.map(() => sea.prevX);
     runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.sea?.waitingFor === 'drill');
   }
+  if (id === 'riserGas' || id === 'disconnect') {
+    const sea = tour.sea!.sea;
+    sea.prevX = -2;
+    sea.x = sea.x.map(() => -2);
+    runUntil(tour, () => drill, () => tour.seconds >= 60);
+    if (id === 'disconnect') {
+      // Calm now, a 34 ft storm from the next block on: the toolpush calls it.
+      const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
+      sea.x = sea.x.map((x, i) => (i === 0 ? x : Math.log(34 / meanFt)));
+      step(tour, drill, 1);
+      return { tour, inputs: drill };
+    }
+    // 6 bbl of gas that got past the stack, its middle 2,400 ft down the riser.
+    const col = tour.column;
+    const ppg = col.annulus[col.annulus.length - 1]!.ppg;
+    const above = 2400 * riserAnnulusBblPerFt(RIGS.semi.pipeOdIn) - 3;
+    takeTop(col, above + 6);
+    addAtTop(col, influx('gas', 6, 0.052 * ppg * 2400));
+    addAtTop(col, mud(ppg, above));
+    act(tour, 'shutIn');
+    return { tour, inputs: { ...drill, wobKlb: 0, rpm: 0, gpm: 0 } };
+  }
   return { tour, inputs: drill };
 }
 
@@ -128,7 +161,7 @@ function playSemi(id: 'semiPlan' | 'semiStorm'): { tour: TourState; inputs: Inpu
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'lateral') return playLateral();
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
-  if (id === 'semiPlan' || id === 'semiStorm') return playSemi(id);
+  if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   if (id === 'stuck') {
@@ -201,7 +234,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 /** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
-  const semi = id === 'semiPlan' || id === 'semiStorm';
+  const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
   const offshore = semi || id === 'seaPlan' || id === 'weather';
   return {
     tour,

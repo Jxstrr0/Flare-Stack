@@ -47,6 +47,7 @@ import {
   averagePpg,
   annulusCapacityBbl,
   createColumn,
+  annulusBblBetween,
   deepen,
   expandGas,
   fluidLevelFt,
@@ -64,7 +65,8 @@ import {
   type Geometry,
   type Slug,
 } from './column';
-import { mudlineFt, riserAnnulusBblPerFt } from './offshore';
+import { chokeLineFrictionPsi, killRateShare, mudlineFt, riserAnnulusBblPerFt } from './offshore';
+import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
 import {
   annularVelocityFtMin,
   annulusBbl,
@@ -109,6 +111,7 @@ import {
   makeKillSheet,
   scheduleTargetPsi,
   slowRateDue,
+  slowRateGpm,
   startKill,
   takeSlowRate,
   SHEET_LINES,
@@ -193,7 +196,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 16; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream)
+export const TOUR_STATE_VERSION = 17; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser)
 
 /** What the rig is doing. */
 export type Mode =
@@ -257,7 +260,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish' | 'divert' | 'disconnect';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -376,6 +379,8 @@ export interface TourState {
   water: { parcels: { bbl: number; outAtBbl: number }[] };
   /** The sea and any weather wait, offshore (docs/rules/GREYBANKS.md, sections 3 and 4; src/sim/seatour.ts). Null on land. */
   sea: SeaTour | null;
+  /** The semi-submersible's riser and subsea BOP (docs/rules/GREYBANKS.md, section 6; src/sim/riser.ts). Null on every other rig. */
+  riser: RiserState | null;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -559,6 +564,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     water: { parcels: [] },
     // Offshore: the sea from its own stream, so the weather never depends on play.
     sea: newSeaTour(well, regionOf(well), streams.sea),
+    riser: newRiser(well, rig),
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -646,6 +652,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   updateWeather(state, well, region, streams.weather);
   // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
   if (updateSea(state, well, region, streams.sea, dt)) startCasingJob(state, well, region, streams);
+  // The semi's riser: gas past the stack, the storm call, the disconnect.
+  if (updateRiser(state, well, region, streams.incident, dt) === 'disconnectNow' && state.mode !== 'shutIn') act(state, 'shutIn');
 
   // 1. What the rig is actually doing, after the rig state has its say.
   const target = clamp(inputs.mudTargetPpg, rig.mudPpg[0], rig.mudPpg[1]);
@@ -687,6 +695,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   if (linesFrozen(state)) gpm = 0;
   // The semi waiting on weather: off bottom, the pumps circulating.
   if (drillingOnHold(state)) wob = 0;
+  // The riser off in a storm: the string hung off on the rams, no pumps.
+  if (disconnected(state)) gpm = 0;
   // The semi's heave (docs/rules/GREYBANKS.md, section 5).
   const heave = heaveNowFt(state, well, region);
   const airF = airTempF(state, well, region);
@@ -720,14 +730,19 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
       ? surgeAt(surgeAmplitudePsi(state.mud.ppg, heave, depth, holeNow(state).holeIn, rig.pipeOdIn), state.seconds)
       : 0;
   const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth) + surge;
+  // On the semi, shut in and pumping, the kill comes up the choke line: its
+  // friction is on everything below the seabed (rules page, section 6).
+  const line = shut && state.riser?.isolated ? geo.riser ?? null : null;
+  const clf = line ? chokeLineFrictionPsi(col.annulus[col.annulus.length - 1]?.ppg ?? state.mud.ppg, gpm, line.bottomFt) : 0;
   let out: Slug[];
   let surfacePsi = 0;
   if (shut) {
-    const choke = clamp(inputs.chokeOpen, 0, 1);
-    const r = solveClosedWell(col, geo, friction, (psi, ppg) => (chokeGpm(psi, ppg, choke) / 42) * minutes);
+    // The riser off in a storm: the choke is out of reach, shut.
+    const choke = disconnected(state) ? 0 : clamp(inputs.chokeOpen, 0, 1);
+    const r = solveClosedWell(col, geo, friction + clf, (psi, ppg) => (chokeGpm(psi, ppg, choke) / 42) * minutes);
     surfacePsi = r.surfacePsi;
     out = takeTop(col, r.outBbl);
-    expandGas(col, geo, surfacePsi, friction);
+    expandGas(col, geo, surfacePsi, friction + clf);
   } else {
     expandGas(col, geo, 0, friction);
     out = overflowTop(col, geo);
@@ -737,7 +752,9 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
-  const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi, friction, depth, profile);
+  // Choke line friction counts in full from the seabed down (a share of it up the line itself).
+  const clfAt = (ft: number): number => (line ? clf * Math.min(1, ft / line.bottomFt) : 0);
+  const psiAt = (ft: number): number => annulusPsiAt(layout, ft, surfacePsi + clfAt(ft), friction, depth, profile);
   const bhp = psiAt(depth);
   const layers = shoeLayers(state);
   // The layers are read by TVD; on a directional well each depth meets the
@@ -1013,10 +1030,15 @@ export function act(state: TourState, action: Action): boolean {
       state.kill = null;
       state.stats.shutIns += 1;
       say(state.radio, t, 'floorhand', 'radio.shutIn', 'warn', {}, 0);
+      // On the semi the BOP closes at the seabed: the riser is cut off from the hole.
+      riserOffHole(state, well, 'isolate');
       return true;
 
     case 'openUp': {
       if (state.mode !== 'shutIn') return false;
+      // The riser is off the stack: nothing to open into until it's back.
+      if (disconnected(state)) return false;
+      riserOffHole(state, well, 'reconnect');
       const dead = drill.shutIn.deadWithinPsi;
       const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
       state.mode = restingMode(state, well);
@@ -1081,6 +1103,16 @@ export function act(state: TourState, action: Action): boolean {
       return true;
     }
 
+    case 'divert':
+      return divert(state);
+
+    case 'disconnect':
+      // The storm call: hang off, shut the BOP and unlatch (it can't be undone).
+      if (!disconnectOffered(state)) return false;
+      if (state.mode !== 'shutIn') act(state, 'shutIn');
+      beginDisconnect(state);
+      return true;
+
     case 'runCasing': {
       if (state.mode === 'td') {
         // Production casing at TD: the completions crew takes it from here.
@@ -1103,7 +1135,7 @@ export function act(state: TourState, action: Action): boolean {
 
 /** What the tour has cost so far, dollars. */
 export function spent(state: TourState): number {
-  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars;
+  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars + (state.riser?.dollars ?? 0);
 }
 
 /** The plan's budget minus what's spent, dollars. */
@@ -1731,6 +1763,12 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
     });
     if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
     else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
+    // On the semi: the choke line's friction, and the casing to hold as the pumps come up.
+    const sheet = state.killSheet as KillSheet | null;
+    if (sheet?.clfPsi !== undefined && !sheetYours) {
+      const params = { clf: Math.round(sheet.clfPsi), start: Math.round(sheet.startCasingPsi ?? 0), spm: sheet.scrSpm };
+      say(state.radio, t, 'toolpush', sheet.scrSpm < wellTuning.kill.scrSpm ? 'radio.clfSlow' : 'radio.clfRead', 'warn', params, 0);
+    }
   }
   const dead = drill.shutIn.deadWithinPsi;
   const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
@@ -1875,7 +1913,12 @@ function openKick(state: TourState): KickRecord | undefined {
 /** The toolpush fills in the kill sheet from the settled shut-in pressures. */
 function fillKillSheet(state: TourState, sizeBbl: number): void {
   const geo = geometryOf(state);
+  // On the semi with the BOP shut, the choke line's friction at the slow rate.
+  const line = state.riser?.isolated ? geo.riser ?? null : null;
+  const mudPpg = stringPpgOf(state.column);
+  const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt) : 0;
   state.killSheet = makeKillSheet({
+    ...(line ? { clfPsi, rateShare: killRateShare(state.live.sicpPsi, clfPsi) } : {}),
     atSeconds: state.seconds,
     depthFt: state.holeDepthFt,
     sidppPsi: state.live.sidppPsi,
@@ -1971,14 +2014,16 @@ function coachKill(state: TourState, wellDead: boolean): void {
   if (live.gpm <= 0 || live.killTargetPsi === null) return;
   // Bringing the pumps up: the choke should hold the casing where it was.
   if (t - kill.startedAt < k.coachGraceSeconds) {
-    if (live.casingPsi > sheet.sicpPsi + k.coachTolerancePsi) {
-      say(state.radio, t, 'toolpush', 'radio.killStartHigh', 'warn', { sicp: Math.round(sheet.sicpPsi) }, k.coachEverySeconds);
+    // On the semi the casing is held at SICP less the choke line's friction.
+    const hold = sheet.startCasingPsi ?? sheet.sicpPsi;
+    if (live.casingPsi > hold + k.coachTolerancePsi) {
+      say(state.radio, t, 'toolpush', 'radio.killStartHigh', 'warn', { sicp: Math.round(hold) }, k.coachEverySeconds);
     }
     return;
   }
   if (t - kill.coachedAt < k.coachEverySeconds) return;
-  if (Math.abs(live.spm - k.scrSpm) > k.scrSpm * k.coachRateShare) {
-    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: k.scrSpm }, 0);
+  if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
+    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: sheet.scrSpm }, 0);
     kill.coachedAt = t;
     return;
   }
@@ -2116,12 +2161,26 @@ export function riserOf(well: WellSpec, rig: RigSpec = RIGS[well.rig]): Riser | 
 export function holeNow(state: TourState): HoleGeometry {
   const well = getWell(state.wellId);
   const rig = RIGS[well.rig];
-  return { holeIn: holeInFor(rig, state.casing.next, state.plan.casingPoints), pipeOdIn: rig.pipeOdIn, riser: riserOf(well, rig) };
+  return { holeIn: holeInFor(rig, state.casing.next, state.plan.casingPoints), pipeOdIn: rig.pipeOdIn, riser: riserShape(state, well, rig) };
 }
 
 /** The hole's shape for the tour now: the bit's depth and the size of hole it is in. */
 function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
-  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state), riserOf(getWell(state.wellId), rig));
+  return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state), riserShape(state, getWell(state.wellId), rig));
+}
+
+/**
+ * The semi's riser coming off the hole as the BOP shuts at the seabed, or
+ * going back on as it opens (src/sim/riser.ts). Nothing on other rigs.
+ */
+function riserOffHole(state: TourState, well: WellSpec, how: 'isolate' | 'reconnect'): void {
+  if (!state.riser) return;
+  const rig = RIGS[well.rig];
+  const geo = geometryNow(state, rig);
+  if (!geo.riser) return;
+  const belowBbl = annulusBblBetween(geo, geo.riser.bottomFt, geo.depthFt);
+  if (how === 'isolate') isolateRiser(state, well, rig, state.column, belowBbl);
+  else reconnectRiser(state, well, rig, state.column, belowBbl);
 }
 
 // ---------------------------------------------------------------------------

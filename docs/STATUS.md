@@ -289,7 +289,7 @@ lands after those.
       the heave compensator, drilling that waits on weather, the riser in
       the well model, riser margin on the plan screen (no save change).
       Shallow gas is cut: the game starts below the surface casing
-- [ ] The semi-submersible, part 2: the subsea BOP, gas in the riser and
+- [x] The semi-submersible, part 2: the subsea BOP, gas in the riser and
       the Divert button, the choke line's friction on the kill sheet, the
       emergency disconnect (save version 17)
 - [ ] The Arctic winter rig: the ice-road season clock, permafrost and the

@@ -43,6 +43,10 @@
 //   v16.json       the first save with stuck pipe: the practice well 20
 //                  minutes in, stuck (differential) at 550 ft, two jar
 //                  hits missed and the third half done
+//   v17.json       the first save with the semi's riser: a Rig manager on
+//                  the semi, a greybanks-09 well in 2,880 ft of water, ten
+//                  minutes drilled, shut in at the seabed with 6 bbl of gas
+//                  past the stack, rising in the riser at 2,280 ft
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -409,6 +413,33 @@ describe('the depth log (version 7)', () => {
     const stream = JSON.parse(fixture('v16.json'));
     delete stream.tour.rng.stuck;
     expect(() => migrate(stream)).toThrow(SaveFormatError);
+  });
+
+  it('loads v17.json with gas in the riser, and it unloads onto the floor', () => {
+    const save = migrate(JSON.parse(fixture('v17.json')));
+    expect(save.well.rig).toBe('semi');
+    expect(save.tour.mode).toBe('shutIn');
+    expect(save.tour.riser).toMatchObject({ isolated: true, diverting: false, eds: null, unloads: 0 });
+    const session = sessionFromSave(save, settings());
+    const shut: Inputs = { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 9.0, chokeOpen: 0 };
+    for (let i = 0; i < 3600 && session.tour.riser!.gas; i++) step(session.tour, shut, 1);
+    expect(session.tour.riser!.unloads).toBe(1);
+  });
+
+  it('loads every older save with no riser unless it was on the semi', () => {
+    for (const name of ['v16.json', 'v15.json', 'v8.json']) expect(migrate(JSON.parse(fixture(name))).tour.riser).toBeNull();
+    const semi = JSON.parse(fixture('v16.json'));
+    semi.well.rig = 'semi';
+    expect(migrate(semi).tour.riser).toMatchObject({ isolated: false, gas: null, eds: null, calledAt: null });
+  });
+
+  it('refuses a bent riser record', () => {
+    const phase = JSON.parse(fixture('v17.json'));
+    phase.tour.riser.eds = { phase: 'floating', secondsLeft: 0 };
+    expect(() => migrate(phase)).toThrow(SaveFormatError);
+    const gas = JSON.parse(fixture('v17.json'));
+    gas.tour.riser.gas = { pv: 'lots' };
+    expect(() => migrate(gas)).toThrow(SaveFormatError);
   });
 
   it('loads an older career between pads, with a 3-star crew', () => {

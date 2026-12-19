@@ -333,6 +333,17 @@ On land `tour.sea` is null and nothing below happens.
 - **The riser.** `riserOf(well, rig)` gives a subsea-BOP rig's riser (from
   the seabed up, `riserAnnulusBblPerFt`); the column and the hole volumes
   use it (`annulusBblBetween`, `annulusBblPerFtAt` in `column.ts`).
+- **The subsea BOP (`riser.ts`, `tour.riser`).** `act('shutIn')` on the semi
+  cuts the riser off (`isolateRiser`): the annulus above the seabed becomes
+  the choke line (`riserShape`), and gas above the seabed becomes riser gas
+  that rises and unloads on its own (`updateRiser`). `act('openUp')` puts
+  the riser back (`reconnectRiser`). Choke line friction (`chokeLineFrictionPsi`)
+  goes into the closed-well solve and in full into the pressure below the
+  seabed; the kill sheet carries `clfPsi` and `startCasingPsi`, and a slower
+  `scrSpm` when it must (`killRateShare`). `act('divert')` lines up the
+  diverter; `act('disconnect')` starts the emergency disconnect
+  (`riser.eds`: unlatching, off, relatching), during which there are no
+  pumps, the choke is shut and `openUp` is refused.
 
 ## Stuck pipe (`stuck.ts`)
 
