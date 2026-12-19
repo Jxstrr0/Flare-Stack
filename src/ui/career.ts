@@ -99,6 +99,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     padQuitArmedUntil = 0;
     hooks.onQuitPad();
   });
+  // The hands (docs/rules/CREW.md): Sundog's four named hands, their trust as a word, trait and line.
+  const handsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.hands')]);
+  const handsNote = el('p', { class: 'overlay__fine' }, [t('career.hands.note')]);
+  const handsList = el('ul', { class: 'career__board' });
+  const handsGone = el('p', { class: 'overlay__fine', hidden: true });
   // The Crew card (Toolpush and up): the crew, and crews for hire (two taps each).
   const crewTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.crew')]);
   const crewLine = el('p', { class: 'career__line', hidden: true });
@@ -175,6 +180,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       fleetTitle,
       fleetLine,
       fleetList,
+      handsTitle,
+      handsNote,
+      handsList,
+      handsGone,
       crewTitle,
       crewLine,
       crewNote,
@@ -436,6 +445,18 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
+    handsList.replaceChildren(
+      ...view.hands.list.map((h) =>
+        el('li', { class: 'career__offer career__hand', 'data-trust': h.word }, [
+          el('span', { class: 'career__offer-title' }, [h.name]),
+          el('span', { class: 'career__offer-facts career__trust' }, [h.trust]),
+          el('span', { class: 'career__offer-facts' }, [h.trait]),
+          el('span', { class: 'career__offer-facts career__said' }, [h.line]),
+        ]),
+      ),
+    );
+    handsGone.hidden = view.hands.movedOn === null;
+    setText(handsGone, view.hands.movedOn ?? '');
     const crew = view.crew;
     for (const part of [crewTitle, crewLine, crewNote, crewList]) part.hidden = crew === null;
     setText(crewLine, crew?.line ?? '');
@@ -488,7 +509,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

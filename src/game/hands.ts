@@ -7,14 +7,15 @@
 // rolls, so the same career always plays out the same.
 
 import tuning from '../data/tuning/hands.json';
-import type { CrewTask } from '../sim/incidents';
+import type { CrewTrait } from '../sim/crew';
+import type { CrewTask, Incident } from '../sim/incidents';
 import { Rng } from '../sim/rng';
 
 export const ROLES = ['toolpush', 'mudLogger', 'derrickhand', 'floorhand'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Each first hand's one trait (section 1). A new hand has none. */
-export type Trait = 'steady' | 'sharp' | 'feel' | 'keen';
+export type Trait = CrewTrait;
 const FIRST: Record<Role, { name: string; trait: Trait }> = {
   toolpush: { name: 'gord', trait: 'steady' },
   mudLogger: { name: 'noor', trait: 'sharp' },
@@ -54,11 +55,13 @@ export function firstHands(): Hands {
 /** What a well did, as the hands see it. */
 export interface WellForHands {
   handedOver: boolean;
+  /** The well was lost (a blowout). Left out, any well not handed over counts as lost; a suspended Frostbank well is neither. */
+  lost?: boolean;
   kicksKilledCleanly: number;
   nearMisses: number;
-  /** The crew task of each recordable and each lost-time incident. */
-  recordables: CrewTask[];
-  lostTime: CrewTask[];
+  /** The crew task of each recordable and each lost-time incident (null where it isn't known). */
+  recordables: (CrewTask | null)[];
+  lostTime: (CrewTask | null)[];
   h2sExposures: number;
 }
 
@@ -74,18 +77,18 @@ export function traitWorks(hand: Hand): boolean {
 }
 
 const clamp = (x: number): number => Math.min(100, Math.max(0, Math.round(x)));
-const roleOf = (task: CrewTask): Role => (tuning.taskRole as Record<CrewTask, Role>)[task];
+const roleOf = (task: CrewTask | null): Role | null => (task === null ? null : (tuning.taskRole as Record<CrewTask, Role>)[task]);
 
 /** How one well moves one hand's trust (section 2). */
 export function trustChange(hand: Hand, well: WellForHands): number {
   const t = tuning.trust;
   let d = 0;
-  const clean = well.handedOver && well.recordables.length === 0 && well.lostTime.length === 0;
+  const clean = well.handedOver && well.recordables.length === 0 && well.lostTime.length === 0 && well.h2sExposures === 0;
   if (clean) d += t.cleanWell;
   d += t.kickKilled * well.kicksKilledCleanly + t.nearMiss * well.nearMisses + t.h2sExposure * well.h2sExposures;
   for (const task of well.recordables) d += t.recordable + (roleOf(task) === hand.role ? t.recordableOwn : 0);
   for (const task of well.lostTime) d += t.lostTime + (roleOf(task) === hand.role ? t.lostTimeOwn : 0);
-  if (!well.handedOver) d += t.wellLost;
+  if (well.lost ?? !well.handedOver) d += t.wellLost;
   return d;
 }
 
@@ -104,7 +107,7 @@ export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCo
   const crew = hands.crew.map((h) => ({ ...h, trust: clamp(h.trust + trustChange(h, well)) }));
   const quit: HandsChange['quit'] = [];
   const movedOn = [...hands.movedOn];
-  const bad = well.lostTime.length > 0 || !well.handedOver;
+  const bad = well.lostTime.length > 0 || (well.lost ?? !well.handedOver);
   if (bad) {
     const rng = Rng.fromSeed(`${seed}:${wellCount}:hands`);
     crew.forEach((h, i) => {
@@ -127,6 +130,28 @@ export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCo
  */
 export function lineFor(hand: Hand, wellCount: number, lines = 3): string {
   return `hand.say.${trustWord(hand.trust)}.${(wellCount % lines) + 1}`;
+}
+
+/** The traits working this well, for the tour (tour.crew.traits). */
+export function workingTraits(hands: Hands): CrewTrait[] {
+  return hands.crew.filter(traitWorks).map((h) => h.trait as CrewTrait);
+}
+
+/**
+ * A well as the hands see it, from its incidents. An H2S exposure counts as
+ * an exposure, not a second recordable as well.
+ */
+export function wellForHands(handedOver: boolean, lost: boolean, kicksKilledCleanly: number, incidents: readonly Pick<Incident, 'kind' | 'task' | 'what'>[]): WellForHands {
+  const gas = (i: Pick<Incident, 'what'>): boolean => i.what === 'gasExposure';
+  return {
+    handedOver,
+    lost,
+    kicksKilledCleanly,
+    nearMisses: incidents.filter((i) => i.kind === 'nearMiss').length,
+    recordables: incidents.filter((i) => i.kind === 'recordable' && !gas(i)).map((i) => i.task),
+    lostTime: incidents.filter((i) => i.kind === 'lostTime').map((i) => i.task),
+    h2sExposures: incidents.filter(gas).length,
+  };
 }
 
 /** A save's hands, checked: anything unreadable starts over with the four named hands. */

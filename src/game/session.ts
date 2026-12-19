@@ -11,6 +11,7 @@ import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
+import { workingTraits } from './hands';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, leaveCallout, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { settle } from './economy';
@@ -291,7 +292,7 @@ export function takeOffer(session: Session, offer: Offer): void {
   // A pad's first well takes the whole pad.
   session.career = takePad(career, offer);
   // Old Nine goes on the single as it came: none of Sundog's kit.
-  const tour = createTour(well.id, newSeed(), undefined, offerIsBare(offer) ? [] : career.upgrades, crewStarsFor(career));
+  const tour = createTour(well.id, newSeed(), undefined, offerIsBare(offer) ? [] : career.upgrades, crewStarsFor(career), workingTraits(career.hands));
   setAssists(tour, session.settings.assists);
   session.tour = tour;
   session.guide = null;
@@ -325,6 +326,7 @@ export function payCareerWell(session: Session): CareerChange | null {
     recordables: tour.crew.incidents.filter((i) => i.kind === 'recordable').length,
     lostTime: tour.crew.incidents.filter((i) => i.kind === 'lostTime').length,
     assisted: tour.assistedEver,
+    incidents: tour.crew.incidents,
   });
   session.career = change.career;
   return change;
@@ -470,7 +472,7 @@ function needsPlan(tour: TourState, guide: GuideState | null): boolean {
  */
 export function spud(session: Session, choices: PlanChoices): void {
   const { wellId, seed, kit, assists, assistedEver, crew } = session.tour;
-  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit, crew.stars);
+  session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit, crew.stars, crew.traits);
   session.tour.assistedEver = assistedEver;
   setAssists(session.tour, assists);
   session.faders = startingFaders(session.tour);
