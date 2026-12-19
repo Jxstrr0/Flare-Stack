@@ -68,14 +68,14 @@ a colour.
 
 `career.hands`: for each role, the name key, trust, trait and the career
 day they joined, plus the list who moved on. That is a career shape change:
-save version 20, together with the legend wells and the calendar (agreed
+save version 21 (swapped with rig names and paint, which took 20), together with the legend wells and the calendar (agreed
 between the threads, 19 Dec 2026). Older careers start with the four named
 hands at trust 50.
 
 ## 5. Who builds what
 
 The milestone 12 thread builds this page, `src/game/hands.ts` (pure: trust,
-quitting, the lines), the strings, the Crew card and save 20. The hooks in
+quitting, the lines), the strings, the Crew card and save 21. The hooks in
 `career.ts` (`finishWell`) and the career screen wait for milestone 11's
 Rig manager PR, by agreement.
 
