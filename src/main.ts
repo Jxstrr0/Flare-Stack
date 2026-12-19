@@ -109,7 +109,6 @@ import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, type RigLook } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
-import { formatter } from './ui/format';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
