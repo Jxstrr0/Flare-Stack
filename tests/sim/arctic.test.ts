@@ -101,8 +101,8 @@ describe('permafrost', () => {
     expect(thawVelocityFactor(0)).toBe(1);
     expect(thawVelocityFactor(50)).toBe(0.75);
     expect(thawCementFactor(40)).toBe(2);
-    expect(groundSettles(69)).toBe(false);
-    expect(groundSettles(70)).toBe(true);
+    expect(groundSettles(49)).toBe(false);
+    expect(groundSettles(50)).toBe(true);
   });
 
   it('chills the flowline to 28 °F over about 20 minutes', () => {

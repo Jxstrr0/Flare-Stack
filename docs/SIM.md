@@ -345,6 +345,32 @@ On land `tour.sea` is null and nothing below happens.
   (`riser.eds`: unlatching, off, relatching), during which there are no
   pumps, the choke is shut and `openUp` is refused.
 
+## Frostbank (`arctic.ts`, `arctictour.ts`, `tour.arctic`)
+
+Rules: `docs/rules/FROSTBANK.md`. Pure formulas in `arctic.ts` (numbers in
+`arctic.json`); the tour's Arctic state and its step functions in
+`arctictour.ts`, null on every rig but the Arctic one.
+
+- **The ice road.** `updateArctic` runs the cold rule and the softening
+  call; past the true deadline (`roadGone`) the well is suspended (`strand`,
+  mode `done`, `arctic.stranded`), unless it is shut in.
+- **Permafrost.** `updateGround` moves the flowline (`mudF`) toward 28 °F
+  (Chill on) or 45 °F while the pumps run, builds `thawPct` while the
+  permafrost is open hole, calls it at 25% and settles the ground at 50%
+  (a re-level stop). Thaw widens the hole (`thawCleaningFactor` in
+  `cleaningVelocity`) and weakens a shoe set across it (`thawCementFactor`
+  in `setShoe`). Chilled mud multiplies annular friction (`chillFriction`).
+- **Hydrates.** `updateGround` returns gas lots (cuttings gas at the bit,
+  wall gas at each open hydrate's middle); `step` squeezes each to the
+  pressure there and adds it to the column (`addAtBottom`, or
+  `addAtDepth` in `column.ts`, which splits a slug at that depth).
+- **The choke.** Shut in, `chokeWithPlug` shrinks the asked-for opening by
+  `plugPct`; `updateChoke` grows the plug while gas leaves the choke under
+  32 °F air and clears it while glycol goes in (`act('glycol')`).
+- **Cold gel.** `updateGel` counts the pumps-off time and, on the next start,
+  adds the gel's psi to annular friction, fading over one string volume
+  (halved by a slow start).
+
 ## Stuck pipe (`stuck.ts`)
 
 Kelbo's danger of 18 Dec 2026. Every game minute the string can stick three
