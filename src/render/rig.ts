@@ -626,7 +626,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       airTempF: state.live.airTempF,
       snowfall: w.snowfall,
       ventedBbl: state.pit.ventedBbl,
-      gasUnits: gasUnits(state),
+      gasUnits: shot?.gasUnits ?? gasUnits(state),
       lit,
       camera,
       flicker: flickerClock,

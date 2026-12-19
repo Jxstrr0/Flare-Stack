@@ -3526,7 +3526,8 @@ a.studio__link {
   transition: opacity 1.2s ease;
 }
 
-.title__live[data-live='true'] {
+/* The stage sets data-gfx="3d" on its host once it has drawn there. */
+.title__live[data-gfx='3d'] {
   opacity: 1;
 }
 
