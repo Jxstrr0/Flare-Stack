@@ -1,0 +1,328 @@
+// The whole-career run (milestone 12, docs/BALANCE-CAREER.md): one careful
+// player from a new Sundog through every rank, the rigs, the fleet, spring
+// breakup and the six legend wells, played well by well with the balance
+// bot's careful driver. It answers the questions a single region's run
+// can't: how many wells a career year holds, when each rank and rig comes,
+// whether the rigs pay for themselves, and whether a Rig manager can
+// actually reach every legend and the finale.
+//
+// The player it plays is a steady one, not a perfect one:
+// - takes the hardest well on the board its own rig can drill (the next
+//   region is the goal), on whichever contract pays best at par (the same
+//   pick a fleet toolpush makes, fleetContract);
+// - buys kit in the careful driver's order and the next rig its rank allows,
+//   each only while keeping a reserve;
+// - as Rig manager, sends every idle fleet rig a board well, buys the rig the
+//   next legend needs into the fleet and sits in it, and takes a legend
+//   whenever its own rig can drill one;
+// - waits out spring breakup when the board is empty, and leaves call-outs
+//   to the crew (the call-out tour is its own test).
+
+import { kickReport } from '../../src/sim/tour';
+import { templateById } from '../../src/sim/templates';
+import { forgetSavedWells, RIGS, type RigId } from '../../src/sim/data';
+import {
+  buyKit,
+  buyRig,
+  crewStarsFor,
+  finishWell,
+  jobBoard,
+  legendBoard,
+  newCareer,
+  offerIsBare,
+  playerCanDrill,
+  rigCost,
+  rigsFor,
+  takePad,
+  waitForIceRoad,
+  waitOutBreakup,
+  wellForOffer,
+  type Career,
+  type Offer,
+  type UpgradeId,
+} from '../../src/game/career';
+import { buyFleetRig, fleetContract, fleetSlots, idleRigsFor, leaveCallout, sellFleetRig, sendOffer, sitIn } from '../../src/game/fleet';
+import { workingTraits } from '../../src/game/hands';
+import { careerDate } from '../../src/game/calendar';
+import { playWell, type WellRun } from './bot';
+
+/** What the careful player buys, in order, one item between wells. */
+const SHOPPING: UpgradeId[] = ['pvt', 'gasDetector', 'heatedFloor', 'shakers', 'ironRoughneck', 'autodriller', 'extraPump', 'hiTempMwd'];
+/** The rig ladder a land career climbs, cheapest first. */
+const LAND_LADDER: RigId[] = ['single', 'double', 'triple', 'heavy'];
+/** Money kept back after any purchase, dollars: one bad well's worth on the rig the player sits in. */
+function reserve(career: Career): number {
+  return Math.max(50_000, RIGS[career.rig].dayRate * 10);
+}
+
+/** One step of a career: a well, or a wait. */
+export interface CareerRunStep {
+  n: number;
+  /** Career day the step started on, and its calendar year (1 is the first). */
+  day: number;
+  year: number;
+  kind: 'well' | 'legend' | 'breakup' | 'stuck';
+  templateId: string;
+  contract: string;
+  rig: RigId;
+  outcome: WellRun['outcome'] | null;
+  /** The player's own well's profit (the fleet's comes in `fleetProfit`). */
+  profit: number;
+  fleetProfit: number;
+  money: number;
+  reputation: number;
+  rank: string;
+  /** Purchases and moves made before this step, in words for the report. */
+  notes: string[];
+  realMinutes: number;
+  handsQuit: number;
+}
+
+export interface CareerRun {
+  seed: string;
+  steps: CareerRunStep[];
+  /** The career day each legend was handed over, by template id. */
+  legends: Record<string, number>;
+  finaleDay: number | null;
+  /** The last career, for the report's end-of-run lines. */
+  end: Career;
+  /** Day each named hand first reached "trusts" (60+), by name. */
+  trustedDay: Record<string, number>;
+}
+
+/** The legend ids still to do, with the rig each needs (null for Old Nine, which brings its own). */
+function legendsLeft(career: Career): { id: string; rig: RigId | null }[] {
+  const done = new Set(career.legends.map((l) => l.id));
+  return legendBoard(career)
+    .filter((s) => !done.has(s.templateId))
+    .map((s) => {
+      const t = templateById(s.templateId);
+      return { id: s.templateId, rig: t?.bare ? null : (t?.rig ?? null) };
+    });
+}
+
+/** A legend the player's own rig can take now. */
+function legendOffer(career: Career): Offer | null {
+  return legendBoard(career).find((s) => s.offer !== null && !s.done)?.offer ?? null;
+}
+
+/** The board's wells the player's own rig can drill. */
+function myOffers(career: Career): Offer[] {
+  return jobBoard(career).filter((o) => playerCanDrill(career, o));
+}
+
+/** The template's reputation line and depth, to rank offers by how hard they are. */
+function hardness(offer: Offer): number {
+  const t = templateById(offer.templateId);
+  return t ? t.needs.reputation * 100_000 + t.tdFt : 0;
+}
+
+/** Between wells: kit, rigs and the fleet. Returns the career and what was done, in words. */
+function shop(career: Career, notes: string[]): Career {
+  // Kit, one item at a time.
+  for (const id of SHOPPING) {
+    if (career.upgrades.some((u) => u.id === id)) continue;
+    const bought = buyKit(career, id, false);
+    if (typeof bought !== 'string' && bought.money >= reserve(career)) {
+      career = bought;
+      notes.push(`bought ${id}`);
+    }
+    break;
+  }
+  // The next land rig, while the player isn't on an offshore or Arctic rig.
+  const ladderAt = LAND_LADDER.indexOf(career.rig);
+  if (ladderAt >= 0 && !career.pad) {
+    const next = LAND_LADDER.slice(ladderAt + 1).filter((r) => rigsFor(career.rank).includes(r)).at(0);
+    if (next && career.money - rigCost(career, next) >= reserve({ ...career, rig: next })) {
+      const bought = buyRig(career, next);
+      if (typeof bought !== 'string') {
+        notes.push(`bought ${next} rig for $${Math.round(rigCost(career, next) / 1000)}k`);
+        career = bought;
+      }
+    }
+  }
+  if (career.rank !== 'manager' || career.pad) return career;
+  // Rig manager: the rig the next legend needs. Sit in it if the fleet has it,
+  // buy it into the fleet if there's a slot and the money, or make room by
+  // selling an idle rig no legend left needs.
+  const left = legendsLeft(career);
+  const slots = legendBoard(career);
+  const takeable = slots.some((s) => s.offer !== null);
+  const needsRig = slots.some((s) => s.done === null && s.needs !== null && 'rig' in s.needs);
+  if (!takeable && needsRig) {
+    const wanted = left.map((l) => l.rig).filter((r): r is RigId => r !== null);
+    const there = career.fleet.find((r) => r.job === null && wanted.includes(r.rig));
+    if (there) {
+      const moved = sitIn(career, there.uid);
+      if (typeof moved !== 'string') {
+        notes.push(`sat in the fleet's ${there.rig}`);
+        career = moved;
+      }
+    } else {
+      const need = wanted.sort((a, b) => RIGS[a].price - RIGS[b].price)[0];
+      if (need) {
+        if (1 + career.fleet.length >= fleetSlots(career)) {
+          const spare = career.fleet.find((r) => r.job === null && !wanted.includes(r.rig));
+          if (spare && career.money + RIGS[spare.rig].price * 0.5 >= RIGS[need].price + reserve(career)) {
+            const sold = sellFleetRig(career, spare.uid);
+            if (typeof sold !== 'string') {
+              notes.push(`sold the fleet's ${spare.rig}`);
+              career = sold;
+            }
+          }
+        }
+        if (career.money >= RIGS[need].price + reserve(career)) {
+          const bought = buyFleetRig(career, need);
+          if (typeof bought !== 'string') {
+            notes.push(`bought a ${need} into the fleet`);
+            career = bought;
+            const uid = career.fleet.at(-1)!.uid;
+            const moved = sitIn(career, uid);
+            if (typeof moved !== 'string') {
+              notes.push(`sat in the ${need}`);
+              career = moved;
+            }
+          }
+        }
+      }
+    }
+  }
+  // With a slot free and money to spare, a second rig to earn off screen:
+  // the player's old land rig type, the cheapest that drills the board.
+  if (1 + career.fleet.length < fleetSlots(career) && left.every((l) => l.rig === null || ownedRig(career, l.rig))) {
+    const land: RigId = 'heavy';
+    if (career.money >= RIGS[land].price + reserve(career) * 3) {
+      const bought = buyFleetRig(career, land);
+      if (typeof bought !== 'string') {
+        notes.push(`bought a ${land} into the fleet`);
+        career = bought;
+      }
+    }
+  }
+  return career;
+}
+
+function ownedRig(career: Career, rig: RigId): boolean {
+  return career.rig === rig || career.fleet.some((r) => r.rig === rig);
+}
+
+/** Sends each idle fleet rig the best-paying board well it can drill. */
+function sendFleet(career: Career, board: Offer[], notes: string[]): Career {
+  for (const offer of board) {
+    const rig = idleRigsFor(career, offer)[0];
+    if (!rig) continue;
+    const sent = sendOffer(career, offer, rig.uid);
+    if (typeof sent !== 'string') {
+      notes.push(`sent ${offer.templateId} to the ${rig.rig}`);
+      career = sent;
+    }
+  }
+  return career;
+}
+
+/**
+ * Plays one whole career, up to `maxSteps` steps (wells and waits), or until
+ * `afterFinale` wells past the finale.
+ */
+export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3): CareerRun {
+  let career = newCareer(seed);
+  const steps: CareerRunStep[] = [];
+  const legends: Record<string, number> = {};
+  const trustedDay: Record<string, number> = {};
+  let finaleDay: number | null = null;
+  let stuckInARow = 0;
+  for (let n = 1; n <= maxSteps; n++) {
+    const notes: string[] = [];
+    if (career.callout) {
+      const left = leaveCallout(career);
+      if (left) {
+        career = left.career;
+        notes.push('left a call-out to the crew');
+      }
+    }
+    if (!career.pad) career = shop(career, notes);
+    // Nothing the player's own rig can drill (an Arctic rig out of season, a
+    // land rig in breakup): sit in an idle fleet rig that can drill the board.
+    if (!legendOffer(career) && myOffers(career).length === 0 && !career.pad) {
+      const idle = career.fleet.find((r) => jobBoard(career).some((o) => idleRigsFor(career, o).some((x) => x.uid === r.uid)));
+      const moved = idle ? sitIn(career, idle.uid) : 'none';
+      if (typeof moved !== 'string') {
+        notes.push(`sat in the fleet's ${idle!.rig} (nothing for the ${career.rig})`);
+        career = moved;
+      }
+    }
+    const day = career.day;
+    const year = careerDate(day).year;
+    const legend = legendOffer(career);
+    const mine = myOffers(career);
+    let offer: Offer | null = legend;
+    if (!offer && mine.length > 0) offer = [...mine].sort((a, b) => hardness(b) - hardness(a))[0]!;
+    // The fleet's idle rigs take what's left on the board.
+    career = sendFleet(
+      career,
+      jobBoard(career).filter((o) => o.wellSeed !== offer?.wellSeed),
+      notes,
+    );
+    if (!offer) {
+      const wait = waitOutBreakup(career) ?? waitForIceRoad(career);
+      const base = { n, day, year, contract: '', rig: career.rig, outcome: null, profit: 0, realMinutes: 0, handsQuit: 0, notes };
+      if (wait) {
+        career = wait.career;
+        const fleetProfit = wait.fleet.reduce((sum, f) => sum + ((f.well?.profit ?? 0) - f.stackedDollars), 0);
+        const what = wait.breakup?.iceRoad ? 'ice road' : 'breakup';
+        steps.push({ ...base, kind: 'breakup', templateId: `${what}, ${wait.breakup?.days ?? 0} days`, fleetProfit, money: career.money, reputation: career.reputation, rank: career.rank });
+        continue;
+      }
+      // Truly nothing to do: a week passes (the report counts these; there should be none).
+      career = { ...career, day: career.day + 7 };
+      notes.push('a week with nothing to drill');
+      steps.push({ ...base, kind: 'stuck', templateId: '', fleetProfit: 0, money: career.money, reputation: career.reputation, rank: career.rank });
+      if (++stuckInARow > 8) break;
+      continue;
+    }
+    stuckInARow = 0;
+    const isLegend = offer === legend;
+    if (offer.pad) career = takePad(career, offer);
+    const well = wellForOffer(career, offer);
+    const contract = isLegend ? 'turnkey' : fleetContract(offer, well.rig);
+    const kit = offerIsBare(offer) ? [] : career.upgrades;
+    const run = playWell(well, offer.wellSeed, 'careful', kit, contract, { stars: crewStarsFor(career), traits: workingTraits(career.hands) });
+    const incidents = run.tour.crew.incidents;
+    const change = finishWell(career, {
+      wellId: well.id,
+      settlement: run.settlement,
+      kicksKilledCleanly: kickReport(run.tour).filter((k) => k.grade === 'good').length,
+      nearMisses: run.nearMisses,
+      recordables: run.recordables,
+      lostTime: run.lostTime,
+      assisted: false,
+      incidents,
+    });
+    forgetSavedWells();
+    career = change.career;
+    if (change.promotedTo) notes.push(`promoted to ${change.promotedTo}`);
+    if (change.legend) legends[change.legend] = career.day;
+    if (finaleDay === null && Object.keys(legends).length === 6) finaleDay = career.day;
+    for (const h of career.hands.crew) if (h.trust >= 60 && trustedDay[h.name] === undefined) trustedDay[h.name] = career.day;
+    steps.push({
+      n,
+      day,
+      year,
+      kind: isLegend ? 'legend' : 'well',
+      templateId: offer.templateId,
+      contract,
+      rig: well.rig,
+      outcome: run.outcome,
+      profit: run.settlement.profit,
+      fleetProfit: change.fleet.reduce((sum, f) => sum + ((f.well?.profit ?? 0) - f.stackedDollars), 0),
+      money: career.money,
+      reputation: career.reputation,
+      rank: career.rank,
+      notes,
+      realMinutes: run.realMinutes,
+      handsQuit: change.quit?.length ?? 0,
+    });
+    if (finaleDay !== null && steps.filter((s) => s.day >= finaleDay! && s.kind !== 'breakup').length >= afterFinale) break;
+  }
+  return { seed, steps, legends, finaleDay, end: career, trustedDay };
+}
