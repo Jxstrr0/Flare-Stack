@@ -72,6 +72,7 @@ import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
+import { createMenuPages, menuItem } from './menu';
 
 
 /** The Longlight maple leaf (24 by 24), the same drawing in every Longlight game and on longlight.games. */
@@ -122,10 +123,20 @@ export interface ScreenHooks {
   onQuitPad: () => void;
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
   onHireCrew: (index: number) => void;
-  /** Studio groups for the pause card, after Backups (cloud backup): built with the card's hold button. */
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
-  pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => HTMLElement[];
+  /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
+  pauseExtras?: (holdButton: (id: string, onFire: () => void) => HTMLButtonElement) => PauseExtras;
+}
+
+/** Where the studio's groups go on the pause card (src/ui/menu.ts). */
+export interface PauseExtras {
+  /** On the Saves page, after Backups (cloud backup). */
+  saves?: HTMLElement[];
+  /** The Daily tour page; no Daily tour row without it. */
+  daily?: HTMLElement;
+  /** On the Settings page's About tab (the Passport, Support Longlight). */
+  about?: HTMLElement[];
 }
 
 export interface Screen {
@@ -509,8 +520,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   // The career screen: Sundog's numbers and the job board (src/ui/career.ts).
-  const careerButton = el('button', { class: 'choice', type: 'button' }, [t('career.button')]);
-  careerButton.addEventListener('click', () => hooks.onCareer(true));
   // Next well: where "Hold to start again" (and Drill another) starts.
   const wellChoices = WELL_CHOICES.map((id) => {
     const button = el('button', { class: 'choice', type: 'button', 'data-well': id }, [tDynamic(`pause.next.${id}`)]);
@@ -546,65 +555,94 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ...keyList('keys.keyboard', ['keys.k.brake', 'keys.k.setBrake', 'keys.k.faders', 'keys.k.buttons', 'keys.k.views']),
     ...keyList('keys.gamepad', ['keys.g.brake', 'keys.g.faders', 'keys.g.buttons', 'keys.g.look']),
   ]);
+  const restartNote = el('p', { class: 'overlay__fine' }, [t('menu.newTourNote')]);
   const pauseWell = el('p', { class: 'overlay__note' });
   const pauseClock = el('p', { class: 'overlay__clock' });
-  const pauseOverlay = el(
-    'div',
-    { class: 'overlay overlay--cover', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
-    [
-      // On a wide screen the card splits in two (style.css, "Wide menus"): the
-      // tour on the left, the settings on the right. A phone sees one column.
-      el('div', { class: 'overlay__card overlay__card--wide split' }, [
-        el('div', { class: 'split__col' }, [
-          el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
-          pauseWell,
-          pauseClock,
-          el('p', { class: 'overlay__note' }, [t('pause.note')]),
-          saveCode.reminder,
-          elsewhere,
-          resume,
-          careerButton,
+  // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
+  const extras = hooks.pauseExtras?.(actionButton) ?? {};
+  // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
+  // with each group of switches a tap away instead of one long scroll.
+  const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true));
+  const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'));
+  dailyItem.button.hidden = !extras.daily;
+  const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
+  const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'));
+  const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'));
+  const menu = createMenuPages(
+    {
+      main: [
+        el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
+        pauseWell,
+        pauseClock,
+        el('p', { class: 'overlay__note' }, [t('pause.note')]),
+        saveCode.reminder,
+        elsewhere,
+        resume,
+        el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
+          careerItem.button,
+          dailyItem.button,
+          newTourItem.button,
+          savesItem.button,
+          settingsItem.button,
         ]),
-        el('div', { class: 'split__col split__col--right split__col--tall' }, [
-          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
-            el('span', { class: 'choices__label' }, [t('pause.units')]),
-            unitsOilfield,
-            unitsMetric,
-        ]),
-        assists.root,
-        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.weight') }, [
-          el('span', { class: 'choices__label' }, [t('pause.weight')]),
-          ...weightChoices,
-        ]),
-        el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
-        keysHelp,
-        sound.root,
-        graphics.root,
-        el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
-          el('span', { class: 'choices__label' }, [t('pause.counts')]),
-          countsOnButton,
-          countsOffButton,
-        ]),
-        el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
-        ]),
-        el('div', { class: 'split__col' }, [
-          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
-            el('span', { class: 'choices__label' }, [t('pause.next')]),
-            ...wellChoices,
-        ]),
-        restart,
-        slots.root,
-        saveCode.root,
-        saveCode.backupRoot,
-        ...(hooks.pauseExtras?.(actionButton) ?? []),
-        el('p', { class: 'overlay__fine' }, [t('game.made'), mapleLeaf()]),
+      ],
+      foot: [
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),
         ]),
-        ]),
-      ]),
-    ],
+      ],
+      pages: {
+        newTour: [
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
+            el('span', { class: 'choices__label' }, [t('pause.next')]),
+            ...wellChoices,
+          ]),
+          restart,
+          restartNote,
+        ],
+        saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
+        daily: extras.daily ? [extras.daily] : [],
+      },
+      tabs: {
+        game: [
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.units') }, [
+            el('span', { class: 'choices__label' }, [t('pause.units')]),
+            unitsOilfield,
+            unitsMetric,
+          ]),
+          assists.root,
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.weight') }, [
+            el('span', { class: 'choices__label' }, [t('pause.weight')]),
+            ...weightChoices,
+          ]),
+          el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
+          keysHelp,
+        ],
+        sound: [sound.root],
+        display: [graphics.root],
+        about: [
+          ...(extras.about ?? []),
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.counts') }, [
+            el('span', { class: 'choices__label' }, [t('pause.counts')]),
+            countsOnButton,
+            countsOffButton,
+          ]),
+          el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
+          el('p', { class: 'overlay__fine' }, [t('game.made'), mapleLeaf()]),
+          el('p', { class: 'overlay__fine' }, [
+            `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
+            t('game.copyright', { year: 2026 }),
+          ]),
+        ],
+      },
+    },
+    'pause-title',
+  );
+  const pauseOverlay = el(
+    'div',
+    { class: 'overlay overlay--cover', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
+    [menu.root],
   );
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({ onAgain: () => hooks.onRestart(), explainers: () => hooks.explainers?.(getSession()) ?? [] });
@@ -732,7 +770,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   return {
     root,
     saveLoaded: (session) => saveCode.loaded(session),
-    showSlots: (records, active, now) => slots.show(records, active, getSession().settings.units, now),
+    showSlots: (records, active, now) => {
+      slots.show(records, active, getSession().settings.units, now);
+      savesItem.detail(t('slots.slot', { n: active }));
+    },
     slotNote: (text) => slots.note(text),
     showBackup: (state) => saveCode.showBackup(state),
     backupRestored: () => saveCode.restored(),
@@ -803,7 +844,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           cab.tabs[c.view].click();
           return;
         case 'pause':
-          hooks.onPause(pauseOverlay.hasAttribute('hidden'));
+          // Escape on a page of the pause card goes back to its menu first.
+          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.show(null);
+          else hooks.onPause(pauseOverlay.hasAttribute('hidden'));
           return;
         case 'look':
           return;
@@ -987,6 +1030,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       // Pause covers the gauges, so a kick can't be frozen and studied.
       pauseOverlay.hidden = !paused;
+      // Each pause opens on the menu page.
+      if (!paused && menu.current() !== null) menu.show(null);
       if (paused) {
         const well = getWell(tour.wellId);
         setText(pauseWell, t('pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
@@ -999,6 +1044,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
+      newTourItem.detail(tDynamic(`pause.next.${settings.well}`));
       for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
@@ -1017,6 +1063,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           !WELL_CHOICES.includes(tour.wellId as WellChoice) &&
           tour.mode !== 'done' &&
           tour.mode !== 'lost';
+        restartNote.hidden = restart.hidden;
       }
 
       // Once the card is up it stays up, even if the 3D window starts the scene late.

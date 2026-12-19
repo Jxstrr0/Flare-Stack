@@ -298,9 +298,10 @@ lands after those.
       hydrate layers, the ice-road season clock (start dates, the true thaw,
       the softening call, a suspended well and the summer barge), the cold
       rule on outside work, the ice road on the plan screen (save version 18)
-- [ ] Frostbank, part 2: permafrost thaw and the Chill switch, hydrate gas,
-      hydrate plugs in the choke and the Glycol button, cold-gelled mud
-      (no save change: part 1 keeps their state)
+- [x] Frostbank, part 2: permafrost thaw and the Chill switch (the casing
+      button), hydrate gas into the column, ice in the choke and the Glycol
+      button (the flow check button, shut in), cold-gelled mud on a pump
+      start (no save change: part 1 keeps their state)
 - [ ] Rig manager: turnkey, the fleet of up to three rigs, off-screen wells
       and call-outs (its own save version)
 - [ ] The balance bot on Grey Banks
@@ -348,9 +349,10 @@ milestone 11 come first.
 - [x] Daily tour on a shared seed (`docs/DAILY.md`)
 - [x] Endgame picked by Kelbo (19 Dec 2026): legend wells, then a finale.
       Rules page `docs/rules/LEGENDS.md`
-- [ ] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
-      Black Dune Deep), the finale card, and the Legend wells board (after
-      milestone 11's Rig manager)
+- [x] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
+      Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
+- [ ] The finale card
+- [ ] The Legend wells board (after milestone 11's Rig manager)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
