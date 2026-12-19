@@ -7,7 +7,7 @@
 // on screen carries on as free play until a well is taken off the board.
 // The words come from careerview.ts; this file only lays them out.
 
-import { t, tDynamic } from '../data/strings';
+import { t, tDynamic, type StringKey } from '../data/strings';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
 import type { RigId } from '../sim/data';
@@ -99,6 +99,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     padQuitArmedUntil = 0;
     hooks.onQuitPad();
   });
+  // The hands (docs/rules/CREW.md): Sundog's four named hands, their trust as a word, trait and line.
+  const handsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.hands')]);
+  const handsNote = el('p', { class: 'overlay__fine' }, [t('career.hands.note')]);
+  const handsList = el('ul', { class: 'career__board' });
+  const handsGone = el('p', { class: 'overlay__fine', hidden: true });
   // The Crew card (Toolpush and up): the crew, and crews for hire (two taps each).
   const crewTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.crew')]);
   const crewLine = el('p', { class: 'career__line', hidden: true });
@@ -140,6 +145,26 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   finaleButton.addEventListener('click', () => hooks.onFinale());
   let legendOffers: (Offer | null)[] = [];
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
+  // Between wells: the kicker over the record, the days off, and a row of
+  // buttons that jump to each stop on the way to the next job.
+  const between = el('p', { class: 'career__kicker', hidden: true }, [t('career.between')]);
+  const daysOff = el('p', { class: 'career__line career__fine', hidden: true });
+  const jumpTo = (key: StringKey, target: HTMLElement): HTMLButtonElement => {
+    target.tabIndex = -1;
+    const button = el('button', { class: 'choice career__jump-to', type: 'button' }, [t(key)]);
+    button.addEventListener('click', () => {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+      target.focus({ preventScroll: true });
+    });
+    return button;
+  };
+  const jump = el('nav', { class: 'career__jump', 'aria-label': t('career.jump') }, [
+    jumpTo('career.jump.shop', shopTitle),
+    jumpTo('career.jump.rigs', rigsTitle),
+    jumpTo('career.jump.hands', handsTitle),
+    jumpTo('career.jump.job', boardTitle),
+  ]);
   const rigStatus = el('p', { class: 'career__status', role: 'status' });
   const rigs = el('ul', { class: 'career__board' });
   // The Name and paint card (src/ui/rigLook.ts), over the career screen.
@@ -147,17 +172,47 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   // Two columns on a wide screen (style.css, "Wide menus"): the record and
   // the job board on the left, the crew, the shop and the rigs on the right.
   const body = el('div', { class: 'career__body split' }, [
+    // Between wells, top to bottom (Kelbo, 19 Dec 2026): the last well and
+    // the record, then the shop, the rigs, the hands, and last the next job.
+    // On a wide screen the record, shop and rigs sit on the left, the people
+    // and the job board on the right.
     el('div', { class: 'split__col' }, [
+      between,
       change,
+      fleetReportTitle,
+      fleetReport,
       callout,
       el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
       reputation,
       promotion,
       safety,
       date,
+      daysOff,
       breakupLine,
       breakupBox,
       finaleButton,
+      jump,
+      shopTitle,
+      shopNote,
+      shopStatus,
+      shop,
+      rigsTitle,
+      rigStatus,
+      rigs,
+      fleetTitle,
+      fleetLine,
+      fleetList,
+    ]),
+    el('div', { class: 'split__col split__col--right' }, [
+      handsTitle,
+      handsNote,
+      handsList,
+      handsGone,
+      crewTitle,
+      crewLine,
+      crewNote,
+      crewStatus,
+      crewList,
       legendsTitle,
       legendsLine,
       legendsList,
@@ -168,27 +223,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       fleetStatus,
       board,
       empty,
-      fleetReportTitle,
-      fleetReport,
-    ]),
-    el('div', { class: 'split__col split__col--right' }, [
-      fleetTitle,
-      fleetLine,
-      fleetList,
-      crewTitle,
-      crewLine,
-      crewNote,
-      crewStatus,
-      crewList,
       lockedTitle,
       locked,
-      shopTitle,
-      shopNote,
-      shopStatus,
-      shop,
-      rigsTitle,
-      rigStatus,
-      rigs,
     ]),
   ]);
 
@@ -295,6 +331,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       }),
     );
     setText(date, view.date);
+    daysOff.hidden = view.daysOff === null;
+    setText(daysOff, view.daysOff ?? '');
+    // Between wells: the kicker and the jump row; mid-well the screen is only a look.
+    between.hidden = onWell;
+    jump.hidden = onWell;
     breakupLine.hidden = view.breakup === null;
     setText(breakupLine, view.breakup?.line ?? '');
     const wait = view.breakup?.wait;
@@ -436,6 +477,18 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
+    handsList.replaceChildren(
+      ...view.hands.list.map((h) =>
+        el('li', { class: 'career__offer career__hand', 'data-trust': h.word }, [
+          el('span', { class: 'career__offer-title' }, [h.name]),
+          el('span', { class: 'career__offer-facts career__trust' }, [h.trust]),
+          el('span', { class: 'career__offer-facts' }, [h.trait]),
+          el('span', { class: 'career__offer-facts career__said' }, [h.line]),
+        ]),
+      ),
+    );
+    handsGone.hidden = view.hands.movedOn === null;
+    setText(handsGone, view.hands.movedOn ?? '');
     const crew = view.crew;
     for (const part of [crewTitle, crewLine, crewNote, crewList]) part.hidden = crew === null;
     setText(crewLine, crew?.line ?? '');
@@ -488,7 +541,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

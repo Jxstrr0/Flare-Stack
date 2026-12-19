@@ -17,7 +17,7 @@ import { coldFactor } from './arctic';
 import { REGIONS, RIGS, type RegionSpec, type WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
 import { hasKit, freezeFactor, KIT_DATA, secondHandKit, type KitId } from './kit';
-import { incidentFactor } from './crewskill';
+import { incidentFactor, keenNearMissFactor } from './crewskill';
 import heatTuning from '../data/tuning/heat.json';
 import { say } from './radio';
 import type { Rng } from './rng';
@@ -262,7 +262,8 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
   let kind: IncidentKind | null = null;
   if (u < b.lostTime * scale) kind = 'lostTime';
   else if (u < (b.lostTime + b.recordable) * scale) kind = 'recordable';
-  else if (u < (b.lostTime + b.recordable + b.nearMiss) * scale) kind = 'nearMiss';
+  // Mitch's keen hands: a few more near misses, the price of quick connections.
+  else if (u < (b.lostTime + b.recordable + b.nearMiss * keenNearMissFactor(state.crew.traits)) * scale) kind = 'nearMiss';
   if (!kind) return null;
 
   // The cause the card names: the biggest multiplier that applied.

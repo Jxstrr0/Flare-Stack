@@ -22,7 +22,7 @@ import { defaultChoices, sectionsOf, type ContractType, type MudSystem, type Pla
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
-import { BITS, iceRoadLines, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
+import { BITS, iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
   root: HTMLElement;
@@ -53,6 +53,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   const wellLine = el('p', { class: 'plan__well' });
   const facts = el('p', { class: 'overlay__note' });
   const safety = el('p', { class: 'plan__safety', hidden: true });
+  // One of the named hands, in a word before the well (docs/rules/CREW.md).
+  const hello = el('p', { class: 'overlay__note plan__hello', hidden: true });
   // Offshore only: the sea and its outlook, and the wait to jack up.
   const sea = el('p', { class: 'overlay__note plan__sea', hidden: true });
   const presetDefault = el('button', { class: 'choice', type: 'button' }, [t('plan.preset.default')]);
@@ -197,6 +199,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
           wellLine,
           facts,
           safety,
+          hello,
           sea,
           presets,
           el('h3', { class: 'overlay__subtitle' }, [t('plan.chart')]),
@@ -362,6 +365,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       const record = safetyLine(session.career);
       safety.hidden = record === null;
       setText(safety, record ?? '');
+      const said = handHello(session.career);
+      hello.hidden = said === null;
+      setText(hello, said ?? '');
       // Offshore, the sea; on Frostbank, the ice road (the same line on the plan screen).
       const seaText = well ? (seaLines(session.tour, well, units) ?? iceRoadLines(session.tour, well)) : null;
       sea.hidden = seaText === null;

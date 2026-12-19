@@ -19,6 +19,14 @@
   "quitChance": 0.5,
   "neverQuits": ["toolpush"],
   "traitFrom": 60,
+  "traitAbout": "What each working trait does to a tour (src/sim/crewskill.ts): steady calls the pit gain and gas warnings at steadyCall times the usual line; sharp has the mud logger read the gas sharpRead times as far apart without a gas detector; feel calls a worn bit at feelBit times the usual bit life left; keen makes connections keenConnection times as long and near misses keenNearMiss times as likely.",
+  "traits": {
+    "steadyCall": 0.9,
+    "sharpRead": 0.9,
+    "feelBit": 1.1,
+    "keenConnection": 0.9,
+    "keenNearMiss": 1.1
+  },
   "taskRole": {
     "connection": "floorhand",
     "tripStand": "derrickhand",

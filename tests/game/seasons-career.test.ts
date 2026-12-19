@@ -89,3 +89,28 @@ describe('spring breakup', () => {
     expect(out.career.money).toBe(during.money + 40_000);
   });
 });
+
+describe('between wells', () => {
+  it('says how many days off the crew had, and none after a pad\u2019s walk', async () => {
+    const { careerView } = await import('../../src/ui/careerview');
+    const { formatter } = await import('../../src/ui/format');
+    const start = onDay(10);
+    const settlement = {
+      contract: 'daywork' as const,
+      outcome: 'handedOver' as const,
+      parHours: 10,
+      hours: 12,
+      fee: 60000,
+      bonus: 6000,
+      costs: { rig: 45000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+      consumablesPaidBy: 'operator' as const,
+      profit: 21000,
+      reputation: { change: 4, reasons: [] },
+    };
+    const change = finishWell(start, { wellId: 'esker-02~a', settlement, kicksKilledCleanly: 0, nearMisses: 0, recordables: 0, lostTime: 0, assisted: false });
+    expect(change.lull).toBe(lullDays('seasons', 0));
+    const v = careerView(change.career, formatter('oilfield'), change);
+    expect(v.daysOff).toBe(`The crew had ${Math.round(change.lull!)} days off after the rig move.`);
+    expect(careerView(change.career, formatter('oilfield')).daysOff).toBeNull();
+  });
+});

@@ -19,7 +19,7 @@ one **trait** that leans their work a little:
 
 | Hand | Trait | What it does |
 | --- | --- | --- |
-| Gord | Steady | While trust is 60 or more, his crew's stop-work calls come a little sooner (more time to act) |
+| Gord | Steady | While trust is 60 or more, his crew's warning calls (pit gain, gas) come a little sooner (more time to act) |
 | Noor | Sharp eyes | While trust is 60 or more, the gas readout updates a little more often without a gas detector |
 | Shay | Feel for the bit | While trust is 60 or more, a worn bit is called a little earlier |
 | Mitch | Keen | Connections a touch quicker, near misses a touch likelier, whatever his trust |
@@ -73,6 +73,29 @@ same. That is a career shape change:
 save version 21 (swapped with rig names and paint, which took 20), together with the legend wells and the calendar (agreed
 between the threads, 19 Dec 2026). Older careers start with the four named
 hands at trust 50.
+
+## As built (19 Dec 2026)
+
+- `finishWell` hands the well to `afterWell` (`src/game/hands.ts`) with the
+  tour's incidents, so the hand whose task it was takes the extra cost. An
+  H2S exposure counts once, as an exposure, and a well with one is not a
+  clean well. A suspended Frostbank well is neither clean nor lost.
+- Trust moves before the quit roll, so a hand who drops under 25 at this
+  well may go at this well.
+- "Stop work ignored" is not counted: the sim keeps no record of a stop-work
+  call the driller drilled through. It can come later.
+- The traits working when a tour starts go on the tour (`tour.crew.traits`,
+  save 21), so a reload plays the same. Their sizes are in
+  `src/data/tuning/hands.json` (`traits`): Gord's warning calls at 0.9 of
+  the usual line, Noor's gas read 0.9 as far apart without a detector, Shay's
+  worn bit called at 1.1 of the usual bit life, Mitch's connections 0.9 as
+  long and near misses 1.1 as likely. A call-out, free play and the daily
+  have none.
+- The hands' line is said on the plan screen, under the safety record, one
+  hand per well in turn (text only). The career screen's **The hands**
+  section lists each hand with trust as a word (Wary in amber too), trait
+  (or "once they trust you more", or none for a new hand), their line, and
+  who has moved on with the date. A quit is said in the last well's line.
 
 ## 5. Who builds what
 
