@@ -11,7 +11,14 @@
 //   - snow (?weather=snow) draws within budget;
 //   - a phone on its side draws the inside of the doghouse, within budget;
 //   - in a blowout (?scene=blowout) the end-of-tour card waits for the
-//     scene (the spray, the crew clearing the floor, the fire), then shows.
+//     scene (the spray, the crew clearing the floor, the fire), then shows;
+//   - rig v2 (the default since 19 Dec 2026) loads its pack from the
+//     studio's assets host, and the first rig still loads with ?rig=v1.
+//
+// The rig v2 packs live on assets.longlight.games, which only answers the
+// game's own address: this check fetches them itself and hands them to the
+// page. With no network it says so and checks the rest (the game then
+// draws the stand-in, which is what a player offline on a first visit sees).
 //
 //   npm run render-check     after `npm run build`; part of `npm run check`
 //   RENDER_SHOTS=1 npm run render-check   also saves pictures in layout-shots/
@@ -20,13 +27,17 @@
 // (SwiftShader), so frame rates here say nothing about a phone; the
 // triangle and draw-call counts do. LAYOUT_CHROMIUM works as in layout.mjs.
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const PORT = 4175;
 const URL = `http://localhost:${PORT}/`;
 const SHOTS = process.env.RENDER_SHOTS === '1';
+/** Where the rig v2 packs live (src/data/rig/kit-packs.json). */
+const PACK_BASE = JSON.parse(readFileSync('src/data/rig/kit-packs.json', 'utf8')).base;
+/** Set when the assets host could not be reached from here. */
+let packsUnreachable = false;
 
 /** Plan v2's budget: triangles on screen per tier, and draw calls (a phone's real limit). */
 const BUDGET = {
@@ -43,6 +54,17 @@ async function open(browser, query = '', viewport = { width: 360, height: 560 })
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
+  });
+  // The rig v2 packs: fetched here and handed over with an open CORS header,
+  // since the assets host only answers the game's own address.
+  await context.route(`${PACK_BASE}**`, async (route) => {
+    try {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'access-control-allow-origin': '*' } });
+    } catch {
+      packsUnreachable = true;
+      await route.abort();
+    }
   });
   const page = await context.newPage();
   const errors = [];
@@ -68,6 +90,16 @@ async function waitForGfx(page, want, ms) {
   return false;
 }
 
+/** Waits until the rig has loaded (the readout no longer says "rig loading"). */
+async function waitForRig(page, ms = 45_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const text = (await page.locator('.perf-readout').textContent().catch(() => '')) ?? '';
+    if (/rig (baked|stand-in)/.test(text)) return;
+    await page.waitForTimeout(250);
+  }
+}
+
 /** Reads the ?perf=1 readout: tier, draw calls and triangles. */
 async function readout(page) {
   const text = (await page.locator('.perf-readout').textContent()) ?? '';
@@ -87,11 +119,13 @@ async function main() {
     for (const tier of ['full', 'lite']) {
       const { context, page, errors } = await open(browser, `?perf=1&gfx=${tier}`);
       if (!(await waitForGfx(page, '3d', 20_000))) fail(`${tier}: the 3D window never drew`);
+      await waitForRig(page);
       await page.waitForTimeout(1500);
       const r = await readout(page);
       if (r.tier !== tier) fail(`${tier}: the readout says tier "${r.tier}"`);
-      // The Blender-built rig must load from public/packs/, not the stand-in.
-      if (r.rig !== 'baked') fail(`${tier}: the baked rig did not load (readout says "${r.rig}")`);
+      // Rig v2's pack must load from the assets host, not the stand-in.
+      if (r.rig !== 'baked' && !packsUnreachable) fail(`${tier}: rig v2 did not load (readout says "${r.rig}")`);
+      if (packsUnreachable) console.log(`${tier}: the assets host could not be reached from here; rig v2's pack not checked`);
       if (!(r.tris <= BUDGET[tier].tris)) fail(`${tier}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
       if (!(r.calls <= BUDGET[tier].calls)) fail(`${tier}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
       console.log(`${tier}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
@@ -130,6 +164,7 @@ async function main() {
       // doghouse (milestone 9), still within the full tier's budget.
       const { context, page, errors } = await open(browser, '?perf=1&gfx=full', { width: 844, height: 390 });
       if (!(await waitForGfx(page, '3d', 20_000))) fail('landscape cab: the 3D window never drew');
+      await waitForRig(page);
       await page.waitForTimeout(1500);
       const cabin = await page.locator('.cab').getAttribute('data-cabin');
       if (cabin !== 'on') fail(`landscape cab: the doghouse's inside is not drawn (data-cabin "${cabin}")`);
@@ -146,6 +181,7 @@ async function main() {
       // Falling snow and the floor crew, at night or day, within budget.
       const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&weather=snow');
       if (!(await waitForGfx(page, '3d', 20_000))) fail('snow: the 3D window never drew');
+      await waitForRig(page);
       await page.waitForTimeout(1500);
       const r = await readout(page);
       if (!(r.calls <= BUDGET.lite.calls)) fail(`snow: ${r.calls} draw calls, over ${BUDGET.lite.calls}`);
@@ -163,6 +199,7 @@ async function main() {
     ]) {
       const { context, page, errors } = await open(browser, query);
       if (!(await waitForGfx(page, '3d', 20_000))) fail(`${name}: the 3D window never drew`);
+      await waitForRig(page);
       await page.waitForTimeout(1500);
       const r = await readout(page);
       const tier = r.tier === 'lite' ? 'lite' : 'full';
@@ -170,6 +207,18 @@ async function main() {
       if (!(r.calls <= BUDGET[tier].calls)) fail(`${name}: ${r.calls} draw calls, over ${BUDGET[tier].calls}`);
       console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
       for (const e of errors) fail(`${name}: page error: ${e}`);
+      await context.close();
+    }
+
+    {
+      // The first rig, kept with ?rig=v1: its pack is in the game's own files.
+      const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&rig=v1');
+      if (!(await waitForGfx(page, '3d', 20_000))) fail('first rig: the 3D window never drew');
+      await waitForRig(page);
+      const r = await readout(page);
+      if (r.rig !== 'baked') fail(`first rig (?rig=v1): the baked rig did not load (readout says "${r.rig}")`);
+      else console.log(`first rig (?rig=v1): ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
+      for (const e of errors) fail(`first rig: page error: ${e}`);
       await context.close();
     }
 
