@@ -85,7 +85,7 @@ describe('handing a legend over', () => {
     expect(lost.career.legends).toEqual([]);
     const won = finishWell(lost.career, handedOver('legend-coldspring~s2'));
     expect(won.legend).toBe('legend-coldspring');
-    expect(won.career.legends).toEqual([{ id: 'legend-coldspring', day: won.career.day }]);
+    expect(won.career.legends).toEqual([{ id: 'legend-coldspring', day: won.career.log.at(-1)!.day }]);
     const slot = legendBoard(won.career).find((s) => s.templateId === 'legend-coldspring')!;
     expect(slot.done).not.toBeNull();
     expect(slot.offer).toBeNull();

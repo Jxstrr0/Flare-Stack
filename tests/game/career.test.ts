@@ -66,6 +66,7 @@ import {
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
 import { checkWell } from '../../src/sim/wellcheck';
+import { lullDays } from '../../src/game/calendar';
 import { rigWithKit, mudDriftPpgPer1000Ft, bounceFactor, freezeFactor } from '../../src/sim/kit';
 import { RIGS } from '../../src/sim/data';
 import { TEMPLATES } from '../../src/sim/templates';
@@ -100,7 +101,9 @@ describe('a finished well', () => {
     expect(promotedTo).toBeNull();
     expect(career.wellsDrilled).toBe(1);
     expect(career.wellsTowardPromotion).toBe(1);
-    expect(career.day).toBeCloseTo(12 / 24 + 1);
+    // The well and the rig move, then the lull between jobs (docs/rules/SEASONS.md).
+    expect(career.log[0]!.day).toBeCloseTo(12 / 24 + 1);
+    expect(career.day).toBeCloseTo(12 / 24 + 1 + lullDays('career', 0));
     expect(career.log).toEqual([
       expect.objectContaining({ wellId: 'esker-02~a', contract: 'daywork', outcome: 'handedOver', profit: 21000, reputationChange: 4 }),
     ]);
@@ -111,7 +114,8 @@ describe('a finished well', () => {
     const c = finishWell(newCareer(), result({ recordables: 1, lostTime: 1 }, { reputation: rep })).career;
     expect(c.reputation).toBe(20 + 4 - 3 - 15);
     expect(c.safety).toMatchObject({ recordables: 1, lostTime: 1 });
-    expect(daysSinceLostTime(c)).toBe(0);
+    // Counted from the day the well finished: the lull's days are safe days.
+    expect(daysSinceLostTime(c)).toBe(Math.floor(lullDays('career', 0)));
     expect(finishWell({ ...newCareer(), reputation: 5 }, result({}, { reputation: { change: -30, reasons: [] } })).career.reputation).toBe(0);
     expect(finishWell({ ...newCareer(), reputation: 99 }, result()).career.reputation).toBe(100);
   });
@@ -253,7 +257,8 @@ describe('pads', () => {
     expect(second.padBonus).toBe(30000);
     expect(second.career.money).toBe(first.career.money + 21000 + 30000);
     expect(second.career.pad).toBeNull();
-    expect(second.career.day - first.career.day).toBeCloseTo(12 / 24 + 1);
+    // The pad's last well: the rig moves off, then the lull (a walk between pad wells skips it).
+    expect(second.career.day - first.career.day).toBeCloseTo(12 / 24 + 1 + lullDays(first.career.seed, first.career.log.length));
   });
 
   it('ends the pad on a lost well, and walking away costs reputation', () => {
