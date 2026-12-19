@@ -14,7 +14,7 @@ import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
-import { REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
+import { isArctic, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '../sim/data';
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
@@ -28,7 +28,8 @@ import type { Settlement } from './economy';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
 import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
 import type { Incident } from '../sim/incidents';
-import { breakupOn, careerDate, lullDays, regionClosed, waitOutCost, boardMonths } from './calendar';
+import { breakupOn, careerDate, careerDayOf, lullDays, regionClosed, waitOutCost, boardMonths } from './calendar';
+import seasonsTuning from '../data/tuning/seasons.json';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
 export const RANKS = ['relief', 'driller', 'senior', 'toolpush', 'manager'] as const;
@@ -265,8 +266,8 @@ export interface CareerChange {
   fleet: FleetResult[];
   /** The legend well this one was, handed over for the first time (its template id), or null. */
   legend: string | null;
-  /** Set when this change was waiting out spring breakup, not a well: the days and the standby paid. */
-  breakup?: { days: number; dollars: number };
+  /** Set when this change was a wait, not a well: spring breakup or (iceRoad) the Arctic rig waiting for the ice road; the days and the standby paid. */
+  breakup?: { days: number; dollars: number; iceRoad?: true };
   /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); 0 on a pad's walk. */
   lull?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
@@ -699,6 +700,49 @@ export function waitOutBreakup(career: Career): CareerChange | null {
   const next: Career = { ...career, money: Math.round(career.money - wait.dollars - interest), day, waitedBreakup: wait.year };
   const fleet = applyFleet(career, next, wait.days, day);
   return { career: next, interest: Math.round(interest), reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet, legend: null, breakup: { days: wait.days, dollars: wait.dollars } };
+}
+
+/**
+ * Waiting for the ice road: the player sits in the Arctic winter rig and no
+ * Frostbank well can start on the career's date (the road is shut, or too
+ * little of it is left). The days to the next season's first offer day (the
+ * forecast opening plus the clamp, docs/rules/FROSTBANK.md section 3) and
+ * the standby bill, at breakup's standby share. Null otherwise.
+ */
+export function iceRoadWait(career: Career): { days: number; dollars: number } | null {
+  if (career.pad || !isArctic(career.rig)) return null;
+  const drillable = Object.values(TEMPLATES)
+    .flat()
+    .some((t) => rigCanDrill(career.rig, t) && career.reputation >= t.needs.reputation && workable(career, t));
+  if (drillable) return null;
+  const { year, month, day } = careerDate(career.day);
+  const firstDay = forecastSeason().openDay + arcticTuning.seasonClampDays;
+  // This year's opening if it's still ahead, else next year's.
+  const thisYear = careerDayOfYearDay(year, firstDay);
+  const target = dayOfYear(month, day) < firstDay ? thisYear : careerDayOfYearDay(year + 1, firstDay);
+  const days = Math.max(1, Math.ceil(target - career.day));
+  return { days, dollars: Math.round(days * RIGS[career.rig].dayRate * seasonsTuning.breakup.standbyShare) };
+}
+
+/** The career day a day of the year (1 to 365) falls on in a calendar year. */
+function careerDayOfYearDay(year: number, yearDay: number): number {
+  return careerDayOf({ year, month: 1, day: 1 }) + yearDay - 1;
+}
+
+/**
+ * The Wait for the ice road button: like waiting out breakup, the calendar
+ * moves on to the road's next opening, Sundog pays standby on the Arctic
+ * rig, and the fleet's rigs work or sit stacked meanwhile. Null when there's
+ * nothing to wait for.
+ */
+export function waitForIceRoad(career: Career): CareerChange | null {
+  const wait = iceRoadWait(career);
+  if (!wait) return null;
+  const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * wait.days : 0;
+  const day = career.day + wait.days;
+  const next: Career = { ...career, money: Math.round(career.money - wait.dollars - interest), day };
+  const fleet = applyFleet(career, next, wait.days, day);
+  return { career: next, interest: Math.round(interest), reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet, legend: null, breakup: { days: wait.days, dollars: wait.dollars, iceRoad: true } };
 }
 
 /** Every legend well handed over (the ones built so far). */

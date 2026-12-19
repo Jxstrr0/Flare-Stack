@@ -98,6 +98,15 @@ change: save version 21 (swapped with rig names and paint, which took 20), toget
   the Wait out breakup button (two taps, like a purchase). Waiting pays
   standby on the rig the player sits in, plus bank line interest if Sundog
   owes, and the fleet works or sits stacked meanwhile.
+- The Arctic rig has the same kind of wait the rest of the year. When the
+  player sits in it and no Frostbank well can start (the road is shut, or
+  too little of it is left), the career screen says when it opens and shows
+  **Wait for the ice road** (`iceRoadWait`, `waitForIceRoad`): the calendar
+  moves to the next season's first offer day (the forecast opening plus the
+  clamp), at the same standby share. Without it a player in the Arctic rig
+  in summer had an empty board and, with the fleet's rigs out working,
+  nothing to do: their wells only come in when the player's own well ends.
+  The whole-career balance run found this (19 Dec 2026).
 
 ## 5. Who builds what
 

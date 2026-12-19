@@ -12,7 +12,7 @@ import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type To
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, leaveCallout, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
@@ -301,10 +301,14 @@ export function takeOffer(session: Session, offer: Offer): void {
   session.planning = true;
 }
 
-/** Waits out spring breakup between wells (docs/rules/SEASONS.md): null when there's nothing to wait out. */
+/**
+ * Waits between wells: out spring breakup (docs/rules/SEASONS.md), or on the
+ * Arctic rig for the ice road (docs/rules/FROSTBANK.md). Null when there's
+ * nothing to wait for.
+ */
 export function waitBreakupFor(session: Session): CareerChange | null {
   if (!session.career) return null;
-  const change = waitOutBreakup(session.career);
+  const change = waitOutBreakup(session.career) ?? waitForIceRoad(session.career);
   if (change) session.career = change.career;
   return change;
 }
