@@ -77,6 +77,8 @@ import legendEsker from '../data/templates/legend/legend-esker.json';
 import legendColdspring from '../data/templates/legend/legend-coldspring.json';
 import legendFireweed from '../data/templates/legend/legend-fireweed.json';
 import legendOssara from '../data/templates/legend/legend-ossara.json';
+import legendGreyBanks from '../data/templates/legend/legend-greybanks.json';
+import legendFrostbank from '../data/templates/legend/legend-frostbank.json';
 import { drawSeason, drawStartDay, monthDay } from './arctic';
 import { REGIONS, type WellLayer, type WellSpec } from './data';
 import { curveRadiusFt, plannedTdFt } from './path';
@@ -126,6 +128,11 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
    * none of Sundog's kit (Old Nine, docs/rules/LEGENDS.md).
    */
   bare?: boolean;
+  /**
+   * A Frostbank well always started late in its season, with the least road
+   * left an offer ever has (Last Road, docs/rules/LEGENDS.md).
+   */
+  lateStart?: boolean;
 }
 
 /** Every template, by region. */
@@ -162,7 +169,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
  * board order. Kept apart from TEMPLATES so the regular job board never
  * offers them; the career's Legend wells section does.
  */
-export const LEGENDS: readonly WellTemplate[] = [legendEsker, legendColdspring, legendFireweed, legendOssara] as WellTemplate[];
+export const LEGENDS: readonly WellTemplate[] = [legendEsker, legendColdspring, legendFireweed, legendOssara, legendGreyBanks, legendFrostbank] as WellTemplate[];
 
 /** One template by id (a legend well's too). */
 export function templateById(id: string): WellTemplate | undefined {
@@ -266,6 +273,6 @@ function inSeason(well: WellSpec, template: WellTemplate, seed: string): WellSpe
   const truth = drawSeason(rng);
   const season = { openDay: Math.round(truth.openDay), softDay: Math.round(truth.softDay) };
   const parDays = parFor(well, defaultChoices(well)).hours / 24;
-  const date = monthDay(drawStartDay(parDays, rng));
+  const date = monthDay(drawStartDay(parDays, rng, template.lateStart === true));
   return { ...well, season, start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
 }
