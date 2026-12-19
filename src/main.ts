@@ -96,6 +96,7 @@ import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
+import { createExplainers } from './game/explainers';
 import { createScreen } from './ui/screen';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
@@ -263,8 +264,19 @@ async function boot(): Promise<void> {
   const sound = createSound();
   // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
   const haptics = createHaptics();
+  // "How it really works" (src/game/explainers.ts): which hazards the player
+  // has met, for a card on the report the first time. Kept per player, not
+  // in the save; private mode can block localStorage outright.
+  const explainers = createExplainers(() => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  });
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
+    explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
     onPause(p: boolean): void {
       if (p) return pause();
       paused = false;
@@ -670,6 +682,7 @@ async function boot(): Promise<void> {
     // The clock stands still on the plan screen too, until spud.
     if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      explainers.watch(session.tour);
       // A career well handed over or lost is paid into the career at once.
       if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) payCareer();
       if (!dailyNoted && ended(session.tour) && isDaily()) {
