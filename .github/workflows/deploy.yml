@@ -33,7 +33,10 @@ jobs:
   build:
     name: Check and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The same checks as the PR check (about 10 to 12 minutes now, with the
+    # layout and 3D scenes added since), so the same room: at 10 minutes the
+    # deploy was cut off before it could publish.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
