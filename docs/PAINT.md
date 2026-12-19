@@ -26,10 +26,21 @@ A part keeps each material's own brightness (a textured material is
 scaled up to undo its texture's grey) and takes the colour's hue, so the
 lightmaps and textures still read right in any colour.
 
-## Still to wire (waits on other saves)
+## In the career (save 20)
 
-Looks are kept per rig by the fleet's rig number (`rigUid`, which never
-changes and is never reused), which arrives with the Rig manager's fleet
-(save 19). The career field `career.looks` is save version 21 (20 is the
-career calendar). Until then the 3D window shows the stock look and
-"Sundog 11", and the card isn't on a screen yet.
+Looks are kept in `career.looks`, one per rig, keyed by the fleet's rig
+number (`rigUid`, which never changes and is never reused). A rig with no
+look saved shows the stock paint and its default name, so a stock look with
+no name isn't stored at all. An older career loads with none.
+
+- **Career screen:** the Rigs list opens with the rig you sit in and its
+  **Name and paint** button. A Rig manager gets the button on every rig of
+  the Fleet card instead.
+- **Fleet:** rigs are called by name everywhere on the career screen (the
+  Fleet card, Send buttons, the fleet report, call-outs): "Sundog 12 handed
+  over…", or the name you gave it.
+- **3D window:** `main.ts` (`followLook`) shows the look of the rig being
+  drilled: the rig you sit in, or a fleet rig's while you're in its chair on
+  a call-out. Free play, the daily tour and practice wells show stock.
+- **Still to come:** the rig's name on the photo stamp, the well report and
+  the share card.

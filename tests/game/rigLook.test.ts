@@ -1,6 +1,7 @@
 // Rig names and paint (src/game/rigLook.ts): looks only, kept per rig number.
 
 import { describe, expect, it } from 'vitest';
+import { newTour, setRigLookFor, startCareer } from '../../src/game/session';
 import paint from '../../src/data/rig/paint.json';
 import { existsSync, readFileSync } from 'node:fs';
 import bakedMaterials from '../../src/data/rig/materials.json';
@@ -133,6 +134,19 @@ describe('the look on show', () => {
     stop();
     showLook(stockLook());
     expect(seen).toEqual([null, '2:fireRed', null]);
+  });
+});
+
+describe('a career keeping its rigs\u2019 looks', () => {
+  it('saves a look on the rig it was made for, starts empty, and goes back to stock', () => {
+    const session = newTour();
+    startCareer(session, 'looks');
+    expect(session.career!.looks).toEqual({});
+    setRigLookFor(session, 1, { name: '  Northern   Lass ', paint: { ...stockPaint(), buildings: 'skyBlue' } });
+    expect(session.career!.looks).toEqual({ '1': { name: 'Northern Lass', paint: { ...stockPaint(), buildings: 'skyBlue' } } });
+    expect(rigName(session.career!.looks, 1)).toBe('Northern Lass');
+    setRigLookFor(session, 1, stockLook());
+    expect(session.career!.looks).toEqual({});
   });
 });
 

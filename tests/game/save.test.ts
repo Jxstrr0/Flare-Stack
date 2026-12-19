@@ -55,6 +55,9 @@
 //                  the jackup (rig 2, a 4-star crew) on a greybanks-01 well
 //                  ten minutes drilled, while rig 1, the heavy desert rig
 //                  with a 2-star crew, drills ossara-02 off screen
+//   v20.json       the first save with rig names and paint: v19's fleet,
+//                  the jackup (rig 2) named Northern Lass in orange and
+//                  charcoal, rig 1 unnamed in Longlight purple and wheat
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -488,6 +491,27 @@ describe('the depth log (version 7)', () => {
       const career = migrate(JSON.parse(fixture(name))).career;
       expect(career).toMatchObject({ rigUid: 1, nextRigUid: 2, fleet: [], callout: null });
     }
+  });
+
+  it('loads v20.json with each rig\'s name and paint, and every older career with none', () => {
+    const save = migrate(JSON.parse(fixture('v20.json')));
+    expect(save.career!.looks).toEqual({
+      '2': { name: 'Northern Lass', paint: { mast: 'signalOrange', machinery: 'charcoal', buildings: 'prairieWhite' } },
+      '1': { name: '', paint: { mast: 'longlightPurple', machinery: 'sundogBlue', buildings: 'wheatGold' } },
+    });
+    for (const name of ['v19.json', 'v13.json', 'v8.json']) expect(migrate(JSON.parse(fixture(name))).career!.looks).toEqual({});
+  });
+
+  it('refuses bent rig looks', () => {
+    const colour = JSON.parse(fixture('v20.json'));
+    colour.career.looks['2'].paint.mast = 'neonGreen';
+    expect(() => migrate(colour)).toThrow(SaveFormatError);
+    const long = JSON.parse(fixture('v20.json'));
+    long.career.looks['2'].name = 'x'.repeat(200);
+    expect(() => migrate(long)).toThrow(SaveFormatError);
+    const missing = JSON.parse(fixture('v20.json'));
+    delete missing.career.looks;
+    expect(() => migrate(missing)).toThrow(SaveFormatError);
   });
 
   it('refuses a bent fleet', () => {

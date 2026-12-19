@@ -5,6 +5,7 @@
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
+import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
@@ -408,6 +409,12 @@ export function buyRigFor(session: Session, rig: RigId): ShopRefusal | null {
   if (typeof out === 'string') return out;
   session.career = out;
   return null;
+}
+
+/** Saves rig `uid`'s name and paint in the career (looks only: src/game/rigLook.ts). */
+export function setRigLookFor(session: Session, uid: number, look: RigLook): void {
+  if (!session.career) return;
+  session.career = { ...session.career, looks: withLook(session.career.looks, uid, look) };
 }
 
 /** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */
