@@ -1,0 +1,13 @@
+{
+  "about": "Phone buzz (milestone 12, Kelbo 19 Dec 2026): the sound cues (src/audio/cues.ts) that also buzz the phone, as navigator.vibrate patterns (milliseconds on, off, on...). Browsers without the Vibration API (every iPhone browser) simply don't buzz, and the switch hides. When several cues come in one frame only the first in `order` buzzes; after a buzz nothing else buzzes for gapMs.",
+  "order": ["wellLost", "h2sSiren", "lampDanger", "incident", "bopClose", "lampWarn"],
+  "patterns": {
+    "wellLost": [600, 200, 600, 200, 900],
+    "h2sSiren": [400, 150, 400],
+    "lampDanger": [180, 90, 180, 90, 180],
+    "incident": [250],
+    "bopClose": [40],
+    "lampWarn": [70]
+  },
+  "gapMs": 1500
+}

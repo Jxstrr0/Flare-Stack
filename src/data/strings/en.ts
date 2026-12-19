@@ -746,6 +746,7 @@ export const en = {
   'done.again': 'Drill another',
 
   // Sound sliders on the pause card (src/ui/sound.ts)
+  'sound.buzz': 'Buzz the phone on alarms',
   'sound.title': 'Sound',
   'sound.alarms': 'Alarms',
   'sound.radio': 'Radio',
