@@ -2,6 +2,7 @@
 // three rigs, sending them wells off the board, the off-screen wells and the
 // stacked rigs' cost, and moving between rigs.
 
+import { lullDays } from '../../src/game/calendar';
 import { stockPaint, withLook } from '../../src/game/rigLook';
 import { describe, expect, it } from 'vitest';
 import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
@@ -156,7 +157,7 @@ describe('the fleet', () => {
   it('charges a stacked rig a share of its day rate for the played well\u2019s days', () => {
     const c = buyFleetRig(manager(), 'heavy') as Career;
     const out = finishWell(c, played(c, 48));
-    const days = 48 / 24 + 1; // the well and the rig move day
+    const days = 48 / 24 + 1 + lullDays(c.seed, c.log.length); // the well, the rig move day and the lull
     const stacked = Math.round(fleetTuning.stackedShare * RIGS.heavy.dayRate * days);
     expect(out.fleet[0]).toMatchObject({ well: null, stackedDollars: stacked });
     expect(out.career.money).toBe(c.money + 200_000 - stacked);

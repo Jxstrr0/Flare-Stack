@@ -76,6 +76,29 @@ one out, so the button shows only once a spring. That is a career shape
 change: save version 21 (swapped with rig names and paint, which took 20), together with the legend wells and the crew
 (agreed between the threads, 19 Dec 2026).
 
+## As built (19 Dec 2026)
+
+- `finishWell` adds the lull after every well except a pad's walk to its
+  next well. The well's own days (and bank line interest) end on the day it
+  finished; the lull is free, and the fleet's rigs keep working through it.
+  The log, the safety record and the legend ticks carry the day the well
+  finished.
+- The board (`jobBoard`) draws from the templates whose months take in the
+  career's month, then a month either side, up to three, and from every
+  workable template if even that is short. Land regions under breakup are
+  off it, and so are land legends.
+- A well taken off the board starts on the career's date (`wellForOffer`),
+  so its weather, freeze-ups, Grey Banks sea and Frostbank road are the
+  season's. A legend keeps its own hand-made month.
+- Frostbank wells are on the board only on dates an offer could start: after
+  the forecast opening (plus the clamp), with at least `slackMin` times the
+  well's par days of forecast road left (less the clamp).
+- The career screen shows the date ("Today is 12 March, year 2."), the
+  dispatcher's call a week before breakup, and during it the bans' end and
+  the Wait out breakup button (two taps, like a purchase). Waiting pays
+  standby on the rig the player sits in, plus bank line interest if Sundog
+  owes, and the fleet works or sits stacked meanwhile.
+
 ## 5. Who builds what
 
 The milestone 12 thread builds this page, `src/game/calendar.ts` (pure: the
