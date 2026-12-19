@@ -490,7 +490,7 @@ export function createNightFx(): NightFx {
   let first = true;
   const colour = new THREE.Color();
   // The doghouse's own light on the inside of the pane: frost never goes black.
-  const glassGlow = new THREE.Color(0.1, 0.12, 0.15);
+  const glassGlow = new THREE.Color(0.17, 0.19, 0.23);
 
   return {
     group,
