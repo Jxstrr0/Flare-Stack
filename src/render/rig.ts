@@ -18,7 +18,7 @@ import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
 import { gasUnits, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { rigPose } from './pose';
+import { followQuill, rigPose, shownPose } from './pose';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -632,6 +632,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
   let spinAngle = 0;
+  // The top drive as drawn: it follows the sim's at a believable speed (pose.ts followQuill).
+  let shownQuill: number | null = null;
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
   const nightTint = new THREE.Color();
@@ -777,7 +779,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const heaveM = still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
       sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
     }
-    const pose = rigPose(state, realClock);
+    const simPose = rigPose(state, realClock);
+    // Reduced motion, or the first frame: the top drive goes straight to its place.
+    shownQuill = shownQuill === null || still ? simPose.quillM : followQuill(shownQuill, simPose.quillM, dt);
+    const pose = shownPose(simPose, shownQuill);
     const q = pose.quillM;
     hoist.position.y = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
@@ -796,7 +801,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     slips.visible = pose.slips;
 
     // The crew works the connection, or clears the rig.
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: state.mode }, pose, dt, realClock, still);
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
     crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
