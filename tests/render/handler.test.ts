@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs';
 import { createTour } from '../../src/sim/tour';
 
 const S = kit.rigs.single;
-const pose = (slips: boolean, newJoint = false): RigPose => ({ quillM: 2, slips, newJoint, rpm: 0, gpm: 0, topM: 10 });
+const pose = (slips: boolean, newJoint = false): RigPose => ({ quillM: 2, slips, newJoint, rpm: 0, gpm: 0, topM: 10, cycleS: 9 });
 
 describe('pipe handler in 3D', () => {
   it('follows the V-door ramp from the floor down to the catwalk', () => {
@@ -56,13 +56,13 @@ describe('pipe handler in 3D', () => {
     // The trip pose (src/render/pose.ts) has the slips set at the bottom at
     // the start of each cycle and the stand at the top halfway through.
     const tour = { ...createTour('practice', 'handler-test'), mode: 'trip' as const };
-    const c = tuning.tripCycleSeconds;
+    const c = rigPose(tour, 0).cycleS;
     expect(rigPose(tour, 0).slips).toBe(true);
     expect(rigPose(tour, c).slips).toBe(true);
     expect(rigPose(tour, c / 2).slips).toBe(false);
     expect(rigPose(tour, c / 2).quillM).toBeCloseTo(rigPose(tour, c / 2).topM, 3);
-    expect(rackPhase(c / 2)).toBeCloseTo(tuning.rack.gripAt, 6);
-    expect(rackPhase(c * 3.25)).toBeCloseTo(0.25, 6);
+    expect(rackPhase(c / 2, c)).toBeCloseTo(tuning.rack.gripAt, 6);
+    expect(rackPhase(c * 3.25, c)).toBeCloseTo(0.25, 6);
   });
 
   it('spots a mark passed in the cycle, also across the wrap', () => {
@@ -85,7 +85,7 @@ describe('pipe handler in 3D', () => {
     h.update(fit('connection'), pose(true, true), 0.1, 0, false);
     expect(takeHandlerSounds()).toEqual(['troughLower']);
     // A trip: one full stand cycle sounds the motor twice, a clamp and a release.
-    const c = tuning.tripCycleSeconds;
+    const c = pose(true).cycleS;
     h.update(fit('trip'), pose(true), 0.1, 0.01, false);
     expect(takeHandlerSounds()).toEqual([]);
     const heard: string[] = [];
