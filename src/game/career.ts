@@ -19,12 +19,15 @@ import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
 import { KIT, KIT_DATA, kitFits, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
-import type { ContractType } from '../sim/plan';
+import { defaultChoices, parFor, type ContractType } from '../sim/plan';
+import arcticTuning from '../data/tuning/arctic.json';
+import { dayOfYear, deadlineDay, forecastSeason } from '../sim/arctic';
 import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
 import { firstHands, type Hands } from './hands';
+import { breakupOn, careerDate, lullDays, regionClosed, waitOutCost, boardMonths } from './calendar';
 
 /** The five ranks, in order. Milestone 6 plays the first two. */
 export const RANKS = ['relief', 'driller', 'senior', 'toolpush', 'manager'] as const;
@@ -255,6 +258,8 @@ export interface CareerChange {
   fleet: FleetResult[];
   /** The legend well this one was, handed over for the first time (its template id), or null. */
   legend: string | null;
+  /** Set when this change was waiting out spring breakup, not a well: the days and the standby paid. */
+  breakup?: { days: number; dollars: number };
 }
 
 /**
@@ -283,7 +288,12 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
   // The settlement's reputation already counts the incidents (settle()).
   const reputationChange = s.reputation.change;
-  const day = career.day + days;
+  // The day the well was finished and the rig moved, then the lull between
+  // jobs (docs/rules/SEASONS.md): the crew's days off and the next licence.
+  // It costs nothing, and a pad's walk to its next well skips it.
+  const finished = career.day + days;
+  const lull = walking ? 0 : lullDays(career.seed, career.log.length);
+  const day = finished + lull;
   const next: Career = {
     ...career,
     money: Math.round(career.money + s.profit + padBonus - interest - jack.dollars),
@@ -297,7 +307,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
       nearMisses: career.safety.nearMisses + result.nearMisses,
       recordables: career.safety.recordables + result.recordables,
       lostTime: career.safety.lostTime + result.lostTime,
-      lastLostTimeDay: result.lostTime > 0 ? day : career.safety.lastLostTimeDay,
+      lastLostTimeDay: result.lostTime > 0 ? finished : career.safety.lastLostTimeDay,
     },
     log: [
       ...career.log,
@@ -310,7 +320,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
         recordables: result.recordables,
         lostTime: result.lostTime,
         assisted: result.assisted,
-        day,
+        day: finished,
         ...(career.pad ? { pad: { well: padWell, wells: career.pad.wells } } : {}),
       },
     ],
@@ -318,7 +328,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   };
   // A legend well handed over for the first time goes on the legend board's ticks.
   const legend = handedOver ? newLegend(career, result.wellId) : null;
-  if (legend) next.legends = [...career.legends, { id: legend, day }];
+  if (legend) next.legends = [...career.legends, { id: legend, day: finished }];
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
   if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
@@ -335,21 +345,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
       next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
     }
   }
-  // The fleet's rigs worked (or sat stacked) while this well was drilled.
-  const fleet = resolveFleet(career, days, day);
-  if (fleet.results.length > 0) {
-    next.money = Math.round(next.money + fleet.money);
-    next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + fleet.reputation));
-    next.safety = {
-      ...next.safety,
-      recordables: next.safety.recordables + fleet.recordables,
-      lostTime: next.safety.lostTime + fleet.lostTime,
-      lastLostTimeDay: fleet.lostTime > 0 ? day : next.safety.lastLostTimeDay,
-    };
-    next.log = [...next.log, ...fleet.results.flatMap((x) => (x.well ? [x.well] : []))];
-    next.fleet = fleet.fleet;
-    next.callout = fleet.callout;
-  }
+  // The fleet's rigs worked (or sat stacked) while this well was drilled, and through the lull.
+  const fleet = applyFleet(career, next, days + lull, day);
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;
   if (progress && meets(progress)) {
@@ -357,7 +354,30 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet: fleet.results, legend };
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend };
+}
+
+/**
+ * What the fleet's rigs did over `days` up to career day `day` (off-screen
+ * wells, a stacked rig's cost, a call-out), paid into `next` in place.
+ * Returns each rig's result; empty without a fleet.
+ */
+function applyFleet(career: Career, next: Career, days: number, day: number): FleetResult[] {
+  const r = economy.reputation;
+  const fleet = resolveFleet(career, days, day);
+  if (fleet.results.length === 0) return [];
+  next.money = Math.round(next.money + fleet.money);
+  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + fleet.reputation));
+  next.safety = {
+    ...next.safety,
+    recordables: next.safety.recordables + fleet.recordables,
+    lostTime: next.safety.lostTime + fleet.lostTime,
+    lastLostTimeDay: fleet.lostTime > 0 ? day : next.safety.lastLostTimeDay,
+  };
+  next.log = [...next.log, ...fleet.results.flatMap((x) => (x.well ? [x.well] : []))];
+  next.fleet = fleet.fleet;
+  next.callout = fleet.callout;
+  return fleet.results;
 }
 
 /** Whole days since the last lost-time incident, or null if there has never been one. */
@@ -469,7 +489,7 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
   // On a pad, the board is the pad's next well and nothing else.
   if (career.pad) return [padOffer(career.pad, allowed)];
-  const open = openTemplates(career, region);
+  const open = seasonPool(career, openTemplates(career, region).filter((t) => workable(career, t)), careerTuning.board.offers + career.fleet.length);
   const board = career.log.length;
   const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
   const pool = [...open];
@@ -492,6 +512,47 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   }
   // An offer already sent to a fleet rig is off the board.
   return offers.filter((o) => !offerSent(career, o));
+}
+
+/**
+ * True when a template's region is working on the career's date: not a land
+ * region under spring breakup's road bans, and for an ice-road well, a date
+ * with the road open and enough of it left (docs/rules/SEASONS.md;
+ * docs/rules/FROSTBANK.md).
+ */
+export function workable(career: Career, t: WellTemplate): boolean {
+  if (regionClosed(career.seed, career.day, t.region)) return false;
+  return REGIONS[t.region]?.iceRoad ? iceRoadFits(career, t) : true;
+}
+
+/**
+ * An ice-road well starts on the career's date, so the date must be one an
+ * offer could start on: after the forecast opening (plus the clamp, when the
+ * road is open whatever the truth), and with at least slackMin times the
+ * well's par days left before the forecast deadline (less the clamp), so a
+ * well drilled near par always makes it out.
+ */
+function iceRoadFits(career: Career, t: WellTemplate): boolean {
+  const { month, day } = careerDate(career.day);
+  const doy = dayOfYear(month, day);
+  const forecast = forecastSeason();
+  const sample = generateWell(t, 'board');
+  const parDays = parFor(sample, defaultChoices(sample)).hours / 24;
+  return doy >= forecast.openDay + arcticTuning.seasonClampDays && deadlineDay(forecast) - arcticTuning.seasonClampDays - doy >= arcticTuning.slackMin * parDays;
+}
+
+/**
+ * The templates the board draws from on the career's date: those whose
+ * months take in the career's month, widening a month either side at a time
+ * until there are enough for the board (docs/rules/SEASONS.md, section 2).
+ * If even the widest set is short, every workable template.
+ */
+function seasonPool(career: Career, open: WellTemplate[], wanted: number): WellTemplate[] {
+  for (const months of boardMonths(career.day)) {
+    const fit = open.filter((t) => t.vary.months.some((m) => months.includes(m)));
+    if (fit.length >= wanted) return fit;
+  }
+  return open;
 }
 
 /** The pad's next well as an offer. */
@@ -535,7 +596,13 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   if (!template) throw new Error(`No well template ${offer.templateId}`);
   // Old Nine is drilled on the bare single as it came, whatever Sundog owns.
   const rig = template.bare ? template.rig : career.rig;
-  return { ...generateWell(template, offer.wellSeed), rig, contracts: [...offer.contracts] };
+  const well = generateWell(template, offer.wellSeed);
+  // The well starts on the career's date, so its weather, sea and ice road
+  // are the season's (docs/rules/SEASONS.md). A legend keeps its own month:
+  // it's hand-made.
+  if (template.legend) return { ...well, rig, contracts: [...offer.contracts] };
+  const date = careerDate(career.day);
+  return { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
 }
 
 /** True when an offer's well goes without Sundog's kit (Old Nine: the rig as it came). */
@@ -553,7 +620,7 @@ export interface LegendSlot {
   /** The offer to take it now, or null (done, or not drillable yet: see `needs`). */
   offer: Offer | null;
   /** Why it can't be taken now: the rig it needs, or the bank line (turnkey only). Null when it can. */
-  needs: { rig: RigId } | { bankLine: true } | null;
+  needs: { rig: RigId } | { bankLine: true } | { breakup: true } | null;
 }
 
 /** The legend template id a finished well was, if it was one not handed over before. */
@@ -579,10 +646,38 @@ export function legendBoard(career: Career): LegendSlot[] {
     let needs: LegendSlot['needs'] = null;
     if (!template.bare && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
     else if (pastBankLine(career)) needs = { bankLine: true };
+    else if (regionClosed(career.seed, career.day, template.region)) needs = { breakup: true };
     const offer: Offer | null =
       done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'] };
     return [{ templateId: id, done, offer, needs: done ? null : needs }];
   });
+}
+
+// --------------------------------------------------------- spring breakup
+
+/** Waiting out breakup: the days to the bans coming off and the standby bill, or null when there's nothing to wait out. */
+export function breakupWait(career: Career): { days: number; dollars: number; year: number } | null {
+  if (career.pad || !breakupOn(career.seed, career.day)) return null;
+  const year = careerDate(career.day).year;
+  if (career.waitedBreakup === year) return null;
+  const cost = waitOutCost(career.seed, career.day, RIGS[career.rig].dayRate);
+  return cost.days > 0 ? { ...cost, year } : null;
+}
+
+/**
+ * The Wait out breakup button (docs/rules/SEASONS.md, section 3): the
+ * calendar moves to the day the road bans come off, Sundog pays standby on
+ * the rig it sits in (and bank line interest, if it owes), and the fleet's
+ * rigs work or sit stacked meanwhile. Null when there's nothing to wait out.
+ */
+export function waitOutBreakup(career: Career): CareerChange | null {
+  const wait = breakupWait(career);
+  if (!wait) return null;
+  const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * wait.days : 0;
+  const day = career.day + wait.days;
+  const next: Career = { ...career, money: Math.round(career.money - wait.dollars - interest), day, waitedBreakup: wait.year };
+  const fleet = applyFleet(career, next, wait.days, day);
+  return { career: next, interest: Math.round(interest), reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet, legend: null, breakup: { days: wait.days, dollars: wait.dollars } };
 }
 
 /** Every legend well handed over (the ones built so far). */

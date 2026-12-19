@@ -59,6 +59,7 @@ import {
   loadWorkingSave,
   newTour,
   payCareerWell,
+  waitBreakupFor,
   takeChairFor,
   leaveCalloutFor,
   saveSession,
@@ -482,6 +483,14 @@ async function boot(): Promise<void> {
     },
     onFinale(): void {
       openFinale();
+    },
+    onWaitBreakup(): void {
+      const change = waitBreakupFor(session);
+      if (!change) return;
+      careerChange = change;
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
     },
     onLeaveCallout(): void {
       const change = leaveCalloutFor(session);

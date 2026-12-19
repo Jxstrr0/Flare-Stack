@@ -8,6 +8,7 @@ import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
+  breakupWait,
   jobBoard,
   legendBoard,
   kitPrice,
@@ -28,6 +29,7 @@ import {
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
+import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
 import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
 import { generateWell, templateById } from '../sim/templates';
@@ -119,6 +121,10 @@ export interface CareerView {
   legends: { line: string; wells: LegendCard[] } | null;
   /** "Watch the finale again", once it has played; null before. */
   finale: string | null;
+  /** The career's date: "12 March, year 2". */
+  date: string;
+  /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
+  breakup: { line: string; wait: ShopButton | null } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
   rig: { uid: number; name: string; title: string; paint: RigPaintButton };
 }
@@ -191,7 +197,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
-    empty: offers.length === 0 ? t('career.board.empty') : null,
+    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : 'career.board.empty') : null,
     locked: lockedLines(career),
     crew: crewCard(career, f),
     pad: career.pad
@@ -212,7 +218,31 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     },
     legends: legendCards(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
+    date: t('career.date', { date: dateText(career.day) }),
+    breakup: breakupCard(career, f),
   };
+}
+
+const MONTH = new Intl.DateTimeFormat('en-CA', { month: 'long', timeZone: 'UTC' });
+
+/** A career day as a date: "12 March, year 2". */
+export function dateText(careerDay: number): string {
+  const d = careerDate(careerDay);
+  return t('career.dateText', { day: num(d.day), month: MONTH.format(new Date(Date.UTC(2001, d.month - 1, 1))), year: num(d.year) });
+}
+
+/** Spring breakup on the career screen: the call a week ahead, or the bans and the Wait out button. */
+function breakupCard(career: Career, f: Formatter): CareerView['breakup'] {
+  const on = breakupOn(career.seed, career.day);
+  if (on) {
+    const wait = breakupWait(career);
+    return {
+      line: t('career.breakup.on', { date: dateText(on.to) }),
+      wait: wait ? { label: t('career.breakup.wait', { days: num(wait.days), money: f.money(wait.dollars) }), price: wait.dollars, affordable: true } : null,
+    };
+  }
+  const soon = breakupSoon(career.seed, career.day);
+  return soon ? { line: t('career.breakup.soon', { date: dateText(soon.from) }), wait: null } : null;
 }
 
 /** The Legend wells board: each legend, ticked once handed over, or what it needs, or what it pays. */
@@ -231,8 +261,10 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
         ? t('career.legends.done', { day: num(Math.round(s.done.day)) })
         : s.needs && 'rig' in s.needs
           ? t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
-          : s.needs
-            ? t('career.legends.bankLine')
+          : s.needs && 'breakup' in s.needs
+            ? t('career.legends.breakup')
+            : s.needs
+              ? t('career.legends.bankLine')
             : template?.bare
               ? t('career.legends.bare')
               : t('career.legends.open');
@@ -485,6 +517,14 @@ function promotionLine(career: Career): string {
 
 /** "Last well: +$45,210, reputation +7." plus interest and a promotion. */
 function changeLine(change: CareerChange, f: Formatter): string {
+  if (change.breakup) {
+    const others = change.fleet.filter((r) => r.well).length;
+    return [
+      t('career.change.breakup', { days: num(change.breakup.days), money: f.money(change.breakup.dollars) }),
+      ...(change.interest > 0 ? [t('career.change.interest', { money: f.money(change.interest) })] : []),
+      ...(others > 0 ? [t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) })] : []),
+    ].join(' ');
+  }
   const last = change.career.log[change.career.log.length - 1];
   const profit = last?.profit ?? 0;
   const parts = [

@@ -29,8 +29,12 @@ function withJob(seed: string): Career {
     },
     'heavy',
   ) as Career;
-  // An Ossara or Fireweed well the heavy rig can drill and the jackup can't.
-  return sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!, 2) as Career;
+  // An Ossara or Fireweed well the heavy rig can drill and the jackup can't
+  // (from the first board through the year that has one).
+  const offer = [300, 200, 100, 0]
+    .flatMap((day) => jobBoard({ ...c, day }))
+    .find((o) => !playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!;
+  return sendOffer(c, offer, 2) as Career;
 }
 
 /** A handed-over played well, nothing happening. */

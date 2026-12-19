@@ -135,6 +135,8 @@ export interface ScreenHooks {
   onLeaveCallout: () => void;
   /** Plays the finale again from the career screen. */
   onFinale: () => void;
+  /** Waits out spring breakup from the career screen. */
+  onWaitBreakup: () => void;
   /** Saves a rig's name and paint from the career screen (looks only). */
   onRigLook: (uid: number, look: RigLook) => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
@@ -709,6 +711,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onTakeChair: () => hooks.onTakeChair(),
     onLeaveCallout: () => hooks.onLeaveCallout(),
     onFinale: () => hooks.onFinale(),
+    onWaitBreakup: () => hooks.onWaitBreakup(),
     onRigLook: (uid, look) => hooks.onRigLook(uid, look),
   });
   const root = el('main', { class: 'screen' }, [
