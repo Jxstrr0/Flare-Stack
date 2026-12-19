@@ -48,5 +48,17 @@ screen uses those variables and no new hex values.
   has tabs (Game, Sound, Display, About): a segmented row on a phone, a column
   down the left on a wide screen. Escape on a page goes back to the menu. A new
   switch goes in the tab that fits; a new place to go gets a row.
+- **The start screen** (`src/ui/title.ts`, 19 Dec 2026, Kelbo picked "Night
+  rig"): every visit opens on a drawing of the rig at night
+  (`src/ui/titleScene.svg`: the derrick under its floods, the flare burning to
+  the right, the doghouse's lit window), with the wordmark in the sky and the
+  menu on a dark panel at the foot (down the right side on a wide or
+  landscape screen). Continue (or "Start your first tour" on a first visit)
+  is the main button, then Career, Daily tour, Saves and Settings, which open
+  the pause card's own pages with Back returning to the start screen. The
+  pause card's Main menu row comes back here. The flare breathes and the
+  beacon blinks, both still with reduced motion. Its colours are the
+  `--title-*` variables. `.title__live` is where the live 3D view of the rig
+  (a camera shot, `src/render/shot.ts`) fades in over the drawing.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
