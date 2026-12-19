@@ -105,6 +105,7 @@ import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
+import { shownRigName } from './game/rigLook';
 import { createTitleScreen, type TitleView } from './ui/title';
 import { formatter } from './ui/format';
 import { wellName } from './game/wellname';
@@ -413,7 +414,7 @@ async function boot(): Promise<void> {
       const view = stage;
       if (!view) return;
       void import('./ui/photo').then(({ openPhoto }) => {
-        openPhoto({ stage: view, cab: cabOf, onClose: back });
+        openPhoto({ stage: view, cab: cabOf, onClose: back, rigName: shownRigName() });
         count('photo_open', {});
       });
     },

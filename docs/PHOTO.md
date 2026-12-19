@@ -19,7 +19,7 @@ and a shot you can share. Looks only: nothing in the sim or the save changes.
    would have grown (`settled` in `src/render/night.ts`).
 5. The round button takes the photo: one frame drawn bigger (1920 px on the
    long side on a phone, 2560 on a computer), "Flare Stack" stamped in the
-   corner, saved as a JPEG. A phone opens its share sheet; a computer
+   corner (with the rig's name on a career well), saved as a JPEG. A phone opens its share sheet; a computer
    downloads `flarestack-photo-<date>-<time>.jpg`. Nothing is uploaded.
 6. **Done** puts the window back in the cab, on the pause card.
 
@@ -46,5 +46,6 @@ the first load. `main.ts` wires the pause card's button (`onPhoto`).
   every frame).
 - The page security policy already allows `blob:` images (the thumbnail).
 - The play count notes `photo_open` with no details.
-- Once rig names land in the career, the stamp reads "Flare Stack · <rig
-  name>" (`rigName` in `openPhoto`).
+- On a career well the stamp reads "Flare Stack · <rig name>" (the rig in
+  the 3D window, `shownRigName` in `src/game/rigLook.ts`); off the career
+  it says "Flare Stack".

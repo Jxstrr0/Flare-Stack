@@ -27,7 +27,7 @@ import type { Shot } from '../render/shot';
 export interface PhotoOptions {
   stage: Stage;
   /** The rig's name for the stamp on the picture, when it has one. */
-  rigName?: string;
+  rigName?: string | null;
   /** Called after Done, once the window is back in the cab. */
   onClose(): void;
   /** Where the 3D window lives when photo mode closes. */
@@ -306,7 +306,7 @@ export function openPhoto(options: PhotoOptions): () => void {
  */
 async function grab(
   v: NonNullable<ReturnType<Stage['view']>>,
-  rigName: string | undefined,
+  rigName: string | null | undefined,
 ): Promise<Blob> {
   const { renderer, scene, camera } = v;
   const canvas = renderer.domElement;
