@@ -83,8 +83,19 @@ so they come once those land. The other four can be built now.
   the last legend is handed over (`finaleDue`), and counts as seen once
   closed. "Watch the finale again" stays on the career screen after that,
   and the start screen's Credits link opens the credits step on its own.
-- With four legends built, the finale comes after the fourth. Storm Gate
-  and Last Road join the list in `legends.json` when they're built.
+- All six are built, so the finale comes after the sixth. **Storm Gate**
+  (`legend-greybanks`) is 19,800 ft from the semi in 3,000 ft of January
+  sea, the deepest water the semi works: shallow gas just under the
+  conductor, a flagged transition at 11,000 to 12,000 ft that is always
+  real, and a gas sand near TD in a window under 2 ppg wide. **Last Road**
+  (`legend-frostbank`) is 13,800 ft, the Arctic rig's full reach, with two
+  hydrate layers and an always-real transition at 9,400 to 10,200 ft. Its
+  template says `lateStart`, so its start date is always late, with the
+  least road any Frostbank offer has: `slackMin` times par
+  (`drawStartDay`'s `alwaysLate`). Both need the player to sit in that rig.
+- A template's pressures below a flagged transition are written before the
+  rise: the well checker adds up to 1.5 ppg below the band's top, so the
+  forecast there leaves room for it.
 - Where the bot misses its targets (19 Dec run): the greedy driver hands
   over more than 1 in 5 on all four (Coldspring and Fireweed 5 of 5), though
   on Coldspring every greedy well loses money. Long Reach is the easy one
