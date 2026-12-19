@@ -247,7 +247,9 @@ describe('pads', () => {
     expect(first.walking).toBe(true);
     expect(first.padBonus).toBe(0);
     expect(first.career.pad?.done).toBe(1);
-    expect(first.career.day - start.day).toBeCloseTo(12 / 24 + 3 / 24);
+    // The walk over, then the crew's short days off between pad wells.
+    expect(first.lull).toBe(lullDays(start.seed, start.log.length, true));
+    expect(first.career.day - start.day).toBeCloseTo(12 / 24 + 3 / 24 + first.lull!);
     expect(first.career.log.at(-1)?.pad).toEqual({ well: 1, wells: 2 });
     const next = jobBoard(first.career);
     expect(next).toHaveLength(1);
@@ -257,7 +259,7 @@ describe('pads', () => {
     expect(second.padBonus).toBe(30000);
     expect(second.career.money).toBe(first.career.money + 21000 + 30000);
     expect(second.career.pad).toBeNull();
-    // The pad's last well: the rig moves off, then the lull (a walk between pad wells skips it).
+    // The pad's last well: the rig moves off, then the full lull.
     expect(second.career.day - first.career.day).toBeCloseTo(12 / 24 + 1 + lullDays(first.career.seed, first.career.log.length));
   });
 

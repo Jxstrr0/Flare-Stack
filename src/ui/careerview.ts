@@ -239,7 +239,9 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     legends: legendCards(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
     date: t('career.date', { date: dateText(career.day) }),
-    daysOff: change?.lull ? t('career.between.daysOff', { days: num(Math.round(change.lull)) }) : null,
+    daysOff: change?.lull
+      ? t(change.walking ? 'career.between.daysOffPad' : 'career.between.daysOff', { days: num(Math.round(change.lull)) })
+      : null,
     breakup: breakupCard(career, f),
   };
 }

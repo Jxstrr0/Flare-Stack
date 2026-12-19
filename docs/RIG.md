@@ -74,6 +74,19 @@ These are built in code, not baked, because they change while you watch.
   end-of-tour card waits for the scene while the 3D window shows it.
   `?scene=blowout` opens a tour just before the well goes.
 
+## The rotary table and slips
+
+`src/render/rotary.ts` builds the rotary table at the well centre on top
+of the rig kit's housing: the turntable with its yellow lock lever, the
+master bushing with its bowl, and three-piece slips with handles (numbers
+in `render.json` `rotary`). Every rig in the game has a top drive, so, as
+on a real top-drive rig, the table never turns while drilling: the top
+drive turns the pipe, and the pipe's stripe shows it turning in the
+table. While drilling the slips stand on the table beside the pipe; when
+the pose sets them (connections, trips, and while the drawn top drive
+climbs) they are lifted in an arc and dropped into the bowl, and the
+stump of pipe stands in them (Kelbo, 19 Dec 2026).
+
 ## How fast the top drive moves on screen
 
 The game clock runs 60 times real time while drilling and 240 times for

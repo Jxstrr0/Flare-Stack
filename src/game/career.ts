@@ -302,9 +302,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const reputationChange = s.reputation.change;
   // The day the well was finished and the rig moved, then the lull between
   // jobs (docs/rules/SEASONS.md): the crew's days off and the next licence.
-  // It costs nothing, and a pad's walk to its next well skips it.
+  // It costs nothing. A pad's walk to its next well gets a shorter one.
   const finished = career.day + days;
-  const lull = walking ? 0 : lullDays(career.seed, career.log.length);
+  const lull = lullDays(career.seed, career.log.length, walking);
   const day = finished + lull;
   const next: Career = {
     ...career,

@@ -10,6 +10,9 @@
 //                                        docs/BALANCE-COLDSPRING.md
 //   BALANCE_REGION=legends npm run balance
 //                                        the legend wells: docs/BALANCE-LEGENDS.md
+//   BALANCE_REGION=career npm run balance
+//                                        whole careers, relief driller to the
+//                                        finale: docs/BALANCE-CAREER.md
 //   BALANCE_REGION=offshore npm run balance
 //                                        Grey Banks and Frostbank, plus the
 //                                        heavy rig and jackup price check:
@@ -21,7 +24,7 @@ const result = spawnSync('npx', ['vitest', 'run', 'tests/balance/balance.test.ts
   stdio: 'inherit',
   env: { ...process.env, BALANCE: 'full' },
 });
-const FILES = { coldspring: 'docs/BALANCE-COLDSPRING.md', legends: 'docs/BALANCE-LEGENDS.md', offshore: 'docs/BALANCE-OFFSHORE.md' };
+const FILES = { coldspring: 'docs/BALANCE-COLDSPRING.md', legends: 'docs/BALANCE-LEGENDS.md', offshore: 'docs/BALANCE-OFFSHORE.md', career: 'docs/BALANCE-CAREER.md' };
 const file = FILES[process.env.BALANCE_REGION] ?? 'docs/BALANCE.md';
 if (result.status === 0) console.log(`Balance report written to ${file}`);
 process.exit(result.status ?? 1);
