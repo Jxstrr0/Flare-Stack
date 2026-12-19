@@ -415,15 +415,16 @@ milestone 11 come first.
 - [ ] Polish pass
 - [x] The balance bot across the whole career (`BALANCE_REGION=career npm
       run balance`, report in `docs/BALANCE-CAREER.md`): a careful player
-      from relief driller to the finale. First run (19 Dec 2026, 3 careers):
-      Rig manager in 12 to 15 months, the finale in 3 and 5 years on two
-      careers; the third lost Long Reach three times (about $5M each, a
-      turnkey overrun) and never got there. Its fix along the way: the Arctic
-      rig's Wait for the ice road (PR 144), a short break between pad wells
-      (PR 153; pads had pushed later years to 32 to 44 wells) and a dead hung
-      slide called off before the pipe sticks (what lost Long Reach). Open
-      for Kelbo: the heavy rig's long payback, reputation at 100 from the
-      first year, money with nothing to spend it on late
+      from relief driller to the finale. Fixes it led to: the Arctic rig's
+      Wait for the ice road (PR 144), a short break between pad wells
+      (PR 153) and a dead hung slide called off before the pipe sticks
+      (PR 156, what lost Long Reach for $5M a try). Rerun (19 Dec 2026, 3
+      careers): Rig manager in 12 to 15 months, all six legends and the
+      finale in every career at 3.2 to 3.5 years, 24 to 31 wells a year.
+      Open for Kelbo: reputation at 100 from the first year, the named
+      hands all trusting by day 40, money piling up late, a bare new semi
+      on a turnkey well (one lost $8M), fleet rigs that cost more than they
+      earn in one career
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
 - [ ] Release 1.0.0.0
 
