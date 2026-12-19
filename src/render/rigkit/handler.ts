@@ -81,8 +81,8 @@ export function rampY(z: number, style: KitStyle = 'single'): number {
  * per stand, out to the well centre as the stand reaches the top of the
  * derrick (0.5), back to the setback with it as the elevators go down.
  */
-export function rackPhase(realSeconds: number): number {
-  const c = tuning.tripCycleSeconds;
+export function rackPhase(realSeconds: number, cycleS: number): number {
+  const c = cycleS;
   return (((realSeconds % c) + c) % c) / c;
 }
 
@@ -227,7 +227,7 @@ export function createHandler(style: KitStyle = 'single'): Handler {
       // The racker carries a stand each time one comes up the derrick while
       // tripping; otherwise it parks. Reduced motion: it holds still.
       if (tripping && !still) {
-        const next = rackPhase(realSeconds);
+        const next = rackPhase(realSeconds, pose.cycleS);
         if (racking) {
           if (R.motorAt.some((m) => crossed(rack, next, m))) postHandlerSound('rackerMotor');
           if (crossed(rack, next, R.gripAt)) postHandlerSound('clamp');
