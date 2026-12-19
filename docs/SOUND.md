@@ -39,3 +39,21 @@ all, fetched once sound starts (never the first load). Credits are in
 - **Changing a file:** give it a new name (`engine-v2.mp3`) so phones that
   kept the old one offline fetch the new one, add its ledger row, run
   `npm run credits`, and update `MACHINERY_FILES` and `loopSeconds`.
+
+## The phone buzz (milestone 12)
+
+Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the
+same cues as the sound (`src/audio/cues.ts`). `src/audio/haptics.ts` buzzes
+the phone through the Vibration API for a blowout, the H2S siren, a lamp
+going red (a kick, a stuck string's DRAG, the shoe), someone getting hurt,
+shutting in (a short thump) and a lamp going amber (a tap). Patterns and their
+order are in `src/data/tuning/haptics.json`. One buzz per frame, the
+strongest, and nothing more for 1.5 seconds after it.
+
+- **Android only.** iPhone browsers don't have the Vibration API. Safari's
+  old trick of clicking a hidden switch only works on a tap now, and Apple
+  has closed it in recent iOS, so the game doesn't try it. On an iPhone the
+  switch is hidden and nothing buzzes.
+- **The switch**: "Buzz the phone on alarms" in the pause card's Sound
+  group, on by default (`settings.haptics`; settings, not the save).
+- Never buzzes while paused or in a test scene.

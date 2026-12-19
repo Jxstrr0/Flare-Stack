@@ -60,6 +60,8 @@ export interface Settings {
   assists: Assists;
   /** Weight on bit in the landscape cab: the brake handle (the default) or the fader. */
   weight: WeightControl;
+  /** Buzz the phone on alarms (src/audio/haptics.ts), where the browser can. */
+  haptics: boolean;
 }
 
 export interface Session {
@@ -115,6 +117,7 @@ const DEFAULT_SETTINGS: Settings = {
   well: 'first',
   assists: { ...NO_ASSISTS },
   weight: 'brake',
+  haptics: true,
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -448,7 +451,9 @@ export function loadSettings(): Settings {
   const assists = { ...NO_ASSISTS };
   for (const id of ASSISTS) assists[id] = saved.assists?.[id] === true;
   const weight: WeightControl = saved.weight === 'fader' ? 'fader' : 'brake';
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight };
+  // On unless switched off (settings saved before the switch buzz too).
+  const haptics = saved.haptics !== false;
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

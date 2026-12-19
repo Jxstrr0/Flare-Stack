@@ -5,7 +5,8 @@
 import { t, type StringKey } from '../data/strings';
 import type { Bus } from '../audio/synth';
 import type { Session } from '../game/session';
-import { el, setText } from './dom';
+import { canBuzz } from '../audio/haptics';
+import { el, setAttr, setText } from './dom';
 
 export interface SoundControls {
   root: HTMLElement;
@@ -53,9 +54,21 @@ export function createSoundControls(
     return { bus, input, value, row };
   });
 
+  // Phone buzz on alarms: a switch, shown only where the browser can buzz
+  // (Android; iPhone browsers can't).
+  const buzz = el('button', { class: 'choice', type: 'button', 'aria-pressed': 'true', hidden: !canBuzz() }, [t('sound.buzz')]);
+  buzz.addEventListener('click', () => {
+    const s = getSession().settings;
+    s.haptics = !s.haptics;
+    setAttr(buzz, 'aria-pressed', s.haptics ? 'true' : 'false');
+    onChange();
+    if (s.haptics) navigator.vibrate?.(70);
+  });
+
   const root = el('div', { class: 'choices sound', role: 'group', 'aria-label': t('sound.title') }, [
     el('span', { class: 'choices__label' }, [t('sound.title')]),
     ...rows.map((r) => r.row),
+    buzz,
   ]);
 
   return {
@@ -68,6 +81,7 @@ export function createSoundControls(
         setText(r.value, levelText(v));
         r.input.setAttribute('aria-valuetext', levelText(v));
       }
+      setAttr(buzz, 'aria-pressed', session.settings.haptics ? 'true' : 'false');
     },
   };
 }
