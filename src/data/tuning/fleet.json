@@ -1,5 +1,5 @@
 {
-  "about": "The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9), read by src/game/fleet.ts. Sundog may own `slots` rigs at Rig manager, `moreSlots` once the career has handed over `moreAtWells` wells (played and off screen) at reputation `moreAtReputation` or more. Each rig the player isn't sitting in works the job it was sent, off screen, run by its toolpush; its result comes in when the player's well ends. Its hours are par x exp(N(timeMu + timeMuPerStar x (3 - stars), timeSigma)). A kick (kickChance x (1 + kickPerStar x (3 - stars))) adds kickHours, and kickWriteUp of those kicks are written up (no clean-kill reputation, no clean-well reputation). A blowout is blowoutChance x (1 + blowoutPerStar x (3 - stars)) and loses the well at lostShare of its hours. Recordable and lost-time incidents are recordableChance and lostTimeChance a well, times the crew's incident factor (crew.json). Money is worked out as for a played well at those hours, at par's bits, mud and casing; reputation is reputationShare of what a played well would earn or lose. An idle rig costs stackedShare of its day rate for the days the player's well takes. A rig bought into the fleet comes with a crew of newCrewStars stars.",
+  "about": "The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9), read by src/game/fleet.ts. Sundog may own `slots` rigs at Rig manager, `moreSlots` once the career has handed over `moreAtWells` wells (played and off screen) at reputation `moreAtReputation` or more. Each rig the player isn't sitting in works the job it was sent, off screen, run by its toolpush; its result comes in when the player's well ends. Its hours are par x exp(N(timeMu + timeMuPerStar x (3 - stars), timeSigma)). A kick (kickChance x (1 + kickPerStar x (3 - stars))) adds kickHours, and kickWriteUp of those kicks are written up (no clean-kill reputation, no clean-well reputation). A blowout is blowoutChance x (1 + blowoutPerStar x (3 - stars)) and loses the well at lostShare of its hours. Recordable and lost-time incidents are recordableChance and lostTimeChance a well, times the crew's incident factor (crew.json). Money is worked out as for a played well at those hours, at par's bits, mud and casing; reputation is reputationShare of what a played well would earn or lose. An idle rig costs stackedShare of its day rate for the days the player's well takes. A rig bought into the fleet comes with a crew of newCrewStars stars. Call-outs: calloutShare of the kicks rolled (one at a time) call the player out instead; the call-out tour starts chairAboveFt above the top of one of the well's fluid sands, with mud chairMudUnderPpg under that sand's pore pressure, and its TD (where it goes back to the crew if no kick came) is chairPastFt past the sand's top.",
   "slots": 2,
   "moreSlots": 3,
   "moreAtWells": 40,
@@ -18,5 +18,9 @@
   "recordableChance": 0.1,
   "lostTimeChance": 0.02,
   "reputationShare": 0.5,
-  "newCrewStars": 3
+  "newCrewStars": 3,
+  "calloutShare": 0.5,
+  "chairAboveFt": 60,
+  "chairMudUnderPpg": 0.4,
+  "chairPastFt": 300
 }

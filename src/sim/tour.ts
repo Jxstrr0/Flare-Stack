@@ -213,7 +213,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 19; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout; the tour itself is unchanged)
+export const TOUR_STATE_VERSION = 19; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair)
 
 /** What the rig is doing. */
 export type Mode =
@@ -400,6 +400,12 @@ export interface TourState {
   riser: RiserState | null;
   /** The Arctic winter rig on Frostbank (docs/rules/FROSTBANK.md; src/sim/arctictour.ts). Null on every other rig. */
   arctic: ArcticTour | null;
+  /**
+   * A Rig manager's call-out (docs/rules/GREYBANKS.md, section 9): the player
+   * took the chair on fleet rig `uid` for a kick. The well goes back to that
+   * rig's crew once the kick is killed. Null on every other tour.
+   */
+  chair: { uid: number } | null;
   rng: RngStreamsState;
   /** Game seconds since the tour started. */
   seconds: number;
@@ -585,6 +591,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     sea: newSeaTour(well, regionOf(well), streams.sea),
     riser: newRiser(well, rig),
     arctic: newArcticTour(well),
+    chair: null,
     rng: saveStreams(streams),
     seconds: 0,
     log: { seconds: [0], depthFt: [Math.round(well.startDepthFt)] },
@@ -1104,6 +1111,8 @@ export function act(state: TourState, action: Action): boolean {
       }
       state.shutIn = newShutIn(t, 0, state.dpPsi);
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
+      // A call-out: the kick is dead and out, so the well goes back to its own crew.
+      if (state.chair && !stillLive && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl) handBackChair(state);
       return true;
     }
 
@@ -1173,6 +1182,11 @@ export function act(state: TourState, action: Action): boolean {
 
     case 'runCasing': {
       if (state.mode === 'td') {
+        // A call-out drilled through the sand without a kick: back to its crew.
+        if (state.chair) {
+          handBackChair(state);
+          return true;
+        }
         // Production casing at TD: the completions crew takes it from here.
         state.mode = 'done';
         logDepth(state);
@@ -1304,6 +1318,23 @@ function stringMotion(state: TourState, rpm: number, inputs: Inputs): StringMoti
     default:
       return 'still';
   }
+}
+
+/**
+ * Puts the player in the chair on a fleet rig's call-out (a tour just made
+ * on the call-out's well): its toolpush says what's coming. `kickFt` is the
+ * top of the sand the crew is drilling into.
+ */
+export function takeChair(state: TourState, uid: number, kickFt: number): void {
+  state.chair = { uid };
+  say(state.radio, state.seconds, 'toolpush', 'radio.chairStart', 'warn', { rig: uid, ft: Math.round(kickFt) }, 0);
+}
+
+/** The call-out is over: the kick is killed (or never came) and the rig's own crew drills on. */
+function handBackChair(state: TourState): void {
+  state.mode = 'done';
+  logDepth(state);
+  say(state.radio, state.seconds, 'toolpush', 'radio.chairBack', 'info', { rig: state.chair?.uid ?? 0 }, 0);
 }
 
 export function getWell(id: string): WellSpec {

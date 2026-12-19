@@ -458,7 +458,32 @@ call-out leaves it to the roll, with the crew's stars.
   third slot's 40 wells and in the safety record.
 - The fleet report is a list under the job board after each well, one
   line a rig.
-- Call-outs come in the next part; save 19 already carries one.
+- **Call-outs.** Half the kicks an off-screen well rolls (`calloutShare`
+  0.5, one call-out at a time) call the player out instead. The rig keeps
+  its well, and the career screen shows an amber **Call-out: rig N** card
+  above everything: **Take the chair** or **Leave it to the crew**. Taking
+  a well off the board leaves it to the crew too.
+  - The chair starts as the toolpush's radio call, not mid-shut-in (a
+    change from the rules above: catching the kick is half the job). The
+    tour is that rig's well cut down to the kill: 60 ft above one of its
+    fluid sands (drawn), mud 0.4 ppg under the sand's pore pressure, the
+    casing above already set, the rock as forecast, TD 300 ft past the
+    sand's top, on that rig with its kit and crew. No plan screen.
+  - The well goes back to the crew when the player opens up dead with the
+    kick out (or, if they weighted up and no kick came, at the short TD).
+    The tour settles as **handed back**: daywork and footage pay as played,
+    no turnkey price and no daywork bonus (those belong to the whole well);
+    reputation is the kick's grade and any incidents. The report says
+    "Kick killed, well handed back" and shows no par.
+  - The rest of the well is rolled for the crew with no second kick and no
+    blowout, and the two go in the log as one off-screen well marked as the
+    chair's. A blowout in the chair loses the well. Left to the crew, the
+    well is rolled with the kick it took. Neither moves the career day.
+  - Tuning in `fleet.json` (`calloutShare`, `chairAboveFt`,
+    `chairMudUnderPpg`, `chairPastFt`); code in `src/game/fleet.ts`
+    (`chairWell`, `leaveCallout`, `finishCallout`), `takeChair` in
+    `src/sim/tour.ts`, `takeChairFor` and `payChair` in
+    `src/game/session.ts`. Test scene: `?scene=fleet` (the card).
 
 ## 10. The 3D window
 

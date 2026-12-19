@@ -129,6 +129,9 @@ export interface ScreenHooks {
   onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
   onSellFleetRig: (uid: number) => FleetRefusal | null;
   onSitIn: (uid: number) => FleetRefusal | null;
+  /** A fleet rig's call-out: take the chair on its kick, or leave it to its crew. */
+  onTakeChair: () => void;
+  onLeaveCallout: () => void;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
   /** Studio groups for the pause card's pages (cloud backup, the daily tour, Passport and Support), built with the card's hold button. */
@@ -689,6 +692,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuyFleetRig: (rig) => hooks.onBuyFleetRig(rig),
     onSellFleetRig: (uid) => hooks.onSellFleetRig(uid),
     onSitIn: (uid) => hooks.onSitIn(uid),
+    onTakeChair: () => hooks.onTakeChair(),
+    onLeaveCallout: () => hooks.onLeaveCallout(),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

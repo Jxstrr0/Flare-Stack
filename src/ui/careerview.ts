@@ -92,6 +92,8 @@ export interface CareerView {
   fleet: { line: string; rigs: FleetRigCard[] } | null;
   /** What the fleet did while the last well was drilled, one line a rig; empty without one. */
   fleetReport: string[];
+  /** A fleet rig's kick waiting on the player: take the chair or leave it to the crew. */
+  callout: { title: string; line: string; take: string; leave: string } | null;
 }
 
 /** A crew for hire on the Crew card. */
@@ -167,6 +169,26 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
     fleet: fleetCard(career, f),
     fleetReport: change ? change.fleet.map((r) => fleetLine(r, f)) : [],
+    callout: calloutCard(career, f),
+  };
+}
+
+/** The call-out card: which rig, which well, where the sand is, and the two ways out. */
+function calloutCard(career: Career, f: Formatter): CareerView['callout'] {
+  const c = career.callout;
+  const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
+  if (!c || !rig) return null;
+  return {
+    title: t('career.callout.title', { uid: num(rig.uid) }),
+    line: t('career.callout.line', {
+      uid: num(rig.uid),
+      rig: tDynamic(`report.rig.${rig.rig}`).toLowerCase(),
+      well: wellNameOf(`${c.job.templateId}~${c.job.wellSeed}`),
+      depth: f.full(f.depth, c.depthFt),
+      stars: num(rig.crew.stars),
+    }),
+    take: t('career.callout.take'),
+    leave: t('career.callout.leave'),
   };
 }
 
@@ -209,13 +231,16 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
 /** One rig's line on the fleet report: its off-screen well, or what it cost stacked. */
 function fleetLine(r: FleetResult, f: Formatter): string {
   const rig = num(r.uid);
+  if (r.callout) return t('career.fleet.report.callout', { uid: rig });
   if (!r.well) return t('career.fleet.report.stacked', { uid: rig, money: f.money(-r.stackedDollars) });
   const w = r.well;
   const well = wellNameOf(w.wellId);
   const money = w.profit < 0 ? f.money(w.profit) : `+${f.money(w.profit)}`;
   const rep = w.reputationChange > 0 ? `+${num(w.reputationChange)}` : num(w.reputationChange);
   const parts = [t(w.outcome === 'lost' ? 'career.fleet.report.lost' : 'career.fleet.report.well', { uid: rig, well, money, rep })];
-  if (r.kicks > 0) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.writeUp' : 'career.fleet.report.kick'));
+  // A call-out: the player killed its kick in the chair.
+  if (w.chair) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.chairWriteUp' : 'career.fleet.report.chair'));
+  else if (r.kicks > 0) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.writeUp' : 'career.fleet.report.kick'));
   if (w.lostTime > 0) parts.push(t('career.fleet.report.lostTime'));
   else if (w.recordables > 0) parts.push(t('career.fleet.report.recordable'));
   return parts.join(' ');

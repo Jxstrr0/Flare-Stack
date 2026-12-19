@@ -502,6 +502,21 @@ describe('the depth log (version 7)', () => {
     expect(() => migrate(stars)).toThrow(SaveFormatError);
   });
 
+  it('keeps a call-out and its tour in the chair, and refuses a bent one', () => {
+    const save = JSON.parse(fixture('v19.json'));
+    expect(migrate(save).tour.chair).toBeNull();
+    save.career.callout = { uid: 1, job: save.career.fleet[0].job, depthFt: 9000, seed: 'fixture:0:fleet:1:chair' };
+    save.tour.chair = { uid: 1 };
+    const loaded = migrate(save);
+    expect(loaded.career!.callout).toMatchObject({ uid: 1, depthFt: 9000 });
+    expect(loaded.tour.chair).toEqual({ uid: 1 });
+    const bent = JSON.parse(fixture('v19.json'));
+    bent.tour.chair = { uid: 'one' };
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
+    // Every older tour is nobody's call-out.
+    expect(migrate(JSON.parse(fixture('v18.json'))).tour.chair).toBeNull();
+  });
+
   it('loads an older career between pads, with a 3-star crew', () => {
     const save = migrate(JSON.parse(fixture('v8.json')));
     expect(save.career?.pad).toBeNull();

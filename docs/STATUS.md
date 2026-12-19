@@ -306,8 +306,8 @@ lands after those.
       (buy, sell, move between them, send a well off the board to a stacked
       rig), off-screen wells, the stacked rigs' cost and the fleet report
       on the career screen (save version 19)
-- [ ] Fleet call-outs: take the chair for a fleet rig's kick (no save
-      change: version 19 keeps the call-out)
+- [x] Fleet call-outs: take the chair for a fleet rig's kick, or leave it
+      to the crew (save version 19: `career.callout`, `tour.chair`)
 - [ ] The balance bot on Grey Banks
 - [ ] The 3D window offshore and in the Arctic
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,

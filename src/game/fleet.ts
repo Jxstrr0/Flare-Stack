@@ -44,8 +44,8 @@ export interface FleetRig {
 /**
  * A call-out waiting between wells: an off-screen well rolled a kick, and
  * its toolpush asks the player to take the chair for the kill (rules page,
- * section 9). Save version 19 carries the shape; the call-out itself comes
- * in the next part.
+ * section 9). The rig keeps its job until the player plays the kill or
+ * leaves it to the crew.
  */
 export interface Callout {
   /** The fleet rig's uid. */
@@ -67,6 +67,8 @@ export interface FleetResult {
   hours: number;
   kicks: number;
   writeUps: number;
+  /** The well rolled a kick and its toolpush is calling the player out (no result yet). */
+  callout: boolean;
 }
 
 // ------------------------------------------------------------------ rigs
@@ -219,43 +221,197 @@ export function resolveFleet(
   career: Career,
   days: number,
   day: number,
-): { fleet: FleetRig[]; results: FleetResult[]; money: number; reputation: number; recordables: number; lostTime: number; nearMisses: number } {
+): {
+  fleet: FleetRig[];
+  results: FleetResult[];
+  money: number;
+  reputation: number;
+  recordables: number;
+  lostTime: number;
+  callout: Callout | null;
+} {
   const results: FleetResult[] = [];
   let money = 0;
   let reputation = 0;
   let recordables = 0;
   let lostTime = 0;
+  // One call-out at a time: a kick on a second rig is left to its crew.
+  let callout: Callout | null = career.callout;
   const fleet = career.fleet.map((rig) => {
     if (!rig.job) {
       const stacked = Math.round(fleetTuning.stackedShare * RIGS[rig.rig].dayRate * days);
       money -= stacked;
-      results.push({ uid: rig.uid, rig: rig.rig, well: null, stackedDollars: stacked, hours: 0, kicks: 0, writeUps: 0 });
+      results.push({ uid: rig.uid, rig: rig.rig, well: null, stackedDollars: stacked, hours: 0, kicks: 0, writeUps: 0, callout: false });
       return rig;
     }
-    const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:fleet:${rig.uid}`);
-    const r = offScreenWell(rig, rig.job, rng, day);
+    // A rig whose call-out is still waiting keeps its well until the player decides.
+    if (career.callout?.uid === rig.uid) return rig;
+    const stream = `${career.seed}:${career.log.length}:fleet:${rig.uid}`;
+    const r = offScreenWell(rig, rig.job, Rng.fromSeed(stream), day);
+    // A kick on the way: the toolpush calls the player out to take the chair.
+    if (r.kicks > 0 && r.well.outcome !== 'lost' && callout === null) {
+      const kickRng = Rng.fromSeed(`${stream}:kick`);
+      const depthFt = kickRng.chance(fleetTuning.calloutShare) ? kickDepthFt(rig.job, rig.rig, kickRng) : null;
+      if (depthFt !== null) {
+        callout = { uid: rig.uid, job: rig.job, depthFt, seed: `${stream}:chair` };
+        results.push({ uid: rig.uid, rig: rig.rig, well: null, stackedDollars: 0, hours: 0, kicks: 1, writeUps: 0, callout: true });
+        return rig;
+      }
+    }
     money += r.well.profit;
     reputation += r.well.reputationChange;
     recordables += r.well.recordables;
     lostTime += r.well.lostTime;
-    results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps });
+    results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false });
     return { ...rig, job: null };
   });
-  return { fleet, results, money: Math.round(money), reputation, recordables, lostTime, nearMisses: 0 };
+  return { fleet, results, money: Math.round(money), reputation, recordables, lostTime, callout };
 }
 
-/** One off-screen well, rolled: its hours, trouble, incidents, money and reputation (rules page, section 9). */
-export function offScreenWell(rig: FleetRig, job: FleetJob, rng: Rng, day: number): { well: CareerWell; hours: number; kicks: number; writeUps: number } {
+/**
+ * Where a fleet well's kick comes in, ft: the top of one of its fluid-bearing
+ * sands (drawn), past the first 500 ft drilled. Null if it has none (then
+ * there's nothing to call the player out to).
+ */
+export function kickDepthFt(job: FleetJob, rig: RigId, rng: Rng): number | null {
+  const well = fleetWell(job, rig);
+  const sands = well.layers.filter((l) => l.fluid && l.cPerm > 0 && l.topFt > well.startDepthFt + 500 && l.topFt < well.tdFt);
+  if (sands.length === 0) return null;
+  return (sands[rng.int(0, sands.length - 1)] as (typeof sands)[number]).topFt;
+}
+
+/**
+ * The call-out's well, cut down to the kill: the fleet rig's well starting
+ * chairAboveFt over the sand with mud chairMudUnderPpg under its pore
+ * pressure, the casing above already set, TD chairPastFt past the sand's
+ * top. The rock is as forecast, so the sand is where the toolpush says.
+ * Null if the career has no call-out.
+ */
+export function chairWell(career: Career): WellSpec | null {
+  const c = career.callout;
+  const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
+  if (!c || !rig) return null;
+  const f = fleetTuning;
+  const well = fleetWell(c.job, rig.rig);
+  const sand = well.layers.find((l) => l.topFt === c.depthFt);
+  const startDepthFt = Math.max(well.shoeFt + 100, c.depthFt - f.chairAboveFt);
+  // The deepest planned casing at least 100 ft above the start is set: the open hole is short.
+  const shoeFt = Math.max(well.shoeFt, ...well.casingPoints.filter((ft) => ft <= startDepthFt - 100));
+  return {
+    ...well,
+    id: `${well.id}~chair`,
+    shoeFt,
+    casingPoints: [],
+    startDepthFt,
+    tdFt: Math.min(well.tdFt, c.depthFt + f.chairPastFt),
+    startMudPpg: Math.round(((sand?.porePpg ?? well.startMudPpg) - f.chairMudUnderPpg) * 10) / 10,
+    contracts: [c.job.contract],
+    truthIsForecast: true,
+  };
+}
+
+/**
+ * Leaves the call-out to the rig's crew: the well is rolled as any
+ * off-screen well, with the kick it took (written up as often as a crew of
+ * its stars would be). Returns the career and the report line's result.
+ */
+export function leaveCallout(career: Career): { career: Career; result: FleetResult } | null {
+  const c = career.callout;
+  const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
+  if (!c || !rig) return null;
+  const r = offScreenWell(rig, c.job, Rng.fromSeed(`${c.seed}:left`), career.day, { kick: 'rolled' });
+  return {
+    career: payFleetWell({ ...career, callout: null }, rig.uid, r.well),
+    result: { uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false },
+  };
+}
+
+/** What the player's kill on a call-out did: the tour's own settlement, its kick and what happened to the crew. */
+export interface ChairResult {
+  wellId: string;
+  /** The kill as played, settled (outcome handedBack, or lost to a blowout). */
+  profit: number;
+  reputationChange: number;
+  lost: boolean;
+  /** The kick was written up. */
+  writeUp: boolean;
+  recordables: number;
+  lostTime: number;
+  hours: number;
+}
+
+/**
+ * The player handed the call-out's well back after the kill (or lost it):
+ * the kill pays as played, the rest of the well is rolled with the crew's
+ * stars and no second kick, and both go in the log as one off-screen well.
+ */
+export function finishCallout(career: Career, chair: ChairResult): { career: Career; result: FleetResult } | null {
+  const c = career.callout;
+  const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
+  if (!c || !rig) return null;
+  const rest = chair.lost ? null : offScreenWell(rig, c.job, Rng.fromSeed(`${c.seed}:rest`), career.day, { kick: 'played' });
+  const well: CareerWell = {
+    wellId: chair.wellId,
+    contract: c.job.contract,
+    outcome: chair.lost ? 'lost' : 'handedOver',
+    profit: Math.round(chair.profit + (rest?.well.profit ?? 0)),
+    reputationChange: chair.reputationChange + (rest?.well.reputationChange ?? 0),
+    recordables: chair.recordables + (rest?.well.recordables ?? 0),
+    lostTime: chair.lostTime + (rest?.well.lostTime ?? 0),
+    assisted: false,
+    day: career.day,
+    offScreen: { uid: rig.uid, rig: rig.rig },
+    chair: true,
+  };
+  return {
+    career: payFleetWell({ ...career, callout: null }, rig.uid, well),
+    result: { uid: rig.uid, rig: rig.rig, well, stackedDollars: 0, hours: chair.hours + (rest?.hours ?? 0), kicks: 1, writeUps: chair.writeUp ? 1 : 0, callout: false },
+  };
+}
+
+/** Pays an off-screen well into the career and frees its rig. */
+function payFleetWell(career: Career, uid: number, well: CareerWell): Career {
+  const r = economy.reputation;
+  return {
+    ...career,
+    money: Math.round(career.money + well.profit),
+    reputation: Math.min(r.max, Math.max(r.min, career.reputation + well.reputationChange)),
+    safety: {
+      ...career.safety,
+      recordables: career.safety.recordables + well.recordables,
+      lostTime: career.safety.lostTime + well.lostTime,
+      lastLostTimeDay: well.lostTime > 0 ? career.day : career.safety.lastLostTimeDay,
+    },
+    log: [...career.log, well],
+    fleet: career.fleet.map((rig) => (rig.uid === uid ? { ...rig, job: null } : rig)),
+  };
+}
+
+/**
+ * One off-screen well, rolled: its hours, trouble, incidents, money and
+ * reputation (rules page, section 9). `kick`: 'rolled' when a kick is known
+ * to have come (a call-out left to the crew), 'played' when the player
+ * killed it in the chair (counted there, so none here).
+ */
+export function offScreenWell(
+  rig: FleetRig,
+  job: FleetJob,
+  rng: Rng,
+  day: number,
+  known: { kick?: 'rolled' | 'played' } = {},
+): { well: CareerWell; hours: number; kicks: number; writeUps: number } {
   const f = fleetTuning;
   const r = economy.reputation;
   const well = fleetWell(job, rig.rig);
   const plan = makePlan(well, { ...defaultChoices(well), contract: job.contract });
   const short = 3 - rig.crew.stars;
   let hours = plan.parHours * Math.exp(f.timeMu + f.timeMuPerStar * short + f.timeSigma * rng.normal());
-  const kicks = rng.chance(f.kickChance * (1 + f.kickPerStar * short)) ? 1 : 0;
+  const rolled = rng.chance(f.kickChance * (1 + f.kickPerStar * short)) ? 1 : 0;
+  const kicks = known.kick === 'rolled' ? 1 : known.kick === 'played' ? 0 : rolled;
   const writeUps = kicks > 0 && rng.chance(f.kickWriteUp) ? 1 : 0;
   hours += kicks * f.kickHours;
-  const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short));
+  // The rest of a well handed back from the chair doesn't blow out on the kick already killed.
+  const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short)) && known.kick !== 'played';
   if (lost) hours *= f.lostShare;
   // Offshore the sea takes its share too (paid as the played well's weather is).
   const weatherHours = hours * weatherShare(well);

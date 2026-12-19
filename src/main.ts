@@ -57,6 +57,8 @@ import {
   loadWorkingSave,
   newTour,
   payCareerWell,
+  takeChairFor,
+  leaveCalloutFor,
   saveSession,
   sessionFromSave,
   setActiveSlot,
@@ -455,6 +457,28 @@ async function boot(): Promise<void> {
     },
     onSitIn(uid: number): FleetRefusal | null {
       return fleetChange(sitInFor(session, uid));
+    },
+    onTakeChair(): void {
+      // A fleet rig's call-out: straight into the chair on its well (no plan screen).
+      if (!takeChairFor(session)) return;
+      careerOpen = false;
+      careerChange = null;
+      sound.reset();
+      haptics.reset();
+      paused = false;
+      finishNoted = false;
+      lastMoment = momentKey(session.tour);
+      saveSession(session);
+      storeSlot();
+      mount();
+    },
+    onLeaveCallout(): void {
+      const change = leaveCalloutFor(session);
+      if (!change) return;
+      careerChange = change;
+      saveSession(session);
+      storeSlot();
+      screen.showCareer(careerOpen, careerChange);
     },
     onHireCrew(index: number): void {
       hireCrewFor(session, index);

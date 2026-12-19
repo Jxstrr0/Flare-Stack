@@ -26,8 +26,9 @@
 //   ?scene=roadGone    that well started an hour before this winter's
 //                      deadline: the road goes soft and the well is suspended
 //   ?scene=fleet       a Rig manager with a full fleet of three: sitting in
-//                      the jackup, one rig drilling off screen, one stacked
-//                      (open the career screen from the pause card)
+//                      the jackup, one rig drilling off screen (and calling
+//                      the player out for its kick), one stacked (open the
+//                      career screen from the pause card)
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //
@@ -48,6 +49,8 @@ import { act, createTour, step, type Inputs, type TourState } from '../sim/tour'
 import { newCareer, type Career } from './career';
 import type { KitId } from '../sim/kit';
 import { positionsFor, type Session, type Settings } from './session';
+import { kickDepthFt } from './fleet';
+import { Rng } from '../sim/rng';
 
 export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet'] as const;
 export type SceneId = (typeof SCENES)[number];
@@ -263,8 +266,8 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
 /** A session at the scene's moment, on the Kill tab for the kill scenes and the Rig tab for the blowout. */
 /**
  * A Rig manager forty wells in, with the third fleet slot open: sitting in
- * the jackup, the heavy desert rig drilling an Ossara well off screen, and
- * the triple stacked.
+ * the jackup, the heavy desert rig drilling an Ossara well off screen (and
+ * calling the player out for a kick), and the triple stacked.
  */
 function fleetCareer(): Career {
   const career = newCareer('scene');
@@ -279,8 +282,11 @@ function fleetCareer(): Career {
     assisted: false,
     day: i * 4,
   }));
+  const job = { templateId: 'ossara-02', wellSeed: 'scene-40-3', contract: 'daywork' as const };
+  const depthFt = kickDepthFt(job, 'heavy', Rng.fromSeed('scene:callout')) ?? 12_000;
   return {
     ...career,
+    callout: { uid: 2, job, depthFt, seed: 'scene:callout' },
     money: 12_000_000,
     reputation: 90,
     rank: 'manager',
@@ -300,7 +306,7 @@ function fleetCareer(): Career {
         rigSpent: RIGS.heavy.price,
         upgrades: [],
         crew: { stars: 2, cleanWells: 0 },
-        job: { templateId: 'ossara-02', wellSeed: 'scene-40-3', contract: 'daywork' },
+        job,
       },
       { uid: 3, rig: 'triple', rigSpent: RIGS.triple.price, upgrades: [], crew: { stars: 5, cleanWells: 3 }, job: null },
     ],

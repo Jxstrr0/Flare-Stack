@@ -61,6 +61,8 @@ export interface CareerWell {
   pad?: { well: number; wells: number };
   /** Drilled off screen by a fleet rig (save version 19): which rig. */
   offScreen?: { uid: number; rig: RigId };
+  /** The player took the chair for its kick (a call-out). */
+  chair?: true;
 }
 
 /** A pad in progress (docs/rules/FIREWEED.md, section 7): wells from one template off one surface spot. */
@@ -317,6 +319,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     };
     next.log = [...next.log, ...fleet.results.flatMap((x) => (x.well ? [x.well] : []))];
     next.fleet = fleet.fleet;
+    next.callout = fleet.callout;
   }
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;

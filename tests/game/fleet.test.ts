@@ -120,9 +120,11 @@ describe('the fleet', () => {
   });
 
   it('brings the off-screen well in when the played well ends, the same on a replay', () => {
-    const c = buyFleetRig(manager(), 'heavy') as Career;
-    const offer = jobBoard(c).find((o) => !playerCanDrill(c, o))!;
-    const sent = sendOffer(c, offer, 2) as Career;
+    // A career whose fleet well comes in without a call-out (tests/game/callout.test.ts has those).
+    const sent = Array.from({ length: 20 }, (_, i) => {
+      const c = buyFleetRig(manager({ seed: `fleet-${i}` }), 'heavy') as Career;
+      return sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!, 2) as Career;
+    }).find((c) => finishWell(c, played(c)).career.callout === null)!;
     const a = finishWell(sent, played(sent));
     const b = finishWell(sent, played(sent));
     expect(a.career).toEqual(b.career);

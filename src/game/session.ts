@@ -7,11 +7,11 @@
 
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
-import { createTour, getWell, kickReport, rigOf, type Inputs, type TourState } from '../sim/tour';
+import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, quitPad, RANKS, takePad, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
-import { buyFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal } from './fleet';
+import { buyFleetRig, chairWell, finishCallout, leaveCallout, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -279,6 +279,9 @@ export function startCareer(session: Session, seed: string = newSeed()): Career 
  * goes on the rig for the next one.
  */
 export function takeOffer(session: Session, offer: Offer): void {
+  if (!session.career) throw new Error('takeOffer needs a career');
+  // A call-out still waiting goes to its crew: the player is off to their own well.
+  if (session.career.callout) leaveCalloutFor(session);
   const career = session.career;
   if (!career) throw new Error('takeOffer needs a career');
   forgetSavedWells();
@@ -303,6 +306,7 @@ export function payCareerWell(session: Session): CareerChange | null {
   const { career, tour } = session;
   if (!career || (tour.mode !== 'done' && tour.mode !== 'lost')) return null;
   if (career.log.some((w) => w.wellId === tour.wellId)) return null;
+  if (tour.chair) return payChair(session, career, tour);
   const change = finishWell(career, {
     wellId: tour.wellId,
     settlement: settle(tour),
@@ -314,6 +318,66 @@ export function payCareerWell(session: Session): CareerChange | null {
   });
   session.career = change.career;
   return change;
+}
+
+/**
+ * A call-out's kill is over: the kill as played (settled as handed back, or
+ * lost) and the rest of the well rolled for its crew go in as one fleet well.
+ * The career day doesn't move: the call-out came between the player's wells.
+ */
+function payChair(session: Session, career: Career, tour: TourState): CareerChange | null {
+  const s = settle(tour);
+  const incidents = (kind: 'recordable' | 'lostTime'): number => tour.crew.incidents.filter((i) => i.kind === kind).length;
+  const out = finishCallout(career, {
+    wellId: tour.wellId,
+    profit: s.profit,
+    reputationChange: s.reputation.change,
+    lost: tour.mode === 'lost',
+    writeUp: kickReport(tour).some((k) => k.grade === 'writeUp'),
+    recordables: incidents('recordable'),
+    lostTime: incidents('lostTime'),
+    hours: tour.seconds / 3600,
+  });
+  if (!out) return null;
+  session.career = out.career;
+  return fleetOnlyChange(out.career, out.result);
+}
+
+/** A career change that is only one fleet rig's well (a call-out, played or left). */
+function fleetOnlyChange(career: Career, result: FleetResult): CareerChange {
+  return { career, interest: 0, reputationChange: result.well?.reputationChange ?? 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet: [result] };
+}
+
+/**
+ * Takes the chair on the waiting call-out: a tour on the fleet rig's well,
+ * with its kit and crew, a few feet above the sand. No plan screen: the
+ * rig's toolpush planned this well. Returns false if there's no call-out.
+ */
+export function takeChairFor(session: Session): boolean {
+  const career = session.career;
+  const c = career?.callout;
+  const rig = c ? career?.fleet.find((r) => r.uid === c.uid) : undefined;
+  const well = career ? chairWell(career) : null;
+  if (!c || !rig || !well) return false;
+  forgetSavedWells();
+  useSavedWell(well);
+  const tour = createTour(well.id, c.seed, undefined, rig.upgrades, rig.crew.stars);
+  takeChair(tour, rig.uid, c.depthFt);
+  setAssists(tour, session.settings.assists);
+  session.tour = tour;
+  session.guide = null;
+  session.faders = startingFaders(tour);
+  session.tips = createTips(tour);
+  session.planning = false;
+  return true;
+}
+
+/** Leaves the waiting call-out to the rig's crew: the change, for the career screen's line, or null. */
+export function leaveCalloutFor(session: Session): CareerChange | null {
+  const out = session.career ? leaveCallout(session.career) : null;
+  if (!out) return null;
+  session.career = out.career;
+  return fleetOnlyChange(out.career, out.result);
 }
 
 /** Walks away from the pad part-way (between wells): its other wells go, with some reputation. */
@@ -380,7 +444,8 @@ function applyFleet(session: Session, change: (career: Career) => Career | Fleet
  * drilling straight away.
  */
 function needsPlan(tour: TourState, guide: GuideState | null): boolean {
-  return guide === null && tour.seconds === 0;
+  // A call-out's well was planned by its own rig's toolpush.
+  return guide === null && tour.seconds === 0 && !tour.chair;
 }
 
 /**

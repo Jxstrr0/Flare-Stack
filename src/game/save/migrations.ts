@@ -342,15 +342,15 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     // 0.10.0.0: the Rig manager's fleet. An older career owns one rig, the
-    // one it sits in (rig number 1), with no fleet and no call-out. The tour
-    // is unchanged.
+    // one it sits in (rig number 1), with no fleet and no call-out, and an
+    // older tour is nobody's call-out (tour.chair null).
     from: 18,
     to: 19,
     up(raw) {
       const { tour, career } = raw;
       if (!isRecord(tour)) throw new SaveFormatError('v18 tour');
       const moved = isRecord(career) ? { ...career, rigUid: 1, nextRigUid: 2, fleet: [], callout: null } : career;
-      return { ...raw, career: moved, tour: { ...tour, version: 19 } };
+      return { ...raw, career: moved, tour: { ...tour, version: 19, chair: null } };
     },
   },
 ];
@@ -481,6 +481,9 @@ function check(raw: Raw): SaveData {
       throw new SaveFormatError('tour arctic');
     }
   }
+  // A call-out tour names the fleet rig it was taken on.
+  const chair = tour.chair;
+  if (chair !== null && (!isRecord(chair) || !isNumber(chair.uid))) throw new SaveFormatError('tour chair');
   if (career !== null && career !== undefined) {
     if (!isRecord(career) || !isNumber(career.money) || !isNumber(career.reputation) || typeof career.rank !== 'string' || !Array.isArray(career.log) || !Array.isArray(career.upgrades)) {
       throw new SaveFormatError('career');
