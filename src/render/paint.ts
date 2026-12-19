@@ -141,6 +141,8 @@ export function createRigPaint(): RigPaint {
   return {
     board,
     adopt(root) {
+      // Rig v2's stairs cross the right-hand rail: its banner hangs on the left.
+      if (root.name === 'kit-rig') board.position.x = B.kitX;
       root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh || mesh === board) return;
