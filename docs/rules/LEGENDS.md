@@ -69,6 +69,22 @@ so they come once those land. The other four can be built now.
   `quietDrillingScale` and `killCirculationMaxRealMinutes` override its
   region's. Without that they played 70 to 90 minutes.
 - The bot's results are in `docs/BALANCE-LEGENDS.md`.
+- The board (`legendBoard` in `src/game/career.ts`) sits above the regular
+  offers on the career screen for a Rig manager, hidden while a pad is on.
+  A legend needs the rig the player sits in (a fleet rig can't drill one
+  off screen), or the bank line paid down, since it's turnkey only. Old
+  Nine is `"bare": true`: it goes on the single as it came, with none of
+  Sundog's kit, whatever Sundog owns. Each try is seeded from the career's
+  well count, so the rock is new and the forecast is the same.
+- The legend fee is in the plan's turnkey price (`makePlan`), and the
+  reputation is a line of its own on the report ("A legend well handed
+  over"). The plan screen and the report say "Legend well" up front.
+- The finale opens over the career screen the first time it opens after
+  the last legend is handed over (`finaleDue`), and counts as seen once
+  closed. "Watch the finale again" stays on the career screen after that,
+  and the start screen's Credits link opens the credits step on its own.
+- With four legends built, the finale comes after the fourth. Storm Gate
+  and Last Road join the list in `legends.json` when they're built.
 - Where the bot misses its targets (19 Dec run): the greedy driver hands
   over more than 1 in 5 on all four (Coldspring and Fireweed 5 of 5), though
   on Coldspring every greedy well loses money. Long Reach is the easy one
@@ -110,13 +126,13 @@ and on losing one (the usual loss), and how long the credits take.
 
 The career gains `legends` (the legend template ids handed over, each with
 its game date) and `finaleSeen`. That's a career shape change: save version
-20, after milestone 11's 17 to 19 (agreed between the threads, 19 Dec 2026).
-Older careers start with no legends.
+21, after milestone 11's 17 to 19 and rig names and paint's 20 (agreed
+between the threads, 19 Dec 2026). Older careers start with no legends.
 
 ## 6. Who builds what
 
 The milestone 12 thread builds this page, the legend templates, the
-`legends.json` row, the finale card, the strings and save 20. The job board
+`legends.json` row, the finale card, the strings and save 21. The job board
 section and the turnkey price live in milestone 11's files (`career.ts`,
 `careerview.ts`, `plan.ts`): agreed by message before either thread changes
 them.

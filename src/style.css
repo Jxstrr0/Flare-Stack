@@ -11,32 +11,58 @@
  * bars showing. The cab window takes whatever height is left.
  */
 :root {
-  --cab-0: #2d3033;      /* page background */
-  --cab-1: #383c40;      /* panels */
-  --cab-2: #43484d;      /* raised panels, buttons, fader tracks */
-  --cab-3: #4f555b;      /* pressed and hover */
-  --cab-line: #565c62;   /* hairlines and panel edges */
-  --text: #e6e8ea;       /* normal text */
-  --text-dim: #b4bac0;   /* helper text */
-  --accent: #e6e8ea;     /* selected tab, main button: light grey, not a colour */
-  --accent-ink: #202325; /* words on --accent */
-  --lamp-off-ink: #8b9197; /* an unlit lamp's name */
-  --glass: rgba(45, 48, 51, 0.88); /* chips and buttons over the cab window */
-  --face: #383c40;       /* gauge face */
-  --face-ink: #e6e8ea;   /* ink on the face and the reading's arc */
-  --face-track: #25282b; /* empty arc on the face */
-  --face-band: #6a7178;  /* the safe window marked on the ECD gauge */
+  /* "Sodium night shift" (Kelbo, 19 Dec 2026): the driller's chair at night,
+   * warm dark panels lit by the floods, cream ink with a soft glow. */
+  --cab-0: #1a1816;      /* page background */
+  --cab-1: #24211d;      /* panels */
+  --cab-2: #2e2a25;      /* raised panels, buttons, fader tracks */
+  --cab-3: #3a342c;      /* pressed and hover */
+  --cab-line: #4a4236;   /* hairlines and panel edges */
+  --text: #f1e8d8;       /* normal text: warm white */
+  --text-dim: #bfb29c;   /* helper text */
+  --accent: #f1e3c6;     /* selected tab, main button: floodlit cream, not a colour */
+  --accent-ink: #241a0c; /* words on --accent */
+  --lamp-off-ink: #9a8e7a; /* an unlit lamp's name */
+  --glass: rgba(26, 24, 22, 0.84); /* chips and buttons over the cab window */
+  --face: #24211d;       /* gauge face */
+  --face-ink: #fff4e2;   /* ink on the face and the reading's arc */
+  --face-track: #12100e; /* empty arc on the face */
+  --face-band: #6b5f4d;  /* the safe window marked on the ECD gauge */
+  --page-glow: #2a2622;  /* the floods' warmth at the top of the page */
+  --lit-edge: rgba(255, 220, 170, 0.08); /* the top edge of a panel, catching the light */
+  --glow-ink: rgba(255, 214, 160, 0.35); /* the soft glow round a reading */
+  --glow-fill: rgba(246, 220, 170, 0.5); /* round a bar or a fader's cap */
+  --glow-window: rgba(255, 150, 60, 0.16); /* round the cab window */
+  --glow-danger: rgba(255, 74, 61, 0.4);   /* round the Shut in button */
+  --glow-warn: rgba(255, 176, 32, 0.3);    /* round a gauge in warning */
+  --lever-lo: rgba(138, 122, 98, 0.18);    /* a fader's or the brake's fill at its foot */
+  --lever-hi: rgba(246, 220, 170, 0.22);   /* and at the cap */
+  --scrim: rgba(22, 20, 18, 0.94);         /* behind a card over the cab */
+  --fill-lo: #8a7a62;    /* a bar's colour at its low end */
+  --fill-hi: #f6dcaa;    /* and at its high end */
+  --cap-hi: #fff4e2;     /* a fader cap's top */
+  --cap-lo: #d9c7a8;     /* and its foot */
+  --speaker-tint: #f6dcaa; /* the toolpush on the radio */
   --derrick: #f2c230;    /* safety yellow: the rig drawings, never UI chrome */
   --sodium: #ff9a3c;     /* floodlight orange: the rig drawings */
   --sky-top: #070b12;
   --sky-low: #1a2433;
   --ground: #10161e;
-  --ok: #e6e8ea;         /* normal: white */
+  /* The start screen's night sky (src/ui/titleScene.svg's own colours, horizon at 79.1%). */
+  --title-sky: linear-gradient(180deg, #05080d 0%, #0e1622 55%, #1f2a38 78%, #29333f 79.1%, #141b24 79.1%, #07090d 100%);
+  --title-ink-soft: #d8cdb9; /* a step lighter than --text-dim: words over the sky */
+  --title-fine: #a89c87;     /* the start screen's fine print */
+  --title-panel: rgba(26, 24, 22, 0.9); /* the menu's dark panel over the drawing */
+  --title-shade: rgba(0, 0, 0, 0.6);    /* the wordmark's shadow on the sky */
+  --photo-shutter: rgba(255, 244, 226, 0.25); /* photo mode's round button, over the view */
+  --photo-flash: #fff4e2;  /* the flash when a photo is taken */
+  --accent-hover: #fff4e2;   /* the main button under a mouse */
+  --ok: #f1e8d8;         /* normal: warm white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
   --warn-ink: #241500;
   --danger-ink: #2a0503;
-  --band: rgba(230, 232, 234, 0.16); /* the mud window on the hole view */
+  --band: rgba(246, 220, 170, 0.16); /* the mud window on the hole view */
   --focus: #7cc4ff;      /* keyboard focus ring: the one blue, so it never hides */
   --ll-purple: #7b3fc4;  /* Longlight purple: the Supporter badge */
   --ll-ivory: #faf9f5;   /* Longlight ivory: words on the badge */
@@ -52,7 +78,7 @@
 
   /* Radio speakers. */
   /* Radio speakers: soft tints, never amber or red (those mean trouble). */
-  --speaker-toolpush: #e6e8ea;
+  --speaker-toolpush: var(--speaker-tint);
   --speaker-mudLogger: #a9d4f5;
   --speaker-derrickhand: #cdbff5;
   --speaker-floorhand: #c9d6c2;
@@ -61,7 +87,7 @@
   --font: 'IBM Plex Sans Condensed', system-ui, sans-serif;
   --font-digits: var(--font); /* plain figures, all one width (tabular-nums on body) */
   --gap: 6px;
-  --radius: 3px;
+  --radius: 6px;
   --tap: 44px;
   color-scheme: dark;
 }
@@ -115,6 +141,8 @@ button {
 /* --- Boot splash ---------------------------------------------------------- */
 .boot {
   min-height: 100dvh;
+  /* The start screen's night sky, so the page opens on the same colours. */
+  background: var(--title-sky);
   display: grid;
   place-content: center;
   text-align: center;
@@ -125,7 +153,8 @@ button {
   margin: 0;
   font-size: 2.5rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--text);
 }
 
@@ -1265,7 +1294,7 @@ button {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(30, 32, 34, 0.94);
+  background: var(--scrim);
 }
 
 /* The pause cover is solid: nothing on the panel shows through it. */
@@ -1405,6 +1434,99 @@ button {
 
 .choice[aria-pressed='true']::after {
   content: ' ✓';
+}
+
+/* --- Rig name and paint card (src/ui/rigLook.ts) --------------------------------
+ * Swatches are 44 px round buttons in rows that wrap; the chosen one gets a
+ * ring and a tick, and its name shows by the part's heading, so colour is
+ * never the only signal. The little rig drawing takes the colours live.
+ */
+.rig-look__drawing {
+  width: 100%;
+  max-height: 120px;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--sky-top), var(--sky-low));
+}
+
+.rig-look__ground {
+  fill: var(--ground);
+}
+
+.rig-look__floor {
+  fill: var(--cab-3);
+}
+
+.rig-look__window {
+  fill: var(--sodium);
+}
+
+.rig-look > * {
+  min-width: 0; /* let the name box and long words shrink with big text */
+}
+
+.rig-look__name {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-0);
+  color: var(--text);
+  font: inherit;
+}
+
+.rig-look__group {
+  display: grid;
+  gap: 8px;
+}
+
+.rig-look__part {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.rig-look__chosen {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.rig-look__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rig-look__swatch {
+  position: relative;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 2px solid var(--cab-line);
+  background: var(--swatch);
+  padding: 0;
+}
+
+.rig-look__swatch[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--cab-1), 0 0 0 4px var(--text);
+}
+
+.rig-look__swatch[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 1px #000;
+}
+
+.rig-look__stock,
+.rig-look__cancel {
+  text-align: center;
 }
 
 .overlay__subtitle {
@@ -2042,6 +2164,141 @@ button {
   }
 }
 
+/* --- Photo mode (src/ui/photo.ts) ----------------------------------------------
+ * Full screen over the pause card: the 3D window fills it, Done and the Sky
+ * button sit at the top, the round shutter at the bottom with the last
+ * picture beside it. Buttons sit on glass so they read over sky or snow.
+ * (.cab__3d already fills its frame.)
+ */
+.photo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--cab-0);
+  color: var(--text);
+}
+
+.photo__view {
+  position: absolute;
+  inset: 0;
+  touch-action: none; /* drags and pinches move the camera, not the page */
+}
+
+.photo__top,
+.photo__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.photo__top {
+  top: 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.photo__bottom {
+  bottom: 0;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.photo__top > *,
+.photo__bottom > * {
+  pointer-events: auto;
+}
+
+.photo__button {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--glass);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.photo__hint,
+.photo__status {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.photo__status:empty {
+  display: none;
+}
+
+.photo__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.photo__take {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid var(--face-ink);
+  background: var(--photo-shutter);
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.photo__take-ring {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--face-ink);
+}
+
+.photo__take:disabled .photo__take-ring {
+  opacity: 0.5;
+}
+
+.photo__thumb {
+  position: absolute;
+  left: 0;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 2px solid var(--face-ink);
+}
+
+.photo__flash {
+  position: absolute;
+  inset: 0;
+  background: var(--photo-flash);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo__flash--on {
+  animation: photo-flash 0.35s ease-out;
+}
+
+@keyframes photo-flash {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* --- 3D cab window (src/render/stage.ts) -------------------------------------- */
 /* The canvas sits under the chips and tabs. The flat drawing shows until the
    3D window has drawn, and again whenever it can't (data-gfx="flat"). */
@@ -2656,7 +2913,7 @@ a.studio__link {
   /* --brake (0 to 1) is set by brake.ts; the grip travels inside the slot. */
   height: calc(15px + (100% - 30px) * var(--brake, 0));
   border-radius: 0 0 9px 9px;
-  background: linear-gradient(to top, rgba(230, 232, 234, 0.08), rgba(230, 232, 234, 0.24));
+  background: linear-gradient(to top, var(--lever-lo), var(--lever-hi));
 }
 
 .brake__grip {
@@ -3029,6 +3286,27 @@ a.studio__link {
   }
 }
 
+/* --- The finale (src/ui/finale.ts) ------------------------------------------ */
+.finale__body {
+  display: grid;
+  gap: 8px;
+}
+
+.finale__line {
+  margin: 0;
+}
+
+.finale__credits {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  /* A credit can be one long file name: let it break anywhere. */
+  overflow-wrap: anywhere;
+}
+
 /* --- The pause card's pages (src/ui/menu.ts) -------------------------------------
  * A short menu page (Resume and a list of rows), and a page for each row with a
  * Back button. Settings has tabs: a row of them on a phone, a column down the
@@ -3226,5 +3504,381 @@ a.studio__link {
   .menu-page--saves .menu-page__body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 24px;
+  }
+}
+
+/* --- The start screen (src/ui/title.ts) ---------------------------------------
+ * The night rig drawing fills the screen; the wordmark sits in the sky and the
+ * menu on a dark panel at the foot (on a wide screen, down the right side).
+ * The sky colours here carry the drawing's own out to the edges when it is
+ * letterboxed on a wide screen; the horizon is at 79.1% in both.
+ */
+.title {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--title-sky);
+  color: var(--text);
+}
+
+.title__scene,
+.title__live {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.title__art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible; /* the drawing's sky and ground run past its frame on wide screens */
+}
+
+/* The live 3D rig, once it has drawn, fades in over the drawing. */
+.title__live {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+/* The stage sets data-gfx="3d" on its host once it has drawn there. */
+.title__live[data-gfx='3d'] {
+  opacity: 1;
+}
+
+.title__live canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.title__head {
+  position: relative;
+  padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem 1rem;
+  display: grid;
+  gap: 0.3rem;
+  text-shadow: 0 1px 12px var(--title-shade);
+}
+
+.title__studio {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.title__wordmark {
+  margin: 0;
+  font-size: clamp(2rem, min(12vw, 14vh), 4.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.title__tagline {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: var(--title-ink-soft);
+}
+
+.title__menu {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--title-panel);
+  border-top: 1px solid var(--cab-line);
+  backdrop-filter: blur(6px);
+}
+
+.title__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 8px;
+}
+
+.title__button {
+  min-height: calc(var(--tap) + 4px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--cab-2);
+  text-align: left;
+}
+
+.title__words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.title__name {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.title__detail {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.title__button--continue {
+  min-height: 60px;
+  padding: 10px 16px 10px 14px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.title__button--continue .title__name {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.title__button--continue .title__detail {
+  color: var(--accent-ink);
+}
+
+.title__chevron {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-top: 2.5px solid currentColor;
+  border-right: 2.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.title__fine {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.4em;
+  font-size: 0.75rem;
+  color: var(--title-fine);
+}
+
+.title__copy {
+  margin-left: auto;
+}
+
+.title__made {
+  margin-top: 0;
+  gap: 0.35em;
+}
+
+.title__link {
+  min-height: var(--tap);
+  padding: 0 0.2em;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+  .title__button:not(.title__button--continue):hover {
+    background: var(--cab-3);
+  }
+
+  .title__button--continue:hover {
+    background: var(--accent-hover);
+  }
+}
+
+/* The flare breathes and the derrick's beacon blinks (never with reduced motion). */
+.title__flame {
+  transform-box: fill-box;
+  transform-origin: 30% 100%;
+  animation: title-flame 2.6s ease-in-out infinite alternate;
+}
+
+.title__glow {
+  animation: title-glow 2.6s ease-in-out infinite alternate;
+}
+
+.title__beacon {
+  animation: title-beacon 1.6s steps(1, end) infinite;
+}
+
+@keyframes title-flame {
+  from {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  50% {
+    transform: scale(1.04, 1.08) skewX(-3deg);
+  }
+  to {
+    transform: scale(0.97, 0.95) skewX(2deg);
+  }
+}
+
+@keyframes title-glow {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.82;
+  }
+}
+
+@keyframes title-beacon {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title__flame,
+  .title__glow,
+  .title__beacon {
+    animation: none;
+  }
+
+  .title__live {
+    transition: none;
+  }
+}
+
+/* A wide screen or a phone on its side: the menu stands down the right side,
+   the rig fills the rest. */
+@media (min-width: 40em) and (min-aspect-ratio: 1/1) {
+  .title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
+    grid-template-rows: 1fr;
+  }
+
+  .title__head {
+    grid-column: 1;
+    align-self: start;
+    padding: 3rem 3rem 1rem;
+  }
+
+  .title__menu {
+    grid-column: 2;
+    align-self: end;
+    margin: 0 max(2rem, env(safe-area-inset-right)) 2rem 0;
+    border: 1px solid var(--cab-line);
+    border-radius: var(--radius);
+  }
+}
+
+/* A phone on its side is short: less air round the wordmark and the menu. */
+@media (min-width: 40em) and (min-aspect-ratio: 1/1) and (max-height: 30em) {
+  .title__head {
+    padding: 1.25rem 1.5rem 0.5rem;
+  }
+
+  .title__menu {
+    margin: 0.5rem max(0.5rem, env(safe-area-inset-right)) 0.5rem 0;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .title__button--continue {
+    min-height: var(--tap);
+  }
+}
+
+/* --- Sodium night shift (Kelbo, 19 Dec 2026) -----------------------------------
+ * The light layer over the driller's chair: the page warms toward the top as if
+ * the floods were overhead, panels catch the light on their top edge, readings
+ * and bars glow softly, the fader caps are lit cream and the window gives off a
+ * little orange. Amber and red still only ever mean trouble.
+ */
+html,
+body {
+  background: radial-gradient(120% 70% at 50% 0%, var(--page-glow) 0%, var(--cab-0) 60%) fixed, var(--cab-0);
+}
+
+.readout,
+.gauge,
+.radio,
+.action,
+.chip,
+.overlay__card {
+  box-shadow: inset 0 1px 0 var(--lit-edge);
+}
+
+.readout__value,
+.gauge__value,
+.fader__readout {
+  color: var(--face-ink);
+  text-shadow: 0 0 10px var(--glow-ink);
+}
+
+.gauge__fill {
+  fill: var(--fill-hi);
+  opacity: 0.7;
+}
+
+.gauge__bar {
+  filter: drop-shadow(0 0 3px var(--glow-fill));
+}
+
+.gauge[data-level='warn'] {
+  box-shadow: inset 0 1px 0 var(--lit-edge), 0 0 10px var(--glow-warn);
+}
+
+.gauge[data-level='danger'] {
+  box-shadow: inset 0 1px 0 var(--lit-edge), 0 0 12px var(--glow-danger);
+}
+
+.cab {
+  box-shadow: 0 0 24px var(--glow-window);
+}
+
+.fader__track {
+  background: var(--face-track);
+}
+
+.fader__fill {
+  background: linear-gradient(to top, var(--lever-lo), var(--lever-hi));
+}
+
+.fader__thumb {
+  background: linear-gradient(var(--cap-hi), var(--cap-lo));
+  box-shadow: 0 0 10px var(--glow-fill);
+}
+
+.action[data-kind='danger']:not(:disabled) {
+  box-shadow: 0 0 14px var(--glow-danger);
+}
+
+.radio__speaker {
+  text-shadow: 0 0 8px var(--glow-ink);
+}
+
+@media (prefers-contrast: more) {
+  /* Glows off when the player asks for more contrast. */
+  .readout__value,
+  .gauge__value,
+  .fader__readout,
+  .radio__speaker {
+    text-shadow: none;
+  }
+
+  .gauge__bar {
+    filter: none;
   }
 }

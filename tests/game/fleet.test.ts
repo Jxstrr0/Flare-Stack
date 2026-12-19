@@ -2,6 +2,7 @@
 // three rigs, sending them wells off the board, the off-screen wells and the
 // stacked rigs' cost, and moving between rigs.
 
+import { stockPaint, withLook } from '../../src/game/rigLook';
 import { describe, expect, it } from 'vitest';
 import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
 import { buyFleetRig, fleetSlots, idleRigsFor, offScreenWell, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
@@ -102,8 +103,19 @@ describe('the fleet', () => {
     const view = careerView(two, formatter('oilfield'));
     const card = view.offers.find((o) => !o.take)!;
     expect(card.takeNote).toBeTruthy();
-    expect(card.send).toEqual([{ uid: 2, label: 'Send rig 2' }]);
-    expect(view.fleet?.rigs.map((r) => r.title)).toEqual(['Rig 1: Jackup', 'Rig 2: Heavy desert rig']);
+    expect(card.send).toEqual([{ uid: 2, name: 'Sundog 12', label: 'Send Sundog 12' }]);
+    expect(view.fleet?.rigs.map((r) => r.title)).toEqual(['Sundog 11: Jackup', 'Sundog 12: Heavy desert rig']);
+  });
+
+  it('calls each rig by the name the player gave it, and gives each a Name and paint button', () => {
+    const two = buyFleetRig(manager(), 'heavy') as Career;
+    const named = { ...two, looks: withLook(two.looks, 2, { name: 'Black Betty', paint: { ...stockPaint(), mast: 'fireRed' } }) };
+    const view = careerView(named, formatter('oilfield'));
+    expect(view.fleet?.rigs.map((r) => r.title)).toEqual(['Sundog 11: Jackup', 'Black Betty: Heavy desert rig']);
+    expect(view.fleet?.rigs[1]!.paint).toMatchObject({ label: 'Name and paint', rigLabel: 'Heavy desert rig', look: { name: 'Black Betty', paint: { mast: 'fireRed' } } });
+    const card = view.offers.find((o) => !o.take)!;
+    expect(card.send[0]!.label).toBe('Send Black Betty');
+    expect(view.rig).toMatchObject({ uid: 1, name: 'Sundog 11', title: 'Sundog 11 · Jackup' });
   });
 
   it('sends a well to a stacked rig: off the board, the rig busy, and only once', () => {
@@ -138,7 +150,7 @@ describe('the fleet', () => {
     // The fleet report has its line.
     const view = careerView(a.career, formatter('oilfield'), a);
     expect(view.fleetReport).toHaveLength(1);
-    expect(view.fleetReport[0]).toMatch(/^Rig 2 (handed over|lost) /);
+    expect(view.fleetReport[0]).toMatch(/^Sundog 12 (handed over|lost) /);
   });
 
   it('charges a stacked rig a share of its day rate for the played well\u2019s days', () => {

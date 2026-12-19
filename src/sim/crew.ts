@@ -49,7 +49,17 @@ export interface CrewState {
   mixing: boolean;
   /** The crew's skill, 1 to 5 stars (docs/rules/OSSARA.md, section 7); 3 changes nothing. Save version 13. */
   stars: number;
+  /**
+   * The named hands' traits working this well (docs/rules/CREW.md, section 1):
+   * set from the career when the tour starts, empty in free play, the daily
+   * and a call-out. Save version 21.
+   */
+  traits: CrewTrait[];
 }
+
+/** A named hand's trait, as the sim sees it (src/game/hands.ts decides which are working). */
+export type CrewTrait = 'steady' | 'sharp' | 'feel' | 'keen';
+export const CREW_TRAITS: readonly CrewTrait[] = ['steady', 'sharp', 'feel', 'keen'];
 
 export interface FreezeState {
   /** Ice in the standpipe, kelly hose and flowline: the freeze-up meter. */
@@ -66,8 +76,8 @@ export interface WeatherState {
   offsetF: number;
 }
 
-export function newCrew(stars = 3): CrewState {
-  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false, stars };
+export function newCrew(stars = 3, traits: readonly CrewTrait[] = []): CrewState {
+  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false, stars, traits: [...traits] };
 }
 
 export function newFreeze(): FreezeState {

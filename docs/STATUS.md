@@ -130,7 +130,8 @@ How the money works is in `docs/ECONOMY.md`.
 Made in Canada (0.5.0.1, Kelbo, 17 Dec 2026): the pause card's studio line
 reads "A Longlight Interactive game, made in Canada" with the studio's maple
 leaf (`mapleLeaf` in `src/ui/screen.ts`, the same SVG as longlight.games and
-the other games). When the start screen comes, the line moves to its foot.
+the other games). The start screen (19 Dec 2026) carries the same line at its
+foot; the Settings page's About tab keeps it too.
 
 ## Milestone 6: career v1 and safety on Esker Plains (done, 0.6.0.0)
 
@@ -316,7 +317,11 @@ lands after those.
       autodriller to $140k. My own picks eased: a calmer winter sea (11 ft
       midwinter), the crane to 12 ft, jacking 6 hours' wait, at most 36, and
       the semi at half markup (it paid back in 4 wells; now 8)
-- [ ] The 3D window offshore and in the Arctic
+- [x] The 3D window offshore and in the Arctic: the sea (waves from the
+      sim's sea state, the semi's heave), the jackup's hull and legs, the
+      semi's deck and columns, the Arctic windwalls and the sky at each
+      region's latitude. Not built yet: the supply boat in a crane lift,
+      storm spray, the ice road's truck lights
 - [x] Region music and the Music slider: ten pieces recorded (Kelbo's yes,
       about 6,900 credits), on the assets host, played once then quiet and
       rarely in the cab (docs/MUSIC.md)
@@ -347,9 +352,15 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       connections, fewer floor incidents (PR 116)
 - [x] The pipe handler in 3D on rig v2 (catwalk machine, racker in the
       mast, the crew stands clear) with its six recorded sounds
-- [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
-- [ ] Photo mode
-- [ ] Rig names and paint (save version 21)
+- [x] Night-shift lighting: sodium floods that warm up, beams, the flare
+      growing with gas sent to it, frost on the cab glass (PR 118,
+      `docs/NIGHT.md`)
+- [x] Photo mode: a free camera round the rig, a few sky hours, a shot to
+      share with the rig's name stamped on it (PR 128, `docs/PHOTO.md`)
+- [x] Rig names and paint: three parts in nine colours plus Longlight
+      purple for Supporters (Kelbo, 19 Dec), a name banner on the rail
+      (PR 123); kept in the career per rig, save version 20 (PR 131); the
+      name on the well report and share card (PR 134). `docs/PAINT.md`
 - [ ] The double, triple and heavy rigs in the kit; rig v2 for everyone
 
 ## Milestone 12: version 1.0 (in progress)
@@ -364,8 +375,10 @@ milestone 11 come first.
       Rules page `docs/rules/LEGENDS.md`
 - [x] The four land legend wells (Old Nine, Thunderhead Deep, Long Reach,
       Black Dune Deep), with the bot's results in `docs/BALANCE-LEGENDS.md`
-- [ ] The finale card
-- [ ] The Legend wells board (after milestone 11's Rig manager)
+- [x] The finale card (`src/ui/finale.ts`, `?scene=finale`); it opens from
+      the career once the Legend wells board lands
+- [x] The Legend wells board, the legend fee and reputation, and the finale
+      opening from the career (save version 21)
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)

@@ -9,6 +9,7 @@ import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
   jobBoard,
+  legendBoard,
   kitPrice,
   lockedTemplates,
   pastBankLine,
@@ -26,11 +27,13 @@ import {
   type UpgradeId,
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
+import legendTuning from '../data/tuning/legends.json';
 import fleetTuning from '../data/tuning/fleet.json';
 import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
 import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
+import { lookOf, rigName, type RigLook } from '../game/rigLook';
 import type { ContractType } from '../sim/plan';
 import { num, type Formatter } from './format';
 import { safetyLine } from './planview';
@@ -51,13 +54,31 @@ export interface OfferCard {
   /** Said when only a fleet rig can drill it. */
   takeNote: string | null;
   /** A button for each stacked fleet rig that could drill it. */
-  send: { uid: number; label: string }[];
+  send: { uid: number; name: string; label: string }[];
+}
+
+/** One legend well on the Legend wells board (docs/rules/LEGENDS.md). */
+export interface LegendCard {
+  /** "Old Nine, Gullwing Petroleum". */
+  title: string;
+  /** Depth to TD and the rig. */
+  facts: string;
+  /** Handed over (and when), what it needs first, or what it pays. */
+  state: string;
+  /** True once it is handed over: the card shows a tick and the word. */
+  done: boolean;
+  /** The offer to take it now, or null. */
+  offer: Offer | null;
 }
 
 /** One of Sundog's rigs on the Fleet card. */
 export interface FleetRigCard {
   uid: number;
+  /** The rig's name (src/game/rigLook.ts): "Sundog 11" until the player names it. */
+  name: string;
   title: string;
+  /** The Name and paint button and what its card opens with. */
+  paint: RigPaintButton;
   status: string;
   /** Null for the rig the player sits in, or one that is working. */
   sitIn: string | null;
@@ -94,6 +115,19 @@ export interface CareerView {
   fleetReport: string[];
   /** A fleet rig's kick waiting on the player: take the chair or leave it to the crew. */
   callout: { title: string; line: string; take: string; leave: string } | null;
+  /** The Legend wells board, a Rig manager's (null before, and while a pad is on). */
+  legends: { line: string; wells: LegendCard[] } | null;
+  /** "Watch the finale again", once it has played; null before. */
+  finale: string | null;
+  /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
+  rig: { uid: number; name: string; title: string; paint: RigPaintButton };
+}
+
+/** A rig's Name and paint button: its words, and the look and kind of rig its card opens with. */
+export interface RigPaintButton {
+  label: string;
+  look: RigLook;
+  rigLabel: string;
 }
 
 /** A crew for hire on the Crew card. */
@@ -168,8 +202,48 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
       : null,
     shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
     fleet: fleetCard(career, f),
-    fleetReport: change ? change.fleet.map((r) => fleetLine(r, f)) : [],
+    fleetReport: change ? change.fleet.map((r) => fleetLine(career, r, f)) : [],
     callout: calloutCard(career, f),
+    rig: {
+      uid: career.rigUid,
+      name: rigName(career.looks, career.rigUid),
+      title: t('rigLook.rigLine', { name: rigName(career.looks, career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
+      paint: paintButton(career, career.rigUid, career.rig),
+    },
+    legends: legendCards(career, f),
+    finale: career.finaleSeen ? t('career.finale.again') : null,
+  };
+}
+
+/** The Legend wells board: each legend, ticked once handed over, or what it needs, or what it pays. */
+function legendCards(career: Career, f: Formatter): CareerView['legends'] {
+  const slots = legendBoard(career);
+  if (slots.length === 0) return null;
+  const done = slots.filter((s) => s.done).length;
+  return {
+    line: t('career.legends.line', { done: num(done), of: num(slots.length), fee: num(legendTuning.feeScale, 1), rep: num(legendTuning.handOverReputation) }),
+    wells: slots.map((s) => {
+      const template = templateById(s.templateId);
+      // The forecast is the same every try, so any seed shows the well.
+      const well = template ? generateWell(template, 'legend') : null;
+      const rig = template?.bare ? template.rig : career.rig;
+      const state = s.done
+        ? t('career.legends.done', { day: num(Math.round(s.done.day)) })
+        : s.needs && 'rig' in s.needs
+          ? t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
+          : s.needs
+            ? t('career.legends.bankLine')
+            : template?.bare
+              ? t('career.legends.bare')
+              : t('career.legends.open');
+      return {
+        title: well ? wellName(well) : s.templateId,
+        facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
+        state,
+        done: s.done !== null,
+        offer: s.offer,
+      };
+    }),
   };
 }
 
@@ -179,9 +253,9 @@ function calloutCard(career: Career, f: Formatter): CareerView['callout'] {
   const rig = c ? career.fleet.find((r) => r.uid === c.uid) : undefined;
   if (!c || !rig) return null;
   return {
-    title: t('career.callout.title', { uid: num(rig.uid) }),
+    title: t('career.callout.title', { name: rigName(career.looks, rig.uid) }),
     line: t('career.callout.line', {
-      uid: num(rig.uid),
+      name: rigName(career.looks, rig.uid),
       rig: tDynamic(`report.rig.${rig.rig}`).toLowerCase(),
       well: wellNameOf(`${c.job.templateId}~${c.job.wellSeed}`),
       depth: f.full(f.depth, c.depthFt),
@@ -201,17 +275,22 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
   if (slots < fleetTuning.moreSlots) parts.push(t('career.fleet.more', { wells: num(fleetTuning.moreAtWells), rep: num(fleetTuning.moreAtReputation) }));
   const here: FleetRigCard = {
     uid: career.rigUid,
-    title: t('career.fleet.rig', { uid: num(career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
+    name: rigName(career.looks, career.rigUid),
+    title: t('career.fleet.rig', { name: rigName(career.looks, career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
+    paint: paintButton(career, career.rigUid, career.rig),
     status: t('career.fleet.here', { stars: num(career.crew.stars) }),
     sitIn: null,
     sell: null,
   };
   const others = career.fleet.map((r): FleetRigCard => {
-    const title = t('career.fleet.rig', { uid: num(r.uid), rig: tDynamic(`report.rig.${r.rig}`) });
+    const name = rigName(career.looks, r.uid);
+    const title = t('career.fleet.rig', { name, rig: tDynamic(`report.rig.${r.rig}`) });
     if (r.job) {
       return {
         uid: r.uid,
+        name,
         title,
+        paint: paintButton(career, r.uid, r.rig),
         status: t('career.fleet.working', { well: wellNameOf(`${r.job.templateId}~${r.job.wellSeed}`), contract: tDynamic(`contract.${r.job.contract}`).toLowerCase(), stars: num(r.crew.stars) }),
         sitIn: null,
         sell: null,
@@ -219,7 +298,9 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
     }
     return {
       uid: r.uid,
+      name,
       title,
+      paint: paintButton(career, r.uid, r.rig),
       status: t('career.fleet.stacked', { money: f.money(Math.round(fleetTuning.stackedShare * RIGS[r.rig].dayRate)), stars: num(r.crew.stars) }),
       sitIn: career.pad ? null : t('career.fleet.sitIn'),
       sell: t('career.fleet.sell', { price: f.money(Math.round(r.rigSpent * careerTuning.tradeInShare)) }),
@@ -228,16 +309,21 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
   return { line: parts.join(' '), rigs: [here, ...others] };
 }
 
+/** The Name and paint button for rig `uid` (src/ui/rigLook.ts opens with it). */
+function paintButton(career: Career, uid: number, rig: RigId): RigPaintButton {
+  return { label: t('rigLook.open'), look: lookOf(career.looks, uid), rigLabel: tDynamic(`report.rig.${rig}`) };
+}
+
 /** One rig's line on the fleet report: its off-screen well, or what it cost stacked. */
-function fleetLine(r: FleetResult, f: Formatter): string {
-  const rig = num(r.uid);
-  if (r.callout) return t('career.fleet.report.callout', { uid: rig });
-  if (!r.well) return t('career.fleet.report.stacked', { uid: rig, money: f.money(-r.stackedDollars) });
+function fleetLine(career: Career, r: FleetResult, f: Formatter): string {
+  const name = rigName(career.looks, r.uid);
+  if (r.callout) return t('career.fleet.report.callout', { name });
+  if (!r.well) return t('career.fleet.report.stacked', { name, money: f.money(-r.stackedDollars) });
   const w = r.well;
   const well = wellNameOf(w.wellId);
   const money = w.profit < 0 ? f.money(w.profit) : `+${f.money(w.profit)}`;
   const rep = w.reputationChange > 0 ? `+${num(w.reputationChange)}` : num(w.reputationChange);
-  const parts = [t(w.outcome === 'lost' ? 'career.fleet.report.lost' : 'career.fleet.report.well', { uid: rig, well, money, rep })];
+  const parts = [t(w.outcome === 'lost' ? 'career.fleet.report.lost' : 'career.fleet.report.well', { name, well, money, rep })];
   // A call-out: the player killed its kick in the chair.
   if (w.chair) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.chairWriteUp' : 'career.fleet.report.chair'));
   else if (r.kicks > 0) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.writeUp' : 'career.fleet.report.kick'));
@@ -327,7 +413,10 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     take,
     // A pad is drilled from the chair, so it can't be sent: the player moves to a rig that can drill it.
     takeNote: take ? null : t(offer.pad ? 'career.offer.padMove' : 'career.offer.fleetOnly'),
-    send: idleRigsFor(career, offer).map((r) => ({ uid: r.uid, label: t('career.fleet.send', { uid: num(r.uid) }) })),
+    send: idleRigsFor(career, offer).map((r) => {
+      const name = rigName(career.looks, r.uid);
+      return { uid: r.uid, name, label: t('career.fleet.send', { name }) };
+    }),
     offer,
     title: wellName(well),
     facts: t('career.offer.facts', {
@@ -412,6 +501,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
   const others = change.fleet.filter((r) => r.well).length;
   if (others > 0) parts.push(t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) }));
   if (change.promotedTo) parts.push(t('career.change.promoted', { rank: tDynamic(`career.rank.${change.promotedTo}`) }));
+  if (change.legend) parts.push(t('career.change.legend', { name: tDynamic(`legend.${change.legend}`) }));
   return parts.join(' ');
 }
 

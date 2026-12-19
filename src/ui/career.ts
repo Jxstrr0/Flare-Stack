@@ -12,7 +12,9 @@ import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career
 import type { FleetRefusal } from '../game/fleet';
 import type { RigId } from '../sim/data';
 import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
-import { careerView, type CareerView, type ShopButton } from './careerview';
+import { careerView, type CareerView, type RigPaintButton, type ShopButton } from './careerview';
+import { createRigLookCard } from './rigLook';
+import { defaultRigName, type RigLook } from '../game/rigLook';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
 
@@ -46,6 +48,10 @@ export interface CareerHooks {
   onTakeChair: () => void;
   /** Rig manager: leaves the call-out to the rig's crew. */
   onLeaveCallout: () => void;
+  /** Plays the finale again (its button shows once it has played). */
+  onFinale: () => void;
+  /** Saves rig `uid`'s name and paint (looks only). */
+  onRigLook: (uid: number, look: RigLook) => void;
 }
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
@@ -120,8 +126,18 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     el('div', { class: 'career__buys' }, [calloutTake, calloutLeave]),
   ]);
   calloutTitle.id = 'career-callout';
+  // The Legend wells board (Rig manager, docs/rules/LEGENDS.md): above the regular offers.
+  const legendsTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.legends.title')]);
+  const legendsLine = el('p', { class: 'overlay__fine', hidden: true });
+  const legendsList = el('ul', { class: 'career__board', hidden: true });
+  const finaleButton = el('button', { class: 'choice', type: 'button', hidden: true });
+  finaleButton.addEventListener('click', () => hooks.onFinale());
+  let legendOffers: (Offer | null)[] = [];
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
+  const rigStatus = el('p', { class: 'career__status', role: 'status' });
   const rigs = el('ul', { class: 'career__board' });
+  // The Name and paint card (src/ui/rigLook.ts), over the career screen.
+  const rigLookCard = createRigLookCard();
   // Two columns on a wide screen (style.css, "Wide menus"): the record and
   // the job board on the left, the crew, the shop and the rigs on the right.
   const body = el('div', { class: 'career__body split' }, [
@@ -132,6 +148,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       reputation,
       promotion,
       safety,
+      finaleButton,
+      legendsTitle,
+      legendsLine,
+      legendsList,
       boardTitle,
       busy,
       padLine,
@@ -158,6 +178,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       shopStatus,
       shop,
       rigsTitle,
+      rigStatus,
       rigs,
     ]),
   ]);
@@ -168,7 +189,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const root = el(
     'div',
     { class: 'overlay career', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title', hidden: true },
-    [el('div', { class: 'overlay__card overlay__card--wide' }, [title, intro, body, close])],
+    [el('div', { class: 'overlay__card overlay__card--wide' }, [title, intro, body, close]), rigLookCard.root],
   );
 
   let drawn = '';
@@ -209,6 +230,31 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     return button;
   }
 
+  /** A rig's Name and paint button: opens the card, saves through the hook, and puts focus back on the button. */
+  function paintButton(uid: number, spec: RigPaintButton): HTMLButtonElement {
+    const button = el('button', { class: 'choice career__buy', type: 'button' }, [spec.label]);
+    button.dataset.paintUid = String(uid);
+    const back = (): void => {
+      // The list may have been drawn again: find this rig's button afresh.
+      requestAnimationFrame(() => (root.querySelector(`[data-paint-uid="${uid}"]`) as HTMLElement | null)?.focus({ preventScroll: true }));
+    };
+    button.addEventListener('click', () => {
+      disarm();
+      rigLookCard.show({
+        uid,
+        rigLabel: spec.rigLabel,
+        look: spec.look,
+        onSave(look) {
+          hooks.onRigLook(uid, look);
+          setText(rigStatus, t('rigLook.saved', { name: look.name || defaultRigName(uid) }));
+          back();
+        },
+        onCancel: back,
+      });
+    });
+    return button;
+  }
+
   function draw(view: CareerView, onWell: boolean): void {
     busy.hidden = !onWell;
     setText(title, view.title);
@@ -221,6 +267,26 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(reputation, view.reputation);
     setText(promotion, view.promotion);
     setText(safety, view.safety);
+    legendsTitle.hidden = legendsLine.hidden = legendsList.hidden = view.legends === null;
+    setText(legendsLine, view.legends?.line ?? '');
+    legendOffers = (view.legends?.wells ?? []).map((card) => card.offer);
+    legendsList.replaceChildren(
+      ...(view.legends?.wells ?? []).map((card, i) => {
+        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell || !card.offer }, [t('career.legends.take')]);
+        take.addEventListener('click', () => {
+          const offer = legendOffers[i];
+          if (offer) hooks.onTake(offer);
+        });
+        return el('li', { class: 'career__offer', 'data-done': card.done ? 'true' : 'false' }, [
+          el('span', { class: 'career__offer-title' }, [card.title]),
+          el('span', { class: 'career__offer-facts' }, [card.facts]),
+          el('span', { class: 'career__offer-facts' }, [card.state]),
+          take,
+        ]);
+      }),
+    );
+    finaleButton.hidden = view.finale === null;
+    setText(finaleButton, view.finale ?? '');
     offers = view.offers.map((card) => card.offer);
     board.replaceChildren(
       ...view.offers.map((card, i) => {
@@ -236,7 +302,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
             const offer = offers[i];
             if (!offer) return;
             const refusal = hooks.onSendOffer(offer, s.uid);
-            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.sent', { uid: String(s.uid) }));
+            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.sent', { name: s.name }));
           });
           return button;
         });
@@ -277,8 +343,19 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
-    rigsTitle.hidden = view.shop.rigs.length === 0;
+    // The rig the player sits in comes first, with its Name and paint button
+    // (a Rig manager names every rig on the Fleet card instead).
+    const yours = view.fleet
+      ? []
+      : [
+          el('li', { class: 'career__offer' }, [
+            el('span', { class: 'career__offer-title' }, [view.rig.title]),
+            el('div', { class: 'career__buys' }, [paintButton(view.rig.uid, view.rig.paint)]),
+          ]),
+        ];
+    rigsTitle.hidden = view.shop.rigs.length === 0 && yours.length === 0;
     rigs.replaceChildren(
+      ...yours,
       ...view.shop.rigs.map((rig) => {
         const done = t('career.rig.bought', { rig: tDynamic(`career.rig.${rig.rig}`) });
         return el('li', { class: 'career__offer' }, [
@@ -315,13 +392,13 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(fleetLine, fleet?.line ?? '');
     fleetList.replaceChildren(
       ...(fleet?.rigs ?? []).map((rig) => {
-        const buttons: HTMLElement[] = [];
+        const buttons: HTMLElement[] = [paintButton(rig.uid, rig.paint)];
         // Moving rigs waits until the well on hand is finished.
         if (rig.sitIn && !onWell) {
           const move = el('button', { class: 'choice career__buy', type: 'button' }, [rig.sitIn]);
           move.addEventListener('click', () => {
             const refusal = hooks.onSitIn(rig.uid);
-            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.moved', { uid: String(rig.uid) }));
+            setText(fleetStatus, refusal ? tDynamic(`career.fleet.refused.${refusal}`) : t('career.fleet.moved', { name: rig.name }));
           });
           buttons.push(move);
         }
@@ -331,7 +408,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
               { label: rig.sell, price: 0, affordable: true },
               rig.sell,
               () => hooks.onSellFleetRig(rig.uid),
-              t('career.fleet.sold', { uid: String(rig.uid) }),
+              t('career.fleet.sold', { name: rig.name }),
               'career.fleet.refused',
             ),
           );
@@ -382,6 +459,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       if (!open) {
         drawn = '';
         setText(shopStatus, '');
+        setText(rigStatus, '');
+        rigLookCard.hide();
         return;
       }
       const career = session.career;
@@ -393,7 +472,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

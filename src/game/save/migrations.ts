@@ -22,9 +22,11 @@ import type { GuideState } from '../guide';
 import careerTuning from '../../data/tuning/career.json';
 import drillingTuning from '../../data/tuning/drilling.json';
 import type { Career } from '../career';
+import { isRigLooks } from '../rigLook';
+import { cleanHands, firstHands } from '../hands';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
-import { drawWeather, newCrew, newFreeze } from '../../sim/crew';
+import { CREW_TRAITS, drawWeather, newCrew, newFreeze, type CrewTrait } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
@@ -353,6 +355,33 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 19, chair: null } };
     },
   },
+  {
+    // Rig names and paint: an older career's rigs all show the stock paint
+    // and their default names ("Sundog 11"...). The tour doesn't change.
+    from: 19,
+    to: 20,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v19 tour');
+      const moved = isRecord(career) ? { ...career, looks: {} } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 20 } };
+    },
+  },
+  {
+    // 1.0 (milestone 12): the legend wells, the finale, the named hands and
+    // spring breakup. An older career has handed over no legend, hasn't seen
+    // the finale, has the four named hands at their starting trust, and has
+    // never waited out a breakup. The tour's crew has no hand's trait working.
+    from: 20,
+    to: 21,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v20 tour');
+      const moved = isRecord(career) ? { ...career, legends: [], finaleSeen: false, hands: firstHands(), waitedBreakup: null } : career;
+      const crew = isRecord(tour.crew) ? { ...tour.crew, traits: [] } : tour.crew;
+      return { ...raw, career: moved, tour: { ...tour, version: 21, crew } };
+    },
+  },
 ];
 
 /**
@@ -410,6 +439,8 @@ function check(raw: Raw): SaveData {
   }
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
+  const traits = tour.crew.traits;
+  if (!Array.isArray(traits) || traits.some((x) => !CREW_TRAITS.includes(x as CrewTrait))) throw new SaveFormatError('tour crew traits');
   const { salt, heat } = tour;
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
@@ -522,6 +553,17 @@ function check(raw: Raw): SaveData {
     if (callout !== null && (!isRecord(callout) || !isNumber(callout.uid) || !isRecord(callout.job) || !isNumber(callout.depthFt) || typeof callout.seed !== 'string')) {
       throw new SaveFormatError('career callout');
     }
+    // Rig names and paint (save version 20): looks only, but a bent one is refused like any other field.
+    if (!isRigLooks(career.looks)) throw new SaveFormatError('career looks');
+    // The legend wells, the finale, the hands and breakup (save version 21).
+    const legends = career.legends;
+    if (!Array.isArray(legends) || !legends.every((l) => isRecord(l) && typeof l.id === 'string' && isNumber(l.day))) {
+      throw new SaveFormatError('career legends');
+    }
+    if (typeof career.finaleSeen !== 'boolean') throw new SaveFormatError('career finale');
+    if (career.waitedBreakup !== null && !isNumber(career.waitedBreakup)) throw new SaveFormatError('career breakup');
+    // The hands are only flavour: anything unreadable starts over with the four named hands.
+    career.hands = cleanHands(career.hands);
   }
   const log = tour.log;
   if (

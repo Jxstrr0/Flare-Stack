@@ -497,6 +497,27 @@ call-out leaves it to the roll, with the crew's stars.
 - Phone budget unchanged: under 50 draw calls and 6k triangles on every
   tier (`docs/RIG.md`).
 
+**As built** (`src/render/sea.ts`, `src/render/site.ts`, numbers in
+`render.json` `sea` and `site`):
+
+- The sea is a 1.2 km water plane the rig's air gap below the floor (100 ft
+  on the jackup, 80 on the semi), with four long-crested waves summed in
+  its shader, crest to trough the sim's significant wave height. It picks
+  up some of the horizon's colour, so it reads by day and goes dark at
+  night; the sky's lower half matches it far out. The prairie is hidden.
+- The baked lease becomes the deck: the gravel takes the rig floor's steel,
+  and the berm and the lease road's power poles go.
+- The jackup: a grey hull under the deck and three yellow lattice legs
+  standing 42 m over it. The semi: a deeper deck box on four red columns
+  braced above the water. A helideck on both, behind the doghouse.
+- The semi's heave moves the sea past the rig (an 11-second swell, the
+  sim's heave as its height); the rig and the view stay put. Nothing moves
+  with reduced motion.
+- Day length follows `latitudeDeg` (60).
+- Offshore the scene uses fewer draw calls than the land rig and about 15k
+  triangles, inside the render check's budget (it now opens both rigs).
+- Not built yet: the supply boat alongside in a crane lift, storm spray.
+
 ## 11. Targets for the balance bot
 
 | Target | Value |

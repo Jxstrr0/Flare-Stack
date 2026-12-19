@@ -5,12 +5,13 @@
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
+import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
-import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, quitPad, RANKS, takePad, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, leaveCallout, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
@@ -289,7 +290,8 @@ export function takeOffer(session: Session, offer: Offer): void {
   useSavedWell(well);
   // A pad's first well takes the whole pad.
   session.career = takePad(career, offer);
-  const tour = createTour(well.id, newSeed(), undefined, career.upgrades, crewStarsFor(career));
+  // Old Nine goes on the single as it came: none of Sundog's kit.
+  const tour = createTour(well.id, newSeed(), undefined, offerIsBare(offer) ? [] : career.upgrades, crewStarsFor(career));
   setAssists(tour, session.settings.assists);
   session.tour = tour;
   session.guide = null;
@@ -345,7 +347,7 @@ function payChair(session: Session, career: Career, tour: TourState): CareerChan
 
 /** A career change that is only one fleet rig's well (a call-out, played or left). */
 function fleetOnlyChange(career: Career, result: FleetResult): CareerChange {
-  return { career, interest: 0, reputationChange: result.well?.reputationChange ?? 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet: [result] };
+  return { career, interest: 0, reputationChange: result.well?.reputationChange ?? 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet: [result], legend: null };
 }
 
 /**
@@ -408,6 +410,12 @@ export function buyRigFor(session: Session, rig: RigId): ShopRefusal | null {
   if (typeof out === 'string') return out;
   session.career = out;
   return null;
+}
+
+/** Saves rig `uid`'s name and paint in the career (looks only: src/game/rigLook.ts). */
+export function setRigLookFor(session: Session, uid: number, look: RigLook): void {
+  if (!session.career) return;
+  session.career = { ...session.career, looks: withLook(session.career.looks, uid, look) };
 }
 
 /** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */

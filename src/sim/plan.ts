@@ -12,6 +12,7 @@
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
+import legendTuning from '../data/tuning/legends.json';
 import { REGIONS, RIGS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
 import { bitWearPct, ropFtPerHr } from './drilling';
 import { expectedWeatherShare } from './sea';
@@ -349,7 +350,8 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
       rate = budget / footageFt;
       break;
     case 'turnkey':
-      rate = priced * (1 + c.turnkeyMarkup * m);
+      // A legend well pays its legend fee over a normal turnkey price (docs/rules/LEGENDS.md).
+      rate = priced * (1 + c.turnkeyMarkup * m) * (well.legend ? legendTuning.feeScale : 1);
       budget = rate;
       break;
   }

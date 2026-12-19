@@ -8,6 +8,7 @@
 
 import arcticTuning from '../data/tuning/arctic.json';
 import economy from '../data/tuning/economy.json';
+import legendTuning from '../data/tuning/legends.json';
 import { kickGrade } from '../sim/kill';
 import { markupScale, type ContractType } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
@@ -25,7 +26,8 @@ export type ReputationReason =
   | 'inZone'
   | 'outOfZone'
   | 'riserDamage'
-  | 'seasonMissed';
+  | 'seasonMissed'
+  | 'legend';
 
 export interface Settlement {
   contract: ContractType;
@@ -141,6 +143,8 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
     const zone = inZonePct(tour);
     if (zone !== null && zone >= r.inZoneAtPct) reasons.push({ id: 'inZone', change: r.inZone });
     if (zone !== null && zone < r.outOfZoneUnderPct) reasons.push({ id: 'outOfZone', change: r.outOfZone });
+    // A legend well handed over (docs/rules/LEGENDS.md); losing one costs the usual.
+    if (getWell(tour.wellId).legend) reasons.push({ id: 'legend', change: legendTuning.handOverReputation });
   }
   for (const [i, kick] of tour.kicks.entries()) {
     if (grades[i] === 'good') reasons.push({ id: 'kickKilledCleanly', change: r.kickKilledCleanly });

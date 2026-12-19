@@ -1,0 +1,116 @@
+// The Legend wells board, the legend fee and reputation, and the finale's
+// trigger (docs/rules/LEGENDS.md; save version 21).
+
+import { describe, expect, it } from 'vitest';
+import legendTuning from '../../src/data/tuning/legends.json';
+import {
+  finaleDue,
+  finishWell,
+  legendBoard,
+  legendsComplete,
+  newCareer,
+  offerIsBare,
+  seeFinale,
+  wellForOffer,
+  type Career,
+  type WellResult,
+} from '../../src/game/career';
+import type { Settlement } from '../../src/game/economy';
+import { defaultChoices, makePlan } from '../../src/sim/plan';
+import { generateWell, templateById } from '../../src/sim/templates';
+
+function manager(over: Partial<Career> = {}): Career {
+  return { ...newCareer('legends'), rank: 'manager', rig: 'heavy', money: 5_000_000, reputation: 90, ...over };
+}
+
+function handedOver(wellId: string, outcome: Settlement['outcome'] = 'handedOver'): WellResult {
+  const settlement: Settlement = {
+    contract: 'turnkey',
+    outcome,
+    parHours: 100,
+    hours: 110,
+    fee: 3_000_000,
+    bonus: 0,
+    costs: { rig: 1_000_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+    consumablesPaidBy: 'sundog',
+    profit: 2_000_000,
+    reputation: { change: 14, reasons: [] },
+  };
+  return { wellId, settlement, kicksKilledCleanly: 0, nearMisses: 0, recordables: 0, lostTime: 0, assisted: false };
+}
+
+describe('the Legend wells board', () => {
+  it('is a Rig manager\u2019s only, and hides while a pad is on', () => {
+    expect(legendBoard({ ...manager(), rank: 'toolpush' })).toEqual([]);
+    expect(legendBoard(manager({ pad: { templateId: 'fireweed-01', seed: 'p', wells: 3, done: 1 } }))).toEqual([]);
+    expect(legendBoard(manager()).map((s) => s.templateId)).toEqual(legendTuning.wells);
+  });
+
+  it('offers each legend turnkey on the rig the player sits in, and Old Nine on the bare single', () => {
+    const board = legendBoard(manager());
+    for (const slot of board) {
+      expect(slot.offer?.contracts, slot.templateId).toEqual(['turnkey']);
+      expect(slot.needs, slot.templateId).toBeNull();
+    }
+    const oldNine = board.find((s) => s.templateId === 'legend-esker')!.offer!;
+    expect(offerIsBare(oldNine)).toBe(true);
+    expect(wellForOffer(manager(), oldNine).rig).toBe('single');
+    const deep = board.find((s) => s.templateId === 'legend-ossara')!.offer!;
+    expect(offerIsBare(deep)).toBe(false);
+    expect(wellForOffer(manager(), deep).rig).toBe('heavy');
+  });
+
+  it('says what a legend needs: a rig that can drill it, or the bank line paid down', () => {
+    const onTriple = legendBoard(manager({ rig: 'triple' }));
+    expect(onTriple.find((s) => s.templateId === 'legend-ossara')!.needs).toEqual({ rig: 'heavy' });
+    expect(onTriple.find((s) => s.templateId === 'legend-esker')!.needs).toBeNull();
+    const broke = legendBoard(manager({ money: -2_000_000 }));
+    expect(broke.find((s) => s.templateId === 'legend-coldspring')!.needs).toEqual({ bankLine: true });
+    expect(broke.every((s) => s.offer === null)).toBe(true);
+  });
+
+  it('draws a new true rock for each try from the career\u2019s well count; the forecast stays', () => {
+    const a = legendBoard(manager())[1]!.offer!;
+    const later = manager({ log: [{ wellId: 'x', contract: 'turnkey', outcome: 'lost', profit: 0, reputationChange: 0, recordables: 0, lostTime: 0, assisted: false, day: 5 }] });
+    const b = legendBoard(later)[1]!.offer!;
+    expect(a.wellSeed).not.toBe(b.wellSeed);
+    expect(wellForOffer(manager(), a).layers).toEqual(wellForOffer(manager(), b).layers);
+  });
+});
+
+describe('handing a legend over', () => {
+  it('ticks it on the board, once, and a lost one stays to do', () => {
+    const lost = finishWell(manager(), handedOver('legend-coldspring~s1', 'lost'));
+    expect(lost.legend).toBeNull();
+    expect(lost.career.legends).toEqual([]);
+    const won = finishWell(lost.career, handedOver('legend-coldspring~s2'));
+    expect(won.legend).toBe('legend-coldspring');
+    expect(won.career.legends).toEqual([{ id: 'legend-coldspring', day: won.career.day }]);
+    const slot = legendBoard(won.career).find((s) => s.templateId === 'legend-coldspring')!;
+    expect(slot.done).not.toBeNull();
+    expect(slot.offer).toBeNull();
+    // A regular well never counts.
+    expect(finishWell(won.career, handedOver('coldspring-02~s3')).legend).toBeNull();
+  });
+
+  it('opens the finale once every legend is handed over, and only once', () => {
+    let career = manager();
+    for (const [i, id] of legendTuning.wells.entries()) {
+      expect(finaleDue(career)).toBe(false);
+      career = finishWell(career, handedOver(`${id}~try-${i}`)).career;
+    }
+    expect(legendsComplete(career)).toBe(true);
+    expect(finaleDue(career)).toBe(true);
+    career = seeFinale(career);
+    expect(career.finaleSeen).toBe(true);
+    expect(finaleDue(career)).toBe(false);
+  });
+
+  it('pays the legend fee on the turnkey price', () => {
+    const template = templateById('legend-coldspring')!;
+    const well = generateWell(template, 'fee');
+    const plan = makePlan(well, { ...defaultChoices(well), contract: 'turnkey' });
+    const plain = makePlan({ ...well, legend: false }, { ...defaultChoices(well), contract: 'turnkey' });
+    expect(plan.rate / plain.rate).toBeCloseTo(legendTuning.feeScale, 6);
+  });
+});
