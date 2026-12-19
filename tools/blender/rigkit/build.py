@@ -151,7 +151,9 @@ def box_project_uv(ob: bpy.types.Object) -> None:
 def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object, land.Rig]:
     r = land.Rig(KIT["rigs"][rig_name])
     lm = Builder("lm", MAT_NAMES)
-    vl = Builder("vl", MAT_NAMES, seg_len=0.8)
+    # Thin steel is cut every vertexSegment m for its vertex light; the tall
+    # rigs use longer cuts to stay inside the phone triangle budget.
+    vl = Builder("vl", MAT_NAMES, seg_len=r.s.get("vertexSegment", 0.8))
     land.pad(r, lm, vl)
     land.mats(lm, -r.floor_half - 0.6, r.floor_half + 0.6, -r.floor_half - 1.0, r.floor_half + 1.0, r.ground, along="z")
     land.substructure(r, lm, vl)
