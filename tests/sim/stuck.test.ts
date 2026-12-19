@@ -128,7 +128,9 @@ describe('stuck pipe on a tour', () => {
       }
     }
     expect(outcomes).toEqual(new Set(['fish', 'sidetrack']));
-  });
+    // About 150,000 one-second sim steps: a second here, five or more on the
+    // PR check's slower runner, so it gets a longer limit than the 5 s default.
+  }, 30_000);
 
   it('can\u2019t jar or fish shut in, but the kill still circulates', () => {
     const t = stuckTour();

@@ -22,6 +22,8 @@ import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
 import { createTips, lessonFaders, type TipState } from './tips';
 import { isSlotNo, type SlotNo } from './save/slots';
+import { dailySeed, dailyTemplate, type DailyDate } from './daily';
+import { generateWell } from '../sim/templates';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
 export type View = 'rig' | 'hole' | 'kill';
@@ -240,6 +242,20 @@ export function newTour(settings: Settings = loadSettings()): Session {
   setAssists(tour, settings.assists);
   const guide = createGuide(tour);
   return { tour, career: null, faders: startingFaders(tour), settings, guide, tips: createTips(tour), planning: needsPlan(tour, guide) };
+}
+
+/**
+ * The daily tour for a date (src/game/daily.ts): the day's well on the shared
+ * seed, free play with no career, opening on the plan screen like any well.
+ */
+export function dailyTour(settings: Settings, date: DailyDate): Session {
+  forgetSavedWells();
+  const seed = dailySeed(date);
+  const well = generateWell(dailyTemplate(date), seed);
+  useSavedWell(well);
+  const tour = createTour(well.id, seed);
+  setAssists(tour, settings.assists);
+  return { tour, career: null, faders: startingFaders(tour), settings, guide: null, tips: createTips(tour), planning: true };
 }
 
 // ------------------------------------------------------------- the career
