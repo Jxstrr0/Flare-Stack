@@ -1,6 +1,6 @@
 {
-  "about": "The pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts) and its sounds (src/audio/handlersounds.ts). liftSeconds is how long the catwalk trough takes to go up (or down) the V-door ramp. The racker runs one cycle per stand, in step with the trip pose in src/render/pose.ts (tripCycleSeconds: one stand up the derrick and back down, longer for longer stands). rack gives where in that cycle (0 to 1) the racker grips the stand at the well centre and lets it go at the setback, and when its motor starts each move. Sound levels are gains on the machinery bus; the files are evened to about -16 LUFS, near the slips recording (slipsLevel 0.35 in audio.json). Tune by ear.",
-  "liftSeconds": 1.1,
+  "about": "The pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts) and its sounds (src/audio/handlersounds.ts). liftSeconds is how long the catwalk trough takes to go up (or down) the V-door ramp (4 s, Kelbo 19 Dec 2026: 1.1 s looked too quick; it has to be up before the top drive reaches the top, about 6 s on a single at render.json topDriveMps). The racker runs one cycle per stand, in step with the trip pose in src/render/pose.ts (tripCycleSeconds: one stand up the derrick and back down, longer for longer stands). rack gives where in that cycle (0 to 1) the racker grips the stand at the well centre and lets it go at the setback, and when its motor starts each move. Sound levels are gains on the machinery bus; the files are evened to about -16 LUFS, near the slips recording (slipsLevel 0.35 in audio.json). Tune by ear.",
+  "liftSeconds": 4,
   "rack": {
     "gripAt": 0.5,
     "releaseAt": 0.96,

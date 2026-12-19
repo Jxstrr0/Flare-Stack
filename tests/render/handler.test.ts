@@ -10,6 +10,8 @@ import kit from '../../src/data/rig/kit.json';
 import tuning from '../../src/data/tuning/handler.json';
 import { rigPose, type RigPose } from '../../src/render/pose';
 import { existsSync } from 'node:fs';
+import render from '../../src/data/tuning/render.json';
+import { RIGS } from '../../src/sim/data';
 import { createTour } from '../../src/sim/tour';
 
 const S = kit.rigs.single;
@@ -65,6 +67,12 @@ describe('pipe handler in 3D', () => {
     expect(rackPhase(c * 3.25, c)).toBeCloseTo(0.25, 6);
   });
 
+  it('gets the trough up before the drawn top drive reaches the top of a stand', () => {
+    // The 3D top drive climbs a stand at render.json topDriveMps (pose.ts followQuill).
+    const shortestStandM = Math.min(...Object.values(RIGS).map((r) => r.standFt).filter((n) => Number.isFinite(n))) * 0.3048;
+    expect(tuning.liftSeconds).toBeLessThan(shortestStandM / render.rig.topDriveMps);
+  });
+
   it('spots a mark passed in the cycle, also across the wrap', () => {
     expect(crossed(0.4, 0.6, 0.5)).toBe(true);
     expect(crossed(0.5, 0.6, 0.5)).toBe(false);
@@ -80,7 +88,7 @@ describe('pipe handler in 3D', () => {
     // A connection: up the ramp (lift, then the joint slides up), then down.
     h.update(fit('connection'), pose(true), 0.1, 0, false);
     expect(takeHandlerSounds()).toEqual(['troughLift']);
-    h.update(fit('connection'), pose(true), 2, 0, false);
+    h.update(fit('connection'), pose(true), tuning.liftSeconds, 0, false);
     expect(takeHandlerSounds()).toEqual(['pipeSlide']);
     h.update(fit('connection'), pose(true, true), 0.1, 0, false);
     expect(takeHandlerSounds()).toEqual(['troughLower']);
