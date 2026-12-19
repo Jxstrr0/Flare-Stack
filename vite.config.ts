@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vitest/config';
-import { coreFiles, serviceWorkerSource } from './src/pwa/serviceWorker';
+import { coreFiles, packFolders, serviceWorkerSource } from './src/pwa/serviceWorker';
 
 // The four-number game version (Major.Minor.Patch.Build) lives in VERSION.
 // package.json keeps its own three-number version that players never see.
@@ -66,7 +66,9 @@ function serviceWorker(): Plugin {
       let hash = 5381;
       for (const ch of [version, ...files].join()) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
       const build = `${version}-${hash.toString(36)}`;
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource(build, files) });
+      // The rig v2 packs on the assets host, kept offline once fetched.
+      const packs = packFolders(JSON.parse(readFileSync(new URL('./src/data/rig/kit-packs.json', import.meta.url), 'utf8')));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource(build, files, packs) });
     },
   };
 }

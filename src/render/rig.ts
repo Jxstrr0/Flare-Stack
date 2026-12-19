@@ -62,7 +62,7 @@ export function rigSize(style: KitStyle): RigSize {
   };
 }
 
-/** Which rig style a tour's well draws as: its own under rig v2 (?rig=v2), the single otherwise. */
+/** Which rig style a tour's well draws as: its own under rig v2 (the default), the single with ?rig=v1. */
 export function rigStyleFor(state: Pick<TourState, 'wellId'>): KitStyle {
   return useKit() ? kitStyle(wellById(state.wellId)?.rig ?? 'single') : 'single';
 }
