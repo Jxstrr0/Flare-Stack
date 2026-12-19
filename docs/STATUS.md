@@ -332,8 +332,10 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
 
 - [x] The Esker single in the rig kit, behind `?rig=v2`
 - [x] Crew v2: Rocketbox people (Kelbo's pick), behind `?rig=v2`
-- [ ] The pipe handler upgrade: the catwalk machine and racker in 3D,
-      fewer floor incidents, faster trips and connections
+- [x] The pipe handler upgrade: faster trips, casing runs and
+      connections, fewer floor incidents (PR 116)
+- [x] The pipe handler in 3D on rig v2 (catwalk machine, racker in the
+      mast, the crew stands clear) with its six recorded sounds
 - [ ] Night-shift lighting: floods, flare glow, frost on the cab glass
 - [ ] Photo mode
 - [ ] Rig names and paint (save version 21)
