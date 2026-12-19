@@ -10,6 +10,7 @@
 //     are hidden, since the camera isn't behind the glass any more;
 //   - `hour`, when given, sets the sky's hour of day (the same knob as ?at=
 //     in the address, and it wins over it). Looks only: the tour's clock runs on.
+//   - `gasUnits`, when given, is the gas the flare burns on (looks only too).
 //
 // Positions are in metres in the rig's world: the rotary table's centre is
 // at x 0, z 0 on the rig floor (y = 0), the doghouse sits toward +z and the
@@ -26,6 +27,11 @@ export interface Shot {
   fovDeg: number;
   /** The sky's hour of day, 0 to 24 (19.5 is 7:30 in the evening); left out, the tour's own clock. */
   hour?: number;
+  /**
+   * Gas units at the shakers for the flare to burn on (looks only, like
+   * `hour`): the start screen keeps the flare going; left out, the tour's own.
+   */
+  gasUnits?: number;
 }
 
 /** Narrowest and widest views a shot may ask for, degrees. */

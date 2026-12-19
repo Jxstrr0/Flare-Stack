@@ -46,6 +46,12 @@ export interface BakedRig {
    * rig burns).
    */
   setLight(day: THREE.Color, night: number, snow: number, nightTint?: THREE.Color): void;
+  /**
+   * Offshore (milestone 11): the lease becomes a steel deck on a hull. The
+   * gravel pad takes the rig floor's steel, and the berm and the lease
+   * road's power poles go. A rig without it stays as it is.
+   */
+  setSite?(offshore: boolean): void;
   dispose(): void;
 }
 
@@ -103,6 +109,8 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
     const grey = new THREE.Color().setScalar(materials.textureGrey).convertSRGBToLinear().r;
     const specs = materials.materials as Record<string, Spec>;
     const made = new Map<string, THREE.Material>();
+    // The pad's own paint, kept while it wears the deck's (setSite).
+    let padLand: { colour: THREE.Color; map: THREE.Texture | null } | null = null;
     const lampMaterials: THREE.MeshBasicMaterial[] = [];
 
     const build = (name: string): THREE.Material => {
@@ -184,6 +192,21 @@ export async function loadBakedRig(renderer: THREE.WebGLRenderer, small: boolean
         shared.uSnow.value = snow;
         // The lenses glow with the floods on and go dark with them off.
         for (const m of lampMaterials) m.color.copy(m.userData.on as THREE.Color).multiplyScalar(0.12 + 0.88 * Math.min(1, night));
+      },
+      setSite(offshore) {
+        const pad = made.get('pad') as THREE.MeshBasicMaterial | undefined;
+        const floor = made.get('floor') as THREE.MeshBasicMaterial | undefined;
+        if (pad && floor) {
+          padLand ??= { colour: pad.color.clone(), map: pad.map };
+          pad.color.copy(offshore ? floor.color : padLand.colour);
+          pad.map = offshore ? floor.map : padLand.map;
+          pad.needsUpdate = true;
+        }
+        // The berm, and the poles and exhaust stacks ("dark"): nothing to hold back at sea.
+        for (const name of ['berm', 'dark']) {
+          const m = made.get(name);
+          if (m) m.visible = !offshore;
+        }
       },
       dispose: () => {
         for (const d of owned) d.dispose();

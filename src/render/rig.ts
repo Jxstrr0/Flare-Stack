@@ -31,6 +31,10 @@ import { weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
+import { createSea, type SeaView } from './sea';
+import { createSite, type SiteKind, type SiteView } from './site';
+import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
+import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -38,6 +42,12 @@ import { aimShot, shotHour, type Shot } from './shot';
 const R = tuning.rig;
 const C = tuning.colours;
 const DEG = Math.PI / 180;
+const FT = 0.3048;
+
+/** An offshore well's rig floor above the sea, m (the rig's air gap). */
+function airGapM(well: WellSpec): number {
+  return (RIGS[well.rig]?.offshore?.airGapFt ?? 80) * FT;
+}
 
 export interface RigScene {
   scene: THREE.Scene;
@@ -308,6 +318,43 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
   }
   scene.add(lampGroup);
 
+  // --- Where the rig stands (milestone 11) -------------------------------------
+  // The prairie by default; offshore the sea and the hull, in the Arctic the
+  // windwalls, and the sky at the region's latitude. Set from the tour's well
+  // on the first frame and whenever the well changes.
+  let siteFor = '';
+  let siteKind: SiteKind = 'land';
+  let siteWell: WellSpec | null = null;
+  let siteRegion: RegionSpec | null = null;
+  let site: SiteView | null = null;
+  let sea: SeaView | null = null;
+  let latitudeDeg = tuning.sun.latitudeDeg;
+  const seaColour = colour(tuning.sea.colour);
+  function placeSite(state: TourState): void {
+    if (state.wellId === siteFor) return;
+    siteFor = state.wellId;
+    const well = wellById(state.wellId) ?? null;
+    const region = well ? (REGIONS[well.region] ?? null) : null;
+    siteWell = well;
+    siteRegion = region;
+    latitudeDeg = region?.latitudeDeg ?? tuning.sun.latitudeDeg;
+    siteKind = !well ? 'land' : isOffshore(well.rig) ? (well.rig === 'semi' ? 'semi' : 'jackup') : isArctic(well.rig) ? 'arctic' : 'land';
+    const offshore = siteKind === 'jackup' || siteKind === 'semi';
+    for (const old of [site, sea]) {
+      if (!old) continue;
+      scene.remove(old.group);
+      old.dispose();
+    }
+    // The sea sits the rig's air gap below the rig floor.
+    const seaM = offshore && well ? -airGapM(well) : 0;
+    site = siteKind === 'land' ? null : createSite(siteKind, seaM);
+    sea = offshore ? createSea(seaM, small) : null;
+    if (site) scene.add(site.group);
+    if (sea) scene.add(sea.group);
+    ground.visible = !offshore;
+    baked?.setSite?.(offshore);
+  }
+
   // --- Static rig ----------------------------------------------------------------
   // The Blender-built rig with its baked light (src/render/bakedRig.ts). If it
   // can't load (offline before it was ever cached, a broken pack), a plain
@@ -365,6 +412,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       if (disposed) return rig.dispose();
       baked = rig;
       scene.add(rig.group);
+      rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
       night.showStack(rig.group.name !== 'kit-rig');
       painter.adopt(rig.group);
       rigKind = 'baked';
@@ -571,10 +619,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     const pinnedHour = shotHour(shot) ?? atPin;
     const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
-    const elev = sunElevationDeg(n, hour);
+    // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
+    const elev = sunElevationDeg(n, hour, latitudeDeg);
     const look = skyAt(elev);
     skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
-    const w = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
+    const drawn = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
+    // Frostbank is drilled only in winter: the pad is always under snow.
+    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : drawn;
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -593,6 +644,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     setColour(skyUniforms.uTop.value, look.top);
     setColour(skyUniforms.uHorizon.value, look.horizon);
     setColour(skyUniforms.uGround.value, look.ground);
+    // Offshore, the sky's lower half is the sea far out, lit by the sky.
+    if (sea) skyUniforms.uGround.value.copy(seaColour).multiplyScalar(0.25 + look.hemi * 0.9).lerp(skyUniforms.uHorizon.value, 0.25);
     setColour(skyUniforms.uSunColour.value, look.sunColour);
     skyUniforms.uSun.value = look.sun;
     // Bearing from north toward east; the rig faces north (-z), east is +x.
@@ -626,7 +679,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
       airTempF: state.live.airTempF,
       snowfall: w.snowfall,
       ventedBbl: state.pit.ventedBbl,
-      gasUnits: gasUnits(state),
+      gasUnits: shot?.gasUnits ?? gasUnits(state),
       lit,
       camera,
       flicker: flickerClock,
@@ -675,7 +728,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     fire = blow?.fire ?? 0;
     flickerClock = still ? 1.7 : realClock;
 
+    placeSite(state);
     light(state, dt);
+    if (sea && siteWell && siteRegion) {
+      // The waves the sim is drawing now; on the semi the water rises and
+      // falls past the rig with the heave (still with reduced motion).
+      const hsM = seaNowFt(state, siteWell, siteRegion) * FT;
+      const heaveM = still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
+      sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
+    }
     const pose = rigPose(state, realClock);
     const q = pose.quillM;
     hoist.position.y = q;
@@ -826,6 +887,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean): R
     dispose() {
       disposed = true;
       for (const o of owned) o.dispose();
+      site?.dispose();
+      sea?.dispose();
       baked?.dispose();
     },
   };
