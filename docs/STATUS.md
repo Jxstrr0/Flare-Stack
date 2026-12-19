@@ -332,9 +332,10 @@ milestone 11 come first.
 - [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
       Arctic rig
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
-- [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026)
+- [ ] Career seasons and spring breakup (Kelbo, 19 Dec 2026). Rules page
+      `docs/rules/SEASONS.md`
 - [ ] Crew personalities: named hands who remember your record (Kelbo,
-      19 Dec 2026)
+      19 Dec 2026). Rules page `docs/rules/CREW.md`
 - [x] "How it really works" cards after each new hazard (Kelbo,
       19 Dec 2026; `docs/EXPLAINERS.md`). The offshore cards wait for
       milestone 11's semi-submersible
