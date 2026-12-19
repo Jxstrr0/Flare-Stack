@@ -113,6 +113,7 @@ import { createTitleScreen, type TitleView } from './ui/title';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
+import { quietGestures } from './ui/gestures';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
 import type { MusicInput } from './audio/musicplayer';
 import { stoppedWork } from './sim/crew';
@@ -285,6 +286,8 @@ async function boot(): Promise<void> {
   });
 
   const sound = createSound();
+  // No long-press menus or picture drags on phones (src/ui/gestures.ts).
+  quietGestures();
   // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
   const haptics = createHaptics();
   // "How it really works" (src/game/explainers.ts): which hazards the player
