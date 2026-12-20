@@ -529,6 +529,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
       baked = rig;
+      rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
       night.showStack(rig.group.name !== 'kit-rig');
@@ -679,7 +680,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   painter.board.position.z += R.floorHalf - R0.floorHalf;
   scene.add(painter.board);
   painter.adopt(scene);
-  const stopLook = onShownLook((look, uid) => painter.setLook(look, uid));
+  // The rig's wear (render.json wear): grime and rust from the wells since
+  // it was bought or last had kit fitted, on rig v2's bake.
+  let wear = 0;
+  const stopLook = onShownLook((look, uid) => {
+    painter.setLook(look, uid);
+    wear = (look?.wells ?? 0) / tuning.wear.fullAfterWells;
+    baked?.setWear?.(wear);
+  });
   owned.push(painter, { dispose: () => void stopLook() });
 
   // --- The Supporter pennant on the derrick (render.json supporter) ----------

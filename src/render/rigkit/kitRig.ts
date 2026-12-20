@@ -75,6 +75,8 @@ uniform vec2 uWind;
 uniform vec3 uMudColour;
 uniform vec3 uPuddle;
 uniform vec3 uPuddleSky;
+uniform float uWear;
+uniform vec3 uRustColour;
 varying float vUp;
 varying float vHeight;
 varying vec3 vWorld;
@@ -94,7 +96,10 @@ void main() {`;
  * muddy with puddles in its low spots and mud splashes up everything
  * standing on it; in winter snow drifts up the faces into the wind. Only the
  * ground's own surfaces (pad and berm: snow 1 in kit-materials.json) take
- * puddles. The branches are on uniforms, so a dry summer day pays nothing.
+ * puddles. Last, wear (the rig's wells since it was last fitted out, from
+ * render.json `wear`): the ground dirt climbs higher and rust blooms in
+ * patches and streaks on the steel; a new rig or new kit is clean. The
+ * branches are on uniforms, so a dry summer day on a clean rig pays nothing.
  */
 const SURFACE = `
 \tdiffuseColor.rgb = mix( diffuseColor.rgb, uGrimeColour, uGrime * ( 1.0 - smoothstep( 0.05, 1.1, vHeight ) ) );
@@ -114,6 +119,15 @@ const SURFACE = `
 \t\tfloat top = uDrift * ( 0.45 + 0.55 * facing ) * ( 0.6 + 0.8 * seasonNoise( vWorld.xz * 1.3 + vWorld.y ) );
 \t\tfloat drift = ( 1.0 - smoothstep( top - 0.1, top, vHeight ) ) * ( 1.0 - smoothstep( 0.55, 0.85, vUp ) ) * step( 0.01, uSnowable );
 \t\tdiffuseColor.rgb = mix( diffuseColor.rgb, uSnowColour, drift );
+\t}
+\tif ( uWear > 0.0 && uGrime > 0.0 ) {
+\t\tfloat steel = 1.0 - padSurface;
+\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, uGrimeColour, uWear * uGrime * 0.7 * ( 1.0 - smoothstep( 0.05, 1.1 + uWear * 2.4, vHeight ) ) );
+\t\tfloat blotch = seasonNoise( vWorld.xz * 2.2 + vWorld.y * 1.5 ) * 0.55 + seasonNoise( vWorld.xy * 6.0 + vWorld.z * 3.0 ) * 0.45;
+\t\tfloat streak = seasonNoise( vec2( ( vWorld.x + vWorld.z ) * 6.0, vWorld.y * 0.25 ) );
+\t\tfloat edge = 0.85 - uWear * 0.4;
+\t\tfloat rust = steel * smoothstep( edge - 0.15, edge + 0.15, blotch * 0.65 + streak * 0.35 ) * ( 0.3 + 0.4 * uWear );
+\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, uRustColour, rust );
 \t}`;
 
 /** A puddle mirrors the sky a little, whatever light falls on the pad. */
@@ -173,6 +187,8 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     uMudColour: { value: new THREE.Color(seasonTuning.mudColour) },
     uPuddle: { value: new THREE.Color(seasonTuning.puddle) },
     uPuddleSky: { value: new THREE.Color() },
+    uWear: { value: 0 },
+    uRustColour: { value: new THREE.Color(render.wear.rustColour) },
   };
   const grey = new THREE.Color().setScalar(materials.textureGrey).convertSRGBToLinear().r;
   const specs = materials.materials as Record<string, Spec>;
@@ -272,6 +288,9 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
         const level = m.userData.always ? 1 : 0.12 + 0.88 * Math.min(1, nightLevel);
         m.color.copy(m.userData.on as THREE.Color).multiplyScalar(level);
       }
+    },
+    setWear(share) {
+      shared.uWear.value = Math.min(1, Math.max(0, share));
     },
     setSeason(look) {
       shared.uWet.value = look.wet;

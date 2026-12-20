@@ -9,7 +9,7 @@
 // src/data/tuning/career.json and economy.json, prices in rigs.json and
 // upgrades.json.
 
-import type { RigLooks } from './rigLook';
+import { cleanedUp, wornAfterWell, type RigLooks } from './rigLook';
 import careerTuning from '../data/tuning/career.json';
 import crewTuning from '../data/tuning/crew.json';
 import economy from '../data/tuning/economy.json';
@@ -326,6 +326,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     money: Math.round(career.money + s.profit + padBonus - interest - jack.dollars),
     reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
     wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
+    // Every well wears the rig a little (looks only; rigLook.ts).
+    looks: wornAfterWell(career.looks, career.rigUid),
     // A lost-time incident starts the count again; this well counts only without one.
     wellsTowardPromotion: result.lostTime > 0 ? 0 : career.wellsTowardPromotion + (handedOver ? 1 : 0),
     kicksKilledCleanly: career.kicksKilledCleanly + result.kicksKilledCleanly,
@@ -835,7 +837,8 @@ export function kitPrice(id: UpgradeId, secondHand: boolean): number {
  */
 export function buyKit(career: Career, id: UpgradeId, secondHand: boolean): Career | ShopRefusal {
   const out = fitKit(career, career.money, id, secondHand);
-  return typeof out === 'string' ? out : { ...career, ...out };
+  // New kit goes in with the rig cleaned up (the wear the 3D window shows).
+  return typeof out === 'string' ? out : { ...career, ...out, looks: cleanedUp(career.looks, career.rigUid) };
 }
 
 /** One of Sundog's rigs as the shop sees it: the player's (career.ts) or a fleet rig (fleet.ts). */

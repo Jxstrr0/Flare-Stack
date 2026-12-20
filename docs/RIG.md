@@ -306,3 +306,15 @@ that mirror the sky and mud splashes up everything standing on it, and snow
 on the ground drifts up to `driftM` against the rig, highest on the faces
 into the wind (lease.json `wind`). The branches are on uniforms, so a dry
 summer day costs nothing extra.
+
+## Wear
+
+A rig gets dirtier the longer it works (Kelbo's visual list, 20 Dec 2026).
+`src/game/rigLook.ts` counts the wells each rig has drilled since it was
+bought or last had kit fitted (`wells` in its saved look, so no new save
+version; `wornAfterWell` in `finishWell` and the fleet's off-screen wells,
+`cleanedUp` when kit is bought for that rig). The 3D window turns the count
+into a share of render.json `wear.fullAfterWells` and rig v2's shader
+(`kitRig.ts` `setWear`) lets the pad dirt climb higher and rust bloom in
+patches and streaks on the steel. Looks only: wear never changes the well,
+the money or the rig's limits.

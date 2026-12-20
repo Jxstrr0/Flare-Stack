@@ -20,6 +20,7 @@ import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weath
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
 import { crewAfterWell, fitKit, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { cleanedUp, wornAfterWell } from './rigLook';
 
 /** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
 export interface FleetJob {
@@ -237,7 +238,12 @@ export function outfitFleetRig(career: Career, uid: number, id: UpgradeId, secon
   if (typeof rig === 'string') return rig;
   const out = fitKit(rig, career.money, id, secondHand);
   if (typeof out === 'string') return out;
-  return { ...career, money: out.money, fleet: withFleetRig(career, uid, (r) => ({ ...r, upgrades: out.upgrades, rigSpent: out.rigSpent })) };
+  return {
+    ...career,
+    money: out.money,
+    fleet: withFleetRig(career, uid, (r) => ({ ...r, upgrades: out.upgrades, rigSpent: out.rigSpent })),
+    looks: cleanedUp(career.looks, uid), // new kit goes in with the rig cleaned up
+  };
 }
 
 /**
@@ -455,6 +461,7 @@ function payFleetWell(career: Career, rig: FleetRig, well: CareerWell): { career
     },
     log: [...career.log, well],
     fleet: withFleetRig(career, rig.uid, (x) => ({ ...x, job: null, crew: learnt.crew })),
+    looks: wornAfterWell(career.looks, rig.uid), // a little dirtier (looks only)
   };
   return { career: paid, crewStar: learnt.star };
 }
