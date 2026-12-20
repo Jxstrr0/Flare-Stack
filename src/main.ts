@@ -1085,7 +1085,14 @@ async function boot(): Promise<void> {
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
     placeStage(dt);
-    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed) }, now);
+    // A menu card over the cab (the career screen, a well report, an incident
+    // card) covers the 3D window, so the window stops drawing while one is up.
+    // Drawing an unseen rig every frame kept an iPhone's graphics busy and made
+    // the card's scrolling stick (Kelbo, 20 Dec 2026). The pause card and the
+    // plan screen already stop it (still), and a shot (the start screen, photo
+    // mode) still draws.
+    const menuUp = document.querySelector('.overlay:not([hidden])') !== null;
+    stage?.frame({ state: session.tour, view: session.settings.view, paused: still || menuUp, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed) }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
