@@ -20,6 +20,7 @@ import {
   promotionProgress,
   RANKS,
   rigCost,
+  rankOf,
   rigsFor,
   tradeIn,
   UPGRADES,
@@ -227,7 +228,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
   const target = fitTarget(career, fitUid);
   const bankLine = career.money < 0;
   return {
-    title: t('career.title', { rank: tDynamic(`career.rank.${career.rank}`) }),
+    title: t(career.dev ? 'career.titleDev' : 'career.title', { rank: tDynamic(`career.rank.${career.rank}`) }),
     promotion: promotionLine(career),
     money: {
       label: bankLine ? t('career.money.owed') : t('career.money.onHand'),
@@ -289,7 +290,7 @@ function stackedLine(career: Career, rig: RigId, stars: number, f: Formatter): s
 /** The Company card: from Rig manager, the training yard and the sponsorships, each with what it does and costs. */
 function companyCard(career: Career, f: Formatter): CompanyCard | null {
   const c = careerTuning.company;
-  if (RANKS.indexOf(career.rank) < RANKS.indexOf(c.rank as RankId)) return null;
+  if (RANKS.indexOf(rankOf(career)) < RANKS.indexOf(c.rank as RankId)) return null;
   const perDay = companyPerDay(career.company);
   const month = (dollars: number) => career.money >= dollars * 30;
   return {
@@ -394,7 +395,7 @@ function calloutCard(career: Career, f: Formatter): CareerView['callout'] {
 
 /** The Fleet card: from Rig manager, each rig Sundog owns, where the player sits, and what the others do. */
 function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
-  if (career.rank !== 'manager') return null;
+  if (rankOf(career) !== 'manager') return null;
   const slots = fleetSlots(career);
   const owned = 1 + career.fleet.length;
   const parts = [t('career.fleet.line', { have: num(owned), slots: num(slots), share: num(Math.round(fleetTuning.stackedShare * 100)) })];
@@ -492,14 +493,14 @@ interface FitTarget {
 }
 
 function fitTarget(career: Career, uid: number | null): FitTarget {
-  const there = career.rank === 'manager' ? career.fleet.find((r) => r.uid === uid && r.job === null) : undefined;
+  const there = rankOf(career) === 'manager' ? career.fleet.find((r) => r.uid === uid && r.job === null) : undefined;
   if (there) return { uid: there.uid, rig: there.rig, upgrades: there.upgrades, crew: there.crew, fleet: true };
   return { uid: career.rigUid, rig: career.rig, upgrades: career.upgrades, crew: career.crew, fleet: false };
 }
 
 /** The Fitting out picker: the player's rig and each stacked fleet rig, or null without one. */
 function fittingPicker(career: Career, target: FitTarget): CareerView['fitting'] {
-  if (career.rank !== 'manager') return null;
+  if (rankOf(career) !== 'manager') return null;
   const stacked = career.fleet.filter((r) => r.job === null);
   if (stacked.length === 0) return null;
   const mine = { uid: career.rigUid, name: t('career.fit.yours', { name: rigName(career.looks, career.rigUid) }), selected: !target.fleet };
@@ -545,7 +546,7 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
   const all = [...new Set(RANKS.flatMap((rank) => rigsFor(rank)))].filter((rig) => rig !== career.rig);
   return all.map((rig) => {
     const opensAt = RANKS.find((rank) => rigsFor(rank).includes(rig));
-    const allowed = rigsFor(career.rank).includes(rig);
+    const allowed = rigsFor(rankOf(career)).includes(rig);
     const cost = rigCost(career, rig);
     return {
       rig,
@@ -573,7 +574,7 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
 
 /** A Rig manager with a free fleet slot can buy a rig outright into the fleet. */
 function fleetButton(career: Career, rig: RigId, f: Formatter): ShopButton | null {
-  if (career.rank !== 'manager' || !careerTuning.rigs.manager.includes(rig) || 1 + career.fleet.length >= fleetSlots(career)) return null;
+  if (rankOf(career) !== 'manager' || !careerTuning.rigs.manager.includes(rig) || 1 + career.fleet.length >= fleetSlots(career)) return null;
   const price = RIGS[rig].price;
   return { label: t('career.rig.addFleet', { price: f.money(price) }), price, affordable: career.money >= price };
 }

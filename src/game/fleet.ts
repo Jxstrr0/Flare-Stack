@@ -19,7 +19,7 @@ import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit'
 import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import { crewAfterWell, fitKit, openTemplates, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { crewAfterWell, fitKit, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { weatherStandby } from './economy';
 import { yardStars, type Company } from './company';
 import { cleanedUp, wornAfterWell } from './rigLook';
@@ -102,10 +102,10 @@ export function ownedRigs(career: Career): RigId[] {
 
 /** How many rigs Sundog may own: one until Rig manager, then two, then three (fleet.json). */
 export function fleetSlots(career: Career): number {
-  if (career.rank !== 'manager') return 1;
+  if (rankOf(career) !== 'manager') return 1;
   const f = fleetTuning;
   const handedOver = career.log.filter((w) => w.outcome === 'handedOver').length;
-  return handedOver >= f.moreAtWells && career.reputation >= f.moreAtReputation ? f.moreSlots : f.slots;
+  return handedOver >= f.moreAtWells && reputationOf(career) >= f.moreAtReputation ? f.moreSlots : f.slots;
 }
 
 /** Why a fleet move can't go ahead. */
@@ -113,7 +113,7 @@ export type FleetRefusal = 'rank' | 'money' | 'slots' | 'busy' | 'pad' | 'rig' |
 
 /** A new rig into the fleet, bought outright (no trade-in): its built-in kit and a new crew. */
 export function buyFleetRig(career: Career, rig: RigId): Career | FleetRefusal {
-  if (!careerTuning.rigs.manager.includes(rig) || career.rank !== 'manager') return 'rank';
+  if (!careerTuning.rigs.manager.includes(rig) || rankOf(career) !== 'manager') return 'rank';
   if (1 + career.fleet.length >= fleetSlots(career)) return 'slots';
   const price = RIGS[rig].price;
   if (career.money < price) return 'money';

@@ -592,7 +592,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}/${r.crew.stars}/${r.crew.cleanWells}/${r.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join('+')}`).join(',')}:${fitUid ?? ''}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}:${JSON.stringify(career.company)}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}/${r.crew.stars}/${r.crew.cleanWells}/${r.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join('+')}`).join(',')}:${fitUid ?? ''}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}:${JSON.stringify(career.company)}:${career.dev ? `dev${career.dev.unlockAll ? '+' : ''}` : ''}`
         : 'none';
       if (key !== drawn) {
         drawn = key;
