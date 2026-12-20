@@ -12,13 +12,14 @@
 import careerTuning from '../data/tuning/career.json';
 import economy from '../data/tuning/economy.json';
 import fleetTuning from '../data/tuning/fleet.json';
+import safetyTuning from '../data/tuning/safety.json';
 import { incidentFactor, wageDollarsPerDay } from '../sim/crewskill';
 import { isArctic, isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
 import { KIT_DATA, type KitId, type KitItem } from '../sim/kit';
 import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import type { Career, CareerWell, CrewSkill, Offer } from './career';
+import { buyKit, crewAfterWell, crewHires, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
 
 /** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
 export interface FleetJob {
@@ -69,6 +70,8 @@ export interface FleetResult {
   writeUps: number;
   /** The well rolled a kick and its toolpush is calling the player out (no result yet). */
   callout: boolean;
+  /** The rig's crew after its well: +1 a star earned, -1 a star lost (career.ts crewAfterWell); 0 or absent otherwise. */
+  crewStar?: number;
 }
 
 // ------------------------------------------------------------------ rigs
@@ -146,9 +149,12 @@ export function sitIn(career: Career, uid: number): Career | FleetRefusal {
   if (there.job) return 'busy';
   if (career.pad) return 'pad';
   const travels = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels');
-  const rigKit = career.upgrades.filter((u) => KIT_DATA[u.id].kind !== 'travels');
-  const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: career.crew, job: null };
+  // Kit that travels goes with the player, unless the rig they move to has its
+  // own (bought for it in the fleet): then the player's copy stays behind on
+  // the rig they leave, so no kit is lost in the swap.
   const kept = travels.filter((u) => !there.upgrades.some((k) => k.id === u.id));
+  const rigKit = career.upgrades.filter((u) => !kept.includes(u));
+  const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: career.crew, job: null };
   return {
     ...career,
     rig: there.rig,
@@ -208,6 +214,63 @@ export function sendOffer(career: Career, offer: Offer, uid: number): Career | F
   return { ...career, fleet: career.fleet.map((r) => (r.uid === uid ? { ...r, job } : r)) };
 }
 
+// ------------------------------------------------------- kit and crews
+
+/**
+ * Buys kit for a stacked fleet rig, new or second-hand, with money on hand:
+ * the same shop rules as the player's own rig (career.ts buyKit), on that
+ * rig's kit. It stays on that rig and works on its off-screen wells
+ * (fleet.json kitHours, kitIncidents, kitWriteUps). Never while it drills.
+ */
+export function outfitFleetRig(career: Career, uid: number, id: UpgradeId, secondHand: boolean): Career | ShopRefusal | FleetRefusal {
+  const rig = career.fleet.find((r) => r.uid === uid);
+  if (!rig) return 'none';
+  if (rig.job) return 'busy';
+  // Shop as if Sundog sat in that rig, then put the player's own rig back.
+  const out = buyKit({ ...career, rig: rig.rig, upgrades: rig.upgrades, rigSpent: rig.rigSpent }, id, secondHand);
+  if (typeof out === 'string') return out;
+  return {
+    ...career,
+    money: out.money,
+    fleet: career.fleet.map((r) => (r.uid === uid ? { ...r, upgrades: out.upgrades, rigSpent: out.rigSpent } : r)),
+  };
+}
+
+/** The crews for hire for a fleet rig: its own draw (career.ts crewHires). */
+export function fleetHires(career: Career, uid: number): Hire[] {
+  return career.fleet.some((r) => r.uid === uid) ? crewHires(career, uid) : [];
+}
+
+/**
+ * Hires a new crew for a stacked fleet rig: it starts with no clean wells
+ * together. The player stays where they are, so no day passes.
+ */
+export function hireFleetCrew(career: Career, uid: number, hire: Hire): Career | FleetRefusal {
+  const rig = career.fleet.find((r) => r.uid === uid);
+  if (!rig) return 'none';
+  if (rig.job) return 'busy';
+  return { ...career, fleet: career.fleet.map((r) => (r.uid === uid ? { ...r, crew: { stars: hire.stars, cleanWells: 0 } } : r)) };
+}
+
+/**
+ * What a fleet rig's kit does to an off-screen well: the hours, incident and
+ * kick write-up factors from fleet.json. Second-hand kit's incident factor
+ * is cancelled out by safety.json's second-hand multiplier.
+ */
+export function offScreenKit(kit: readonly KitItem[]): { hours: number; incidents: number; writeUps: number } {
+  const f = fleetTuning as typeof fleetTuning & { kitHours: Record<string, number>; kitIncidents: Record<string, number>; kitWriteUps: Record<string, number> };
+  let hours = 1;
+  let incidents = 1;
+  let writeUps = 1;
+  for (const k of kit) {
+    hours *= f.kitHours[k.id] ?? 1;
+    const safer = f.kitIncidents[k.id];
+    if (safer !== undefined) incidents *= safer * (k.secondHand ? safetyTuning.multipliers.secondHand : 1);
+    writeUps *= f.kitWriteUps[k.id] ?? 1;
+  }
+  return { hours, incidents, writeUps };
+}
+
 // --------------------------------------------------------- off screen
 
 /**
@@ -262,8 +325,9 @@ export function resolveFleet(
     reputation += r.well.reputationChange;
     recordables += r.well.recordables;
     lostTime += r.well.lostTime;
-    results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false });
-    return { ...rig, job: null };
+    const learnt = learn(rig.crew, r.well);
+    results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false, crewStar: learnt.star });
+    return { ...rig, job: null, crew: learnt.crew };
   });
   return { fleet, results, money: Math.round(money), reputation, recordables, lostTime, callout };
 }
@@ -322,7 +386,7 @@ export function leaveCallout(career: Career): { career: Career; result: FleetRes
   const r = offScreenWell(rig, c.job, Rng.fromSeed(`${c.seed}:left`), career.day, { kick: 'rolled' });
   return {
     career: payFleetWell({ ...career, callout: null }, rig.uid, r.well),
-    result: { uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false },
+    result: { uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false, crewStar: learn(rig.crew, r.well).star },
   };
 }
 
@@ -365,7 +429,7 @@ export function finishCallout(career: Career, chair: ChairResult): { career: Car
   };
   return {
     career: payFleetWell({ ...career, callout: null }, rig.uid, well),
-    result: { uid: rig.uid, rig: rig.rig, well, stackedDollars: 0, hours: chair.hours + (rest?.hours ?? 0), kicks: 1, writeUps: chair.writeUp ? 1 : 0, callout: false },
+    result: { uid: rig.uid, rig: rig.rig, well, stackedDollars: 0, hours: chair.hours + (rest?.hours ?? 0), kicks: 1, writeUps: chair.writeUp ? 1 : 0, callout: false, crewStar: learn(rig.crew, well).star },
   };
 }
 
@@ -383,8 +447,13 @@ function payFleetWell(career: Career, uid: number, well: CareerWell): Career {
       lastLostTimeDay: well.lostTime > 0 ? career.day : career.safety.lastLostTimeDay,
     },
     log: [...career.log, well],
-    fleet: career.fleet.map((rig) => (rig.uid === uid ? { ...rig, job: null } : rig)),
+    fleet: career.fleet.map((rig) => (rig.uid === uid ? { ...rig, job: null, crew: learn(rig.crew, well).crew } : rig)),
   };
+}
+
+/** A fleet rig's crew after its off-screen well: it learns as the player's crew does. */
+function learn(crew: CrewSkill, well: CareerWell): { crew: CrewSkill; star: number } {
+  return crewAfterWell(crew, { handedOver: well.outcome === 'handedOver', recordables: well.recordables, lostTime: well.lostTime });
 }
 
 /**
@@ -405,10 +474,11 @@ export function offScreenWell(
   const well = fleetWell(job, rig.rig);
   const plan = makePlan(well, { ...defaultChoices(well), contract: job.contract });
   const short = 3 - rig.crew.stars;
-  let hours = plan.parHours * Math.exp(f.timeMu + f.timeMuPerStar * short + f.timeSigma * rng.normal());
+  const kit = offScreenKit(rig.upgrades);
+  let hours = plan.parHours * kit.hours * Math.exp(f.timeMu + f.timeMuPerStar * short + f.timeSigma * rng.normal());
   const rolled = rng.chance(f.kickChance * (1 + f.kickPerStar * short)) ? 1 : 0;
   const kicks = known.kick === 'rolled' ? 1 : known.kick === 'played' ? 0 : rolled;
-  const writeUps = kicks > 0 && rng.chance(f.kickWriteUp) ? 1 : 0;
+  const writeUps = kicks > 0 && rng.chance(f.kickWriteUp * kit.writeUps) ? 1 : 0;
   hours += kicks * f.kickHours;
   // The rest of a well handed back from the chair doesn't blow out on the kick already killed.
   const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short)) && known.kick !== 'played';
@@ -416,7 +486,7 @@ export function offScreenWell(
   // Offshore the sea takes its share too (paid as the played well's weather is).
   const weatherHours = hours * weatherShare(well);
   hours += weatherHours;
-  const incidents = incidentFactor(rig.crew.stars);
+  const incidents = incidentFactor(rig.crew.stars) * kit.incidents;
   const recordables = rng.chance(f.recordableChance * incidents) ? 1 : 0;
   const lostTime = rng.chance(f.lostTimeChance * incidents) ? 1 : 0;
   const profit = offScreenProfit(well, plan, rig, { hours, weatherHours, lost, lostTime: lostTime > 0 });

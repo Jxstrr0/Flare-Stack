@@ -448,8 +448,8 @@ async function boot(): Promise<void> {
       storeSlot();
       mount();
     },
-    onBuyKit(id: UpgradeId, secondHand: boolean): ShopRefusal | null {
-      const refusal = buyKitFor(session, id, secondHand);
+    onBuyKit(id: UpgradeId, secondHand: boolean, uid: number): ShopRefusal | FleetRefusal | null {
+      const refusal = buyKitFor(session, id, secondHand, uid);
       if (!refusal) {
         saveSession(session);
         storeSlot();
@@ -520,8 +520,8 @@ async function boot(): Promise<void> {
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
     },
-    onHireCrew(index: number): void {
-      hireCrewFor(session, index);
+    onHireCrew(index: number, uid: number): void {
+      hireCrewFor(session, index, uid);
       saveSession(session);
       storeSlot();
       screen.showCareer(careerOpen, careerChange);

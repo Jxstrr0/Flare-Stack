@@ -344,18 +344,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
   if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
-    const crew = career.crew;
-    if (result.lostTime > 0) {
-      crewStar = crew.stars > 1 ? -1 : 0;
-      next.crew = { stars: crew.stars + crewStar, cleanWells: 0 };
-    } else if (result.recordables > 0 || !handedOver) {
-      next.crew = { ...crew, cleanWells: 0 };
-    } else if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) {
-      crewStar = 1;
-      next.crew = { stars: crew.stars + 1, cleanWells: 0 };
-    } else {
-      next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
-    }
+    const learnt = crewAfterWell(career.crew, { handedOver, recordables: result.recordables, lostTime: result.lostTime });
+    next.crew = learnt.crew;
+    crewStar = learnt.star;
   }
   // The named hands remember the well: trust moves, and after a bad one a wary hand may quit.
   const hands = afterWell(career.hands, handsSee(result, handedOver, s.outcome === 'lost'), career.seed, career.log.length, finished);
@@ -370,6 +361,23 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.wellsTowardPromotion = 0;
   }
   return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull };
+}
+
+/**
+ * A crew after a well (docs/rules/OSSARA.md, section 7): a star after
+ * crew.json starAfterWells clean wells together (up to 5), one lost at a
+ * lost-time incident (down to 1); a recordable or a well not handed over
+ * starts the count again. The player's crew and every fleet rig's crew learn
+ * the same way. `star` is the change: -1, 0 or 1.
+ */
+export function crewAfterWell(crew: CrewSkill, well: { handedOver: boolean; recordables: number; lostTime: number }): { crew: CrewSkill; star: number } {
+  if (well.lostTime > 0) {
+    const star = crew.stars > 1 ? -1 : 0;
+    return { crew: { stars: crew.stars + star, cleanWells: 0 }, star };
+  }
+  if (well.recordables > 0 || !well.handedOver) return { crew: { ...crew, cleanWells: 0 }, star: 0 };
+  if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) return { crew: { stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
+  return { crew: { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) }, star: 0 };
 }
 
 /** The well as the named hands see it: from the tour's incidents, or only the counts. */
@@ -772,11 +780,13 @@ export interface Hire {
 /**
  * The crews a Toolpush can hire between wells: `hires` crews of 1 to 5
  * stars, drawn from the career's seed and well count (the same after a
- * reload, new after each well). None before Toolpush.
+ * reload, new after each well). None before Toolpush. A Rig manager's fleet
+ * rig (`uid`, src/game/fleet.ts) draws its own crews from its own stream.
  */
-export function crewHires(career: Career): Hire[] {
+export function crewHires(career: Career, uid = career.rigUid): Hire[] {
   if (RANKS.indexOf(career.rank) < RANKS.indexOf('toolpush')) return [];
-  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew`);
+  const own = uid === career.rigUid ? '' : `:${uid}`;
+  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew${own}`);
   return Array.from({ length: crewTuning.hires }, () => {
     const stars = rng.int(1, 5);
     return { stars, wageDollarsPerDay: wageDollarsPerDay(stars) };
