@@ -9,7 +9,7 @@ import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgr
 import { buyFleetRig, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
 import { RIGS } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
-import { defaultChoices, makePlan } from '../../src/sim/plan';
+import { defaultChoices, makePlan, rigHourDollars } from '../../src/sim/plan';
 import { generateWell, templateById } from '../../src/sim/templates';
 import { crewAfterWell, crewHires } from '../../src/game/career';
 import { careerView } from '../../src/ui/careerview';
@@ -353,5 +353,24 @@ describe('fleet kit off screen (late-career update)', () => {
   it('gets no safety help from second-hand kit', () => {
     expect(offScreenKit([{ id: 'ironRoughneck', secondHand: true }]).incidents).toBeCloseTo(1);
     expect(offScreenKit([{ id: 'ironRoughneck', secondHand: true }]).hours).toBeLessThan(1);
+  });
+});
+
+describe('top-tier kit off screen (late-career update)', () => {
+  it('managed pressure drilling halves write-ups and blowouts, and its upkeep is paid on the hours', () => {
+    const k = offScreenKit([{ id: 'mpd', secondHand: false }]);
+    expect(k.writeUps).toBeCloseTo(0.5);
+    expect(k.blowouts).toBeCloseTo(0.5);
+    const job = { templateId: 'ossara-02', wellSeed: 'os', contract: 'turnkey' as const };
+    const bare: FleetRig = { uid: 2, rig: 'heavy', rigSpent: 0, upgrades: [], crew: { stars: 3, cleanWells: 0 }, job: null };
+    const mpd: FleetRig = { ...bare, upgrades: [{ id: 'mpd', secondHand: false }] };
+    // Same draws, on turnkey (a fixed fee): the MPD rig is a little quicker
+    // but pays its upkeep on every hour.
+    const a = offScreenWell(bare, job, Rng.fromSeed('up'), 0);
+    const b = offScreenWell(mpd, job, Rng.fromSeed('up'), 0);
+    expect(a.well.outcome).toBe('handedOver');
+    expect(b.hours).toBeLessThan(a.hours);
+    const hour = rigHourDollars(RIGS.heavy);
+    expect(b.well.profit).toBeCloseTo(a.well.profit + (a.hours - b.hours) * hour - (b.hours * 12_000) / 24, -1);
   });
 });

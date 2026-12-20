@@ -47,7 +47,7 @@ import { careerDate } from '../../src/game/calendar';
 import { playWell, type WellRun } from './bot';
 
 /** What the careful player buys, in order, one item between wells. */
-const SHOPPING: UpgradeId[] = ['pvt', 'gasDetector', 'heatedFloor', 'shakers', 'ironRoughneck', 'autodriller', 'extraPump', 'hiTempMwd'];
+const SHOPPING: UpgradeId[] = ['pvt', 'gasDetector', 'heatedFloor', 'shakers', 'ironRoughneck', 'autodriller', 'extraPump', 'hiTempMwd', 'mpd'];
 /** The rig ladder a land career climbs, cheapest first. */
 const LAND_LADDER: RigId[] = ['single', 'double', 'triple', 'heavy'];
 /** Money kept back after any purchase, dollars: one bad well's worth on the rig the player sits in. */
