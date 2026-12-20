@@ -268,10 +268,24 @@ export interface CareerChange {
   legend: string | null;
   /** Set when this change was a wait, not a well: spring breakup or (iceRoad) the Arctic rig waiting for the ice road; the days and the standby paid. */
   breakup?: { days: number; dollars: number; iceRoad?: true };
-  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); 0 on a pad's walk. */
+  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); shorter on a pad's walk. */
   lull?: number;
+  /** How much of the well's reputation gain the top end held back (economy.json reputation.topTaper). */
+  reputationTapered?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
   quit?: HandsChange['quit'];
+}
+
+/**
+ * A reputation gain in a career, harder to come by near the top: scaled by
+ * (max - reputation) / topTaper, at least topTaperFloor of it and at least 1
+ * (economy.json). Losses are never scaled.
+ */
+export function taperedGain(reputation: number, change: number): number {
+  if (change <= 0) return change;
+  const r = economy.reputation;
+  const share = Math.min(1, Math.max(r.topTaperFloor, (r.max - reputation) / r.topTaper));
+  return Math.max(1, Math.round(change * share));
 }
 
 /**
@@ -299,7 +313,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
   // The settlement's reputation already counts the incidents (settle()).
-  const reputationChange = s.reputation.change;
+  // A gain comes harder near the top (economy.json reputation.topTaper).
+  const reputationChange = taperedGain(career.reputation, s.reputation.change);
   // The day the well was finished and the rig moved, then the lull between
   // jobs (docs/rules/SEASONS.md): the crew's days off and the next licence.
   // It costs nothing. A pad's walk to its next well gets a shorter one.
@@ -344,18 +359,9 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
   if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
-    const crew = career.crew;
-    if (result.lostTime > 0) {
-      crewStar = crew.stars > 1 ? -1 : 0;
-      next.crew = { stars: crew.stars + crewStar, cleanWells: 0 };
-    } else if (result.recordables > 0 || !handedOver) {
-      next.crew = { ...crew, cleanWells: 0 };
-    } else if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) {
-      crewStar = 1;
-      next.crew = { stars: crew.stars + 1, cleanWells: 0 };
-    } else {
-      next.crew = { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) };
-    }
+    const learnt = crewAfterWell(career.crew, { handedOver, recordables: result.recordables, lostTime: result.lostTime });
+    next.crew = learnt.crew;
+    crewStar = learnt.star;
   }
   // The named hands remember the well: trust moves, and after a bad one a wary hand may quit.
   const hands = afterWell(career.hands, handsSee(result, handedOver, s.outcome === 'lost'), career.seed, career.log.length, finished);
@@ -369,7 +375,25 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull };
+  const reputationTapered = s.reputation.change - reputationChange;
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull, ...(reputationTapered > 0 ? { reputationTapered } : {}) };
+}
+
+/**
+ * A crew after a well (docs/rules/OSSARA.md, section 7): a star after
+ * crew.json starAfterWells clean wells together (up to 5), one lost at a
+ * lost-time incident (down to 1); a recordable or a well not handed over
+ * starts the count again. The player's crew and every fleet rig's crew learn
+ * the same way. `star` is the change: -1, 0 or 1.
+ */
+export function crewAfterWell(crew: CrewSkill, well: { handedOver: boolean; recordables: number; lostTime: number }): { crew: CrewSkill; star: number } {
+  if (well.lostTime > 0) {
+    const star = crew.stars > 1 ? -1 : 0;
+    return { crew: { stars: crew.stars + star, cleanWells: 0 }, star };
+  }
+  if (well.recordables > 0 || !well.handedOver) return { crew: { ...crew, cleanWells: 0 }, star: 0 };
+  if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) return { crew: { stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
+  return { crew: { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) }, star: 0 };
 }
 
 /** The well as the named hands see it: from the tour's incidents, or only the counts. */
@@ -389,7 +413,7 @@ function applyFleet(career: Career, next: Career, days: number, day: number): Fl
   const fleet = resolveFleet(career, days, day);
   if (fleet.results.length === 0) return [];
   next.money = Math.round(next.money + fleet.money);
-  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + fleet.reputation));
+  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + taperedGain(next.reputation, fleet.reputation)));
   next.safety = {
     ...next.safety,
     recordables: next.safety.recordables + fleet.recordables,
@@ -772,11 +796,13 @@ export interface Hire {
 /**
  * The crews a Toolpush can hire between wells: `hires` crews of 1 to 5
  * stars, drawn from the career's seed and well count (the same after a
- * reload, new after each well). None before Toolpush.
+ * reload, new after each well). None before Toolpush. A Rig manager's fleet
+ * rig (`uid`, src/game/fleet.ts) draws its own crews from its own stream.
  */
-export function crewHires(career: Career): Hire[] {
+export function crewHires(career: Career, uid = career.rigUid): Hire[] {
   if (RANKS.indexOf(career.rank) < RANKS.indexOf('toolpush')) return [];
-  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew`);
+  const own = uid === career.rigUid ? '' : `:${uid}`;
+  const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew${own}`);
   return Array.from({ length: crewTuning.hires }, () => {
     const stars = rng.int(1, 5);
     return { stars, wageDollarsPerDay: wageDollarsPerDay(stars) };
@@ -808,16 +834,34 @@ export function kitPrice(id: UpgradeId, secondHand: boolean): number {
  * owned can't be bought again, except to replace second-hand kit with new.
  */
 export function buyKit(career: Career, id: UpgradeId, secondHand: boolean): Career | ShopRefusal {
-  if (!kitFits(id, career.rig)) return 'rig';
-  const owned = career.upgrades.find((u) => u.id === id);
+  const out = fitKit(career, career.money, id, secondHand);
+  return typeof out === 'string' ? out : { ...career, ...out };
+}
+
+/** One of Sundog's rigs as the shop sees it: the player's (career.ts) or a fleet rig (fleet.ts). */
+export interface KitRig {
+  rig: RigId;
+  upgrades: OwnedUpgrade[];
+  rigSpent: number;
+}
+
+/**
+ * The shop's rules for one rig, paid from `money`: the kit must fit, kit
+ * owned can't be bought again (except new over second-hand), and rig kit
+ * adds to what was spent on the rig. Returns the rig's new kit and spend and
+ * the money left. buyKit uses it for the player's rig, outfitFleetRig for a
+ * fleet rig.
+ */
+export function fitKit(rig: KitRig, money: number, id: UpgradeId, secondHand: boolean): { upgrades: OwnedUpgrade[]; rigSpent: number; money: number } | ShopRefusal {
+  if (!kitFits(id, rig.rig)) return 'rig';
+  const owned = rig.upgrades.find((u) => u.id === id);
   if (owned && (secondHand || !owned.secondHand)) return 'owned';
   const price = kitPrice(id, secondHand);
-  if (career.money < price) return 'money';
+  if (money < price) return 'money';
   return {
-    ...career,
-    money: career.money - price,
-    rigSpent: career.rigSpent + (KIT_DATA[id].kind === 'rig' ? price : 0),
-    upgrades: [...career.upgrades.filter((u) => u.id !== id), { id, secondHand }],
+    money: money - price,
+    rigSpent: rig.rigSpent + (KIT_DATA[id].kind === 'rig' ? price : 0),
+    upgrades: [...rig.upgrades.filter((u) => u.id !== id), { id, secondHand }],
   };
 }
 

@@ -20,6 +20,18 @@ describe('crew personalities', () => {
     }
   });
 
+  it('takes about a season of quiet clean wells to earn a hand\u2019s trust', () => {
+    const quiet: WellForHands = { ...clean, kicksKilledCleanly: 0, nearMisses: 0 };
+    let h = firstHands();
+    let wells = 0;
+    while (trustWord(h.crew[0]!.trust) !== 'trusts') {
+      h = afterWell(h, quiet, 'trust', wells, wells * 12).hands;
+      wells += 1;
+    }
+    expect(wells).toBeGreaterThanOrEqual(10);
+    expect(wells).toBeLessThanOrEqual(16);
+  });
+
   it('builds trust on clean wells and loses it on incidents, more for the hand hurt', () => {
     const [gord, , shay, mitch] = firstHands().crew;
     expect(trustChange(mitch!, clean)).toBe(tuning.trust.cleanWell + tuning.trust.kickKilled);

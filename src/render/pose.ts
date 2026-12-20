@@ -3,9 +3,13 @@
 // the derrick and how fast the pipe turns. The 3D window draws this pose; it
 // never changes the tour.
 //
+// It also plays the floor crew's work at a connection (createFloorWork, at
+// the end).
+//
 // Pure: no DOM and no three, so the tests can run it.
 
 import tuning from '../data/tuning/render.json';
+import type { FloorSound } from '../audio/floorsounds';
 import { RIGS } from '../sim/data';
 import { getWell, type TourState } from '../sim/tour';
 
@@ -33,7 +37,26 @@ const r = tuning.rig;
 /** 0 to 1 within a stretch of `p` from `a` to `b`. */
 const span = (p: number, a: number, b: number): number => Math.min(1, Math.max(0, (p - a) / (b - a)));
 /** Eases in and out, so the top drive starts and stops gently. */
-const ease = (t: number): number => t * t * (3 - 2 * t);
+export const ease = (t: number): number => t * t * (3 - 2 * t);
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+/** Moves `x` toward `want` by at most `step`. */
+export function approach(x: number, want: number, step: number): number {
+  return want > x ? Math.min(want, x + step) : Math.max(want, x - step);
+}
+
+/** On a trip the slips are set while the top drive is in the bottom 8% of its travel. */
+const TRIP_SLIPS_H = 0.08;
+/**
+ * The share of each trip stand's cycle the slips stay set. The top drive's
+ * eased travel is under TRIP_SLIPS_H for x/2 of the cycle at each end, where
+ * x is the inverse of the ease: x = 1/2 - sin(asin(1 - 2y) / 3). About 0.17.
+ */
+export const tripSlipsShare = 0.5 - Math.sin(Math.asin(1 - 2 * TRIP_SLIPS_H) / 3);
+
+/** The top drive on screen is still on its way to the sim's (more than 0.3 m short of it). */
+export function isCatchingUp(simQuillM: number, shownM: number): boolean {
+  return shownM < simQuillM - 0.3;
+}
 
 /**
  * Real seconds for one stand up the derrick and back down while tripping:
@@ -63,7 +86,7 @@ export function followQuill(shownM: number, wantM: number, dt: number, maxMps: n
  * so the slips stay set and the new joint waits until it gets there.
  */
 export function shownPose(pose: RigPose, shownM: number): RigPose & { catchingUp: boolean } {
-  const catchingUp = shownM < pose.quillM - 0.3;
+  const catchingUp = isCatchingUp(pose.quillM, shownM);
   return {
     ...pose,
     quillM: shownM,
@@ -115,9 +138,217 @@ export function rigPose(state: TourState, realSeconds: number): RigPose {
       const cycle = tripCycleSeconds(rig.standFt);
       const p = (((realSeconds % cycle) + cycle) % cycle) / cycle;
       const h = p < 0.5 ? ease(p / 0.5) : ease(1 - (p - 0.5) / 0.5);
-      return { quillM: low + (high - low) * h, slips: h < 0.08, newJoint: false, rpm: 0, gpm: 0, topM: high, cycleS: cycle };
+      return { quillM: low + (high - low) * h, slips: h < TRIP_SLIPS_H, newJoint: false, rpm: 0, gpm: 0, topM: high, cycleS: cycle };
     }
     default:
       return { quillM: quillDrilling, slips: false, newJoint: false, rpm: live.rpm, gpm: live.gpm, topM: high, cycleS: tripCycleSeconds(rig.standFt) };
   }
+}
+
+// --- The floor crew at a connection ----------------------------------------
+// The top drive breaks out of the pipe, climbs the derrick, its elevators
+// latch the new stand, then the tongs (or the iron roughneck, where the rig
+// has one) come in at the table to spin the joint up and torque it, and the
+// slips come out. On a trip or a casing run the tongs come in each time the
+// slips are set.
+//
+// The sim is through a routine connection in under a second, so, like the
+// top drive above, the window plays the same steps at a believable pace and
+// lets the sim run ahead. Each frame this works out which step the floor is
+// on and how far through it, and tells the window to hold the top drive or
+// the slips while the crew works. The tools themselves are drawn in
+// rotary.ts (createFloorTools). Times are in render.json `floorTools`.
+
+const F = tuning.floorTools;
+
+export type FloorStep = 'idle' | 'breakOut' | 'up' | 'latch' | 'makeUp' | 'trip';
+
+/** What the window knows this frame, before it moves the top drive. */
+export interface FloorWorkInput {
+  /** The tour is in a connection, or the shown top drive is still catching up after one. */
+  connection: boolean;
+  /** The tour is drilling, in a connection or flow checking: a connection on screen may carry on. */
+  drilling: boolean;
+  /** The tour is tripping or running casing (stand after stand). */
+  tripping: boolean;
+  /** The slips are set (the sim's pose, or the top drive is still catching up). */
+  slips: boolean;
+  /** The top drive on screen is at the table (within reach of the tongs). */
+  atTable: boolean;
+  /** The top drive on screen has caught up with the sim's. */
+  caughtUp: boolean;
+  /** Seconds per trip stand (the pose's cycleS): the tongs fit inside the time the slips are set. */
+  cycleS: number;
+  /** The rig has the iron roughneck: it makes the joint up instead of the hand tongs. */
+  roughneck: boolean;
+}
+
+/** What the window draws and does this frame. */
+export interface FloorWork {
+  step: FloorStep;
+  /** Keep the top drive where it is on screen (breaking out, latching, making up). */
+  holdQuill: boolean;
+  /** Keep the slips set and the new stand hanging (until the joint is made up). */
+  holdSlips: boolean;
+  /** Turn the pipe at this many rpm instead of the pose's (null: the pose's). */
+  rpm: number | null;
+  /** The tongs or roughneck: 0 parked, 1 at the pipe (already eased). */
+  reach: number;
+  /** How far the tongs have turned the joint for torque, 0 to 1. */
+  torque: number;
+  /** The hand tongs are doing the work (no iron roughneck): the floorhands go to the handles. */
+  tongs: boolean;
+  /** The elevators: 0 tilted back clear of the pipe, 1 latched round the stand. */
+  elevator: number;
+  /** Sounds that start this frame. */
+  sounds: FloorSound[];
+}
+
+export interface MakeUpTimes {
+  swing: number;
+  spin: number;
+  torque: number;
+  total: number;
+}
+
+/** The make-up at the table, in seconds from its start: swing in, spin, torque, swing out. */
+export function makeUpTimes(roughneck: boolean): MakeUpTimes {
+  const swing = roughneck ? F.roughneckTravelS : F.swingS;
+  const spin = roughneck ? F.roughneckSpinS : F.spinS;
+  const torque = roughneck ? F.roughneckTorqueS : F.torqueS;
+  return { swing, spin, torque, total: 2 * swing + spin + torque };
+}
+// Worked out once: the tuning doesn't change while the game runs.
+const HAND_TIMES = makeUpTimes(false);
+const ROUGHNECK_TIMES = makeUpTimes(true);
+const timesFor = (roughneck: boolean): MakeUpTimes => (roughneck ? ROUGHNECK_TIMES : HAND_TIMES);
+
+/**
+ * Where the tongs are `t` seconds into a make-up `scale` times as long as
+ * usual (a trip stand squeezes it into the time the slips are set).
+ */
+export function makeUpPose(t: number, roughneck: boolean, scale = 1): { reach: number; torque: number; spinning: boolean } {
+  const m = timesFor(roughneck);
+  const swing = m.swing * scale;
+  const spin = m.spin * scale;
+  const torque = m.torque * scale;
+  if (t < swing) return { reach: ease(t / swing), torque: 0, spinning: false };
+  if (t < swing + spin) return { reach: 1, torque: 0, spinning: true };
+  if (t < swing + spin + torque) return { reach: 1, torque: ease((t - swing - spin) / torque), spinning: false };
+  const out = 1 - ease(clamp01((t - swing - spin - torque) / swing));
+  return { reach: out, torque: out, spinning: false };
+}
+
+export interface FloorWorker {
+  /** Each frame: what to draw, `dt` real seconds after the last. With reduced motion nothing moves. */
+  step(input: FloorWorkInput, dt: number, still: boolean): FloorWork;
+}
+
+export function createFloorWork(): FloorWorker {
+  let step: FloorStep = 'idle';
+  let t = 0; // seconds into the step
+  let scale = 1; // how much a trip stand squeezes the make-up
+  let wasSlips = false;
+  let elevator = 0;
+  let torqued = false; // the hand tongs' bite has sounded in this make-up
+
+  function go(next: FloorStep, nextScale = 1): void {
+    step = next;
+    t = 0;
+    scale = nextScale;
+    torqued = false;
+  }
+
+  /** This frame's work: anything not given is parked and holds nothing. */
+  const frame = (sounds: FloorSound[], work: Partial<FloorWork> = {}): FloorWork => ({
+    step,
+    holdQuill: false,
+    holdSlips: false,
+    rpm: null,
+    reach: 0,
+    torque: 0,
+    tongs: false,
+    elevator,
+    sounds,
+    ...work,
+  });
+
+  return {
+    step(input, dt, still) {
+      const sounds: FloorSound[] = [];
+      const slipsCameIn = input.slips && !wasSlips;
+      wasSlips = input.slips;
+      if (still) {
+        // Reduced motion: the tools stay parked and nothing is held back.
+        go('idle');
+        elevator = 0;
+        return frame(sounds);
+      }
+      t += Math.max(0, dt);
+      const m = timesFor(input.roughneck);
+
+      // Out of a connection or a trip (a shut-in, a trip, a new tour): park.
+      // The sim is usually drilling again long before the window has made the
+      // joint up, so a connection on screen carries on while it drills.
+      if ((step === 'trip' && !input.tripping) || (step !== 'trip' && step !== 'idle' && !input.drilling)) go('idle');
+
+      // The steps, in order.
+      if (step === 'idle' && input.connection && input.slips && input.atTable) go('breakOut');
+      else if (step === 'idle' && input.tripping && slipsCameIn) {
+        go('trip', Math.min(1, (input.cycleS * tripSlipsShare * F.tripShare) / m.total));
+        sounds.push(makeUpSound(input.roughneck));
+      }
+      if (step === 'breakOut' && t >= F.breakOutS) go('up');
+      if (step === 'up' && input.caughtUp) {
+        go('latch');
+        sounds.push('elevatorLatch');
+      }
+      if (step === 'latch' && t >= F.latchS) {
+        go('makeUp');
+        sounds.push(makeUpSound(input.roughneck));
+      }
+      if ((step === 'makeUp' || step === 'trip') && t >= m.total * scale) go('idle');
+
+      // The elevators: on a connection they swing in at the top to take the
+      // new stand, and lean back once it is made up; otherwise they hang back
+      // clear of the pipe (on a trip too: drawn straight down at the table
+      // they would sink into the floor).
+      elevator = approach(elevator, step === 'latch' || step === 'makeUp' ? 1 : 0, dt / F.latchS);
+
+      switch (step) {
+        case 'breakOut':
+          // The top drive's own wrench breaks it out of the pipe, then spins out.
+          return frame(sounds, { holdQuill: true, holdSlips: true, rpm: F.breakOutRpm });
+        case 'up':
+          return frame(sounds, { holdSlips: true, rpm: 0 });
+        case 'latch':
+          return frame(sounds, { holdQuill: true, holdSlips: true, rpm: 0 });
+        case 'makeUp':
+        case 'trip': {
+          const p = makeUpPose(t, input.roughneck, scale);
+          // The hand tongs bite and break the joint tight as the torque starts.
+          if (!input.roughneck && !torqued && p.torque > 0 && t < (m.total - m.swing) * scale) {
+            torqued = true;
+            sounds.push('tongBreak');
+          }
+          const connection = step === 'makeUp';
+          return frame(sounds, {
+            holdQuill: connection,
+            holdSlips: connection,
+            rpm: p.spinning ? F.spinRpm : connection ? 0 : null,
+            reach: p.reach,
+            torque: p.torque,
+            tongs: !input.roughneck,
+          });
+        }
+        default:
+          return frame(sounds);
+      }
+    },
+  };
+}
+
+/** The sound a make-up starts with: the roughneck's own, or the spinner (the tongs' bite follows). */
+function makeUpSound(roughneck: boolean): FloorSound {
+  return roughneck ? 'roughneck' : 'spinner';
 }
