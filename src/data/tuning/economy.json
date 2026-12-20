@@ -37,7 +37,7 @@
     "stepFt": 10
   },
   "reputation": {
-    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6). An H2S exposure (Coldspring Foothills) is a recordable that costs h2sExposure instead of recordable (plan v2: -10). A horizontal well handed over with inZoneAtPct or more of its lateral in the target zone adds inZone; under outOfZoneUnderPct it costs outOfZone (Fireweed Basin, docs/rules/FIREWEED.md section 3). A semi-submersible that stayed latched past the latch limit bends its riser: riserDamage (Grey Banks, docs/rules/GREYBANKS.md section 6). A Frostbank well suspended when the ice road went soft costs seasonMissed: the operator waits a year for it (docs/rules/FROSTBANK.md section 3).",
+    "about": "Reputation changes for a finished well (plan v2: starts at 20 of 100, kept between 0 and 100). A clean well reaches TD with no kick written up. Each recordable and lost-time incident on the well counts once (milestone 6). An H2S exposure (Coldspring Foothills) is a recordable that costs h2sExposure instead of recordable (plan v2: -10). A horizontal well handed over with inZoneAtPct or more of its lateral in the target zone adds inZone; under outOfZoneUnderPct it costs outOfZone (Fireweed Basin, docs/rules/FIREWEED.md section 3). A semi-submersible that stayed latched past the latch limit bends its riser: riserDamage (Grey Banks, docs/rules/GREYBANKS.md section 6). A Frostbank well suspended when the ice road went soft costs seasonMissed: the operator waits a year for it (docs/rules/FROSTBANK.md section 3). In a career a gain is harder to come by near the top: it is scaled by (max - reputation) / topTaper, never under topTaperFloor of it and never under 1 (losses are never scaled), so a careful career reaches the 70 for Toolpush at about the same well as before but 90 around well 30 instead of 15 (19 Dec 2026; the whole-career run had reputation at 100 by well 19).",
     "start": 20,
     "cleanWell": 4,
     "underPar": 2,
@@ -55,11 +55,14 @@
     "riserDamage": -10,
     "seasonMissed": -8,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "topTaper": 80,
+    "topTaperFloor": 0.25
   },
   "weather": {
-    "about": "Waiting on weather offshore (docs/rules/GREYBANKS.md, section 4). On daywork the operator pays the hours at the rig's cost times standbyShare (1.0: cost, no markup) and they don't count against par, the budget or the bonus. On footage and turnkey Sundog pays them; the price allows for the month's expected weather (src/sim/sea.ts expectedWeatherShare).",
-    "standbyShare": 1.0
+    "about": "Waiting on weather offshore (docs/rules/GREYBANKS.md, section 4). On daywork the operator pays the hours at the rig's cost times standbyShare (1.0: cost, no markup) and they don't count against par, the budget or the bonus. On footage and turnkey Sundog pays them; the price allows for the month's expected weather (src/sim/sea.ts expectedWeatherShare). Weather clause (late-career update): on footage and turnkey Sundog carries the allowed weather plus carryHours; past that Skarholt pays the standby at the rig's cost times standbyShare (src/game/economy.ts weatherStandby), so one winter storm can't sink a whole well.",
+    "standbyShare": 1.0,
+    "carryHours": 24
   },
   "money": {
     "about": "Starting money (Kelbo, 18 Dec 2026: low enough that the first upgrade, the $40k pit sensors, is affordable after two or three wells; plan v2 had $250k) and the bank line. Below zero Sundog is on the bank line and pays interestPerDay of what it owes for each career day; past bankLineDollars only cheap daywork is offered until it is paid down. Rigs and upgrades are bought with money on hand, never on the bank line.",

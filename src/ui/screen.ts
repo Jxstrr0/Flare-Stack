@@ -122,13 +122,13 @@ export interface ScreenHooks {
   /** Take a well off the job board. */
   onTakeOffer: (offer: Offer) => void;
   /** Buy an upgrade in the rig shop; null when it went through, else why not. */
-  onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
+  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | 'none' | 'busy' | null;
   /** Move Sundog to another rig; null when it went through, else why not. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walk away from the pad, between its wells. */
   onQuitPad: () => void;
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
-  onHireCrew: (index: number) => void;
+  onHireCrew: (index: number, uid: number) => void;
   /** Rig manager's fleet: send an offer to a stacked rig, buy or sell a fleet rig, move to one. Null when it went through. */
   onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
   onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
@@ -263,7 +263,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   ]);
   speedButton.addEventListener('click', () => {
     const s = getSession().settings;
-    s.speed = s.speed === 'fast' ? 'normal' : 'fast';
+    // Each press: Fast x4, then Skip (to the next warning), then played time.
+    s.speed = s.speed === 'normal' ? 'fast' : s.speed === 'fast' ? 'skip' : 'normal';
     hooks.onSettings();
   });
   cab.corners.left.append(pauseButton);
@@ -707,10 +708,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onStart: () => hooks.onCareerStart(),
     onTake: (offer) => hooks.onTakeOffer(offer),
     onClose: () => hooks.onCareer(false),
-    onBuyKit: (id, secondHand) => hooks.onBuyKit(id, secondHand),
+    onBuyKit: (id, secondHand, uid) => hooks.onBuyKit(id, secondHand, uid),
     onBuyRig: (rig) => hooks.onBuyRig(rig),
     onQuitPad: () => hooks.onQuitPad(),
-    onHireCrew: (index) => hooks.onHireCrew(index),
+    onHireCrew: (index, uid) => hooks.onHireCrew(index, uid),
     onSendOffer: (offer, uid) => hooks.onSendOffer(offer, uid),
     onBuyFleetRig: (rig) => hooks.onBuyFleetRig(rig),
     onSellFleetRig: (uid) => hooks.onSellFleetRig(uid),
@@ -949,8 +950,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           if (target === 'pit') pager.scrollTo({ left: 0, behavior: 'instant' });
         }
       }
-      setAttr(speedButton, 'aria-pressed', settings.speed === 'fast' ? 'true' : 'false');
-      setText(speedButton, settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+      setAttr(speedButton, 'aria-pressed', settings.speed === 'normal' ? 'false' : 'true');
+      setData(speedButton, 'speed', settings.speed);
+      setText(speedButton, settings.speed === 'skip' ? t('action.skipOn') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+      setAttr(speedButton, 'aria-label', settings.speed === 'skip' ? t('action.skipLabel') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
 
       for (const id of LAMPS) {
         const lamp = lampEls.get(id) as HTMLElement;

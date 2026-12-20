@@ -32,7 +32,7 @@ import '@fontsource/ibm-plex-sans-condensed/400.css';
 import '@fontsource/ibm-plex-sans-condensed/500.css';
 import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
-import { advance, steadyFastDrops } from './sim/clock';
+import { advance, skipEnds, skipMark, speedUp, steadyFastDrops, type SkipMark } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
@@ -453,8 +453,8 @@ async function boot(): Promise<void> {
       storeSlot();
       mount();
     },
-    onBuyKit(id: UpgradeId, secondHand: boolean): ShopRefusal | null {
-      const refusal = buyKitFor(session, id, secondHand);
+    onBuyKit(id: UpgradeId, secondHand: boolean, uid: number): ShopRefusal | 'none' | 'busy' | null {
+      const refusal = buyKitFor(session, id, secondHand, uid);
       if (!refusal) {
         saveSession(session);
         storeSlot();
@@ -525,8 +525,8 @@ async function boot(): Promise<void> {
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
     },
-    onHireCrew(index: number): void {
-      hireCrewFor(session, index);
+    onHireCrew(index: number, uid: number): void {
+      hireCrewFor(session, index, uid);
       saveSession(session);
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
@@ -921,6 +921,8 @@ async function boot(): Promise<void> {
   let sinceSave = 0;
   // The last finished tour written to the well history (src/game/report.ts).
   let runNoted = '';
+  // Where the running skip started (the speed button's third press), or null.
+  let skipFrom: SkipMark | null = null;
   // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
   // the career: the look of the rig being drilled (a call-out's fleet rig
   // while in its chair), or the stock look off the career.
@@ -943,6 +945,8 @@ async function boot(): Promise<void> {
     // The guide card stops the clock while it shows.
     // The clock stands still on the plan screen too, until spud.
     if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
+      if (session.settings.speed !== 'skip') skipFrom = null;
+      else skipFrom ??= skipMark(session.tour);
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
       explainers.watch(session.tour);
       // A career well handed over or lost is paid into the career at once.
@@ -970,8 +974,12 @@ async function boot(): Promise<void> {
       // Steady fast mode (an assist): a warning sign turns fast mode off,
       // and it stays off until the player turns it on again.
       if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';
+      // Skip hands the clock back at the first sign of anything (clock.ts
+      // skipEnds), and for an incident card.
+      if (skipFrom && (incidentOpen || skipEnds(session.tour, skipFrom))) session.settings.speed = 'normal';
       const moment = session.guide && dueGuide(session.tour, session.guide, brakeInCharge(session));
       if (session.guide && moment) {
+        if (session.settings.speed === 'skip') session.settings.speed = 'normal';
         showGuide(session.guide, moment);
         saveSession(session);
       }
@@ -1013,7 +1021,7 @@ async function boot(): Promise<void> {
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
     placeStage(dt);
-    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin() }, now);
+    stage?.frame({ state: session.tour, view: session.settings.view, paused: still, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed) }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

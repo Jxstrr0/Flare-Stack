@@ -10,7 +10,8 @@ import arcticTuning from '../data/tuning/arctic.json';
 import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
 import { kickGrade } from '../sim/kill';
-import { markupScale, type ContractType } from '../sim/plan';
+import { RIGS, type WellSpec } from '../sim/data';
+import { markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
@@ -43,6 +44,8 @@ export interface Settlement {
   fee: number;
   /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
   bonus: number;
+  /** Footage and turnkey offshore: the weather standby the operator paid under the weather clause, dollars (weatherStandby). */
+  standby: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
   /** repairs: a blowout's fire damage to the rig, or a stranded Arctic rig's summer barge, paid by Sundog on any contract. */
   costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
@@ -108,6 +111,7 @@ export function settle(tour: TourState): Settlement {
       if (outcome === 'handedOver') fee = plan.rate;
       break;
   }
+  const standby = weatherStandby(well, plan, weatherHours);
   const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
   const paid = costs.rig + costs.repairs + (consumablesPaidBy === 'sundog' ? consumables : 0);
   return {
@@ -117,11 +121,26 @@ export function settle(tour: TourState): Settlement {
     hours,
     fee,
     bonus,
+    standby,
     costs,
     consumablesPaidBy,
-    profit: fee + bonus - paid,
+    profit: fee + bonus + standby - paid,
     reputation: reputationFor(tour, outcome),
   };
+}
+
+/**
+ * The weather clause on footage and turnkey offshore (docs/rules/GREYBANKS.md,
+ * section 4): Sundog carries the weather the price allowed for (par hours x
+ * the month's expected weather share) and carryHours more; past that,
+ * the operator pays the standby at the rig's cost x standbyShare, dollars. 0 on
+ * daywork (the operator pays every weather hour there) and on land.
+ */
+export function weatherStandby(well: WellSpec, plan: TourPlan, weatherHours: number): number {
+  if (plan.contract === 'daywork') return 0;
+  const w = economy.weather;
+  const past = weatherHours - (plan.parHours * weatherShare(well) + w.carryHours);
+  return past > 0 ? past * rigHourDollars(RIGS[well.rig]) * w.standbyShare : 0;
 }
 
 /** How many incidents of a kind the crew had on this tour. */

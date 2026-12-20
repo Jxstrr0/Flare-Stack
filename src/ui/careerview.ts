@@ -26,7 +26,10 @@ import {
   wellForOffer,
   type Career,
   type CareerChange,
+  type CrewSkill,
+  type Hire,
   type Offer,
+  type OwnedUpgrade,
   type UpgradeId,
 } from '../game/career';
 import { RIGS, type RigId } from '../sim/data';
@@ -84,6 +87,8 @@ export interface FleetRigCard {
   /** The Name and paint button and what its card opens with. */
   paint: RigPaintButton;
   status: string;
+  /** The kit on it, in words ("Kit: iron roughneck and shakers."), or that it has none. */
+  kit: string;
   /** Null for the rig the player sits in, or one that is working. */
   sitIn: string | null;
   /** Null for the rig the player sits in, or one that is working. */
@@ -109,12 +114,17 @@ export interface CareerView {
   /** The wells still out of reach, grouped by what opens them. */
   locked: string[];
   /** The Crew card, from Toolpush: Sundog's crew and the crews for hire. */
-  crew: { line: string; hires: HireCard[] } | null;
+  crew: { line: string; note: string; hires: HireCard[] } | null;
   /** Sundog's named hands (docs/rules/CREW.md): each one's trust as a word, trait and line, and who has moved on. */
   hands: { list: HandCard[]; movedOn: string | null };
   /** On a pad, between its wells: where the pad stands and the button to walk away. */
   pad: { line: string; quit: string } | null;
   shop: { items: ShopItem[]; rigs: RigOfferView[] };
+  /**
+   * A Rig manager with a stacked fleet rig picks which rig the shop and the
+   * Crew card fit out: their own, or a stacked fleet rig. Null otherwise.
+   */
+  fitting: { label: string; rigs: { uid: number; name: string; selected: boolean }[] } | null;
   /** The Fleet card, for a Rig manager: every rig Sundog owns and what each is doing. */
   fleet: { line: string; rigs: FleetRigCard[] } | null;
   /** What the fleet did while the last well was drilled, one line a rig; empty without one. */
@@ -200,8 +210,9 @@ export interface RigOfferView {
 }
 
 /** The career screen in words, in the player's units. `change` is the last well's, if one was just paid. */
-export function careerView(career: Career, f: Formatter, change: CareerChange | null = null): CareerView {
+export function careerView(career: Career, f: Formatter, change: CareerChange | null = null, fitUid: number | null = null): CareerView {
   const offers = jobBoard(career).map((offer) => offerCard(career, offer, f));
+  const target = fitTarget(career, fitUid);
   const bankLine = career.money < 0;
   return {
     title: t('career.title', { rank: tDynamic(`career.rank.${career.rank}`) }),
@@ -218,7 +229,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     offers,
     empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
     locked: lockedLines(career),
-    crew: crewCard(career, f),
+    crew: crewCard(career, f, target),
     hands: handsCard(career),
     pad: career.pad
       ? {
@@ -226,7 +237,8 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
           quit: t('career.pad.quit', { n: num(careerTuning.pads.quitReputation) }),
         }
       : null,
-    shop: { items: shopItems(career, f), rigs: rigOffers(career, f) },
+    shop: { items: shopItems(career, f, target), rigs: rigOffers(career, f) },
+    fitting: fittingPicker(career, target),
     fleet: fleetCard(career, f),
     fleetReport: change ? change.fleet.map((r) => fleetLine(career, r, f)) : [],
     callout: calloutCard(career, f),
@@ -343,6 +355,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
     title: t('career.fleet.rig', { name: rigName(career.looks, career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
     paint: paintButton(career, career.rigUid, career.rig),
     status: t('career.fleet.here', { stars: num(career.crew.stars) }),
+    kit: kitLine(career.upgrades),
     sitIn: null,
     sell: null,
   };
@@ -356,6 +369,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
         title,
         paint: paintButton(career, r.uid, r.rig),
         status: t('career.fleet.working', { well: wellNameOf(`${r.job.templateId}~${r.job.wellSeed}`), contract: tDynamic(`contract.${r.job.contract}`).toLowerCase(), stars: num(r.crew.stars) }),
+        kit: kitLine(r.upgrades),
         sitIn: null,
         sell: null,
       };
@@ -366,11 +380,18 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
       title,
       paint: paintButton(career, r.uid, r.rig),
       status: t('career.fleet.stacked', { money: f.money(Math.round(fleetTuning.stackedShare * RIGS[r.rig].dayRate)), stars: num(r.crew.stars) }),
+      kit: kitLine(r.upgrades),
       sitIn: career.pad ? null : t('career.fleet.sitIn'),
       sell: t('career.fleet.sell', { price: f.money(Math.round(r.rigSpent * careerTuning.tradeInShare)) }),
     };
   });
   return { line: parts.join(' '), rigs: [here, ...others] };
+}
+
+/** A rig's kit in words, for the Fleet card: "Kit: iron roughneck and shakers." */
+function kitLine(kit: readonly OwnedUpgrade[]): string {
+  if (kit.length === 0) return t('career.fleet.noKit');
+  return t('career.fleet.kit', { kit: KIT_LIST.format(kit.map((k) => tDynamic(`upgrade.${k.id}.name`).toLowerCase())) });
 }
 
 /** The Name and paint button for rig `uid` (src/ui/rigLook.ts opens with it). */
@@ -393,6 +414,9 @@ function fleetLine(career: Career, r: FleetResult, f: Formatter): string {
   else if (r.kicks > 0) parts.push(t(r.writeUps > 0 ? 'career.fleet.report.writeUp' : 'career.fleet.report.kick'));
   if (w.lostTime > 0) parts.push(t('career.fleet.report.lostTime'));
   else if (w.recordables > 0) parts.push(t('career.fleet.report.recordable'));
+  // The rig's own crew learns off screen too.
+  if ((r.crewStar ?? 0) > 0) parts.push(t('career.fleet.report.crewUp'));
+  if ((r.crewStar ?? 0) < 0) parts.push(t('career.fleet.report.crewDown'));
   return parts.join(' ');
 }
 
@@ -403,10 +427,49 @@ function wellNameOf(wellId: string): string {
   return template && seed !== undefined ? wellName(generateWell(template, seed)) : wellId;
 }
 
-function shopItems(career: Career, f: Formatter): ShopItem[] {
+/**
+ * The rig the shop and the Crew card fit out: the one the player sits in, or
+ * (Rig manager) a stacked fleet rig picked on the screen. A fleet rig that
+ * has gone to work, or been sold, falls back to the player's own.
+ */
+interface FitTarget {
+  uid: number;
+  rig: RigId;
+  upgrades: OwnedUpgrade[];
+  crew: CrewSkill;
+  /** True for a fleet rig. */
+  fleet: boolean;
+}
+
+function fitTarget(career: Career, uid: number | null): FitTarget {
+  const there = career.rank === 'manager' ? career.fleet.find((r) => r.uid === uid && r.job === null) : undefined;
+  if (there) return { uid: there.uid, rig: there.rig, upgrades: there.upgrades, crew: there.crew, fleet: true };
+  return { uid: career.rigUid, rig: career.rig, upgrades: career.upgrades, crew: career.crew, fleet: false };
+}
+
+/** The Fitting out picker: the player's rig and each stacked fleet rig, or null without one. */
+function fittingPicker(career: Career, target: FitTarget): CareerView['fitting'] {
+  if (career.rank !== 'manager') return null;
+  const stacked = career.fleet.filter((r) => r.job === null);
+  if (stacked.length === 0) return null;
+  const mine = { uid: career.rigUid, name: t('career.fit.yours', { name: rigName(career.looks, career.rigUid) }), selected: !target.fleet };
+  return {
+    label: t('career.fit.label'),
+    rigs: [mine, ...stacked.map((r) => ({ uid: r.uid, name: rigName(career.looks, r.uid), selected: target.uid === r.uid }))],
+  };
+}
+
+/** Where the kit goes when the player moves, and what top-tier kit costs to run. */
+function kindLine(id: UpgradeId, fleet: boolean, f: Formatter): string {
+  const kind = KIT_DATA[id].kind === 'travels' ? t(fleet ? 'career.shop.travelsFleet' : 'career.shop.travels') : t('career.shop.rigKit');
+  const upkeep = KIT_DATA[id].upkeepPerDay;
+  return upkeep ? t('career.shop.upkeep', { kind, money: f.money(upkeep) }) : kind;
+}
+
+function shopItems(career: Career, f: Formatter, target: FitTarget): ShopItem[] {
   // Kit that only fits a bigger rig (the high-temperature MWD) isn't offered on a small one.
-  return UPGRADES.filter((id) => kitFits(id, career.rig)).map((id) => {
-    const owned = career.upgrades.find((u) => u.id === id) ?? null;
+  return UPGRADES.filter((id) => kitFits(id, target.rig)).map((id) => {
+    const owned = target.upgrades.find((u) => u.id === id) ?? null;
     const button = (secondHand: boolean): ShopButton => {
       const price = kitPrice(id, secondHand);
       return {
@@ -419,7 +482,7 @@ function shopItems(career: Career, f: Formatter): ShopItem[] {
       id,
       name: tDynamic(`upgrade.${id}.name`),
       effect: tDynamic(`upgrade.${id}.effect`),
-      kind: KIT_DATA[id].kind === 'travels' ? t('career.shop.travels') : t('career.shop.rigKit'),
+      kind: kindLine(id, target.fleet, f),
       owned: owned ? t(owned.secondHand ? 'career.shop.ownedSecondHand' : 'career.shop.owned') : null,
       buyNew: owned && !owned.secondHand ? null : button(false),
       buySecondHand: owned ? null : button(true),
@@ -515,15 +578,19 @@ function handsCard(career: Career): CareerView['hands'] {
 }
 
 /** The Crew card: a Toolpush's crew, how close the next star is, and the crews for hire. */
-function crewCard(career: Career, f: Formatter): CareerView['crew'] {
-  const hires = crewHires(career);
+function crewCard(career: Career, f: Formatter, target: FitTarget): CareerView['crew'] {
+  const hires: Hire[] = crewHires(career, target.uid);
   if (hires.length === 0) return null;
-  const crew = career.crew;
+  const crew = target.crew;
   const need = crewTuning.starAfterWells;
   const progress =
     crew.stars >= 5 ? t('career.crew.top') : t('career.crew.clean', { n: num(crew.cleanWells), need: num(need) });
+  const about = tDynamic(`career.crew.about.${crew.stars}`);
   return {
-    line: t('career.crew.line', { stars: num(crew.stars), about: tDynamic(`career.crew.about.${crew.stars}`), progress }),
+    line: target.fleet
+      ? t('career.crew.fleetLine', { name: rigName(career.looks, target.uid), stars: num(crew.stars), about, progress })
+      : t('career.crew.line', { stars: num(crew.stars), about, progress }),
+    note: t(target.fleet ? 'career.crew.fleetNote' : 'career.crew.note'),
     hires: hires.map((h, index) => ({
       index,
       title: t('career.crew.hire.title', { n: num(index + 1), stars: num(h.stars) }),
@@ -587,6 +654,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
       reputation: change.reputationChange > 0 ? `+${num(change.reputationChange)}` : num(change.reputationChange),
     }),
   ];
+  if (change.reputationTapered) parts.push(t('career.change.repTop', { n: num(change.reputationTapered) }));
   if (change.interest > 0) parts.push(t('career.change.interest', { money: f.money(change.interest) }));
   if (change.padBonus > 0) parts.push(t('career.change.padBonus', { money: f.money(change.padBonus) }));
   if (change.walking) parts.push(t('career.change.walking', { hours: num(careerTuning.pads.walkHours) }));

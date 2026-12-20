@@ -1,5 +1,5 @@
 {
-  "about": "The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9), read by src/game/fleet.ts. Sundog may own `slots` rigs at Rig manager, `moreSlots` once the career has handed over `moreAtWells` wells (played and off screen) at reputation `moreAtReputation` or more. Each rig the player isn't sitting in works the job it was sent, off screen, run by its toolpush; its result comes in when the player's well ends. Its hours are par x exp(N(timeMu + timeMuPerStar x (3 - stars), timeSigma)). A kick (kickChance x (1 + kickPerStar x (3 - stars))) adds kickHours, and kickWriteUp of those kicks are written up (no clean-kill reputation, no clean-well reputation). A blowout is blowoutChance x (1 + blowoutPerStar x (3 - stars)) and loses the well at lostShare of its hours. Recordable and lost-time incidents are recordableChance and lostTimeChance a well, times the crew's incident factor (crew.json). Money is worked out as for a played well at those hours, at par's bits, mud and casing; reputation is reputationShare of what a played well would earn or lose. An idle rig costs stackedShare of its day rate for the days the player's well takes. A rig bought into the fleet comes with a crew of newCrewStars stars. Call-outs: calloutShare of the kicks rolled (one at a time) call the player out instead; the call-out tour starts chairAboveFt above the top of one of the well's fluid sands, with mud chairMudUnderPpg under that sand's pore pressure, and its TD (where it goes back to the crew if no kick came) is chairPastFt past the sand's top.",
+  "about": "The Rig manager's fleet (docs/rules/GREYBANKS.md, section 9), read by src/game/fleet.ts. Sundog may own `slots` rigs at Rig manager, `moreSlots` once the career has handed over `moreAtWells` wells (played and off screen) at reputation `moreAtReputation` or more. Each rig the player isn't sitting in works the job it was sent, off screen, run by its toolpush; its result comes in when the player's well ends. Its hours are par x exp(N(timeMu + timeMuPerStar x (3 - stars), timeSigma)). A kick (kickChance x (1 + kickPerStar x (3 - stars))) adds kickHours, and kickWriteUp of those kicks are written up (no clean-kill reputation, no clean-well reputation). A blowout is blowoutChance x (1 + blowoutPerStar x (3 - stars)) and loses the well at lostShare of its hours. Recordable and lost-time incidents are recordableChance and lostTimeChance a well, times the crew's incident factor (crew.json). Money is worked out as for a played well at those hours, at par's bits, mud and casing; reputation is reputationShare of what a played well would earn or lose. An idle rig costs stackedShare of its day rate for the days the player's well takes. A rig bought into the fleet comes with a crew of newCrewStars stars. Call-outs: calloutShare of the kicks rolled (one at a time) call the player out instead; the call-out tour starts chairAboveFt above the top of one of the well's fluid sands, with mud chairMudUnderPpg under that sand's pore pressure, and its TD (where it goes back to the crew if no kick came) is chairPastFt past the sand's top. A fleet rig's crew learns as the player's does (crew.json: a star after starAfterWells clean wells together, one lost at a lost-time incident). The kit on a fleet rig works off screen too (kitAbout).",
   "slots": 2,
   "moreSlots": 3,
   "moreAtWells": 40,
@@ -22,5 +22,27 @@
   "calloutShare": 0.5,
   "chairAboveFt": 60,
   "chairMudUnderPpg": 0.4,
-  "chairPastFt": 300
+  "chairPastFt": 300,
+  "kitAbout": "What a fleet rig's kit does to its off-screen wells (late-career update, docs/rules/GREYBANKS.md section 9): hours are multiplied by each kitHours factor it has (the time the kit saves on a played well, as a share of a whole well), the chance of a recordable or lost-time incident by each kitIncidents factor (second-hand kit: that factor times safety.json multipliers.secondHand, so it no longer helps), the chance a kick is written up by each kitWriteUps factor (the kick is caught sooner), and the blowout chance by each kitBlowouts factor. Top-tier kit's upkeep (upgrades.json upkeepPerDay) is paid on the off-screen well's hours. Starting values, not yet reviewed.",
+  "kitHours": {
+    "ironRoughneck": 0.96,
+    "pipeHandler": 0.94,
+    "autodriller": 0.98,
+    "extraPump": 0.97,
+    "shakers": 0.98,
+    "mpd": 0.98
+  },
+  "kitIncidents": {
+    "ironRoughneck": 0.8,
+    "pipeHandler": 0.7,
+    "heatedFloor": 0.85
+  },
+  "kitWriteUps": {
+    "pvt": 0.6,
+    "gasDetector": 0.8,
+    "mpd": 0.5
+  },
+  "kitBlowouts": {
+    "mpd": 0.5
+  }
 }

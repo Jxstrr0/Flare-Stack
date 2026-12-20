@@ -87,6 +87,37 @@ the pose sets them (connections, trips, and while the drawn top drive
 climbs) they are lifted in an arc and dropped into the bowl, and the
 stump of pipe stands in them (Kelbo, 19 Dec 2026).
 
+## Tongs, iron roughneck and elevators
+
+The tools the floor crew makes a connection with are built by the game so
+they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
+bake no longer has fixed tongs. What they do each frame comes from
+`createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a connection at a believable pace while the sim
+runs ahead:
+
+1. **Break out:** with the slips set and the top drive at the table, the top
+   drive's own wrench turns it out of the pipe (`breakOutS`).
+2. **Up:** the top drive climbs at its usual speed, the links leaning back.
+3. **Latch:** at the top the links swing in and the elevators latch the new
+   stand (`latchS`, with its clank).
+4. **Make up:** the hand tongs swing in from their lines either side of the
+   table, the spinner spins the joint up, the tongs bite and torque it, and
+   swing back out. A rig with the iron roughneck sends it in from its
+   pedestal instead, with its own sound.
+5. The slips come out and the top drive follows the sim back down.
+
+The floorhands move with the work (`workSpot` in `src/render/crew.ts`): at
+the table for the slips (`slipsAt` in render.json `crew`), standing by there
+while the top drive climbs or the roughneck works, and out at the tong
+handles (`workAt`) while the hand tongs swing in. With the pipe handler
+working they stay clear, as before. No one is ever hurt on screen.
+
+While the crew works, the window holds the top drive and keeps the slips
+set and the new stand hanging, even though the sim is already drilling. On
+a trip or casing run the tongs come in each time the slips are set, squeezed
+into the time they stay set. With reduced motion everything stays parked.
+Times and places are in render.json `floorTools`.
+
 ## How fast the top drive moves on screen
 
 The game clock runs 60 times real time while drilling and 240 times for
@@ -251,3 +282,27 @@ While the handler works, the floorhands stay at their spots instead of
 working the table (`handsOff()`), which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
+
+## Well control on screen
+
+`src/render/wellcontrol.ts` (render.json `wellControl`) draws the signs of a
+kick you can see. When the well gives back more than the pumps put in (a
+flow check that keeps flowing, gas unloading), gas cut mud wells up into the
+master bushing's bore, boiling with gas, and spills across the bushing on a
+strong flow. A shut-in closes the top pipe ram (game-built tail rods slide
+back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
+squeezes the annular; the shaker camera turns to a cellar camera for
+`cellarSeconds` to show it (land rigs only; offshore the stack is out of
+sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
+
+## The ground through the year
+
+`src/render/season.ts` (render.json `season`) works out the ground's season
+from the tour's date. The prairie's colour moves from dormant grass to spring
+breakup's mud (March to May), summer green and autumn gold; Ossara is sand
+all year and never sees snow. On rig v2 the same numbers reach the bake's
+shader (`kitRig.ts` `setSeason`): in breakup the pad goes muddy with puddles
+that mirror the sky and mud splashes up everything standing on it, and snow
+on the ground drifts up to `driftM` against the rig, highest on the faces
+into the wind (lease.json `wind`). The branches are on uniforms, so a dry
+summer day costs nothing extra.
