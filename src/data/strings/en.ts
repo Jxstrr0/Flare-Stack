@@ -42,7 +42,6 @@ export const en = {
   'mode.lost': 'Well lost',
   'clock.wall': '{month} {day} · {time}',
   'clock.crew': 'Crew clock',
-  'clock.crewPace': 'Crew clock · {pace}',
   'month.1': 'Jan',
   'month.2': 'Feb',
   'month.3': 'Mar',
