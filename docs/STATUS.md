@@ -488,7 +488,7 @@ Kelbo (20 Dec 2026): "add all QOL you think is ideal".
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
 
 - [x] Shaker camera steam: fades with the pumps instead of switching off and on at each connection, thins out close to the lens, and rises as smaller wisps off the screens
-- [x] Crew: hands turn to face a new way instead of snapping, walk and run in step with how fast they go (slow steps on the ladder), no flash of the rest pose after a look about, and they keep up with the floor work on Fast and Skip
+- [x] Crew: the walk and run clips no longer carry the body a metre forward and snap it back each loop (the floorhands' jumping; `stripDrift`), hands turn to face a new way instead of snapping, walk and run in step with how fast they go (slow steps on the ladder), no flash of the rest pose after a look about, and they keep up with the floor work on Fast and Skip
 
 ## Next milestones (plan v2)
 

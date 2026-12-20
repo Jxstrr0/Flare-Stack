@@ -14,8 +14,8 @@ import { CREW, crewAt, type CrewMember, type Vec3 } from './blowout';
 import { approach } from './pose';
 
 const K = tuning.crew;
-/** A hand's walking pace, m/s (rigkit/kitCrew.ts plays its walk clip at this speed as recorded). */
-export const WALK_MPS = 1.4;
+/** A hand's walking pace, m/s. */
+const WALK_MPS = 1.4;
 /** How fast a hand turns to face a new way, radians a second (half a turn in about half a second). */
 const TURN = 6;
 

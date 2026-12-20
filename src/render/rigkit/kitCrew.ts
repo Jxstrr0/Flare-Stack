@@ -24,7 +24,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
 import { CREW, crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
-import { createCrew, turnToward, WALK_MPS, workSpot, type Crew } from '../crew';
+import { createCrew, turnToward, workSpot, type Crew } from '../crew';
 import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
@@ -43,6 +43,8 @@ interface Person {
   actions: Partial<Record<Move, THREE.AnimationAction>>;
   playing: Move | null;
   hats: THREE.MeshLambertMaterial[];
+  /** How fast each clip carried the body along as recorded, m/s (stripDrift): the walk and run play faster or slower to match. */
+  recorded: Partial<Record<Move, number>>;
   last: THREE.Vector3;
   /** Seconds until the next look about, when idle. */
   lookIn: number;
@@ -52,16 +54,42 @@ interface Person {
 const RUN_ABOVE = 2.2;
 /** How fast one move blends into the next, seconds. */
 const BLEND = 0.25;
-/** The speed the run clip was recorded at, m/s (the walk's is crew.ts WALK_MPS): clips play faster or slower to match, so feet don't slide. */
-const RUN_MPS = 3.5;
 /** How fast the derrickhand turns on their own path, radians a second (the floor crew turn in crew.ts). */
 const DERRICK_TURN = 6;
 
-/** The clip speed for a move at `speed` m/s: walking and running keep step with the ground, the rest play as recorded. */
-export function clipRate(move: Move, speed: number): number {
-  if (move === 'walk') return Math.min(2, Math.max(0.3, speed / WALK_MPS));
-  if (move === 'run') return Math.min(2, Math.max(0.6, speed / RUN_MPS));
-  return 1;
+/**
+ * The clip speed for a move at `speed` m/s, when the clip was recorded
+ * going `recordedMps`: walking and running keep step with the ground, the
+ * rest play as recorded.
+ */
+export function clipRate(move: Move, speed: number, recordedMps: number | undefined): number {
+  if ((move !== 'walk' && move !== 'run') || !recordedMps) return 1;
+  return Math.min(2.5, Math.max(0.3, speed / recordedMps));
+}
+
+/**
+ * Takes the forward travel out of a clip, in place, and returns how fast it
+ * went (m/s along the ground). Rocketbox's walk and run carry the body
+ * forward (about a metre a loop for the walk) and jump back to the start
+ * each loop, while the game moves the hand along itself: left in, the hands
+ * surged ahead and snapped back every step or two. The hips keep their
+ * up-and-down and side-to-side sway; only the steady drift from the first
+ * key to the last goes.
+ */
+export function stripDrift(clip: THREE.AnimationClip): number {
+  const track = clip.tracks.find((t) => /pelvis\.position$/i.test(t.name));
+  if (!track || track.times.length < 2) return 0;
+  const { times, values } = track;
+  const n = times.length;
+  const t0 = times[0]!;
+  const span = times[n - 1]! - t0;
+  if (span <= 0) return 0;
+  const d = [0, 1, 2].map((a) => values[(n - 1) * 3 + a]! - values[a]!);
+  for (let k = 0; k < n; k++) {
+    const f = (times[k]! - t0) / span;
+    for (let a = 0; a < 3; a++) values[k * 3 + a]! -= d[a]! * f;
+  }
+  return Math.hypot(d[0]!, d[2]!) / span;
 }
 
 export function packUrl(): string {
@@ -227,8 +255,12 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
         }
         const mixer = new THREE.AnimationMixer(gltf.scene);
         const actions: Person['actions'] = {};
-        for (const clip of gltf.animations) actions[clip.name as Move] = mixer.clipAction(clip);
-        return { root: gltf.scene, mixer, actions, playing: null, hats, last: new THREE.Vector3(), lookIn: 6 + Math.random() * 10 } as Person;
+        const recorded: Person['recorded'] = {};
+        for (const clip of gltf.animations) {
+          recorded[clip.name as Move] = stripDrift(clip);
+          actions[clip.name as Move] = mixer.clipAction(clip);
+        }
+        return { root: gltf.scene, mixer, actions, playing: null, hats, recorded, last: new THREE.Vector3(), lookIn: 6 + Math.random() * 10 } as Person;
       }),
     );
     if (disposed) return;
@@ -243,7 +275,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       const mixer = new THREE.AnimationMixer(root);
       const actions: Person['actions'] = {};
       for (const [name, action] of Object.entries(model.actions)) actions[name as Move] = mixer.clipAction(action.getClip());
-      derrick = { root, mixer, actions, playing: null, hats: [], last: new THREE.Vector3(), lookIn: 0 };
+      derrick = { root, mixer, actions, playing: null, hats: [], recorded: model.recorded, last: new THREE.Vector3(), lookIn: 0 };
       group.add(root);
     }
     paintHats();
@@ -292,7 +324,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       const dy = Math.abs(p.root.position.y - was.y);
       const flat = Math.hypot(p.root.position.x - was.x, p.root.position.z - was.z);
       move = !pose.running ? 'idle' : dy > flat * 0.5 ? 'idle' : 'run';
-      if (move === 'run' && dt > 0) rate = clipRate('run', flat / dt);
+      if (move === 'run' && dt > 0) rate = clipRate('run', flat / dt, p.recorded.run);
     } else {
       // Up the path while the crew trips by hand, back down and off after.
       const target = up ? total : 0;
@@ -326,7 +358,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       p.root.position.copy(spot);
       move = onBoard ? 'work' : 'walk';
       // On the ladder the steps slow to the climb, one rung at a time, instead of a brisk walk.
-      rate = onBoard ? 1 : clipRate('walk', seg === path.ladder ? D.climbMPerS : D.walkMPerS);
+      rate = onBoard ? 1 : clipRate('walk', seg === path.ladder ? D.climbMPerS : D.walkMPerS, p.recorded.walk);
     }
     play(p, move, rate);
     if (!still) p.mixer.update(dt);
@@ -359,7 +391,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
             p.lookIn = 8 + Math.random() * 14;
           }
         }
-        play(p, move, clipRate(move, speed));
+        play(p, move, clipRate(move, speed, p.recorded[move]));
         // Paused (or reduced motion): hold the pose.
         if (!still) p.mixer.update(dt);
       });

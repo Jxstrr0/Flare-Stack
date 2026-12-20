@@ -261,11 +261,14 @@ files; `kit-packs.json` names it.
 In the game, `src/render/rigkit/kitCrew.ts` wraps the first crew
 (`crew.ts`): the box figures still decide where everyone goes (their spots,
 connections, the blowout escape), and a person stands where each box is,
-playing the move that fits its speed. The walk and run play faster or
+playing the move that fits its speed. Rocketbox's walk and run carry the
+body forward and jump back each loop; the game takes that travel out as
+the clips load (`stripDrift`, keeping the hips' bob) and moves the hand
+itself. The walk and run play faster or
 slower to match how fast the hand is going, so feet don't slide (on the
 ladder the derrickhand's steps slow to the climb), and a hand turns to face
 a new way over a moment instead of snapping round. With Fast or Skip on the
-hands hurry between spots too (`crew.hurryMax`), so they keep up with the
+hands hurry between spots too (`crew.hurryMax`, still a walk), so they keep up with the
 floor work. The boxes show until the people load, and stay if they never
 do. Nobody falls or gets hurt on screen.
 
