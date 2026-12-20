@@ -1329,6 +1329,8 @@ export const en = {
   'photo.sky': 'Sky: {time}',
   'photo.skyNow': 'tour time',
   'photo.skyAt': '{time}',
+  'photo.skySunrise': 'sunrise',
+  'photo.skySunset': 'sunset',
   'photo.saved': 'Photo saved',
   'photo.shared': 'Photo ready to share',
   'photo.failed': 'The photo didn’t save. Try again.',
