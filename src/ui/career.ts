@@ -29,7 +29,7 @@ export interface CareerHooks {
   onTake: (offer: Offer) => void;
   onClose: () => void;
   /** Buys an upgrade for rig `uid` (the player's, or a Rig manager's stacked fleet rig); null when it went through. */
-  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | FleetRefusal | null;
+  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | 'none' | 'busy' | null;
   /** Moves Sundog to another rig; null when it went through. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walks away from the pad part-way. */
@@ -246,8 +246,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   let offers: Offer[] = [];
   /** The rig the shop and Crew card fit out (null: the one the player sits in). A screen choice, not career state. */
   let fitUid: number | null = null;
-  /** Draws the screen again with the last session (set in show), after a screen-only choice. */
-  let redraw: () => void = () => undefined;
+  /** What the screen was last shown with, to draw it again after a screen-only choice. */
+  let shown: Parameters<CareerScreen['show']> | null = null;
   let formatPrice: (b: ShopButton) => string = (b) => String(b.price);
   /** The buy button waiting for its second tap, and when it stops waiting. */
   let armed: { button: HTMLButtonElement; label: string; until: number } | null = null;
@@ -405,9 +405,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
             ...fit.rigs.map((r) => {
               const pick = el('button', { class: 'choice career__buy', type: 'button', 'aria-pressed': String(r.selected) }, [r.name]);
               pick.addEventListener('click', () => {
+                // fitUid is in the screen's key, so showing it again draws it again.
                 fitUid = r.uid;
                 setText(shopStatus, '');
-                redraw();
+                if (shown) screen.show(...shown);
               });
               return pick;
             }),
@@ -555,11 +556,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const screen: CareerScreen = {
     root,
     show(session, open, last) {
-      // A screen-only choice (Fitting out) draws again with what was last shown.
-      redraw = () => {
-        drawn = '';
-        screen.show(session, open, last);
-      };
+      shown = [session, open, last];
       const wasHidden = root.hidden;
       root.hidden = !open;
       if (!open) {
@@ -578,7 +575,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${JSON.stringify(career.fleet)}:${fitUid ?? ''}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}/${r.crew.stars}/${r.crew.cleanWells}/${r.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join('+')}`).join(',')}:${fitUid ?? ''}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
         : 'none';
       if (key !== drawn) {
         drawn = key;

@@ -448,7 +448,7 @@ async function boot(): Promise<void> {
       storeSlot();
       mount();
     },
-    onBuyKit(id: UpgradeId, secondHand: boolean, uid: number): ShopRefusal | FleetRefusal | null {
+    onBuyKit(id: UpgradeId, secondHand: boolean, uid: number): ShopRefusal | 'none' | 'busy' | null {
       const refusal = buyKitFor(session, id, secondHand, uid);
       if (!refusal) {
         saveSession(session);

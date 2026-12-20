@@ -6,7 +6,7 @@ import { lullDays } from '../../src/game/calendar';
 import { stockPaint, withLook } from '../../src/game/rigLook';
 import { describe, expect, it } from 'vitest';
 import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
-import { buyFleetRig, fleetHires, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
+import { buyFleetRig, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
 import { RIGS } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import { defaultChoices, makePlan } from '../../src/sim/plan';
@@ -269,15 +269,15 @@ describe('fitting out a fleet rig (late-career update)', () => {
 
   it('hires a crew for a fleet rig from its own draw, with no day passing for the player', () => {
     const c = buyFleetRig(manager(), 'heavy') as Career;
-    const hires = fleetHires(c, 2);
+    const hires = crewHires(c, 2);
     expect(hires).toHaveLength(crewTuning.hires);
-    expect(hires).toEqual(fleetHires(c, 2));
+    expect(hires).toEqual(crewHires(c, 2));
     expect(hires).not.toEqual(crewHires(c));
     const hired = hireFleetCrew(c, 2, hires[0]!) as Career;
     expect(hired.fleet[0]!.crew).toEqual({ stars: hires[0]!.stars, cleanWells: 0 });
     expect(hired.day).toBe(c.day);
     expect(hired.crew).toEqual(c.crew);
-    expect(fleetHires(c, 9)).toEqual([]);
+    expect(hireFleetCrew(c, 9, hires[0]!)).toBe('none');
   });
 
   it('keeps kit when the player moves to a fleet rig that has its own copy of kit that travels', () => {

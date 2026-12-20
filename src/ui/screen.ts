@@ -120,7 +120,7 @@ export interface ScreenHooks {
   /** Take a well off the job board. */
   onTakeOffer: (offer: Offer) => void;
   /** Buy an upgrade in the rig shop; null when it went through, else why not. */
-  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | FleetRefusal | null;
+  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | 'none' | 'busy' | null;
   /** Move Sundog to another rig; null when it went through, else why not. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walk away from the pad, between its wells. */

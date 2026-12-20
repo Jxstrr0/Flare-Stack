@@ -36,7 +36,7 @@ import { RIGS, type RigId } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
-import { fleetHires, fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
+import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
 import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
@@ -572,7 +572,7 @@ function handsCard(career: Career): CareerView['hands'] {
 
 /** The Crew card: a Toolpush's crew, how close the next star is, and the crews for hire. */
 function crewCard(career: Career, f: Formatter, target: FitTarget): CareerView['crew'] {
-  const hires: Hire[] = target.fleet ? fleetHires(career, target.uid) : crewHires(career);
+  const hires: Hire[] = crewHires(career, target.uid);
   if (hires.length === 0) return null;
   const crew = target.crew;
   const need = crewTuning.starAfterWells;

@@ -834,16 +834,34 @@ export function kitPrice(id: UpgradeId, secondHand: boolean): number {
  * owned can't be bought again, except to replace second-hand kit with new.
  */
 export function buyKit(career: Career, id: UpgradeId, secondHand: boolean): Career | ShopRefusal {
-  if (!kitFits(id, career.rig)) return 'rig';
-  const owned = career.upgrades.find((u) => u.id === id);
+  const out = fitKit(career, career.money, id, secondHand);
+  return typeof out === 'string' ? out : { ...career, ...out };
+}
+
+/** One of Sundog's rigs as the shop sees it: the player's (career.ts) or a fleet rig (fleet.ts). */
+export interface KitRig {
+  rig: RigId;
+  upgrades: OwnedUpgrade[];
+  rigSpent: number;
+}
+
+/**
+ * The shop's rules for one rig, paid from `money`: the kit must fit, kit
+ * owned can't be bought again (except new over second-hand), and rig kit
+ * adds to what was spent on the rig. Returns the rig's new kit and spend and
+ * the money left. buyKit uses it for the player's rig, outfitFleetRig for a
+ * fleet rig.
+ */
+export function fitKit(rig: KitRig, money: number, id: UpgradeId, secondHand: boolean): { upgrades: OwnedUpgrade[]; rigSpent: number; money: number } | ShopRefusal {
+  if (!kitFits(id, rig.rig)) return 'rig';
+  const owned = rig.upgrades.find((u) => u.id === id);
   if (owned && (secondHand || !owned.secondHand)) return 'owned';
   const price = kitPrice(id, secondHand);
-  if (career.money < price) return 'money';
+  if (money < price) return 'money';
   return {
-    ...career,
-    money: career.money - price,
-    rigSpent: career.rigSpent + (KIT_DATA[id].kind === 'rig' ? price : 0),
-    upgrades: [...career.upgrades.filter((u) => u.id !== id), { id, secondHand }],
+    money: money - price,
+    rigSpent: rig.rigSpent + (KIT_DATA[id].kind === 'rig' ? price : 0),
+    upgrades: [...rig.upgrades.filter((u) => u.id !== id), { id, secondHand }],
   };
 }
 

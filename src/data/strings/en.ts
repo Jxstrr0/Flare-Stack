@@ -1112,8 +1112,6 @@ export const en = {
   'career.shop.refused.sameRig': 'That\u2019s the rig Sundog has.',
   'career.shop.refused.busy': 'That rig is drilling a well: kit waits until it\u2019s stacked.',
   'career.shop.refused.none': 'That rig isn\u2019t Sundog\u2019s.',
-  'career.shop.refused.slots': 'The fleet is full.',
-  'career.shop.refused.pad': 'Finish or leave the pad first.',
   'career.shop.refused.rig': 'That only fits the triple or the heavy desert rig.',
   'career.rigs': 'Rigs',
   'career.rig.facts': '{price}, less {tradeIn} for {current}: {cost} to pay.',

@@ -17,7 +17,7 @@ describe('a career well', () => {
     const session = newTour();
     const career = startCareer(session, 'flow');
     session.career = { ...career, money: 250000 };
-    expect(buyKitFor(session, 'ironRoughneck', true)).toBeNull();
+    expect(buyKitFor(session, 'ironRoughneck', true, career.rigUid)).toBeNull();
     const offer = jobBoard(career)[0]!;
     takeOffer(session, offer);
     const well = getWell(session.tour.wellId);
@@ -59,7 +59,7 @@ describe('a career well', () => {
     const session = newTour();
     session.tour.mode = 'done';
     expect(payCareerWell(session)).toBeNull();
-    expect(buyKitFor(session, 'pvt', false)).toBe('money');
+    expect(buyKitFor(session, 'pvt', false, 1)).toBe('money');
   });
 
   it('refuses the double to a relief driller', () => {
@@ -74,7 +74,7 @@ describe('a career well', () => {
   it('keeps the career through a save and a load', () => {
     const session = newTour();
     startCareer(session, 'save');
-    buyKitFor(session, 'pvt', false);
+    buyKitFor(session, 'pvt', false, session.career!.rigUid);
     takeOffer(session, jobBoard(session.career!)[0]!);
     const save = migrate(JSON.parse(JSON.stringify(toSave(session))));
     const loaded = sessionFromSave(save, session.settings);
