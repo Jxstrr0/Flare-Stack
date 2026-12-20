@@ -93,6 +93,13 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const boardTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.board')]);
   const board = el('ul', { class: 'career__board' });
   const empty = el('p', { class: 'overlay__note', hidden: true });
+  // An empty board always shows a way on, right under it (Kelbo, 20 Dec 2026:
+  // "how to advance from here? no work? no skip option?"): breakup's or the
+  // ice road's Wait button (the same one Overview has), and a jump to the Rigs
+  // tab for a rig that has work.
+  const emptyWays = el('div', { class: 'career__buys', hidden: true });
+  const toRigs = el('button', { class: 'choice career__buy', type: 'button' }, [t('career.board.toRigs')]);
+  toRigs.addEventListener('click', () => tabs.select('rigs', true));
   // Mid-way through a career well the board is for the next one: no taking a new well to escape this one.
   const busy = el('p', { class: 'overlay__note', hidden: true }, [t('career.board.busy')]);
   // On a pad: where it stands, and walking away from it (two taps, like a purchase).
@@ -190,7 +197,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
       { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
       { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
-      { id: 'job', label: t('career.tab.job'), content: [legendsTitle, legendsLine, legendsList, boardTitle, busy, padLine, padQuit, fleetStatus, board, empty] },
+      { id: 'job', label: t('career.tab.job'), content: [legendsTitle, legendsLine, legendsList, boardTitle, busy, padLine, padQuit, fleetStatus, board, empty, emptyWays] },
     ],
     (id) => {
       // A half-made purchase doesn't follow the player to another tab.
@@ -368,6 +375,9 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(padQuit, padQuitLabel);
     empty.hidden = view.empty === null;
     setText(empty, view.empty ?? '');
+    const ways = view.empty === null || onWell ? [] : [...(wait ? [buyButton(wait, formatPrice(wait), () => (hooks.onWaitBreakup(), null), view.breakup?.waited ?? t('career.breakup.waited'), undefined, fleetStatus)] : []), toRigs];
+    emptyWays.hidden = ways.length === 0;
+    emptyWays.replaceChildren(...ways);
     disarm();
     // Fitting out (Rig manager): one pressed button per rig; the shop and Crew card follow it.
     const fit = view.fitting;
