@@ -1243,6 +1243,7 @@ export const en = {
   'career.iceRoad.wait': 'Wait for the ice road: {days} days on standby, {money}',
   'career.iceRoad.waited': 'The ice road is open.',
   'career.board.emptyIceRoad': 'Nothing for the Arctic rig until the ice road opens. Wait for it, or sit in another of Sundog\u2019s rigs.',
+  'career.board.toRigs': 'See the rigs',
   'career.change.fleetOne': 'One fleet well came in too: see the fleet report.',
   'career.change.fleetMany': '{n} fleet wells came in too: see the fleet report.',
   'career.fleet.title': 'Fleet',

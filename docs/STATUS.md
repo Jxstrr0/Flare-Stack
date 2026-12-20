@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.11.0 (crew pace and records heal: Fast and Skip only skip time; after 1.2.10.0's mud weights on the plan screen), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.12.0 (an empty job board always shows a way on; after 1.2.11.0's crew pace and records heal), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -541,7 +541,7 @@ has ?dev=1); "Hide dev mode" puts it away again (src/ui/dev.ts).
       new save version). The career title and every career well's report and
       share card say "Dev mode", and the Passport gets no stamp.
 
-## After 1.0: menu flair (done, 1.2.3.0 to 1.2.8.0)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.12.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -563,6 +563,12 @@ wells (docs/LOOK.md, "Menu flair").
       menu / start screen flashes on refresh"): where the 3D rig will draw,
       the start screen opens on its night sky and the rig fades in; the
       drawing comes back after 5 s if 3D never draws (1.2.8.0)
+- [x] An empty job board always shows a way on (Kelbo: "how to advance from
+      here? no work? no skip option?"): under the Jobs tab's empty note,
+      breakup's or the ice road's Wait button (the one Overview has) and
+      "See the rigs", which opens the Rigs tab (for breakup, the ice road, or
+      an offshore rig with too little reputation for any offshore well)
+      (1.2.12.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
