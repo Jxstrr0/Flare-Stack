@@ -120,6 +120,27 @@
     "liftM": 0.35,
     "moveSeconds": 0.8
   },
+  "wellControl": {
+    "about": "Well control in the 3D window (src/render/wellcontrol.ts). Gas cut mud at the table: when the well gives back more than the pumps put in (a flowing flow check, gas unloading), mud wells up the bell nipple into the master bushing's bore (boreRadius), from belowM under the bushing's top up to the top at fullBblMin over the pumps (bbl a minute), then spills across the bushing out to spillRadius by spillBblMin. It shows from startBblMin, eases at easePerSecond (real seconds) and boils with gas at the shakers, fully at foamUnits. The BOP closing: a shut-in closes the top pipe ram in ramSeconds (its tail rods slide travelM back into the bonnets, rods rodRadius thick and rodM long) and squeezes the annular in annularSeconds, real seconds; the bonnets' hydraulic hoses shudder shakeM while the fluid moves. The shaker camera turns to the cellar for cellarSeconds after a shut-in: the camera at cellarAt looking at cellarLook (x, height over the stack's foot, z), kept at least cellarCeiling under the rig floor.",
+    "boreRadius": 0.19,
+    "belowM": 0.14,
+    "spillRadius": 0.62,
+    "startBblMin": 0.15,
+    "fullBblMin": 3,
+    "spillBblMin": 10,
+    "easePerSecond": 1.2,
+    "foamUnits": 400,
+    "ramSeconds": 5,
+    "annularSeconds": 18,
+    "travelM": 0.26,
+    "rodRadius": 0.045,
+    "rodM": 0.42,
+    "shakeM": 0.012,
+    "cellarSeconds": 24,
+    "cellarAt": [2.7, 3.1, 2.9],
+    "cellarLook": [0, 1.7, 0],
+    "cellarCeiling": 0.8
+  },
   "camera": {
     "about": "The driller's seat in the doghouse, looking out at the rotary table. The driller's eyes follow the top drive: with it at the table, the view tilts so the table sits tableAt of the way up the clear part of the window (between the chips and the tabs, 0 its bottom, 1 its top); with it at the top of its travel, so the travelling block sits blockAt up. The tilt eases at followPerSecond; with reduced motion it holds halfway. hfovDeg is kept as the window's shape changes; vfov stays between the two limits.",
     "x": 1.0,
