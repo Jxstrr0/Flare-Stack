@@ -1,10 +1,10 @@
 {
-  "about": "Crew personalities (milestone 12, docs/rules/CREW.md), read by src/game/hands.ts. Each named hand has trust in the driller, 0 to 100, starting at start (a new hand at newStart). After every career well, trust moves by the `trust` rows: per clean well, per kick killed cleanly, per incident (everyone, plus `own` more for the hand whose task it was), per H2S exposure and for a lost well. Trust reads as a word: under wary is Wary, from trusts up is Trusts you, between is Steady. After a lost-time incident or a lost well, a hand under quitUnder quits with quitChance (never one in neverQuits), drawn from the career's seed. Traits work while trust is at least traitFrom (keen always does). Trust comes over about a season of clean wells (13 from the start), not a month (19 Dec 2026: at 4 a clean well and Trusts at 70, every hand trusted the driller by career day 40). taskRole names whose task each crew task is.",
+  "about": "Crew personalities (milestone 12, docs/rules/CREW.md), read by src/game/hands.ts. Each named hand has trust in the driller, 0 to 100, starting at start (a new hand at newStart). After every career well, trust moves by the `trust` rows: per clean well, per kick killed cleanly, per incident (everyone, plus `own` more for the hand whose task it was), per H2S exposure and for a lost well. Trust reads as a word: under wary is Wary, from trusts up is Trusts you, between is Steady. After a lost-time incident or a lost well, a hand under quitUnder quits with quitChance (never one in neverQuits), drawn from the career's seed. Traits work while trust is at least traitFrom (keen always does). Trust comes over about a season of clean wells (15 quiet ones from the start, fewer with kicks killed cleanly), not a month (19 Dec 2026: at 4 a clean well, 3 a kick and Trusts at 70, every hand trusted the driller by career day 40). taskRole names whose task each crew task is.",
   "start": 50,
   "newStart": 40,
   "trust": {
     "cleanWell": 2,
-    "kickKilled": 3,
+    "kickKilled": 1,
     "nearMiss": 0,
     "recordable": -8,
     "recordableOwn": -7,
@@ -14,7 +14,7 @@
     "wellLost": -20
   },
   "wary": 35,
-  "trusts": 76,
+  "trusts": 80,
   "quitUnder": 25,
   "quitChance": 0.5,
   "neverQuits": ["toolpush"],

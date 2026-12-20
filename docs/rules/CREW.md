@@ -34,7 +34,7 @@ Trust moves at the end of every career well:
 | What happened | Trust |
 | --- | --- |
 | A clean well handed over (no recordable, no lost-time incident) | +2 |
-| A kick killed cleanly | +3 |
+| A kick killed cleanly | +1 |
 | A near miss | 0 (reporting it is right) |
 | A recordable | -8 for everyone, -15 for the hand it happened to |
 | An H2S exposure | -10 |
@@ -42,10 +42,11 @@ Trust moves at the end of every career well:
 | A well lost | -20 |
 | Stop work ignored (the crew called it and the driller drilled on) | -6 |
 
-Trust starts at 50 (Steady) and reads "Trusts you" from 76, so it takes
-about a season of clean wells, 13 or so, to earn (19 Dec 2026: at +4 a
-clean well and 70 for Trusts, every hand trusted the driller by career day
-40, which left nothing to earn).
+Trust starts at 50 (Steady) and reads "Trusts you" from 80, so it takes
+about a season of clean wells to earn: 15 quiet ones, or around 10 with a
+kick killed cleanly on each (19 Dec 2026: at +4 a clean well, +3 a kick
+and 70 for Trusts, every hand trusted the driller by career day 40, which
+left nothing to earn).
 
 The hands say what they think, in text on the radio strip at the start of
 each well (no new voice lines: Kelbo's modest-voice rule). For example,
