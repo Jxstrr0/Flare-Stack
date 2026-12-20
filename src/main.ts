@@ -40,7 +40,8 @@ import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, 
 import type { FleetRefusal } from './game/fleet';
 import type { CompanyRefusal, SponsorId } from './game/company';
 import type { RigId } from './sim/data';
-import { buildReport } from './game/report';
+import { buildReport, recordRun, runId, runOf, runsOn } from './game/report';
+import { runLines } from './ui/report';
 import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
@@ -298,16 +299,20 @@ async function boot(): Promise<void> {
   // "How it really works" (src/game/explainers.ts): which hazards the player
   // has met, for a card on the report the first time. Kept per player, not
   // in the save; private mode can block localStorage outright.
-  const explainers = createExplainers(() => {
+  // The player's own records (not the save): localStorage, or null where
+  // private mode blocks it outright.
+  const playerStorage = (): Storage | null => {
     try {
       return localStorage;
     } catch {
       return null;
     }
-  });
+  };
+  const explainers = createExplainers(playerStorage);
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
     explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
+    runs: (s: Session) => (s.scene ? [] : runLines(runsOn(playerStorage(), s.tour.wellId), runId(s.tour), formatter(s.settings.units))),
     onPause(p: boolean): void {
       if (p) return pause();
       paused = false;
@@ -942,6 +947,8 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let sinceSave = 0;
+  // The last finished tour written to the well history (src/game/report.ts).
+  let runNoted = '';
 
   // Keep the screen awake while a well runs (Settings, Display), through the
   // browser's Screen Wake Lock where there is one. The browser lets go by
@@ -1064,6 +1071,11 @@ async function boot(): Promise<void> {
       }
     }
     const still = paused || !!session.planning;
+    // A finished or lost well goes in the player's well history once, before its report shows.
+    if (ended(session.tour) && !session.scene && runNoted !== runId(session.tour)) {
+      runNoted = runId(session.tour);
+      recordRun(playerStorage(), session.tour.wellId, runOf(session.tour, buildReport(session.tour, settle(session.tour)), new Date()));
+    }
     keepAwake(session.settings.awake && !still && !careerOpen && !title.shown && !ended(session.tour));
     // Plain gauges (Settings, Display): style.css swaps the gauges' tints for plain ink.
     const gauges = session.settings.plainGauges ? 'plain' : 'own';

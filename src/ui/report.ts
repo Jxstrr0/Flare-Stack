@@ -10,7 +10,7 @@ import economy from '../data/tuning/economy.json';
 import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
-import { shareFileName, type WellReport } from '../game/report';
+import { shareFileName, type WellReport, type WellRun } from '../game/report';
 import { dailyDateOf, dailyScore } from '../game/daily';
 import { dayLabel } from './daily';
 import type { ExplainerId } from '../game/explainers';
@@ -150,6 +150,33 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     })),
     daily: dailyView(report),
   };
+}
+
+/** One line of the well history: a run on this well, with a chip for this run or the best one. */
+export interface RunLine {
+  text: string;
+  chip: string | null;
+}
+
+/**
+ * Your runs on this well, newest first, for the report (src/game/report.ts
+ * runsOn): up to five, each with its date, result, rig hours and money.
+ * Empty until there's an earlier run to set this one beside.
+ */
+export function runLines(runs: readonly WellRun[], currentId: string, f: Formatter): RunLine[] {
+  if (runs.length < 2) return [];
+  // The best: the most money on a well that was handed over (lost and suspended wells don't count).
+  const finished = runs.filter((r) => r.verdict !== 'lost' && r.verdict !== 'suspended');
+  const best = finished.length > 1 ? finished.reduce((a, b) => (b.profit > a.profit ? b : a)) : null;
+  return runs.slice(0, 5).map((r) => ({
+    text: t('history.line', {
+      day: dayLabel(r.day),
+      verdict: tDynamic(`report.title.${r.verdict}`),
+      hours: num(r.hours, 1),
+      money: f.money(r.profit),
+    }),
+    chip: r.id === currentId ? t('history.thisRun') : r === best ? t('history.best') : null,
+  }));
 }
 
 /** The daily tour's score box, or null for any other well. */
@@ -304,6 +331,8 @@ export function createReport(hooks: {
   /** Try the lost well again (session.ts retryWell); the button shows only when canRetry says so. */
   onRetry?: () => void;
   canRetry?: () => boolean;
+  /** Your runs on this well (runLines), read when the card shows. */
+  runs?: () => RunLine[];
   /** The "How it really works" cards new to this player on the finished well (src/game/explainers.ts). */
   explainers?: () => ExplainerId[];
 }): ReportCard {
@@ -348,6 +377,9 @@ export function createReport(hooks: {
   // One line per kick, with its grade as a chip (the word says it; the colour only backs it up).
   const kicksTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('done.kicks')]);
   const kicks = el('ul', { class: 'report__kicks', hidden: true });
+  // Your runs on this well: this one beside the earlier ones.
+  const runsTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('history.title')]);
+  const runsList = el('ul', { class: 'report__kicks', hidden: true });
   // "How it really works": a short card for each hazard met for the first
   // time, the first one open, the rest a tap away.
   const explainTitle = el('h3', { class: 'overlay__subtitle' }, [t('explain.title')]);
@@ -398,6 +430,8 @@ export function createReport(hooks: {
           safetyList,
           kicksTitle,
           kicks,
+          runsTitle,
+          runsList,
           explainBox,
           el('div', { class: 'report__actions' }, [share, retry, again]),
           shareNote,
@@ -466,6 +500,11 @@ export function createReport(hooks: {
       safetyList.replaceChildren(...view.safety.lines.map((line) => el('li', {}, [line])));
 
       kicksTitle.hidden = kicks.hidden = view.kicks.length === 0;
+      const runs = hooks.runs?.() ?? [];
+      runsTitle.hidden = runsList.hidden = runs.length === 0;
+      runsList.replaceChildren(
+        ...runs.map((r) => el('li', {}, [...(r.chip ? [el('span', { class: 'report__grade', 'data-level': 'ok' }, [r.chip])] : []), el('span', {}, [r.text])])),
+      );
       kicks.replaceChildren(
         ...view.kicks.map((k) =>
           el('li', {}, [
