@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
-import { gasUnits, type TourState } from '../sim/tour';
+import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { followQuill, rigPose, shownPose } from './pose';
 import { createRotary } from './rotary';
@@ -37,6 +37,11 @@ import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
 import { windOver } from './plume';
+import { createMudFlow } from './mudflow';
+import { createExhaust } from './exhaust';
+import { createLease } from './lease';
+import { createShakerCam } from './shakercam';
+import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
@@ -123,6 +128,14 @@ export interface RigScene {
    * it back in the seat. Cheap to call every frame.
    */
   setShot(shot: Shot | null): void;
+  /**
+   * Draws the shaker camera's picture over the window just drawn
+   * (src/render/shakercam.ts), when it shows: in the driller's seat, on rig
+   * v2's lease, with room in the window, on the Full tier (`lite` takes
+   * liteFps pictures a second: none). Returns whether the monitor is on
+   * screen.
+   */
+  drawMonitor(renderer: THREE.WebGLRenderer, lite: boolean): boolean;
   dispose(): void;
 }
 
@@ -397,6 +410,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (sea) scene.add(sea.group);
     ground.visible = !offshore;
     baked?.setSite?.(offshore);
+    // Offshore crews come and go by helicopter: no trucks.
+    lease.setTrucks(!offshore);
   }
 
   // --- Static rig ----------------------------------------------------------------
@@ -570,6 +585,25 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   frame.add(night.frostView);
   cabin.group.add(night.frostCab);
   owned.push(night);
+  // Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank.
+  const mudFlow = createMudFlow(R.floorHeight);
+  scene.add(mudFlow.mesh);
+  owned.push(mudFlow);
+  // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
+  const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
+  scene.add(exhaust.group);
+  owned.push(exhaust);
+  // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
+  const lease = createLease(R.floorHeight, kitSizes(style).padHalf);
+  lease.group.visible = false;
+  scene.add(lease.group);
+  owned.push(lease);
+  // The shaker camera (src/render/shakercam.ts): the shakers behind the
+  // driller, as a small live picture in the corner of the window.
+  const shakerCam = createShakerCam(R.floorHeight);
+  owned.push(shakerCam);
+  /** The window's height in device pixels (the lease's glows are sized by it). */
+  let pixelHeight = 600;
   // The rig's paint and its name banner (src/render/paint.ts), following the
   // look of the rig being drilled (src/game/rigLook.ts).
   const painter = createRigPaint();
@@ -723,6 +757,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // (src/render/night.ts), which also moves the beams, flare and frost on.
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodLight);
+    const wind = windOver(w.cloud, w.snowfall);
     const sodium = night.update({
       seconds: state.seconds,
       floods: look.floods,
@@ -735,9 +770,42 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       camera,
       flicker: flickerClock,
       dt,
-      wind: windOver(w.cloud, w.snowfall),
+      wind,
       settled: pinnedHour !== null,
     });
+    // The shaker is part of rig v2's bake: no mud before it has loaded, or on the first rig.
+    if (useKit() && rigKind === 'baked') {
+      mudFlow.update({
+        flowOutBblMin: state.live.flowOutBblMin,
+        returnsPct: state.live.returnsPct,
+        gasUnits: shot?.gasUnits ?? gasUnits(state),
+        ropFtHr: state.live.ropFtHr,
+        oilMud: oilMud(state),
+        lit,
+        time: flickerClock,
+        dt,
+      });
+    } else mudFlow.mesh.visible = false;
+    // The gen sets and boiler are rig v2's: wait for its bake (the first rig has only the rotary's steam).
+    lease.group.visible = useKit() && rigKind === 'baked';
+    if (lease.group.visible) {
+      lease.resize(pixelHeight, camera.fov);
+      lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
+    }
+    exhaust.group.visible = !useKit() || rigKind === 'baked';
+    if (exhaust.group.visible) {
+      exhaust.update({
+        airTempF: state.live.airTempF,
+        gpm: state.live.gpm,
+        hoisting: state.mode === 'trip' || state.mode === 'casing' || state.mode === 'connection',
+        flowOutBblMin: state.live.flowOutBblMin,
+        dark: 1 - skyLight,
+        wind,
+        lit,
+        sky: skyUniforms.uTop.value,
+        time: flickerClock,
+      });
+    }
     for (const f of floods) {
       f.visible = look.floods;
       f.intensity = tuning.floods.intensity * sodium.floodLevel;
@@ -880,6 +948,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   }
 
   function resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void {
+    pixelHeight = height * pixelRatio;
     clearBand = clear.top - clear.bottom > 0.2 ? clear : { bottom: -1, top: 1 };
     const aspect = width / Math.max(1, height);
     camera.aspect = aspect;
@@ -890,6 +959,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     camera.fov = baseFov;
     camera.updateProjectionMatrix();
     viewPx = { height, pixelRatio };
+    shakerCam.resize(width, height, clearBand);
     if (shot) applyShot();
     scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
@@ -972,6 +1042,30 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         scaleParticles();
         frame.visible = true;
       }
+    },
+    drawMonitor(r, lite) {
+      const fps = lite ? leaseTuning.shakerCam.liteFps : leaseTuning.shakerCam.fps;
+      if (shot || !useKit() || rigKind !== 'baked' || fps <= 0) {
+        shakerCam.reset();
+        return false;
+      }
+      // The picture is the outside only: no doghouse inside or window frame.
+      // Particles and glows are sized for the picture while it is taken.
+      const cabinWas = cabin.group.visible;
+      const frameWas = frame.visible;
+      cabin.group.visible = false;
+      frame.visible = false;
+      const camFov = shakerCam.camera.fov;
+      const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
+      snow.uniforms.uScale!.value = pxPerM;
+      fx.setScale(pxPerM);
+      lease.resize(leaseTuning.shakerCam.heightPx, camFov);
+      shakerCam.draw(r, scene, realClock, flickerClock, fps);
+      cabin.group.visible = cabinWas;
+      frame.visible = frameWas;
+      scaleParticles();
+      lease.resize(pixelHeight, camera.fov);
+      return shakerCam.box !== null;
     },
     setSupporter(yes) {
       crew.setSupporter(yes);

@@ -31,6 +31,14 @@ driller's cabin in the game.
   Kelbo when unsure.
 - Run `npm run check` before pushing: type check, tests, build and the
   first-load size budget, the same steps as the PR check.
+- **Reuse first** (Kelbo, 20 Dec 2026, to keep code and token use lean).
+  Before writing something new, look for what already does it: a helper in
+  `src/` (sim formulas, `src/render/plume.ts`, `src/ui/format.ts` for units, the string
+  table), three.js itself, or a built-in browser feature (CSS, `<dialog>`,
+  Web Audio, `Intl`). No new npm dependency, file or abstraction without a
+  one-line reason in the PR summary saying why the existing one won't do.
+  Extend a file before adding a sibling; read only the files the change
+  needs.
 - Kelbo is a beginner-plus coder, mostly on his phone. Explain changes in
   plain language, keep code readable, comment anything non-obvious.
 - **Canadian spelling** in everything players or Kelbo read (colour, metre,
@@ -131,3 +139,12 @@ Pages on this public repo are free.
 | `tests/` | Vitest: sim formulas, credits, UI strings, save codes |
 | `credits/` | The attribution ledger |
 | `docs/` | `STATUS.md` and notes on how systems work |
+
+## Reuse first, keep it lean
+
+A preference, not a hard rule (Kelbo, 20 December 2026: fewer tokens spent and less code to look after).
+
+- Before writing something new, look for what the repo already has: an existing helper, table or module, the language's standard library, or a built-in browser or platform feature.
+- Add no new dependency, package, CDN script or outside service without a reason written in the PR.
+- Make the smallest change that does the job. Don't refactor or tidy beyond the task.
+- For bigger changes (a new feature, or edits across several files, not a one-liner), run `/simplify` on the diff before opening the PR.

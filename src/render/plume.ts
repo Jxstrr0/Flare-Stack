@@ -116,7 +116,7 @@ const FRAGMENT = /* glsl */ `
   void main() {
     vec2 p = vUv - 0.5;
     float a = atan(p.y, p.x);
-    float lump = 0.06 * sin(a * 5.0 + vSeed * 40.0) + 0.04 * sin(a * 9.0 - vSeed * 23.0);
+    float lump = 0.04 * sin(a * 3.0 + vSeed * 40.0) + 0.025 * sin(a * 7.0 - vSeed * 23.0);
     float d = length(p) * 2.0 - lump;
     float body = 1.0 - smoothstep(0.35, 1.0, d);
     float life = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));

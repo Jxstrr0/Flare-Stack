@@ -268,10 +268,24 @@ export interface CareerChange {
   legend: string | null;
   /** Set when this change was a wait, not a well: spring breakup or (iceRoad) the Arctic rig waiting for the ice road; the days and the standby paid. */
   breakup?: { days: number; dollars: number; iceRoad?: true };
-  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); 0 on a pad's walk. */
+  /** The days off between the rig move and the next licence (docs/rules/SEASONS.md); shorter on a pad's walk. */
   lull?: number;
+  /** How much of the well's reputation gain the top end held back (economy.json reputation.topTaper). */
+  reputationTapered?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
   quit?: HandsChange['quit'];
+}
+
+/**
+ * A reputation gain in a career, harder to come by near the top: scaled by
+ * (max - reputation) / topTaper, at least topTaperFloor of it and at least 1
+ * (economy.json). Losses are never scaled.
+ */
+export function taperedGain(reputation: number, change: number): number {
+  if (change <= 0) return change;
+  const r = economy.reputation;
+  const share = Math.min(1, Math.max(r.topTaperFloor, (r.max - reputation) / r.topTaper));
+  return Math.max(1, Math.round(change * share));
 }
 
 /**
@@ -299,7 +313,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
   // The settlement's reputation already counts the incidents (settle()).
-  const reputationChange = s.reputation.change;
+  // A gain comes harder near the top (economy.json reputation.topTaper).
+  const reputationChange = taperedGain(career.reputation, s.reputation.change);
   // The day the well was finished and the rig moved, then the lull between
   // jobs (docs/rules/SEASONS.md): the crew's days off and the next licence.
   // It costs nothing. A pad's walk to its next well gets a shorter one.
@@ -369,7 +384,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull };
+  const reputationTapered = s.reputation.change - reputationChange;
+  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull, ...(reputationTapered > 0 ? { reputationTapered } : {}) };
 }
 
 /** The well as the named hands see it: from the tour's incidents, or only the counts. */
@@ -389,7 +405,7 @@ function applyFleet(career: Career, next: Career, days: number, day: number): Fl
   const fleet = resolveFleet(career, days, day);
   if (fleet.results.length === 0) return [];
   next.money = Math.round(next.money + fleet.money);
-  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + fleet.reputation));
+  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + taperedGain(next.reputation, fleet.reputation)));
   next.safety = {
     ...next.safety,
     recordables: next.safety.recordables + fleet.recordables,
