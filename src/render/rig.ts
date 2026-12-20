@@ -21,6 +21,7 @@ import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './lo
 import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from './pose';
 import { createFloorTools, createRotary } from './rotary';
 import { postFloorSound } from '../audio/floorsounds';
+import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
@@ -411,6 +412,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     baked?.setSite?.(offshore);
     // Offshore crews come and go by helicopter: no trucks.
     lease.setTrucks(!offshore);
+    syncStack();
   }
 
   // --- Static rig ----------------------------------------------------------------
@@ -475,6 +477,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       painter.adopt(rig.group);
       rigKind = 'baked';
       ready = true;
+      syncStack();
     },
     (err: unknown) => {
       if (disposed) return;
@@ -563,6 +566,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(tools.group);
   hoist.add(tools.elevators);
   const floorWork = createFloorWork();
+  // Gas cut mud at the table and the BOP closing in the cellar (wellcontrol.ts).
+  const wellControl = own(createWellControl(R.floorHeight));
+  scene.add(wellControl.group);
+  /** The cellar's game-built parts sit on rig v2's baked stack, on land (offshore the stack is out of sight). */
+  function syncStack(): void {
+    const land = siteKind === 'land' || siteKind === 'arctic';
+    wellControl.setStack(useKit() && rigKind === 'baked' && land ? (kitSizes(style) as { bopRams?: number }).bopRams ?? 2 : null);
+  }
 
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
@@ -926,6 +937,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     toolJoint.position.y = pipeTop - 0.25;
     rotary.update(pose.slips, dt, still);
     tools.update(work, roughneck);
+    wellControl.update({
+      flowOutBblMin: state.live.flowOutBblMin,
+      gpm: state.live.gpm,
+      gasUnits: shot?.gasUnits ?? gasUnits(state),
+      shutIn: state.mode === 'shutIn',
+      oilMud: oilMud(state),
+      lit,
+      time: flickerClock,
+      dt,
+      still,
+    });
 
     // The crew works the connection, or clears the rig.
     // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
@@ -1072,6 +1094,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const frameWas = frame.visible;
       cabin.group.visible = false;
       frame.visible = false;
+      // For a little while after a shut-in it shows the BOP closing in the cellar.
+      shakerCam.look(cellarShowing(wellControl.sinceShutIn) && wellControl.hasStack ? wellControl.cellarView : null);
       const camFov = shakerCam.camera.fov;
       const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
       snow.uniforms.uScale!.value = pxPerM;

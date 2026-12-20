@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import lease from '../../src/data/tuning/lease.json';
+import * as THREE from 'three';
 import { createShakerCam, monitorBox, pictureDue } from '../../src/render/shakercam';
 
 const S = lease.shakerCam;
@@ -59,6 +60,17 @@ describe('the camera', () => {
     expect(cam.box).not.toBeNull();
     cam.resize(360, 60, whole);
     expect(cam.box).toBeNull();
+    cam.dispose();
+  });
+
+  it('turns to another view for a while and back to the shakers', () => {
+    const cam = createShakerCam(4.2);
+    const home = cam.camera.position.clone();
+    const cellar = { at: new THREE.Vector3(2.7, -1, 2.9), look: new THREE.Vector3(0, -3, 0) };
+    cam.look(cellar);
+    expect(cam.camera.position.distanceTo(cellar.at)).toBeCloseTo(0);
+    cam.look(null);
+    expect(cam.camera.position.distanceTo(home)).toBeCloseTo(0);
     cam.dispose();
   });
 });

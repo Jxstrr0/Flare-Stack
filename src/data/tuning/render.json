@@ -120,6 +120,27 @@
     "liftM": 0.35,
     "moveSeconds": 0.8
   },
+  "wellControl": {
+    "about": "Well control in the 3D window (src/render/wellcontrol.ts). Gas cut mud at the table: when the well gives back more than the pumps put in (a flowing flow check, gas unloading), mud wells up the bell nipple into the master bushing's bore (boreRadius), from belowM under the bushing's top up to the top at fullBblMin over the pumps (bbl a minute), then spills across the bushing out to spillRadius by spillBblMin. It shows from startBblMin, eases at easePerSecond (real seconds) and boils with gas at the shakers, fully at foamUnits. The BOP closing: a shut-in closes the top pipe ram in ramSeconds (its tail rods slide travelM back into the bonnets, rods rodRadius thick and rodM long) and squeezes the annular in annularSeconds, real seconds; the bonnets' hydraulic hoses shudder shakeM while the fluid moves. The shaker camera turns to the cellar for cellarSeconds after a shut-in: the camera at cellarAt looking at cellarLook (x, height over the stack's foot, z), kept at least cellarCeiling under the rig floor.",
+    "boreRadius": 0.19,
+    "belowM": 0.14,
+    "spillRadius": 0.62,
+    "startBblMin": 0.15,
+    "fullBblMin": 3,
+    "spillBblMin": 10,
+    "easePerSecond": 1.2,
+    "foamUnits": 400,
+    "ramSeconds": 5,
+    "annularSeconds": 18,
+    "travelM": 0.26,
+    "rodRadius": 0.045,
+    "rodM": 0.42,
+    "shakeM": 0.012,
+    "cellarSeconds": 24,
+    "cellarAt": [2.7, 3.1, 2.9],
+    "cellarLook": [0, 1.7, 0],
+    "cellarCeiling": 0.8
+  },
   "floorTools": {
     "about": "The floor crew's work at a connection as the 3D window plays it (src/render/pose.ts createFloorWork, src/render/rotary.ts createFloorTools), in real seconds: the top drive breaks out of the pipe (breakOutS, turning breakOutRpm), climbs, and its elevators swing in and latch the new stand (latchS); then the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the tongs torque it (torqueS) and swing back out. A rig with the iron roughneck sends it in instead (roughneckTravelS, roughneckSpinS, roughneckTorqueS). On a trip the same make-up is squeezed into tripShare of the time the slips are set. The tongs park at tongPark (x either side of the table, z); the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
     "breakOutS": 1.2,
