@@ -37,6 +37,12 @@ export interface StageInput {
   graphics: Graphics;
   /** The landscape cab's controls for the inside of the doghouse; null in portrait. */
   cabin?: CabinInput | null;
+  /**
+   * How many times faster than played speed the speed button runs the clock
+   * (1, Fast 4, Skip more): the drawn top drive and pipe handler hurry by as
+   * much, so they keep up with the crew instead of falling behind.
+   */
+  speedUp?: number;
 }
 
 export interface Stage {
@@ -351,7 +357,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const dt = Math.min(0.25, since);
       // The blowout scene's clock runs only while it is on screen.
       if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
-      scene.update(input.state, dt, reducedMotion.matches, sceneT);
+      scene.update(input.state, dt, reducedMotion.matches, sceneT, input.speedUp ?? 1);
       scene.setCabin(input.cabin ?? null);
       cabinOn = !!input.cabin && shot === null;
       if (!cabinOn) Object.assign(gaze, createGaze());

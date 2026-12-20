@@ -103,7 +103,7 @@ export interface RigScene {
    * showed the well lost), kept by the stage so a quality change or a lost
    * graphics card doesn't start the scene over; null when not lost.
    */
-  update(state: TourState, dt: number, still: boolean, sceneT: number | null): void;
+  update(state: TourState, dt: number, still: boolean, sceneT: number | null, speedUp?: number): void;
   /**
    * Fits the camera to the window's shape. `clear` is the part of the window
    * not under the chips and tabs, from -1 (bottom) to 1 (top).
@@ -836,7 +836,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare }, performance.now() / 1000);
   }
 
-  function update(state: TourState, dt: number, still: boolean, sceneClock: number | null): void {
+  function update(state: TourState, dt: number, still: boolean, sceneClock: number | null, speedUp = 1): void {
     realClock += dt;
     // The blowout scene (the sim has stopped; the scene runs on its own clock).
     if (state.lost && sceneClock !== null && !lost) {
@@ -877,12 +877,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         cycleS: simPose.cycleS,
         roughneck,
       },
-      dt,
+      // With Fast or Skip on the crew hurries too (stage.ts speedUp).
+      dt * speedUp,
       still,
     );
     for (const sound of work.sounds) postFloorSound(sound);
     if (shownQuill === null || still) shownQuill = simPose.quillM;
-    else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt);
+    else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt, tuning.rig.topDriveMps * speedUp);
     const pose = shownPose(simPose, shownQuill);
     pose.rpm = work.rpm ?? pose.rpm;
     if (work.holdSlips) {
@@ -908,7 +909,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     tools.update(work, roughneck);
 
     // The crew works the connection, or clears the rig.
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt, realClock, still);
+    // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
     // The floorhands: at the table for the slips, at the tong handles while
     // the hand tongs make the joint up; with the pipe handler working, clear.
