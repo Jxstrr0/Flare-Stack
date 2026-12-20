@@ -96,5 +96,15 @@ screen uses those variables and no new hex values.
   blue, spruce teal, fireweed pink, dusk violet, sea slate, sea ice), never
   amber or red. A well that went well gets a stamp on its profit box (Under
   par, TD reached, Kick killed) that lands once the profit has counted up.
+- **Menu flair, the rig in view** (the third block): behind the pause card,
+  a well report and the career screen (`.overlay--backdrop`) stands the rig:
+  the start screen's drawing (`createMenuBackdrop()` in `src/ui/title.ts`),
+  then a still of the live 3D rig at the tour's own hour and weather.
+  `placeStage()` in `main.ts` draws it for a couple of frames with the start
+  screen's camera and then stops, so a menu never keeps the phone drawing
+  (scrolling stays smooth). It shows straight from CSS (`:has`), so the
+  pause card never lets the gauges through. On a tall phone the rig stands
+  in a band across the top (`--backdrop-band`) and the card sits below it; on
+  a wide screen the card stands to the right.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

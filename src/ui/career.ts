@@ -253,7 +253,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
 
   const root = el(
     'div',
-    { class: 'overlay career', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title', hidden: true },
+    { class: 'overlay overlay--backdrop career', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title', hidden: true },
     [el('div', { class: 'overlay__card overlay__card--wide' }, [title, intro, body, close]), rigLookCard.root],
   );
 

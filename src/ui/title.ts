@@ -150,3 +150,23 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
     },
   };
 }
+
+/**
+ * The rig behind the pause card and the between-wells screens (Kelbo's "Mix A
+ * and C" menu flair, 20 Dec 2026): the start screen's drawing, and over it a
+ * still of the live 3D rig out on the lease (main.ts draws one frame into
+ * `sceneHost`, then stops, so a menu never keeps the phone drawing). It shows
+ * whenever an `.overlay--backdrop` card is up (style.css), so there is never a
+ * frame with the cab showing through the pause card.
+ */
+export function createMenuBackdrop(): { root: HTMLElement; sceneHost: HTMLElement } {
+  const art = el('div', { class: 'title__scene' });
+  art.innerHTML = sceneSvg;
+  // Whole, standing on the foot of its box: the drawing's sky and ground run
+  // on past its frame to the edges (as on a wide start screen).
+  art.querySelector('svg')?.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+  const sceneHost = el('div', { class: 'title__live', 'aria-hidden': 'true' });
+  const root = el('div', { class: 'menu-backdrop', 'aria-hidden': 'true' }, [art, sceneHost]);
+  return { root, sceneHost };
+}
+
