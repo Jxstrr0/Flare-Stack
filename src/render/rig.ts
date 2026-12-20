@@ -102,7 +102,7 @@ export interface RigScene {
    * showed the well lost), kept by the stage so a quality change or a lost
    * graphics card doesn't start the scene over; null when not lost.
    */
-  update(state: TourState, dt: number, still: boolean, sceneT: number | null): void;
+  update(state: TourState, dt: number, still: boolean, sceneT: number | null, speedUp?: number): void;
   /**
    * Fits the camera to the window's shape. `clear` is the part of the window
    * not under the chips and tabs, from -1 (bottom) to 1 (top).
@@ -830,7 +830,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare }, performance.now() / 1000);
   }
 
-  function update(state: TourState, dt: number, still: boolean, sceneClock: number | null): void {
+  function update(state: TourState, dt: number, still: boolean, sceneClock: number | null, speedUp = 1): void {
     realClock += dt;
     // The blowout scene (the sim has stopped; the scene runs on its own clock).
     if (state.lost && sceneClock !== null && !lost) {
@@ -856,7 +856,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    shownQuill = shownQuill === null || still ? simPose.quillM : followQuill(shownQuill, simPose.quillM, dt);
+    // With Fast or Skip on it hurries as much as the crew does (stage.ts speedUp).
+    shownQuill = shownQuill === null || still ? simPose.quillM : followQuill(shownQuill, simPose.quillM, dt, tuning.rig.topDriveMps * speedUp);
     const pose = shownPose(simPose, shownQuill);
     const q = pose.quillM;
     hoist.position.y = q;
@@ -876,7 +877,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     rotary.update(pose.slips, dt, still);
 
     // The crew works the connection, or clears the rig.
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt, realClock, still);
+    // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
     crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).

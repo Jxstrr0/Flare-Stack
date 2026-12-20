@@ -261,7 +261,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   ]);
   speedButton.addEventListener('click', () => {
     const s = getSession().settings;
-    s.speed = s.speed === 'fast' ? 'normal' : 'fast';
+    // Each press: Fast x4, then Skip (to the next warning), then played time.
+    s.speed = s.speed === 'normal' ? 'fast' : s.speed === 'fast' ? 'skip' : 'normal';
     hooks.onSettings();
   });
   cab.corners.left.append(pauseButton);
@@ -947,8 +948,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           if (target === 'pit') pager.scrollTo({ left: 0, behavior: 'instant' });
         }
       }
-      setAttr(speedButton, 'aria-pressed', settings.speed === 'fast' ? 'true' : 'false');
-      setText(speedButton, settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+      setAttr(speedButton, 'aria-pressed', settings.speed === 'normal' ? 'false' : 'true');
+      setData(speedButton, 'speed', settings.speed);
+      setText(speedButton, settings.speed === 'skip' ? t('action.skipOn') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+      setAttr(speedButton, 'aria-label', settings.speed === 'skip' ? t('action.skipLabel') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
 
       for (const id of LAMPS) {
         const lamp = lampEls.get(id) as HTMLElement;
