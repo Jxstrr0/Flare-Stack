@@ -14,6 +14,8 @@ and smoke are with the rest of the night lighting in `docs/NIGHT.md`.
 | Heat shimmer | On a hot day (above 85 °F, full by 100 °F: Ossara's desert in summer) shimmering pools of sky lie on the far ground, a desert mirage. Gone at night. | Air temperature and the sky's light (`exhaust` mirage). |
 | Lease lights | Through dusk the light plants come on one by one, each on its own photocell: the metal-halide lamps flicker as they strike, then warm to full over a few seconds and throw a pool of light on the pad. The shacks' porch lights come on too. At dawn they go off in turn. | The sun's height (`lights`, `src/render/lease.ts`). |
 | Crew change trucks | Half an hour before 06:00 and 18:00 the next crew's pickups come up the lease road and pull in by the shacks. Just after the change the last crew's back out and drive away, headlights and tail lights on in the dark. Land rigs only: offshore crews fly. | The hour of the day and `safety.json` `crewChangeHours` (`trucks`). |
+| Shaker camera | A small live picture of the shakers in the top right of the 3D window, like the security-camera monitor in a real doghouse: grainy, a little washed out, with a blinking red recording dot. It's how the driller watches the mud come back and surge on a kick, since the shakers are behind the seat. It shows when the window has room (the landscape cab, a tall phone held upright) and on the Full tier only: its picture is redrawn 10 times a second, and whole frames with it stay inside the phone budget (the 3D window check counts them). | The scene from a camera on a post over the shakers (`shakerCam`, `src/render/shakercam.ts`). |
 
 The shakers sit on the mud tank beside the doghouse, behind the driller:
-photo mode, or turning the head in the landscape cab, shows them.
+the shaker camera's monitor shows them in the cab, and photo mode can walk
+round to them.
