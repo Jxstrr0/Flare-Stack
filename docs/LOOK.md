@@ -106,5 +106,17 @@ screen uses those variables and no new hex values.
   pause card never lets the gauges through. On a tall phone the rig stands
   in a band across the top (`--backdrop-band`) and the card sits below it; on
   a wide screen the card stands to the right.
+- **Sections and type** (Kelbo, 20 Dec 2026, "make sections in the menu so
+  it's not all the same font and scrolling long pages"): the career screen
+  is in tabs like Settings (Overview, Shop, Rigs, Crew, Jobs; `createTabs()`
+  in `src/ui/menu.ts` serves both), with the kicker, the last well and one
+  big "Choose the next job" button (opens Jobs) over
+  them and the tabs staying at the top of the card while a tab scrolls. It
+  takes the whole height of a tall phone (no rig band). Type has a clear
+  ladder: card titles big, section headings (`.overlay__subtitle`) with a
+  hairline over them and a tick in the region's colour, card names a step
+  heavier, helper text a step smaller and dimmer, and status lines small on
+  a darker strip edged in the region's colour. A long page with several
+  kinds of thing to do gets tabs; a new section heading gets the ladder for free.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1

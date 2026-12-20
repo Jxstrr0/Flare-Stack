@@ -7,7 +7,7 @@
 // on screen carries on as free play until a well is taken off the board.
 // The words come from careerview.ts; this file only lays them out.
 
-import { t, tDynamic, type StringKey } from '../data/strings';
+import { t, tDynamic } from '../data/strings';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
 import type { CompanyRefusal, SponsorId } from '../game/company';
@@ -19,6 +19,10 @@ import { defaultRigName, type RigLook } from '../game/rigLook';
 import { countTo } from './motion';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
+import { createTabs } from './menu';
+
+/** The career screen's sections. */
+type CareerTab = 'overview' | 'shop' | 'rigs' | 'crew' | 'job';
 
 export interface CareerScreen {
   root: HTMLElement;
@@ -159,102 +163,56 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const companyStatus = el('p', { class: 'career__status', role: 'status' });
   const companyList = el('ul', { class: 'career__board', hidden: true });
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
-  // Between wells: the kicker over the record, the days off, and a row of
-  // buttons that jump to each stop on the way to the next job.
+  // Between wells: the kicker over the record, and the days off.
   const between = el('p', { class: 'career__kicker', hidden: true }, [t('career.between')]);
   const daysOff = el('p', { class: 'career__line career__fine', hidden: true });
-  const jumpTo = (key: StringKey, target: HTMLElement): HTMLButtonElement => {
-    target.tabIndex = -1;
-    const button = el('button', { class: 'choice career__jump-to', type: 'button' }, [t(key)]);
-    button.addEventListener('click', () => {
-      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-      target.focus({ preventScroll: true });
-    });
-    return button;
-  };
-  const jump = el('nav', { class: 'career__jump', 'aria-label': t('career.jump') }, [
-    jumpTo('career.jump.shop', shopTitle),
-    jumpTo('career.jump.rigs', rigsTitle),
-    jumpTo('career.jump.hands', handsTitle),
-    jumpTo('career.jump.job', boardTitle),
-  ]);
   const rigStatus = el('p', { class: 'career__status', role: 'status' });
   const rigs = el('ul', { class: 'career__board' });
   // The Name and paint card (src/ui/rigLook.ts), over the career screen.
   const rigLookCard = createRigLookCard();
-  // Two columns on a wide screen (style.css, "Wide menus"): the record and
-  // the job board on the left, the crew, the shop and the rigs on the right.
-  const body = el('div', { class: 'career__body split' }, [
-    // Between wells, top to bottom (Kelbo, 19 Dec 2026): the last well and
-    // the record, then the shop, the rigs, the hands, and last the next job.
-    // On a wide screen the record, shop and rigs sit on the left, the people
-    // and the job board on the right.
-    el('div', { class: 'split__col' }, [
-      between,
-      change,
-      fleetReportTitle,
-      fleetReport,
-      callout,
-      el('dl', { class: 'summary' }, [moneyLabel, moneyValue]),
-      reputation,
-      promotion,
-      safety,
-      date,
-      daysOff,
-      breakupLine,
-      breakupBox,
-      finaleButton,
-      jump,
-      shopTitle,
-      shopNote,
-      fittingLabel,
-      fitting,
-      shopStatus,
-      shop,
-      rigsTitle,
-      rigStatus,
-      rigs,
-      fleetTitle,
-      fleetLine,
-      fleetList,
-      companyTitle,
-      companyLine,
-      companyStatus,
-      companyList,
-    ]),
-    el('div', { class: 'split__col split__col--right' }, [
-      handsTitle,
-      handsNote,
-      handsList,
-      handsGone,
-      crewTitle,
-      crewLine,
-      crewNote,
-      crewStatus,
-      crewList,
-      legendsTitle,
-      legendsLine,
-      legendsList,
-      boardTitle,
-      busy,
-      padLine,
-      padQuit,
-      fleetStatus,
-      board,
-      empty,
-      lockedTitle,
-      locked,
-    ]),
+  const sheet = el('div', { class: 'overlay__card career__card' });
+  // Between wells, one clear way on: straight to the Jobs tab (hidden there,
+  // and mid-well, when the board is only a look).
+  const nextJob = el('button', { class: 'big-button career__next', type: 'button' }, [t('career.nextJob')]);
+  nextJob.addEventListener('click', () => tabs.select('job', true));
+  let nextJobAllowed = false;
+  // The career screen in sections (Kelbo, 20 Dec 2026: "make sections in the
+  // menu so it's not ... scrolling long pages"). Over the tabs: the kicker and
+  // what the last well did. Then one tab at a time, Settings-style: Overview
+  // (a fleet rig's call-out first, then the money and the record), Shop,
+  // Rigs, Crew and Jobs. The tabs stay at the top of the card as a tab
+  // scrolls; on a wide screen they stand down the left side.
+  const tabs = createTabs<CareerTab>(
+    'career',
+    t('career.tabs'),
+    [
+      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, lockedTitle, locked] },
+      { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
+      { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
+      { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
+      { id: 'job', label: t('career.tab.job'), content: [legendsTitle, legendsLine, legendsList, boardTitle, busy, padLine, padQuit, fleetStatus, board, empty] },
+    ],
+    (id) => {
+      // A half-made purchase doesn't follow the player to another tab.
+      disarm();
+      sheet.scrollTop = 0;
+      nextJob.hidden = !nextJobAllowed || id === 'job';
+    },
+  );
+  const body = el('div', { class: 'career__body' }, [
+    el('div', { class: 'career__head' }, [between, change, nextJob]),
+    tabs.list,
+    el('div', { class: 'menu-panels career__panels' }, [...tabs.panels.values()]),
   ]);
 
   const close = el('button', { class: 'choice career__close', type: 'button' }, [t('career.close')]);
   close.addEventListener('click', () => hooks.onClose());
+  sheet.append(title, intro, body, close);
 
   const root = el(
     'div',
     { class: 'overlay overlay--backdrop career', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'career-title', hidden: true },
-    [el('div', { class: 'overlay__card overlay__card--wide' }, [title, intro, body, close]), rigLookCard.root],
+    [sheet, rigLookCard.root],
   );
 
   let drawn = '';
@@ -359,9 +317,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(date, view.date);
     daysOff.hidden = view.daysOff === null;
     setText(daysOff, view.daysOff ?? '');
-    // Between wells: the kicker and the jump row; mid-well the screen is only a look.
+    // Between wells: the kicker and the Next job button; mid-well the screen is only a look.
     between.hidden = onWell;
-    jump.hidden = onWell;
+    nextJobAllowed = !onWell;
+    nextJob.hidden = onWell || tabs.current() === 'job';
     breakupLine.hidden = view.breakup === null;
     setText(breakupLine, view.breakup?.line ?? '');
     const wait = view.breakup?.wait;
@@ -637,6 +596,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         : 'none';
       if (key !== drawn) {
         drawn = key;
+        // A career just started: open the new screen at its top.
+        if (!intro.hidden && career !== null) sheet.scrollTop = 0;
         intro.hidden = career !== null;
         body.hidden = career === null;
         const f = formatter(session.settings.units);
@@ -644,7 +605,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         if (career) draw(careerView(career, f, last, fitUid), onWell);
         else setText(title, t('career.start.title'));
       }
-      if (wasHidden) title.focus({ preventScroll: true });
+      if (wasHidden) {
+        // Each visit opens on the Overview, at the top.
+        tabs.select('overview', false);
+        sheet.scrollTop = 0;
+        title.focus({ preventScroll: true });
+      }
     },
   };
   return screen;

@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.6.0 (a new career no longer starts in a false spring breakup), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.7.0 (the career screen in tabs and clearer menu type, after 1.2.6.0's fix for careers starting in a false spring breakup), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -505,7 +505,7 @@ a few days either side of it. It now keeps them in the past
 card also says "free play, not your career" on a free-play well while a
 career waits.
 
-## After 1.0: menu flair (done, 1.2.3.0 to 1.2.5.0)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.7.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -519,6 +519,10 @@ wells (docs/LOOK.md, "Menu flair").
       well (1.2.4.0)
 - [x] The rig in view behind the pause card, a well report and the career
       screen (1.2.5.0)
+- [x] Sections (Kelbo: "make sections in the menu so it's not all the same
+      font and scrolling long pages"): the career screen in tabs (Overview,
+      Shop, Rigs, Crew, Jobs) and a clearer ladder of type in every menu
+      (1.2.7.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
