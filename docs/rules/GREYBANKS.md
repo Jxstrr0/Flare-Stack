@@ -484,6 +484,29 @@ call-out leaves it to the roll, with the crew's stars.
     (`chairWell`, `leaveCallout`, `finishCallout`), `takeChair` in
     `src/sim/tour.ts`, `takeChairFor` and `payChair` in
     `src/game/session.ts`. Test scene: `?scene=fleet` (the card).
+- **Fitting out a fleet rig** (late-career update, after 1.0). The shop
+  and the Crew card have a **Fitting out** row of buttons while Sundog has
+  a stacked fleet rig: the player's own rig, then each stacked one. Picking
+  a fleet rig makes the shop buy kit for that rig (same prices and rules,
+  `outfitFleetRig`, money on hand) and the Crew card hire for it from its
+  own draw of crews (`fleetHires`, `hireFleetCrew`; no day passes, as the
+  player doesn't move). A rig that is drilling can't be fitted out. Each
+  rig's card lists its kit.
+  - **Kit works off screen** (`offScreenKit`, `fleet.json` `kitHours`,
+    `kitIncidents`, `kitWriteUps`, my picks): iron roughneck x0.96 of the
+    hours, pipe handler x0.94, autodriller x0.98, extra pump x0.97,
+    shakers x0.98; recordable and lost-time chances x0.8 for the iron
+    roughneck, x0.7 for the pipe handler, x0.85 for the heated floor
+    (second-hand: no safety help, safety.json's x1.25 cancels it); a kick
+    is written up x0.6 as often with PVT, x0.8 with the gas detector. A
+    fully kitted rig drills about 15% faster than a bare one and has
+    about half the incidents.
+  - **Fleet crews learn** as the player's does (`crewAfterWell` in
+    `career.ts`): a star after five clean wells together, one lost at a
+    lost-time incident. The fleet report says when.
+  - Kit that travels bought for a fleet rig stays with that rig while the
+    player sits elsewhere; moving onto it, the player's own copy stays on
+    the rig they leave, so a swap never loses kit.
 
 ## 10. The 3D window
 

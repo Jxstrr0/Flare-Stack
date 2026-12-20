@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import tuning from '../../data/tuning/handler.json';
+import render from '../../data/tuning/render.json';
 import { postHandlerSound } from '../../audio/handlersounds';
 import type { RigPose } from '../pose';
 import { kitSizes, rampRun, type KitStyle } from './style';
@@ -122,7 +123,7 @@ export function createHandler(style: KitStyle = 'single'): Handler {
     owned.push(g);
     return new THREE.Mesh(g, m);
   };
-  const paint = mat('#d9852b'); // machine orange, unlike the yellow mast
+  const paint = mat(render.colours.machine); // machine orange, unlike the yellow mast
   const steel = mat('#5c636b');
   const pipeMat = mat('#7d838b');
 
