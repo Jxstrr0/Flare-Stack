@@ -1418,6 +1418,18 @@ button {
   border: 1px solid var(--cab-line);
 }
 
+/* Every box that scrolls on its own keeps its scroll to itself. On an iPhone
+   a swipe that reached the top or bottom of a card was handed on to the page
+   behind (which never scrolls), and the card felt stuck until the finger
+   lifted (Kelbo, 20 Dec 2026). */
+.overlay__card,
+.title,
+.kill-sheet,
+.cab__killview,
+.radio-log {
+  overscroll-behavior: contain;
+}
+
 /* --- Wide menus -----------------------------------------------------------------
  * The pause card, the plan, the career screen and the well report are one
  * column on a phone. On a wide screen (60 lines of text across, so 960 px at

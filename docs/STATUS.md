@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.1.0 (smoother crew and shaker camera steam, after 1.2.0.0's quality of life and company legacy), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.2.0 (menus scroll smoothly on iPhone, after 1.2.1.0's smoother crew and steam), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -482,6 +482,15 @@ Kelbo (20 Dec 2026): "add all QOL you think is ideal".
       while drilling (Screen Wake Lock; PR 170)
 - [x] Your runs on this well on the report (`flarestack.history.v1`, not the
       save; PR 175)
+
+## After 1.0: menus scroll smoothly on iPhone (done, 1.2.2.0)
+
+Kelbo (20 Dec 2026): scrolling felt sticky on some menu pages (the career
+screen's Rig shop). The 3D window kept drawing behind the career screen, a
+well report and an incident card, which keep the clock still but are not
+"paused"; it now stops while any menu card is up (`main.ts`, `menuUp`). Each
+box that scrolls on its own also keeps a swipe that reaches its end to itself
+(`overscroll-behavior: contain` in `style.css`).
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

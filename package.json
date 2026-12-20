@@ -1,7 +1,7 @@
 {
   "name": "flare-stack",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "Flare Stack: a phone-first driller's-cab game from Longlight Interactive",
   "scripts": {
