@@ -43,6 +43,7 @@ import { createLease } from './lease';
 import { createShakerCam } from './shakercam';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
+import { createSeaLife, type SeaLife } from './sealife';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
@@ -443,6 +444,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let siteRegion: RegionSpec | null = null;
   let site: SiteView | null = null;
   let sea: SeaView | null = null;
+  // Spray, the supply boat, the crew change helicopter and gulls, offshore (sealife.ts).
+  let seaLife: SeaLife | null = null;
+  /** The sky's hour this frame (light() sets it), for the boat's and helicopter's day. */
+  let skyHour = 12;
   let latitudeDeg = tuning.sun.latitudeDeg;
   const seaColour = colour(tuning.sea.colour);
   function placeSite(state: TourState): void {
@@ -455,7 +460,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     latitudeDeg = region?.latitudeDeg ?? tuning.sun.latitudeDeg;
     siteKind = !well ? 'land' : isOffshore(well.rig) ? (well.rig === 'semi' ? 'semi' : 'jackup') : isArctic(well.rig) ? 'arctic' : 'land';
     const offshore = siteKind === 'jackup' || siteKind === 'semi';
-    for (const old of [site, sea]) {
+    for (const old of [site, sea, seaLife]) {
       if (!old) continue;
       scene.remove(old.group);
       old.dispose();
@@ -464,8 +469,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const seaM = offshore && well ? -airGapM(well) : 0;
     site = siteKind === 'land' ? null : createSite(siteKind, seaM, R);
     sea = offshore ? createSea(seaM, small) : null;
+    seaLife = offshore ? createSeaLife(siteKind as 'jackup' | 'semi', -R.floorHeight, seaM) : null;
     if (site) scene.add(site.group);
     if (sea) scene.add(sea.group);
+    if (seaLife) {
+      scene.add(seaLife.group);
+      scaleParticles();
+    }
     ground.visible = !offshore;
     baked?.setSite?.(offshore);
     // Offshore crews come and go by helicopter: no trucks.
@@ -777,6 +787,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const golden = shot?.golden;
     const pinnedHour = golden ? hourAtSunDeg(n, tuning.sky.golden.photoSunDeg, golden === 'sunset', latitudeDeg) : (shotHour(shot) ?? atPin);
     const hour = pinnedHour ?? clock.hour + clock.minute / 60;
+    skyHour = hour;
     // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
     const elev = sunElevationDeg(n, hour, latitudeDeg);
     const look = skyAt(elev);
@@ -969,6 +980,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const hsM = seaNowFt(state, siteWell, siteRegion) * FT;
       const heaveM = still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
       sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
+      seaLife?.update({ hourOfDay: skyHour, hsM, sea, dark: 1 - skyLight, lit, time: flickerClock, dt, still });
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
@@ -1102,6 +1114,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const pxPerM = (viewPx.height * viewPx.pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
     snow.uniforms.uScale!.value = pxPerM;
     fx.setScale(pxPerM);
+    seaLife?.setScale(pxPerM);
   }
   function applyShot(): void {
     if (!shot) return;
@@ -1201,6 +1214,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       for (const o of owned) o.dispose();
       site?.dispose();
       sea?.dispose();
+      seaLife?.dispose();
       baked?.dispose();
     },
   };

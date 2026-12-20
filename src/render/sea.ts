@@ -23,6 +23,8 @@ export interface SeaView {
    * near the horizon (the water gives some of it back).
    */
   update(hsM: number, heaveM: number, clock: number, sky: THREE.Color): void;
+  /** The water's height at x, z now, m in the rig's frame (for things floating on it). */
+  heightAt(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -34,6 +36,25 @@ const WAVES: { dirDeg: number; lengthM: number; share: number }[] = [
   { dirDeg: 240, lengthM: 19, share: 0.12 },
 ];
 const G = 9.81;
+
+/**
+ * The height of the sea at x, z (m) for wave amplitude `amp` at `clock`
+ * seconds: the same sum of waves the water's shader draws, for things that
+ * float on it (src/render/sealife.ts).
+ */
+export function waveHeight(x: number, z: number, clock: number, amp: number): number {
+  let h = 0;
+  WAVES.forEach((w, i) => {
+    const k = (2 * Math.PI) / w.lengthM;
+    const a = w.dirDeg * (Math.PI / 180);
+    const ph = (Math.cos(a) * x - Math.sin(a) * z) * k - clock * Math.sqrt(G * k) + i * 1.7;
+    h += amp * w.share * Math.sin(ph);
+  });
+  return h;
+}
+
+/** Which way the main swell runs across the sea (a unit x, z): the spray bursts where it meets a leg. */
+export const SWELL = { x: Math.cos(WAVES[0]!.dirDeg * (Math.PI / 180)), z: -Math.sin(WAVES[0]!.dirDeg * (Math.PI / 180)) };
 
 /** Builds the sea at `levelM` below the rig floor. `small` uses a coarser grid (phones). */
 export function createSea(levelM: number, small: boolean): SeaView {
@@ -98,6 +119,9 @@ void main() {`,
       uniforms.uAmp.value = (hsM / 2) * T.heightScale;
       uniforms.uTime.value = clock;
       group.position.y = levelM - heaveM;
+    },
+    heightAt(x, z) {
+      return group.position.y + waveHeight(x, z, uniforms.uTime.value, uniforms.uAmp.value);
     },
     dispose() {
       geometry.dispose();
