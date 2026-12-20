@@ -76,10 +76,11 @@ export function openPhoto(options: PhotoOptions): () => void {
   // --- The camera.
   let orbit: Orbit = startOrbit();
   let skyIndex = 0;
-  const hours = tuning.hours;
+  const hours = tuning.hours as (number | 'sunrise' | 'sunset' | null)[];
   function showSky(): void {
     const h = hours[skyIndex] ?? null;
-    setText(sky, t('photo.sky', { time: h === null ? t('photo.skyNow') : t('photo.skyAt', { time: clockText(h) }) }));
+    const time = h === null ? t('photo.skyNow') : h === 'sunrise' ? t('photo.skySunrise') : h === 'sunset' ? t('photo.skySunset') : t('photo.skyAt', { time: clockText(h) });
+    setText(sky, t('photo.sky', { time }));
   }
   function shot(): Shot {
     const pose = poseOf(orbit);
@@ -88,7 +89,7 @@ export function openPhoto(options: PhotoOptions): () => void {
       position: { x: pose.position[0], y: pose.position[1], z: pose.position[2] },
       target: { x: pose.target[0], y: pose.target[1], z: pose.target[2] },
       fovDeg: pose.fovDeg,
-      ...(h === null ? {} : { hour: h }),
+      ...(h === null ? {} : typeof h === 'string' ? { golden: h } : { hour: h }),
     };
   }
   function aim(): void {

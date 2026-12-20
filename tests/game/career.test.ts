@@ -78,6 +78,7 @@ function settlement(over: Partial<Settlement> = {}): Settlement {
     outcome: 'handedOver',
     parHours: 10,
     hours: 12,
+    standby: 0,
     fee: 60000,
     bonus: 6000,
     costs: { rig: 45000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },

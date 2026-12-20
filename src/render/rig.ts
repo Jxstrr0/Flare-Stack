@@ -17,11 +17,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
 import { gasUnits, oilMud, type TourState } from '../sim/tour';
-import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
+import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from './pose';
 import { createFloorTools, createRotary } from './rotary';
 import { postFloorSound } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
+import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -31,7 +32,7 @@ import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
 import { createBlowoutFx, createSnow } from './effects';
-import { weatherAt } from './weather';
+import { hash01, weatherAt } from './weather';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
@@ -227,21 +228,70 @@ const SKY_VERTEX = /* glsl */ `
 `;
 
 // The sky: ground colour below the horizon, horizon colour fading up to the
-// top colour, and a warm glow around the sun when it is low.
-const SKY_FRAGMENT = /* glsl */ `
+// top colour, and a warm glow round the sun when it is low. At sunrise and
+// sunset (uGolden, render.json sky.golden) the horizon on the sun's side
+// burns orange and the sky opposite takes a pink band (the Belt of Venus).
+// The sun's disc shows while it is up. Clouds drift across, a few on a clear
+// day and more as it clouds over, their undersides catching the low sun.
+// `octaves` sets the clouds' detail: fewer on phones.
+const skyFragment = (octaves: number): string => /* glsl */ `
   uniform vec3 uTop;
   uniform vec3 uHorizon;
   uniform vec3 uGround;
   uniform vec3 uSunDir;
   uniform vec3 uSunColour;
   uniform float uSun;
+  uniform float uGolden;
+  uniform vec3 uGlow;
+  uniform vec3 uBelt;
+  uniform float uDisc;
+  uniform float uCloud;
+  uniform vec3 uCloudShade;
+  uniform vec3 uCloudLit;
+  uniform float uTime;
   varying vec3 vDir;
+  float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), u.x), mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
   void main() {
     float h = vDir.y;
     vec3 c = mix(uHorizon, uTop, smoothstep(0.0, 0.55, h));
-    c = mix(c, uGround, smoothstep(0.0, -0.04, h));
-    float glow = pow(max(dot(vDir, uSunDir), 0.0), 24.0) * uSun * 0.5;
+    // Which side of the sky the sun is on, 1 toward it, 0 away.
+    vec2 sunFlat = normalize(uSunDir.xz + vec2(1e-4));
+    vec2 viewFlat = normalize(vDir.xz + vec2(1e-4));
+    float side = dot(sunFlat, viewFlat) * 0.5 + 0.5;
+    float low = 1.0 - smoothstep(0.0, 0.32, h);
+    c = mix(c, uGlow, uGolden * low * side * side * 0.85);
+    float belt = smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.12, 0.3, h));
+    c = mix(c, uBelt, uGolden * 0.55 * belt * (1.0 - side) * (1.0 - side));
+    float toSun = max(dot(vDir, uSunDir), 0.0);
+    float glow = pow(toSun, 24.0) * uSun * 0.5 + pow(toSun, 6.0) * uGolden * 0.35;
     c += uSunColour * glow * smoothstep(-0.05, 0.02, h);
+    // The clouds: a layer overhead, seen flatter toward the horizon.
+    if (uCloud > 0.0 && h > 0.0) {
+      vec2 uv = vDir.xz / (h + 0.12) * vec2(2.0, 3.2) + vec2(uTime, uTime * 0.4);
+      float n = 0.0;
+      float amp = 0.5;
+      for (int i = 0; i < ${octaves}; i++) {
+        n += amp * skyNoise(uv);
+        uv = uv * 2.1 + vec2(1.7, 9.2);
+        amp *= 0.5;
+      }
+      n /= 1.0 - pow(0.5, float(${octaves}));
+      float cover = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.2, n) * smoothstep(0.0, 0.1, h);
+      // Thick cloud is darker underneath; the side toward a low sun is lit up.
+      vec3 cloud = mix(uCloudShade, uCloudLit, clamp(side * (0.5 + 0.5 * uGolden) + (1.0 - uGolden) * 0.5, 0.0, 1.0));
+      cloud *= 1.0 - 0.35 * smoothstep(0.5, 1.0, n);
+      c = mix(c, cloud, cover * 0.92);
+    }
+    c = mix(c, uGround, smoothstep(0.0, -0.04, h));
+    // The sun's disc, behind the clouds' gaps only where they are thin.
+    float disc = smoothstep(uDisc - 0.00003, uDisc, dot(vDir, uSunDir)) * smoothstep(-0.01, 0.01, h);
+    c += uSunColour * disc * uSun * 2.0;
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -312,10 +362,19 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColour: { value: new THREE.Color() },
     uSun: { value: 0 },
+    uGolden: { value: 0 },
+    uGlow: { value: new THREE.Color(tuning.sky.golden.glow) },
+    uBelt: { value: new THREE.Color(tuning.sky.golden.belt) },
+    // cos of half the disc's width: a view this close to the sun is on its disc.
+    uDisc: { value: Math.cos((tuning.sky.golden.discDeg / 2) * DEG) },
+    uCloud: { value: 0 },
+    uCloudShade: { value: new THREE.Color() },
+    uCloudLit: { value: new THREE.Color() },
+    uTime: { value: 0 },
   };
   const sky = new THREE.Mesh(
     own(new THREE.SphereGeometry(500, 32, 16)),
-    own(new THREE.ShaderMaterial({ uniforms: skyUniforms, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false })),
+    own(new THREE.ShaderMaterial({ uniforms: skyUniforms, vertexShader: SKY_VERTEX, fragmentShader: skyFragment(small ? 3 : 5), side: THREE.BackSide, depthWrite: false })),
   );
   sky.renderOrder = -2;
   sky.frustumCulled = false;
@@ -672,6 +731,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const atPin = atText && Number.isFinite(atH) ? (atH! + (Number.isFinite(atM) ? atM! / 60 : 0)) % 24 : null;
   const W = tuning.weather;
   const overcast = colour(W.overcast);
+  const cloudDay = colour(tuning.sky.golden.cloudDay);
+  const cloudLit = colour(tuning.sky.golden.cloudLit);
   const snowColour = colour(W.snowColour);
   const fireColour = colour(tuning.blowout.fireColour);
   const floodLight = colour(tuning.floods.colour).multiplyScalar(0.45);
@@ -679,6 +740,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // how far a warming lamp's colour is from that (white once fully warm).
   const floodBase = colour(tuning.floods.colour);
   const floodWhite = new THREE.Color(1 / floodBase.r, 1 / floodBase.g, 1 / floodBase.b);
+  // The way the wind blows across the pad (lease.json wind: 0 deg = +x, 90 = +z), for snow drifts.
+  const windDir = new THREE.Vector2(Math.cos(leaseTuning.wind.dirDeg * DEG), Math.sin(leaseTuning.wind.dirDeg * DEG));
 
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
@@ -708,17 +771,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
   function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
-    // A shot's hour (the start screen's dusk, photo mode) wins over ?at=.
-    const pinnedHour = shotHour(shot) ?? atPin;
-    const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     const n = dayOfYear(clock.month, clock.day);
+    // A shot's hour (the start screen's dusk, photo mode) wins over ?at=;
+    // photo mode's Sunrise and Sunset find the hour from the tour's date and latitude.
+    const golden = shot?.golden;
+    const pinnedHour = golden ? hourAtSunDeg(n, tuning.sky.golden.photoSunDeg, golden === 'sunset', latitudeDeg) : (shotHour(shot) ?? atPin);
+    const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
     const elev = sunElevationDeg(n, hour, latitudeDeg);
     const look = skyAt(elev);
     skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
     const drawn = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
-    // Frostbank is drilled only in winter: the pad is always under snow.
-    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : drawn;
+    // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
+    const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
+    // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
+    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0 } : drawn;
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -728,6 +795,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       look.hemiColour = mixRGB(look.hemiColour, overcast, w.cloud * 0.5);
       look.sun *= 1 - w.cloud * 0.9;
       look.stars *= 1 - w.cloud;
+    }
+    // The prairie's season tints its colour; the sky still sets how bright it is.
+    if (siteKind === 'land') {
+      const tint = groundTint(season);
+      look.ground = [look.ground[0] * tint[0], look.ground[1] * tint[1], look.ground[2] * tint[2]];
     }
     // Snow on the ground, lit by the sky (and the floods at night).
     if (w.cover > 0) {
@@ -741,6 +813,18 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (sea) skyUniforms.uGround.value.copy(seaColour).multiplyScalar(0.25 + look.hemi * 0.9).lerp(skyUniforms.uHorizon.value, 0.25);
     setColour(skyUniforms.uSunColour.value, look.sunColour);
     skyUniforms.uSun.value = look.sun;
+    // Sunrise and sunset colour, dimmed under heavy cloud; and the clouds
+    // themselves: some every day (a share drawn from the seed and the date),
+    // more as the weather clouds over, lit by the sky and the low sun.
+    const G = tuning.sky.golden;
+    const goldenNow = goldenAt(elev) * (1 - w.cloud * 0.6);
+    skyUniforms.uGolden.value = goldenNow;
+    const clearShare = G.clearCloud[0]! + hash01(`${state.seed}:${clock.month}:${clock.day}:sky`) * (G.clearCloud[1]! - G.clearCloud[0]!);
+    skyUniforms.uCloud.value = Math.min(0.95, clearShare + w.cloud * 0.6);
+    const shade = skyUniforms.uCloudShade.value;
+    setColour(shade, look.hemiColour).multiplyScalar(look.hemi * look.hemi * 0.5).lerp(skyUniforms.uHorizon.value, 0.3);
+    skyUniforms.uCloudLit.value.copy(cloudDay).multiplyScalar(Math.min(1, look.hemi * look.hemi)).lerp(cloudLit, goldenNow * 0.8);
+    skyUniforms.uTime.value = flickerClock * G.cloudDrift;
     // Bearing from north toward east; the rig faces north (-z), east is +x.
     const az = sunAzimuthDeg(hour) * DEG;
     const el = elev * DEG;
@@ -753,6 +837,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setColour(hemi.color, look.hemiColour);
     setColour(hemi.groundColor, look.ground);
     setColour(groundMaterial.color, look.ground);
+    // Low sun gives the prairie almost no direct light: let it carry some of
+    // the sky's glow, so dusk and dawn don't leave it black.
+    groundMaterial.emissive.copy(groundMaterial.color).multiplyScalar(Math.max(0, 1 - look.sun / 1.6));
     if (scene.fog instanceof THREE.Fog) {
       setColour(scene.fog.color, look.horizon);
       // Falling snow closes the view in.
@@ -829,6 +916,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
     nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
+    // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
+    const offshore = siteKind === 'jackup' || siteKind === 'semi';
+    baked?.setSeason?.({
+      wet: offshore ? 0 : season.wet * (1 - w.cover),
+      driftM: offshore ? 0 : w.cover * tuning.season.driftM,
+      windX: windDir.x,
+      windZ: windDir.y,
+      sky: skyUniforms.uHorizon.value,
+    });
     // What lights a snowflake or the spray: the sky, plus the floods at night
     // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);

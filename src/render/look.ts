@@ -37,6 +37,34 @@ export function sunElevationDeg(dayOfYearN: number, clockHour: number, latDeg = 
   return Math.asin(Math.max(-1, Math.min(1, s))) / DEG;
 }
 
+/**
+ * The clock hour at which the sun stands `sunDeg` above the horizon on a day
+ * of the year, in the morning or the evening (photo mode's Sunrise and
+ * Sunset). Where it never gets that high (a polar winter) or never that low
+ * (a polar summer), the hour it comes closest: solar noon or midnight.
+ */
+export function hourAtSunDeg(dayOfYearN: number, sunDeg: number, evening: boolean, latDeg = tuning.sun.latitudeDeg): number {
+  const d = -23.44 * Math.cos(((360 / 365) * (dayOfYearN + 10)) * DEG) * DEG;
+  const lat = latDeg * DEG;
+  const cosH = (Math.sin(sunDeg * DEG) - Math.sin(lat) * Math.sin(d)) / (Math.cos(lat) * Math.cos(d));
+  const noon = tuning.sun.solarNoonHour;
+  if (cosH >= 1) return noon;
+  if (cosH <= -1) return (noon + 12) % 24;
+  const h = Math.acos(cosH) / DEG / 15;
+  return evening ? noon + h : noon - h;
+}
+
+/**
+ * How golden the light is with the sun `sunDeg` up: 0 outside the golden
+ * hour (render.json sky.golden), rising to 1 at its peak.
+ */
+export function goldenAt(sunDeg: number): number {
+  const G = tuning.sky.golden;
+  if (sunDeg <= G.fromDeg || sunDeg >= G.toDeg) return 0;
+  const t = sunDeg < G.peakDeg ? (sunDeg - G.fromDeg) / (G.peakDeg - G.fromDeg) : (G.toDeg - sunDeg) / (G.toDeg - G.peakDeg);
+  return t * t * (3 - 2 * t);
+}
+
 /** The sun's compass bearing, degrees from north toward east (for the light's direction). */
 export function sunAzimuthDeg(clockHour: number): number {
   // Morning sun in the east (90), noon in the south (180), evening in the west (270).
