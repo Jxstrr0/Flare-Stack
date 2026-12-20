@@ -564,7 +564,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const floorWork = createFloorWork();
 
   // --- Crew, weather and the blowout ----------------------------------------------
-  const crew = useKit() ? createKitCrew() : createCrew();
+  const crew = useKit() ? createKitCrew(style) : createCrew();
   scene.add(crew.group);
   // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
   const handler = createHandler(style);
@@ -844,6 +844,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // crew's usual spots; a new one from where they stand now.
       const at = sceneClock > 0.5 ? CREW.map((m) => m.at) : crew.positions();
       const escape = CREW.map((m, i) => ({ ...m, at: at[i]! }));
+      // The derrickhand, if they're up the derrick: the fire waits for them too.
+      const aloft = crew.aloft?.();
+      if (aloft) escape.push(aloft);
       lost = { crew: escape, times: blowoutTimes(state.lost.reason, escape) };
     } else if (!state.lost) lost = null;
     const sceneT = sceneClock ?? 0;
@@ -916,6 +919,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // the hand tongs make the joint up; with the pipe handler working, clear.
     const handsOn = pose.slips && !handler.handsOff();
     const crewWork = !handsOn ? 'none' : work.tongs ? 'tongs' : 'slips';
+    // On a trip by hand the derrickhand works the stands up on the monkey
+    // board; the pipe handler's racker does that job where it's fitted.
+    const handTrip = (state.mode === 'trip' || state.mode === 'casing') && !hasKit(state.kit, 'pipeHandler');
+    crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
     crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
