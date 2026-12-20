@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.1.0.0 (six new visuals after 1.0), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.0.0 (quality of life and the company legacy, after 1.1.0.0's six visuals), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -455,6 +455,33 @@ none of it changes the well, the money or a save.
       is fitted (`rigLook.ts` counts, `kitRig.ts` draws)
 - [x] Sunrise and sunset sky: golden light, the Belt of Venus, drifting
       clouds and the sun's disc; photo mode's Sunrise and Sunset
+
+## After 1.0: late-career money (done, 1.1.0.0 and 1.2.0.0)
+
+Kelbo's picks (20 Dec 2026): a fleet worth running, top-tier kit with upkeep, and a company legacy. Tuning numbers are my picks, not yet reviewed.
+
+- [x] Fit out fleet rigs from the shop and the Crew card; fleet crews learn a star after clean wells, and their kit works off screen (PR 171, 1.1.0.0)
+- [x] Managed pressure drilling: $1.5M, $12k a day upkeep while the rig works; holds bottom-hole pressure on connections and trips (PR 176, 1.1.0.0)
+- [x] Every free rig sees a well it can drill; a weather clause on offshore footage and turnkey (the operator pays standby past a day beyond the price's allowance) (PR 179, 1.1.0.0)
+- [x] Company legacy: the training yard ($1.2M, $1.5k a day) and three community sponsorships ($2.5k a day each, +1 reputation a well, 20% off every hit); a rig with no work open is cold stacked at 5% (PR 183, save 23, 1.2.0.0)
+- [x] Whole-career balance (docs/BALANCE-CAREER.md): the fleet nets +$1.9M to +$3.0M from Rig manager on (it lost $4.1M to $6.1M at 1.0), and the finale comes 2 to 5 months sooner
+
+## After 1.0: quality of life (done, 1.2.0.0)
+
+Kelbo (20 Dec 2026): "add all QOL you think is ideal".
+
+- [x] Skip to the next warning: the speed button's third press runs quiet
+      hole at 960x and hands the clock back at the first sign, call, trip,
+      casing point or TD (`clock.ts` `skipEnds`; PR 167)
+- [x] Fast ×4 with the pipe handler: the drawn top drive and catwalk trough
+      hurry with the clock, so connections finish on screen (`speedUp`; PR 167)
+- [x] Try a lost well again: the same well and rock from its report; a
+      career well comes back as a practice run that pays nothing (save 22;
+      PR 173)
+- [x] Settings, Display: plain gauge colours, and keeping the screen awake
+      while drilling (Screen Wake Lock; PR 170)
+- [x] Your runs on this well on the report (`flarestack.history.v1`, not the
+      save; PR 175)
 
 ## Next milestones (plan v2)
 
