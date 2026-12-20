@@ -118,7 +118,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const shopStatus = el('p', { class: 'career__status', role: 'status' });
   const shop = el('ul', { class: 'career__board' });
   // Rig manager: which rig the shop and the Crew card fit out (theirs or a stacked fleet rig).
-  const fitting = el('div', { class: 'career__buys', role: 'group', hidden: true });
+  const fittingLabel = el('p', { id: 'career-fitting', class: 'career__line', hidden: true });
+  const fitting = el('div', { class: 'career__buys', role: 'group', 'aria-labelledby': 'career-fitting', hidden: true });
   // The fleet (Rig manager): what each rig did during the last well, and every rig Sundog owns.
   const fleetReportTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.fleet.report')]);
   const fleetReport = el('ul', { class: 'overlay__kicks', hidden: true });
@@ -196,6 +197,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       jump,
       shopTitle,
       shopNote,
+      fittingLabel,
       fitting,
       shopStatus,
       shop,
@@ -394,12 +396,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     // Fitting out (Rig manager): one pressed button per rig; the shop and Crew card follow it.
     const fit = view.fitting;
     fitting.hidden = fit === null;
-    fitting.setAttribute('aria-label', fit?.label ?? '');
+    fittingLabel.hidden = fit === null;
+    setText(fittingLabel, fit?.label ?? '');
     const fitFor = fit?.rigs.find((r) => r.selected)?.uid ?? view.rig.uid;
     fitting.replaceChildren(
       ...(fit
         ? [
-            el('span', { class: 'career__offer-facts' }, [fit.label]),
             ...fit.rigs.map((r) => {
               const pick = el('button', { class: 'choice career__buy', type: 'button', 'aria-pressed': String(r.selected) }, [r.name]);
               pick.addEventListener('click', () => {
@@ -501,6 +503,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         return el('li', { class: 'career__offer' }, [
           el('span', { class: 'career__offer-title' }, [rig.title]),
           el('span', { class: 'career__offer-facts' }, [rig.status]),
+          el('span', { class: 'career__offer-facts' }, [rig.kit]),
           ...(buttons.length > 0 ? [el('div', { class: 'career__buys' }, buttons)] : []),
         ]);
       }),

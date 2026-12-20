@@ -475,7 +475,7 @@ function shopItems(career: Career, f: Formatter, target: FitTarget): ShopItem[] 
       id,
       name: tDynamic(`upgrade.${id}.name`),
       effect: tDynamic(`upgrade.${id}.effect`),
-      kind: KIT_DATA[id].kind === 'travels' ? t('career.shop.travels') : t('career.shop.rigKit'),
+      kind: KIT_DATA[id].kind === 'travels' ? t(target.fleet ? 'career.shop.travelsFleet' : 'career.shop.travels') : t('career.shop.rigKit'),
       owned: owned ? t(owned.secondHand ? 'career.shop.ownedSecondHand' : 'career.shop.owned') : null,
       buyNew: owned && !owned.secondHand ? null : button(false),
       buySecondHand: owned ? null : button(true),
