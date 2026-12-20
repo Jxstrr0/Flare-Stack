@@ -11,6 +11,7 @@
 
 import { t } from '../data/strings';
 import { el, setAttr, setData, setText } from './dom';
+import { icon, type IconName } from './icons';
 
 /** A page of the pause card besides the first one. */
 export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'daily';
@@ -25,10 +26,11 @@ export interface MenuItem {
   detail(text: string): void;
 }
 
-/** A button that opens a page (or the career screen): the label, a detail line, and a chevron. */
-export function menuItem(label: string, onClick: () => void): MenuItem {
+/** A button that opens a page (or the career screen): an icon, the label, a detail line, and a chevron. */
+export function menuItem(label: string, onClick: () => void, iconName?: IconName): MenuItem {
   const detail = el('span', { class: 'menu-item__detail' });
   const button = el('button', { class: 'menu-item', type: 'button' }, [
+    ...(iconName ? [icon(iconName)] : []),
     el('span', { class: 'menu-item__label' }, [label]),
     detail,
     el('span', { class: 'menu-item__chevron', 'aria-hidden': 'true' }),

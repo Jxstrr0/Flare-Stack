@@ -4253,3 +4253,150 @@ body {
 .career__change[data-promoted='true'] {
   animation: flair-glow 1.6s 250ms ease-out backwards;
 }
+
+/* --- Menu flair: the look ("Mix A and C", Kelbo, 20 Dec 2026) -----------------
+   Cards lit from above like the rest of Sodium night shift, a line icon on
+   each menu row, and the tour's region colour as a thin bar down each row and
+   a dot by the well's name. Region colours are soft and cool on purpose: amber
+   and red still only ever mean trouble, so no region is warm.
+   screen.ts sets data-region on <html> from the tour's well. */
+:root {
+  --region: #8fb4e3;                 /* Esker Plains: prairie sky blue (also the default) */
+  --card-light: rgba(255, 214, 160, 0.07); /* the flood's pool of light on a card's top */
+  --card-drop: rgba(0, 0, 0, 0.45);  /* the shadow a card throws */
+  --button-glow: rgba(246, 220, 170, 0.32); /* round the main button */
+}
+
+:root[data-region='coldspring'] {
+  --region: #74c4b2; /* spruce teal */
+}
+
+:root[data-region='fireweed'] {
+  --region: #e195cb; /* fireweed pink */
+}
+
+:root[data-region='ossara'] {
+  --region: #b9a2ea; /* dusk violet over the dunes */
+}
+
+:root[data-region='greyBanks'] {
+  --region: #93abc6; /* North Atlantic slate */
+}
+
+:root[data-region='frostbank'] {
+  --region: #a8e0ee; /* sea ice */
+}
+
+.overlay__card {
+  background:
+    radial-gradient(120% 50% at 50% 0%, var(--card-light), transparent 70%),
+    var(--cab-1);
+  box-shadow:
+    inset 0 1px 0 var(--lit-edge),
+    0 18px 48px var(--card-drop);
+}
+
+/* The main button glows like a lit switch. */
+.big-button:not(:disabled),
+.title__button--continue {
+  box-shadow: 0 0 0 1px var(--button-glow), 0 0 22px var(--button-glow);
+}
+
+/* Menu rows: a region-coloured bar down the left, a little light from that side, and an icon. */
+.menu-item {
+  border-left: 3px solid var(--region);
+  padding-left: 12px;
+  background-color: var(--cab-2);
+  background-image:
+    linear-gradient(100deg, transparent 35%, var(--press-shine) 50%, transparent 65%),
+    linear-gradient(90deg, var(--card-light), transparent 60%);
+  background-size: 260% 100%, 100% 100%;
+  background-position: 130% 0, 0 0;
+}
+
+.menu-item:active {
+  background-position: -30% 0, 0 0;
+}
+
+.icon {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.menu-item .icon,
+.title__button .icon {
+  color: var(--title-ink-soft);
+}
+
+/* A dot in the region's colour by the well's name on the pause card and the report. */
+.menu-well::before,
+.report__kicker::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--region);
+  box-shadow: 0 0 6px var(--region);
+}
+
+/* The report's profit box: lit from its corner, with a stamp on a well that went well. */
+.report__hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background:
+    radial-gradient(90% 120% at 15% 0%, var(--card-light), transparent 60%),
+    var(--cab-2);
+}
+
+.report__hero > :not(.report__stamp, .report__hero-label) {
+  grid-column: 1 / -1;
+}
+
+.report__stamp {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  margin: 2px 4px 4px 8px;
+  padding: 1px 8px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  transform: rotate(-6deg);
+}
+
+@keyframes flair-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.8);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(0.94);
+  }
+  100% {
+    transform: rotate(-6deg);
+  }
+}
+
+/* The stamp lands once the profit has counted up. */
+.overlay:not([hidden]) .report__stamp {
+  animation: flair-stamp 380ms 700ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+@media (prefers-contrast: more) {
+  .menu-well::before,
+  .report__kicker::before,
+  .big-button:not(:disabled),
+  .title__button--continue {
+    box-shadow: none;
+  }
+}

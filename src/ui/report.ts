@@ -37,6 +37,8 @@ export interface ReportView {
   inZone: { chip: string; level: ReportLevel } | null;
   /** How the well was lost, or null. */
   note: string | null;
+  /** The stamp on the profit box for a well that went well ("Clean well"), or null. */
+  stamp: string | null;
   /** The big number: the profit (or loss) on the well. */
   hero: { label: string; value: string; level: ReportLevel };
   /** Hours on the well, and against par when there is one. */
@@ -96,6 +98,9 @@ export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
   });
 }
 
+/** The outcomes that get a stamp on the report (not a write-up, a wait or a loss). */
+const STAMPED: readonly string[] = ['clean', 'handedOver', 'handedBack'];
+
 const GRADE_LEVEL: Record<KickGrade, ReportLevel> = { good: 'ok', fair: 'warn', writeUp: 'danger' };
 
 /**
@@ -115,6 +120,7 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     }),
     title: tDynamic(`report.title.${report.verdict}`),
     level: lost ? 'danger' : report.verdict === 'writeUp' || report.verdict === 'suspended' ? 'warn' : 'ok',
+    stamp: STAMPED.includes(report.verdict) ? tDynamic(`report.stamp.${report.verdict}`) : null,
     // The small mark: Assisted, Practice run, or both.
     assisted: [report.assisted ? t('report.assisted') : '', report.practice ? t('report.practice') : ''].filter(Boolean).join(' · ') || null,
     inZone:
@@ -344,7 +350,9 @@ export function createReport(hooks: {
   const heroLabel = el('span', { class: 'report__hero-label' });
   const heroValue = el('span', { class: 'report__hero-value' });
   const heroNoteEl = el('span', { class: 'report__hero-note' });
-  const heroBox = el('p', { class: 'report__hero' }, [heroLabel, heroValue, heroNoteEl]);
+  // A stamp on a well handed over with nothing held against it (Kelbo's "flair" pass).
+  const stamp = el('span', { class: 'report__stamp', 'aria-hidden': 'true', hidden: true });
+  const heroBox = el('p', { class: 'report__hero' }, [heroLabel, heroValue, heroNoteEl, stamp]);
   // The drilling curve: you (solid) against par (dashed), depth growing downward.
   const parLine = svg('polyline', { class: 'report__par', points: '', 'vector-effect': 'non-scaling-stroke' });
   const youLine = svg('polyline', { class: 'report__you', points: '', 'vector-effect': 'non-scaling-stroke' });
@@ -460,6 +468,8 @@ export function createReport(hooks: {
       // The profit counts up from nothing as the report opens.
       countTo(heroValue, view.hero.value, 0);
       setData(heroValue, 'level', view.hero.level);
+      stamp.hidden = view.stamp === null;
+      setText(stamp, view.stamp ?? '');
       setText(heroNoteEl, view.heroNote);
       list.replaceChildren(...pairs(view.rows));
 

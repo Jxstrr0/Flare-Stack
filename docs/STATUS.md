@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.3.0 (menus come to life: motion, after 1.2.2.0's smooth menu scrolling), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.4.0 (lit menu cards, icons and region colours, after 1.2.3.0's menu motion), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -503,7 +503,8 @@ wells (docs/LOOK.md, "Menu flair").
 - [x] Motion (1.2.3.0): cards rise in, menu pages slide, buttons sink and
       catch the light, the report's curve draws itself, profit and money
       count up, a promotion glows; all off with reduce motion
-- [ ] Glass cards, row icons, region colours, a stamp on a handed-over well
+- [x] Lit cards, row icons, region colours, a stamp on a well that went
+      well (1.2.4.0)
 - [ ] The rig in view behind the pause card and between wells
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
