@@ -2710,6 +2710,37 @@ button {
   color: var(--danger);
 }
 
+/* Each section's mud stepper (Kelbo, 20 Dec 2026): name, lighter, weight,
+   heavier, and Auto once the player has set it. Wraps at big text sizes. */
+.plan__mudset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-block: 4px 8px;
+  color: var(--text);
+}
+
+.plan__mudname { min-width: 6.5em; }
+
+.plan__step {
+  min-width: var(--tap);
+  padding: 0;
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+.plan__step:disabled { opacity: 0.4; }
+
+.plan__mudvalue {
+  min-width: 5.5em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan__auto { font-size: 0.85rem; }
+
 /* Bit and contract cards: title with the tick, a trade-off line, a figure.
    The card not picked keeps full colour, so it never looks switched off. */
 .plan-card {

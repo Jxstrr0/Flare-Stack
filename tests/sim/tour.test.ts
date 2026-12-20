@@ -566,3 +566,18 @@ describe('game clock (plan v2 speeds)', () => {
     expect(wallClock(s)).toEqual({ month: 11, day: 3, hour: 1, minute: 0 });
   });
 });
+
+describe('the starting mud from the plan (Kelbo, 20 Dec 2026)', () => {
+  it('spuds on the plan\'s first mud pick, paying for any weight-up, and on the well\'s own mud without one', async () => {
+    const { defaultChoices, makePlan } = await import('../../src/sim/plan');
+    const { createTour: create, getWell: well } = await import('../../src/sim/tour');
+    const practice = well('practice');
+    const plain = create('practice', 'mud-seed');
+    expect(plain.mud.ppg).toBe(practice.startMudPpg);
+    expect(plain.money.mud).toBe(0);
+    const heavy = create('practice', 'mud-seed', makePlan(practice, { ...defaultChoices(practice), mudPpg: [practice.startMudPpg + 0.5] }));
+    expect(heavy.mud).toEqual({ ppg: practice.startMudPpg + 0.5, targetPpg: practice.startMudPpg + 0.5 });
+    expect(heavy.column.annulus.every((p) => Math.abs(p.ppg - (practice.startMudPpg + 0.5)) < 1e-9)).toBe(true);
+    expect(heavy.money.mud).toBeCloseTo(0.5 * 450 * 12, 6);
+  });
+});

@@ -68,6 +68,9 @@
 //                  practice run, back on the same rock, a connection in
 //   v23.json       the first save with the company: v22 with the training
 //                  yard built and two sponsorships (minor hockey, the bursary)
+//   v24.json       the first save with the player's own mud weights: the
+//                  practice well spudded on 9.8 ppg (starting mud) and
+//                  10.6 ppg below the casing, five minutes in
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -559,6 +562,21 @@ describe('the depth log (version 7)', () => {
   it('loads v23.json with its company, and every older career with none', () => {
     expect(migrate(JSON.parse(fixture('v23.json'))).career!.company).toEqual({ yard: true, sponsors: ['rink', 'bursary'] });
     for (const name of ['v22.json', 'v21.json', 'v19.json', 'v13.json']) expect(migrate(JSON.parse(fixture(name))).career!.company, name).toEqual(newCompany());
+  });
+
+  it('loads v24.json with its mud weights, and every older plan with none', () => {
+    const save = migrate(JSON.parse(fixture('v24.json')));
+    expect(save.tour.plan.mudPpg).toEqual([9.8, 10.6]);
+    expect(save.tour.mud.ppg).toBeCloseTo(9.8, 6);
+    for (const name of ['v23.json', 'v22.json', 'v13.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.plan.mudPpg, name).toBeUndefined();
+  });
+
+  it('refuses bent mud weights', () => {
+    for (const mudPpg of ['heavy', [9.8, 'x'], [-1], [Number.NaN]]) {
+      const bent = JSON.parse(fixture('v24.json'));
+      bent.tour.plan.mudPpg = mudPpg;
+      expect(() => migrate(bent), JSON.stringify(mudPpg)).toThrow(SaveFormatError);
+    }
   });
 
   it('refuses a bent company', () => {

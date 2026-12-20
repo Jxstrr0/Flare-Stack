@@ -407,6 +407,18 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 23 } };
     },
   },
+  {
+    // 20 Dec 2026: the player may set each section's mud weight on the plan
+    // screen (plan.mudPpg). An older plan has none: the plan's own mud, and
+    // the well's own starting mud, exactly as before.
+    from: 23,
+    to: 24,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v23 tour');
+      return { ...raw, tour: { ...tour, version: 24 } };
+    },
+  },
 ];
 
 /**
@@ -472,6 +484,8 @@ function check(raw: Raw): SaveData {
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
   if (heat.lateBreak !== null && (!isRecord(heat.lateBreak) || !isNumber(heat.lateBreak.atSeconds) || !isNumber(heat.lateBreak.ftHr))) throw new SaveFormatError('tour heat');
   if (isRecord(tour.plan) && tour.plan.mud !== undefined && tour.plan.mud !== 'water' && tour.plan.mud !== 'oil') throw new SaveFormatError('tour plan mud');
+  const picks = isRecord(tour.plan) ? tour.plan.mudPpg : undefined;
+  if (picks !== undefined && (!Array.isArray(picks) || picks.some((p) => p !== null && !(isNumber(p) && p > 0)))) throw new SaveFormatError('tour plan mud weights');
   if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
     throw new SaveFormatError('tour path');
   }

@@ -178,3 +178,21 @@ describe('a Frostbank well on the plan screen', () => {
   });
 });
 
+
+describe('the mud steppers (Kelbo, 20 Dec 2026)', () => {
+  it('shows each section\'s mud, Auto once set, and stops at the rig\'s range', async () => {
+    const { RIGS } = await import('../../src/sim/data');
+    const range = RIGS[practice.rig]!.mudPpg;
+    const auto = planView(practice, defaultChoices(practice), 'oilfield');
+    expect(auto.sections[0]?.mud.set).toBe(false);
+    expect(auto.sections[0]?.mud.label).toMatch(/^Starting mud/);
+    const set = planView(practice, { ...defaultChoices(practice), mudPpg: [range[1]] }, 'oilfield');
+    expect(set.presets.default).toBe(false);
+    expect(set.sections[0]?.mud).toMatchObject({ set: true, heavier: false, lighter: true });
+    expect(set.sections[0]?.text).toContain(formatter('oilfield').full(formatter('oilfield').density, range[1]));
+    const metric = planView(practice, { ...defaultChoices(practice), mudPpg: [null, range[0]] }, 'metric');
+    expect(metric.sections[1]?.mud).toMatchObject({ lighter: false, set: true });
+    expect(metric.sections[1]?.mud.text).toMatch(/kg\/m/);
+    expect(metric.sections[1]?.note).toMatch(/expect kicks/);
+  });
+});

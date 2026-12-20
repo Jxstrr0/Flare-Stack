@@ -19,6 +19,17 @@ each section's mud and kick tolerance, bit and contract cards, and the par
 numbers. Spud starts the tour again from the same seed on the chosen plan,
 so the rock is the same rock the forecast described.
 
+**Mud weights** (Kelbo, 20 Dec 2026): each section has a stepper that sets
+its mud in 0.1 ppg steps inside the rig's mud range (`PlanChoices.mudPpg`,
+null for the plan's own pick, `plannedMudPpg`); Auto puts the plan's pick
+back. The chart's mud line, kick tolerance and the section warnings
+(heavier than the weakest rock; lighter than the forecast pore) follow it.
+The first section's pick is the mud in the hole at spud (`startMudOf`); a
+weight-up past the well's own starting mud is charged at spud like any
+other. Later picks are the plan: the driller weights up on the mud fader.
+Par drills and costs the picks; footage and turnkey are still priced on the
+operator's own mud (as with oil-based mud), so heavy picks can't pad a fee.
+
 ## Rig time
 
 Sundog's own cost of running the rig is the day rate in `rigs.json`, per game

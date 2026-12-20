@@ -7,7 +7,8 @@
 //                fracture pressure, pale edges for the forecast's possible
 //                error, any possible transition zone, the surface shoe, the
 //                planned mud for each section and a draggable casing marker
-//   sections     each section's mud and kick tolerance
+//   sections     each section's mud and kick tolerance, with a stepper to
+//                set its mud in 0.1 ppg steps (the first is the mud at spud)
 //   bit          PDC or tricone cards, price, trade-off and par
 //   contract     the contracts this well offers, with profit at par
 //   at par       par time, budget, consumables, fee and estimated profit
@@ -18,7 +19,7 @@
 
 import { t } from '../data/strings';
 import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
-import { defaultChoices, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
+import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
@@ -153,6 +154,48 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
 
   // --- Sections, cards, numbers ----------------------------------------------------------
   const sectionList = el('ul', { class: 'plan__sections' });
+  /** Sets section i's mud to ppg (null: back to the plan's own pick). */
+  function setMud(i: number, ppg: number | null): void {
+    if (!choices || !well) return;
+    const picks = [...(choices.mudPpg ?? [])];
+    while (picks.length <= i) picks.push(null);
+    picks[i] = ppg === null ? null : Math.round(ppg * 10) / 10;
+    change({ mudPpg: picks });
+  }
+  /** One section's row: its line, any warning, and the mud stepper. Built once per section count. */
+  interface SectionRow {
+    li: HTMLLIElement;
+    text: HTMLElement;
+    warn: HTMLElement;
+    group: HTMLElement;
+    name: HTMLElement;
+    lighter: HTMLButtonElement;
+    value: HTMLElement;
+    heavier: HTMLButtonElement;
+    auto: HTMLButtonElement;
+  }
+  let sectionRows: SectionRow[] = [];
+  function sectionRow(i: number): SectionRow {
+    const step = (dir: 1 | -1): void => {
+      const s = lastView?.sections[i];
+      if (!s || !well) return;
+      const { minPpg, maxPpg, stepPpg } = mudRange(well);
+      setMud(i, Math.min(maxPpg, Math.max(minPpg, s.mud.ppg + dir * stepPpg)));
+    };
+    const lighter = el('button', { class: 'choice plan__step', type: 'button', 'aria-label': t('plan.mudSet.lighter') }, ['\u2212']);
+    const heavier = el('button', { class: 'choice plan__step', type: 'button', 'aria-label': t('plan.mudSet.heavier') }, ['+']);
+    const auto = el('button', { class: 'choice plan__auto', type: 'button' });
+    lighter.addEventListener('click', () => step(-1));
+    heavier.addEventListener('click', () => step(1));
+    auto.addEventListener('click', () => setMud(i, null));
+    const name = el('span', { class: 'plan__mudname' }, [t(i === 0 ? 'plan.mudSet.start' : 'plan.mudSet.mud')]);
+    const value = el('output', { class: 'plan__mudvalue', 'aria-live': 'polite' });
+    const group = el('div', { class: 'plan__mudset', role: 'group' }, [name, lighter, value, heavier, auto]);
+    const text = el('span');
+    const warn = el('span', { class: 'plan__warn' });
+    const li = el('li', { class: 'plan__section' }, [text, warn, group]);
+    return { li, text, warn, group, name, lighter, value, heavier, auto };
+  }
   const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
       el('span', { class: 'plan-card__title' }),
@@ -209,6 +252,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
           casingLine,
           el('h3', { class: 'overlay__subtitle' }, [t('plan.sections')]),
           sectionList,
+          el('p', { class: 'overlay__fine' }, [t('plan.sectionsNote')]),
         ]),
         el('div', { class: 'split__col split__col--right' }, [
           bitGroup,
@@ -292,7 +336,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
 
     // Planned mud, section by section, as a stepped line.
     const points: string[] = [];
-    for (const s of sectionsOf(w, c.casingPoints)) {
+    for (const s of sectionsOf(w, c.casingPoints, c.mudPpg)) {
       const x = xOf(s.mudPpg).toFixed(2);
       points.push(`${x},${s.shoeFt}`, `${x},${tvdOfMd(w, s.baseFt)}`);
     }
@@ -313,14 +357,24 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     setAttr(handle, 'aria-valuetext', m.text);
     setText(casingLine, v.casingLine);
 
-    sectionList.replaceChildren(
-      ...v.sections.map((s) =>
-        el('li', { class: 'plan__section', 'data-level': s.level }, [
-          s.text,
-          ...(s.note ? [el('span', { class: 'plan__warn' }, [s.note])] : []),
-        ]),
-      ),
-    );
+    // The rows stay put while their count does, so a stepper keeps its focus.
+    if (sectionRows.length !== v.sections.length) {
+      sectionRows = v.sections.map((_, i) => sectionRow(i));
+      sectionList.replaceChildren(...sectionRows.map((r) => r.li));
+    }
+    v.sections.forEach((s, i) => {
+      const r = sectionRows[i] as SectionRow;
+      setData(r.li, 'level', s.level);
+      setText(r.text, s.text);
+      setText(r.warn, s.note ?? '');
+      r.warn.hidden = s.note === null;
+      setAttr(r.group, 'aria-label', s.mud.label);
+      setText(r.value, s.mud.text);
+      r.lighter.disabled = !s.mud.lighter;
+      r.heavier.disabled = !s.mud.heavier;
+      setText(r.auto, s.mud.autoText);
+      r.auto.hidden = !s.mud.set;
+    });
     v.bits.forEach((b, i) => fillCard(bitCards[i] as HTMLButtonElement, b));
     mudGroup.hidden = v.muds.length === 0;
     if (mudCards.length !== v.muds.length) {
@@ -354,8 +408,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         well = getWell(tour.wellId);
         // The tour already carries a plan (the default one, or the player's
         // own if the page closed just after spud): start from it.
-        const { contract, bit, casingPoints, mud } = tour.plan;
-        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water' };
+        const { contract, bit, casingPoints, mud, mudPpg } = tour.plan;
+        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
         buildChart(well);
         drawnKey = '';
         requestAnimationFrame(() => title.focus());
