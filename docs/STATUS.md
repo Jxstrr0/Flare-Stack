@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.0.0.0, all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.1.0.0 (six new visuals after 1.0), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -436,6 +436,25 @@ milestone 11 come first.
       earn in one career
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
 - [x] Release 1.0.0.0 (20 Dec 2026)
+
+## After 1.0: six visuals (done, 1.1.0.0)
+
+Kelbo's yes to the coordinator's list of six (20 Dec 2026). Looks only;
+none of it changes the well, the money or a save.
+
+- [x] Well control drama: gas cut mud boiling up the master bushing's bore,
+      the BOP rams and annular closing on the shaker camera's cellar view
+      after a shut-in (`src/render/wellcontrol.ts`)
+- [x] The derrickhand on the monkey board during trips by hand, riding the
+      escape line in a blowout (`rigkit/kitCrew.ts`)
+- [x] Seasonal ground: spring breakup mud and puddles, summer green,
+      autumn gold, snow drifting against the rig (`src/render/season.ts`)
+- [x] Offshore life: spray on the legs, the supply boat, the crew change
+      helicopter, gulls (`src/render/sealife.ts`)
+- [x] Rig wear: grime and rust building up with wells, cleaned off when kit
+      is fitted (`rigLook.ts` counts, `kitRig.ts` draws)
+- [x] Sunrise and sunset sky: golden light, the Belt of Venus, drifting
+      clouds and the sun's disc; photo mode's Sunrise and Sunset
 
 ## Next milestones (plan v2)
 
