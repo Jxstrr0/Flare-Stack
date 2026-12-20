@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 18 Dec 2026. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.0.0.0, all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -384,7 +384,7 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
 
-## Milestone 12: version 1.0 (in progress)
+## Milestone 12: version 1.0 (done, 1.0.0.0)
 
 Plan v2.1: balance across the whole career, the endgame, a daily tour on a
 shared seed, polish, and the question of a public listing. Kelbo said to
@@ -400,8 +400,8 @@ milestone 11 come first.
       the career once the Legend wells board lands
 - [x] The Legend wells board, the legend fee and reputation, and the finale
       opening from the career (save version 21)
-- [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
-      Arctic rig
+- [x] Storm Gate and Last Road, on milestone 11's semi-submersible and
+      Arctic rig (PR 146): all six legends in
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
 - [x] Career seasons and spring breakup (Kelbo, 19 Dec 2026). Rules page
       `docs/rules/SEASONS.md`
@@ -415,7 +415,10 @@ milestone 11 come first.
       shakers, steam and exhaust, heat shimmer in Ossara, lease lights at
       dusk and trucks at crew change, and the shaker camera's monitor in
       the cab (Kelbo's pick)
-- [ ] Polish pass
+- [x] Polish pass: every scene loads with no console errors, a Canadian
+      spelling sweep of the string table, plus the gauge colours, the
+      Between wells screen and phones without hold-to-select or double-tap
+      zoom (Kelbo's asks, 19 Dec 2026)
 - [x] The balance bot across the whole career (`BALANCE_REGION=career npm
       run balance`, report in `docs/BALANCE-CAREER.md`): a careful player
       from relief driller to the finale. Fixes it led to: the Arctic rig's
@@ -424,12 +427,13 @@ milestone 11 come first.
       (PR 156, what lost Long Reach for $5M a try). Rerun (19 Dec 2026, 3
       careers): Rig manager in 12 to 15 months, all six legends and the
       finale in every career at 3.2 to 3.5 years, 24 to 31 wells a year.
-      Open for Kelbo: reputation at 100 from the first year, the named
-      hands all trusting by day 40, money piling up late, a bare new semi
+      Reputation and the hands' trust now take longer to earn (a gain is
+      scaled down near the top; trust about a season of clean wells).
+      Still open: money piling up late (its own thread now), a bare new semi
       on a turnkey well (one lost $8M), fleet rigs that cost more than they
       earn in one career
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
-- [ ] Release 1.0.0.0
+- [x] Release 1.0.0.0 (20 Dec 2026)
 
 ## Next milestones (plan v2)
 

@@ -6,12 +6,15 @@ import { lullDays } from '../../src/game/calendar';
 import { stockPaint, withLook } from '../../src/game/rigLook';
 import { describe, expect, it } from 'vitest';
 import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
-import { buyFleetRig, fleetSlots, idleRigsFor, offScreenWell, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
+import { buyFleetRig, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
 import { RIGS } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import { defaultChoices, makePlan } from '../../src/sim/plan';
 import { generateWell, templateById } from '../../src/sim/templates';
+import { crewAfterWell, crewHires } from '../../src/game/career';
 import { careerView } from '../../src/ui/careerview';
+import crewTuning from '../../src/data/tuning/crew.json';
+import upgrades from '../../src/data/upgrades.json';
 import { formatter } from '../../src/ui/format';
 import fleetTuning from '../../src/data/tuning/fleet.json';
 
@@ -238,5 +241,117 @@ describe('off-screen wells', () => {
     const three = many(3);
     expect(three.profit).toBeGreaterThan(0);
     expect(three.lost).toBeLessThan(6);
+  });
+});
+
+describe('fitting out a fleet rig (late-career update)', () => {
+  it('buys kit for a stacked fleet rig from money on hand, on that rig only', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const out = outfitFleetRig(c, 2, 'ironRoughneck', false);
+    if (typeof out === 'string') throw new Error(out);
+    expect(out.money).toBe(c.money - upgrades.items.ironRoughneck.price);
+    expect(out.fleet[0]!.upgrades.map((u) => u.id)).toContain('ironRoughneck');
+    expect(out.fleet[0]!.rigSpent).toBe(c.fleet[0]!.rigSpent + upgrades.items.ironRoughneck.price);
+    // The player's own rig is untouched.
+    expect(out.upgrades).toEqual(c.upgrades);
+    expect(out.rig).toBe('jackup');
+    expect(outfitFleetRig(out, 2, 'ironRoughneck', false)).toBe('owned');
+    expect(outfitFleetRig({ ...c, money: 0 }, 2, 'shakers', false)).toBe('money');
+    expect(outfitFleetRig(c, 9, 'shakers', false)).toBe('none');
+  });
+
+  it('never fits out or rehires a rig that is drilling', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const sent = sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o))!, 2) as Career;
+    expect(outfitFleetRig(sent, 2, 'shakers', false)).toBe('busy');
+    expect(hireFleetCrew(sent, 2, { stars: 5, wageDollarsPerDay: 3000 })).toBe('busy');
+  });
+
+  it('hires a crew for a fleet rig from its own draw, with no day passing for the player', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const hires = crewHires(c, 2);
+    expect(hires).toHaveLength(crewTuning.hires);
+    expect(hires).toEqual(crewHires(c, 2));
+    expect(hires).not.toEqual(crewHires(c));
+    const hired = hireFleetCrew(c, 2, hires[0]!) as Career;
+    expect(hired.fleet[0]!.crew).toEqual({ stars: hires[0]!.stars, cleanWells: 0 });
+    expect(hired.day).toBe(c.day);
+    expect(hired.crew).toEqual(c.crew);
+    expect(hireFleetCrew(c, 9, hires[0]!)).toBe('none');
+  });
+
+  it('keeps kit when the player moves to a fleet rig that has its own copy of kit that travels', () => {
+    const c = outfitFleetRig(buyFleetRig(manager(), 'heavy') as Career, 2, 'gasDetector', false) as Career;
+    const moved = sitIn(c, 2) as Career;
+    expect(moved.upgrades.filter((u) => u.id === 'gasDetector')).toHaveLength(1);
+    // The player's own gas detector stays on the jackup they left.
+    expect(moved.fleet[0]!.upgrades.map((u) => u.id).sort()).toEqual(['autodriller', 'gasDetector']);
+  });
+
+  it('lets the shop and the Crew card fit out a stacked fleet rig picked on the screen', () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const f = formatter('oilfield');
+    const mine = careerView(c, f);
+    expect(mine.fitting?.rigs.map((r) => r.selected)).toEqual([true, false]);
+    const theirs = careerView(c, f, null, 2);
+    expect(theirs.fitting?.rigs.map((r) => r.selected)).toEqual([false, true]);
+    // The heavy rig's built-in kit shows as owned there; the jackup's gas detector doesn't.
+    expect(theirs.shop.items.find((i) => i.id === 'gasDetector')?.owned).toBeNull();
+    expect(mine.shop.items.find((i) => i.id === 'gasDetector')?.owned).not.toBeNull();
+    expect(theirs.crew?.line).toMatch(/^Sundog 12\u2019s crew/);
+    expect(theirs.fleet?.rigs[1]?.kit).toMatch(/^(Kit:|No kit)/);
+    // A busy rig can't be picked: the screen falls back to the player's own.
+    const sent = sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o))!, 2) as Career;
+    expect(careerView(sent, f, null, 2).fitting).toBeNull();
+  });
+});
+
+describe('fleet crews learn (late-career update)', () => {
+  it('earn a star after clean wells together and lose one at a lost-time incident, as the player\u2019s crew does', () => {
+    const need = crewTuning.starAfterWells;
+    expect(crewAfterWell({ stars: 3, cleanWells: need - 1 }, { handedOver: true, recordables: 0, lostTime: 0 })).toEqual({ crew: { stars: 4, cleanWells: 0 }, star: 1 });
+    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 1, lostTime: 0 })).toEqual({ crew: { stars: 3, cleanWells: 0 }, star: 0 });
+    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 0, lostTime: 1 })).toEqual({ crew: { stars: 2, cleanWells: 0 }, star: -1 });
+    expect(crewAfterWell({ stars: 5, cleanWells: need }, { handedOver: true, recordables: 0, lostTime: 0 }).star).toBe(0);
+  });
+
+  it('count each off-screen well toward the fleet crew\u2019s next star', () => {
+    const sent = Array.from({ length: 30 }, (_, i) => {
+      const c = buyFleetRig(manager({ seed: `learn-${i}` }), 'heavy') as Career;
+      return sendOffer(c, jobBoard(c).find((o) => !playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!, 2) as Career;
+    }).find((c) => {
+      const out = finishWell(c, played(c));
+      const w = out.career.log.find((x) => x.offScreen);
+      return out.career.callout === null && w?.outcome === 'handedOver' && w.recordables === 0 && w.lostTime === 0;
+    })!;
+    const out = finishWell(sent, played(sent));
+    expect(out.career.fleet[0]!.crew).toEqual({ stars: 3, cleanWells: 1 });
+  });
+});
+
+describe('fleet kit off screen (late-career update)', () => {
+  const job = { templateId: 'ossara-02', wellSeed: 'os', contract: 'daywork' as const };
+  const bare: FleetRig = { uid: 2, rig: 'heavy', rigSpent: 0, upgrades: [], crew: { stars: 3, cleanWells: 0 }, job: null };
+  const kitted: FleetRig = {
+    ...bare,
+    upgrades: (['ironRoughneck', 'pipeHandler', 'autodriller', 'pvt', 'gasDetector', 'heatedFloor'] as const).map((id) => ({ id, secondHand: false })),
+  };
+
+  it('shortens the well, makes incidents rarer and catches kicks sooner', () => {
+    const k = offScreenKit(kitted.upgrades);
+    expect(k.hours).toBeLessThan(0.9);
+    expect(k.incidents).toBeLessThan(0.5);
+    expect(k.writeUps).toBeCloseTo(0.48);
+    // The same draws, so the kitted rig is never slower.
+    for (let i = 0; i < 50; i++) {
+      const a = offScreenWell(bare, job, Rng.fromSeed(`k${i}`), 0);
+      const b = offScreenWell(kitted, job, Rng.fromSeed(`k${i}`), 0);
+      expect(b.hours).toBeLessThanOrEqual(a.hours);
+    }
+  });
+
+  it('gets no safety help from second-hand kit', () => {
+    expect(offScreenKit([{ id: 'ironRoughneck', secondHand: true }]).incidents).toBeCloseTo(1);
+    expect(offScreenKit([{ id: 'ironRoughneck', secondHand: true }]).hours).toBeLessThan(1);
   });
 });

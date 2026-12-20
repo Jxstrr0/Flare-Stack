@@ -4029,3 +4029,11 @@ body {
     filter: none;
   }
 }
+
+/* --- Skip (the speed button's third press) ------------------------------------
+   Skipping to the next warning: the button fills in, so it's plain at a glance
+   that the clock is running much faster than Fast. */
+.speed-button[data-speed='skip'] {
+  background: var(--text);
+  color: var(--cab-0);
+}
