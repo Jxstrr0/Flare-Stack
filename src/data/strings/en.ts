@@ -243,6 +243,8 @@ export const en = {
   'action.fast': 'Fast',
   'action.normal': 'Normal speed',
   'action.fastOn': 'Fast ×4',
+  'action.skipOn': 'Skip ▸▸',
+  'action.skipLabel': 'Skipping to the next warning. Press for played time.',
 
   // Radio speakers
   'speaker.toolpush': 'Toolpush',

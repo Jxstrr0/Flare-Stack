@@ -20,7 +20,15 @@ import { REGIONS } from './data';
 import { fishing } from './stuck';
 import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
-export type Speed = 'normal' | 'fast';
+/**
+ * The speed button: played time, Fast (x4), or Skip, which runs quiet
+ * drilling much faster still and turns itself off at the first sign of
+ * anything (skipEnds). Skip is Fast everywhere else, crew risk included.
+ */
+export type Speed = 'normal' | 'fast' | 'skip';
+
+/** True for Fast and Skip: the crew hurries and the clock runs fast when quiet. */
+export const hurried = (speed: Speed): boolean => speed !== 'normal';
 
 /**
  * A warning sign the crew would stop for: a lamp that slows the clock, a pit
@@ -52,16 +60,51 @@ export function steadyFastDrops(state: TourState, speed: Speed): boolean {
   return speed === 'fast' && state.assists.steadyFast && (warningSign(state) || recentCrewCall(state));
 }
 
-/** Game seconds per real second right now. */
+/**
+ * How many times faster than played speed a speed setting runs the rig, for
+ * the 3D view to hurry its top drive and pipe handler by as much: Fast is
+ * fastCrew (4), Skip is skip over the played clock.
+ */
+export function speedUp(speed: Speed): number {
+  return speed === 'skip' ? time.skip / time.played : speed === 'fast' ? time.fastCrew : 1;
+}
+
+/** Where a skip started: the radio's next call id and the rig's mode. */
+export interface SkipMark {
+  callId: number;
+  mode: TourState['mode'];
+}
+
+export function skipMark(state: TourState): SkipMark {
+  return { callId: state.radio.nextId, mode: state.mode };
+}
+
+/**
+ * True when a skip should stop and hand the clock back: a warning sign, a
+ * warning or danger call on the radio since it started, any call from the
+ * directional driller (their slide calls are info but need the player), or
+ * the rig moving on to anything but drilling and connections (a trip, a
+ * casing point, TD), unless it was already doing that when Skip went on.
+ */
+export function skipEnds(state: TourState, mark: SkipMark): boolean {
+  if (warningSign(state)) return true;
+  const called = state.radio.calls.some((c) => c.id >= mark.callId && (c.urgency !== 'info' || c.speaker === 'directional'));
+  if (called) return true;
+  // The Auto flow check assist's check before a connection is routine too.
+  const routine = state.mode === 'drilling' || state.mode === 'connection' || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
+  return !routine && state.mode !== mark.mode;
+}
+
 /**
  * The crew's pace for routine work, sped up by the Fast button: fastCrew
  * times (4x, as drilling), but never past fastCrewMax, the most sim steps a
  * phone can run (a casing run would otherwise ask for 5,760 a second).
  */
 function crewPace(base: number, speed: Speed): number {
-  return speed === 'fast' ? Math.min(base * time.fastCrew, Math.max(base, time.fastCrewMax)) : base;
+  return hurried(speed) ? Math.min(base * time.fastCrew, Math.max(base, time.fastCrewMax)) : base;
 }
 
+/** Game seconds per real second right now. */
 export function timeScale(state: TourState, speed: Speed): number {
   // A lost-time stop: the clock runs on to the next crew change at the
   // crew's casing pace, unless the well shows a sign.
@@ -98,7 +141,7 @@ export function timeScale(state: TourState, speed: Speed): number {
       // played speed for days of weather with nothing to do (the
       // Storm Gate balance run found 15 real minutes of it).
       if (state.sea?.waitingFor && !warningSign(state, false)) return time.crew.waitOnWeather;
-      if (speed === 'fast' && !warningSign(state) && !recentCrewCall(state)) return time.fast;
+      if (hurried(speed) && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
     case 'leakOff':
       return warningSign(state) ? time.played : crewPace(time.crew.leakOff, speed);
@@ -106,7 +149,9 @@ export function timeScale(state: TourState, speed: Speed): number {
       // The semi waiting on weather with the bit off bottom: a day in a minute.
       if (state.sea?.waitingFor === 'drill' && !warningSign(state)) return time.crew.waitOnWeather;
       const quiet = !warningSign(state) && !recentCrewCall(state);
-      if (speed === 'fast' && quiet) return time.fast;
+      // Skip: routine hole at skip speed (a stand in a second or two).
+      if (speed === 'skip' && quiet && state.mode === 'drilling' && !state.stuck.pipe) return time.skip;
+      if (hurried(speed) && quiet) return time.fast;
       // A stuck string isn't quiet drilling: jarring plays at the played clock.
       if (state.mode === 'drilling' && quiet && !state.stuck.pipe) return time.played * quietDrillingScale(state);
       return time.played;
@@ -152,7 +197,7 @@ export function advance(state: TourState, inputs: Inputs, realSeconds: number, s
   let realLeft = Math.max(0, realSeconds);
   let ran = 0;
   // Crew tasks run riskier with the fast button on (safety.json).
-  state.crew.fast = speed === 'fast';
+  state.crew.fast = hurried(speed);
   while (realLeft > 1e-9 && state.mode !== 'done') {
     // Asked every step, because the speed can change mid-way (a lamp lights,
     // the well is shut in).

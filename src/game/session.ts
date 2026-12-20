@@ -577,7 +577,10 @@ export function loadSettings(): Settings {
   const weight: WeightControl = saved.weight === 'fader' ? 'fader' : 'brake';
   // On unless switched off (settings saved before the switch buzz too).
   const haptics = saved.haptics !== false;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics };
+  // Fast comes back on load; Skip never does (it stops at the next sign, and
+  // a reload is the player's moment to look around).
+  const speed: Speed = saved.speed === 'fast' ? 'fast' : 'normal';
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game
