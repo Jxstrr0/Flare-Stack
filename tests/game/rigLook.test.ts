@@ -8,6 +8,8 @@ import bakedMaterials from '../../src/data/rig/materials.json';
 import { hasString } from '../../src/data/strings';
 import {
   NAME_MAX,
+  cleanedUp,
+  wornAfterWell,
   PAINT_PARTS,
   SWATCHES,
   cleanName,
@@ -158,5 +160,33 @@ describe('the name on show', () => {
     expect(shownRigName()).toBe('Sundog 13');
     showLook(null);
     expect(shownRigName()).toBeNull();
+  });
+});
+
+describe('rig wear (looks only)', () => {
+  it('counts wells on each rig and keeps its name and paint', () => {
+    let looks = withLook({}, 2, { name: 'Old Faithful', paint: stockPaint() });
+    looks = wornAfterWell(wornAfterWell(looks, 2), 3);
+    expect(lookOf(looks, 2)).toMatchObject({ name: 'Old Faithful', wells: 1 });
+    expect(lookOf(looks, 3).wells).toBe(1);
+    expect(lookOf(looks, 1).wells).toBeUndefined();
+    expect(isRigLooks(looks)).toBe(true);
+  });
+
+  it('is cleaned off when kit is fitted, leaving a stock rig with no look saved', () => {
+    const looks = cleanedUp(wornAfterWell({}, 4), 4);
+    expect(looks).toEqual({});
+  });
+
+  it('survives the paint screen saving a new name', () => {
+    const worn = wornAfterWell(wornAfterWell({}, 1), 1);
+    const renamed = withLook(worn, 1, { ...lookOf(worn, 1), name: 'Prairie Rose' });
+    expect(lookOf(renamed, 1).wells).toBe(2);
+  });
+
+  it('rejects a bad count in a save', () => {
+    expect(isRigLook({ name: '', paint: {}, wells: -1 })).toBe(false);
+    expect(isRigLook({ name: '', paint: {}, wells: 1.5 })).toBe(false);
+    expect(isRigLook({ name: '', paint: {}, wells: 3 })).toBe(true);
   });
 });
