@@ -52,5 +52,10 @@
       "fireHall": { "perDay": 2500, "perWell": 1, "cushion": 0.2 },
       "bursary": { "perDay": 2500, "perWell": 1, "cushion": 0.2 }
     }
+  },
+  "dev": {
+    "about": "Dev mode's boost buttons (Kelbo, 20 Dec 2026, for playtesting; src/ui/dev.ts): dollars added per tap, and reputation points per tap (kept to 0-100).",
+    "money": [10000, 100000, 1000000, 10000000],
+    "reputation": [5, 10]
   }
 }

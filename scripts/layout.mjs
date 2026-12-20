@@ -242,6 +242,16 @@ const SCENES = [
       await page.click(`.overlay--cover .menu-tab >> nth=${i}`);
     },
   })),
+  // Dev mode at the foot of the About tab (src/ui/dev.ts), opened by ?dev=1.
+  {
+    name: 'settings, about, dev mode',
+    query: '?dev=1',
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => {
+      await pausePage(page, 'Settings');
+      await page.click('.overlay--cover .menu-tab >> nth=3');
+    },
+  },
   // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.
   { name: 'photo mode', root: '.photo', open: async (page) => { await pausePage(page, 'Photo mode'); await page.waitForSelector('.photo'); } },
   { name: 'settings, game, metric', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Settings') },

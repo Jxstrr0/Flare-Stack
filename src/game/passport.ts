@@ -21,9 +21,10 @@ import { makeStamp, openPassport, passportSupported, saveStamp, type PassportSta
 export const PASSPORT_KEY = 'flarestack.passport';
 export const PASSPORT_GAME = 'flarestack';
 
-/** The stamp for a career, or null before its first well is handed over (so a new career never wipes a proud stamp). */
+/** The stamp for a career, or null before its first well is handed over (so a new career never wipes a proud stamp) or after dev mode. */
 export function careerStamp(career: Career | null, ver: string): PassportStamp | null {
-  if (!career || career.wellsDrilled < 1) return null;
+  // A career that used dev mode (src/ui/dev.ts) sends no stamp: its numbers weren't earned.
+  if (!career || career.wellsDrilled < 1 || career.dev) return null;
   const stats: PassportStat[] = [
     { id: 'wells', label: t('passport.wells'), value: career.wellsDrilled },
     { id: 'rank', label: t('passport.rank'), value: tDynamic(`career.rank.${career.rank}`) },

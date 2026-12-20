@@ -140,6 +140,13 @@ export interface Career {
   waitedBreakup: number | null;
   /** The training yard and community sponsorships (src/game/company.ts; save version 23). */
   company: Company;
+  /**
+   * Dev mode was used on this career (Kelbo, 20 Dec 2026, for playtesting):
+   * left out until a dev boost or Unlock all, then kept for good, so the
+   * reports say so and the Passport gets no stamp. Optional, so no new save
+   * version: an older game just ignores it.
+   */
+  dev?: { unlockAll: boolean };
 }
 
 /** A legend well handed over: its template id and the career day it was. */
@@ -180,6 +187,20 @@ export function newCareer(seed = 'career'): Career {
 }
 
 // ---------------------------------------------------------------- ranks
+
+/**
+ * The rank the gates go by: Rig manager while dev mode's Unlock all is on,
+ * otherwise the real one. Promotion, the title and the Passport keep the
+ * real rank, so turning Unlock all off puts everything back.
+ */
+export function rankOf(career: Career): RankId {
+  return career.dev?.unlockAll ? 'manager' : career.rank;
+}
+
+/** The reputation the gates go by: the top while Unlock all is on, otherwise the real one. */
+export function reputationOf(career: Career): number {
+  return career.dev?.unlockAll ? economy.reputation.max : career.reputation;
+}
 
 /** The ranks this build plays (career.json playableRanks): a Senior driller who meets Toolpush's line waits for milestone 10. */
 export const PLAYABLE_RANKS = careerTuning.playableRanks as readonly RankId[];
@@ -230,7 +251,7 @@ export function rigsFor(rank: RankId): RigId[] {
  * who picks the crew; before that Sundog's own crew, 3 stars, changing nothing.
  */
 export function crewStarsFor(career: Career): number {
-  return RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush') ? career.crew.stars : 3;
+  return RANKS.indexOf(rankOf(career)) >= RANKS.indexOf('toolpush') ? career.crew.stars : 3;
 }
 
 // ---------------------------------------------------------- a finished well
@@ -371,7 +392,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   if (legend) next.legends = [...career.legends, { id: legend, day: finished }];
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
-  if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
+  if (RANKS.indexOf(rankOf(career)) >= RANKS.indexOf('toolpush')) {
     const learnt = crewAfterWell(career.crew, { handedOver, recordables: result.recordables, lostTime: result.lostTime }, career.company);
     next.crew = learnt.crew;
     crewStar = learnt.star;
@@ -538,7 +559,7 @@ export function openTemplates(career: Career, region?: string): WellTemplate[] {
     const list = TEMPLATES[r] ?? [];
     const cheap = cheapest(list);
     return list.filter(
-      (t) => canDrill(career, t) && career.reputation >= t.needs.reputation && (!pastBankLine(career) || cheap.has(t.id)),
+      (t) => canDrill(career, t) && reputationOf(career) >= t.needs.reputation && (!pastBankLine(career) || cheap.has(t.id)),
     );
   });
 }
@@ -552,7 +573,7 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
     .map((t) => {
       const needs: LockedTemplate['needs'] = {};
       if (!canDrill(career, t)) needs.rig = t.rig;
-      if (career.reputation < t.needs.reputation) needs.reputation = t.needs.reputation;
+      if (reputationOf(career) < t.needs.reputation) needs.reputation = t.needs.reputation;
       return { templateId: t.id, needs };
     });
 }
@@ -564,7 +585,7 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
  * template's, cut to what the rank may take (daywork only past the bank line).
  */
 export function jobBoard(career: Career, region?: string): Offer[] {
-  const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
+  const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(rankOf(career));
   // On a pad, the board is the pad's next well and nothing else.
   if (career.pad) return [padOffer(career.pad, allowed)];
   const everyOpen = openTemplates(career, region).filter((t) => workable(career, t));
@@ -727,7 +748,7 @@ function newLegend(career: Career, wellId: string): string | null {
  * new true rock from the career's well count; the forecast stays the same.
  */
 export function legendBoard(career: Career): LegendSlot[] {
-  if (career.rank !== 'manager' || career.pad) return [];
+  if (rankOf(career) !== 'manager' || career.pad) return [];
   return legendTuning.wells.flatMap((id) => {
     const template = templateById(id);
     if (!template) return [];
@@ -780,7 +801,7 @@ export function iceRoadWait(career: Career): { days: number; dollars: number } |
   if (career.pad || !isArctic(career.rig)) return null;
   const drillable = Object.values(TEMPLATES)
     .flat()
-    .some((t) => rigCanDrill(career.rig, t) && career.reputation >= t.needs.reputation && workable(career, t));
+    .some((t) => rigCanDrill(career.rig, t) && reputationOf(career) >= t.needs.reputation && workable(career, t));
   if (drillable) return null;
   const { year, month, day } = careerDate(career.day);
   const firstDay = forecastSeason().openDay + arcticTuning.seasonClampDays;
@@ -843,7 +864,7 @@ export interface Hire {
  * rig (`uid`, src/game/fleet.ts) draws its own crews from its own stream.
  */
 export function crewHires(career: Career, uid = career.rigUid): Hire[] {
-  if (RANKS.indexOf(career.rank) < RANKS.indexOf('toolpush')) return [];
+  if (RANKS.indexOf(rankOf(career)) < RANKS.indexOf('toolpush')) return [];
   const own = uid === career.rigUid ? '' : `:${uid}`;
   const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew${own}`);
   return Array.from({ length: crewTuning.hires }, () => {
@@ -926,7 +947,7 @@ export function rigCost(career: Career, rig: RigId): number {
  */
 export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
   if (rig === career.rig) return 'sameRig';
-  if (!rigsFor(career.rank).includes(rig)) return 'rank';
+  if (!rigsFor(rankOf(career)).includes(rig)) return 'rank';
   const cost = rigCost(career, rig);
   if (career.money < cost) return 'money';
   // Kit that travels comes along; kit built into the new rig (the triple's
@@ -943,4 +964,31 @@ export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
     rigUid: career.nextRigUid,
     nextRigUid: career.nextRigUid + 1,
   };
+}
+
+// ------------------------------------------------------------- dev mode
+
+/**
+ * A dev mode boost (Kelbo, 20 Dec 2026, for playtesting): money and
+ * reputation added straight to the career, reputation kept to 0-100. Marks
+ * the career as touched by dev mode.
+ */
+export function devBoost(career: Career, boost: { money?: number; reputation?: number }): Career {
+  const r = economy.reputation;
+  return {
+    ...career,
+    money: career.money + (boost.money ?? 0),
+    reputation: Math.min(r.max, Math.max(r.min, career.reputation + (boost.reputation ?? 0))),
+    dev: { unlockAll: career.dev?.unlockAll ?? false },
+  };
+}
+
+/**
+ * Dev mode's Unlock all: while on, every rank's contracts, rigs, crews,
+ * fleet, company and legend wells, and every well whatever its reputation
+ * line. Nothing real changes (rank and reputation stay as earned), so
+ * turning it off brings the real progress back. Marks the career.
+ */
+export function devUnlockAll(career: Career, on: boolean): Career {
+  return { ...career, dev: { unlockAll: on } };
 }

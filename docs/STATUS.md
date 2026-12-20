@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.7.0 (the career screen in tabs and clearer menu type, after 1.2.6.0's fix for careers starting in a false spring breakup), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.8.0 (a hidden dev mode for playtesting: cash and reputation boosts and Unlock all), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -504,6 +504,22 @@ a few days either side of it. It now keeps them in the past
 (`src/game/calendar.ts`, test in `tests/game/calendar.test.ts`). The pause
 card also says "free play, not your career" on a free-play well while a
 career waits.
+
+## After 1.0: dev mode for playtesting (done, 1.2.8.0)
+
+Kelbo (20 Dec 2026): "a dev mode in the settings for a cash or rep bonus",
+and "an unlock all toggle on/off". It sits at the foot of Settings > About,
+hidden until the version line there is tapped seven times (or the address
+has ?dev=1); "Hide dev mode" puts it away again (src/ui/dev.ts).
+
+- [x] Cash +$10k, +$100k, +$1M, +$10M; reputation +5, +10 (career.json `dev`)
+- [x] Unlock all on/off: the gates read rankOf/reputationOf (career.ts), which
+      say Rig manager and 100 while it's on; the real rank and reputation are
+      never changed, so Off brings the real progress back. Rigs and kit
+      bought meanwhile stay bought.
+- [x] Honest marks: any use sets `career.dev` for good (optional field, no
+      new save version). The career title and every career well's report and
+      share card say "Dev mode", and the Passport gets no stamp.
 
 ## After 1.0: menu flair (done, 1.2.3.0 to 1.2.7.0)
 
