@@ -70,6 +70,8 @@ import {
   takeOffer,
   toSave,
   WELL_CHOICES,
+  canRetry,
+  retryWell,
   type WellChoice,
   TOUR_KEY,
   type Session,
@@ -316,8 +318,9 @@ async function boot(): Promise<void> {
         leaveDaily();
         return;
       }
-      // A finished career well goes back to the job board, not to free play.
-      if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) {
+      // A finished career well goes back to the job board, not to free play,
+      // and so does a practice run of one.
+      if ((careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) || (session.tour.practice && session.career)) {
         payCareer();
         openCareer(true);
         return;
@@ -333,6 +336,21 @@ async function boot(): Promise<void> {
       saveSession(session);
       storeSlot();
       // Rebuild the screen so the faders take the new well's starting positions.
+      mount();
+    },
+    onRetry(): void {
+      if (!canRetry(session)) return;
+      // A lost career well is paid in first (it already is, as it ended), then
+      // comes back as a practice run on the same rock.
+      if (careerWell()) payCareer();
+      retryWell(session);
+      sound.reset();
+      haptics.reset();
+      paused = false;
+      finishNoted = false;
+      if (!session.planning) noteStarted('again');
+      saveSession(session);
+      storeSlot();
       mount();
     },
     onSettings(): void {
@@ -556,7 +574,8 @@ async function boot(): Promise<void> {
   /** The well that earned a promotion, for the report's stinger. */
   let promotedOn: TourState | null = null;
   function careerWell(): boolean {
-    return session.career !== null && !session.scene && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
+    // A practice run (retryWell) is on the career's rig but pays nothing into it.
+    return session.career !== null && !session.scene && !session.tour.practice && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
   }
   function openCareer(open: boolean): void {
     careerOpen = open;

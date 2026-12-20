@@ -25,7 +25,7 @@ import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
 import { createTips, lessonFaders, type TipState } from './tips';
 import { isSlotNo, type SlotNo } from './save/slots';
-import { dailySeed, dailyTemplate, type DailyDate } from './daily';
+import { dailyDateOf, dailySeed, dailyTemplate, type DailyDate } from './daily';
 import { generateWell } from '../sim/templates';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
@@ -483,13 +483,44 @@ function needsPlan(tour: TourState, guide: GuideState | null): boolean {
  * the rock is the same rock the plan screen was showing the forecast for.
  */
 export function spud(session: Session, choices: PlanChoices): void {
-  const { wellId, seed, kit, assists, assistedEver, crew } = session.tour;
+  const { wellId, seed, kit, assists, assistedEver, crew, practice } = session.tour;
   session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit, crew.stars, crew.traits);
   session.tour.assistedEver = assistedEver;
+  session.tour.practice = practice;
   setAssists(session.tour, assists);
   session.faders = startingFaders(session.tour);
   session.tips = createTips(session.tour);
   session.planning = false;
+}
+
+/**
+ * A lost well can be tried again (Kelbo, 20 Dec 2026: quality of life): not
+ * a daily tour (that waits, it can't be started over), a call-out's kill or
+ * a test scene.
+ */
+export function canRetry(session: Session): boolean {
+  const tour = session.tour;
+  return tour.mode === 'lost' && !session.scene && !tour.chair && dailyDateOf(tour.wellId) === null;
+}
+
+/**
+ * Try a lost well again: the same well on the same seed, so the same rock,
+ * from the plan screen with the plan it was drilled on, the same kit and
+ * crew. A career well comes back as a practice run: nothing is paid into
+ * the career and nothing counts towards it (no rewinding, Kelbo, 17 Dec 2026).
+ */
+export function retryWell(session: Session): void {
+  const { wellId, seed, plan, kit, assists, crew, practice } = session.tour;
+  const careerWell = practice || (session.career !== null && !WELL_CHOICES.includes(wellId as WellChoice));
+  const tour = createTour(wellId, seed, plan, kit, crew.stars, crew.traits);
+  if (careerWell) tour.practice = true;
+  setAssists(tour, assists);
+  const guide = createGuide(tour);
+  session.tour = tour;
+  session.guide = guide;
+  session.faders = startingFaders(tour);
+  session.tips = createTips(tour);
+  session.planning = needsPlan(tour, guide);
 }
 
 /** The saved session if there is one that still fits this version, or a new one. */
