@@ -1,6 +1,7 @@
 // The Graphics group on the pause card: how the cab window draws the rig
 // (Auto, Full, Lite or Flat, plan v2's quality tiers and no-3D tier) and how
-// often it draws (60 a second, or 30 to save battery and heat). Kept apart
+// often it draws (60 a second, or 30 to save battery and heat), plus plain
+// gauge colours and keeping the screen awake (the Display tab). Kept apart
 // from screen.ts like the Sound group, so the pause card can grow without
 // clashes.
 
@@ -45,6 +46,21 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { fps, b };
   });
 
+  // Two on-off pairs: plain gauges, and keeping the screen awake.
+  const pair = (on: StringKey, off: StringKey, set: (v: boolean) => void): { on: HTMLButtonElement; off: HTMLButtonElement } => {
+    const make = (label: StringKey, v: boolean): HTMLButtonElement => {
+      const b = el('button', { class: 'choice', type: 'button' }, [t(label)]);
+      b.addEventListener('click', () => {
+        set(v);
+        onChange();
+      });
+      return b;
+    };
+    return { on: make(on, true), off: make(off, false) };
+  };
+  const plain = pair('display.gaugesPlain', 'display.gaugesOwn', (v) => (getSession().settings.plainGauges = v));
+  const awake = pair('display.awakeOn', 'display.awakeOff', (v) => (getSession().settings.awake = v));
+
   const root = el('div', { class: 'graphics' }, [
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
       el('span', { class: 'choices__label' }, [t('graphics.title')]),
@@ -55,6 +71,18 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       el('span', { class: 'choices__label' }, [t('graphics.fps')]),
       ...capButtons.map((c) => c.b),
     ]),
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.gauges') }, [
+      el('span', { class: 'choices__label' }, [t('display.gauges')]),
+      plain.off,
+      plain.on,
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.gaugesNote')]),
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.awake') }, [
+      el('span', { class: 'choices__label' }, [t('display.awake')]),
+      awake.on,
+      awake.off,
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.awakeNote')]),
   ]);
 
   return {
@@ -63,6 +91,11 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       const g = session.settings.graphics;
       for (const c of choiceButtons) setAttr(c.b, 'aria-pressed', g.choice === c.choice ? 'true' : 'false');
       for (const c of capButtons) setAttr(c.b, 'aria-pressed', g.fps === c.fps ? 'true' : 'false');
+      const s = session.settings;
+      setAttr(plain.on, 'aria-pressed', s.plainGauges ? 'true' : 'false');
+      setAttr(plain.off, 'aria-pressed', s.plainGauges ? 'false' : 'true');
+      setAttr(awake.on, 'aria-pressed', s.awake ? 'true' : 'false');
+      setAttr(awake.off, 'aria-pressed', s.awake ? 'false' : 'true');
     },
   };
 }

@@ -27,7 +27,10 @@ rules, lit as if the rig's sodium floods were overhead.
 - **Gauges are bar indicators** (`src/ui/gauge.ts`): label and reading on top,
   a bar under them with the safe range shaded (`--face-band`) (`band()`), a light fill
   from the gauge's origin and a pointer at the reading. Pages are two by two
-  on a phone, four in a row in the landscape cab.
+  on a phone, four in a row in the landscape cab. Each gauge has its own
+  soft tint (`--tint-*`); Settings, Display, Gauge colours: Plain sets
+  `data-gauges="plain"` on the page, which swaps every tint for plain ink
+  (amber and red trouble are untouched).
 
 Every colour lives in the `:root` block at the top of `src/style.css`. A new
 screen uses those variables and no new hex values.

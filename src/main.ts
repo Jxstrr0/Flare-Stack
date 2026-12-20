@@ -949,6 +949,38 @@ async function boot(): Promise<void> {
   let sinceSave = 0;
   // The last finished tour written to the well history (src/game/report.ts).
   let runNoted = '';
+
+  // Keep the screen awake while a well runs (Settings, Display), through the
+  // browser's Screen Wake Lock where there is one. The browser lets go by
+  // itself when the tab is hidden; this asks again once it's back.
+  let wakeLock: WakeLockSentinel | null = null;
+  let askingWake = false;
+  // A refusal isn't asked again every frame: only after the next pause or menu.
+  let wakeRefused = false;
+  function keepAwake(want: boolean): void {
+    if (!want) wakeRefused = false;
+    if (want && !wakeLock && !askingWake && !wakeRefused && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      askingWake = true;
+      navigator.wakeLock
+        .request('screen')
+        .then((lock) => {
+          wakeLock = lock;
+          lock.addEventListener('release', () => {
+            if (wakeLock === lock) wakeLock = null;
+          });
+        })
+        .catch(() => {
+          // Refused (low battery, a browser policy): the screen dims as usual.
+          wakeRefused = true;
+        })
+        .finally(() => {
+          askingWake = false;
+        });
+    } else if (!want && wakeLock) {
+      void wakeLock.release();
+      wakeLock = null;
+    }
+  }
   // Where the running skip started (the speed button's third press), or null.
   let skipFrom: SkipMark | null = null;
   // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
@@ -1044,6 +1076,10 @@ async function boot(): Promise<void> {
       runNoted = runId(session.tour);
       recordRun(playerStorage(), session.tour.wellId, runOf(session.tour, buildReport(session.tour, settle(session.tour)), new Date()));
     }
+    keepAwake(session.settings.awake && !still && !careerOpen && !title.shown && !ended(session.tour));
+    // Plain gauges (Settings, Display): style.css swaps the gauges' tints for plain ink.
+    const gauges = session.settings.plainGauges ? 'plain' : 'own';
+    if (document.documentElement.dataset.gauges !== gauges) document.documentElement.dataset.gauges = gauges;
     sound.update(session.tour, session.settings.sound, still);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));

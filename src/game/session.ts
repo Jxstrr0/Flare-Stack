@@ -66,6 +66,10 @@ export interface Settings {
   weight: WeightControl;
   /** Buzz the phone on alarms (src/audio/haptics.ts), where the browser can. */
   haptics: boolean;
+  /** Gauges in plain ink instead of their own colours (trouble still shows amber and red). */
+  plainGauges: boolean;
+  /** Keep the phone's screen awake while a well is being drilled (where the browser can). */
+  awake: boolean;
 }
 
 export interface Session {
@@ -122,6 +126,8 @@ const DEFAULT_SETTINGS: Settings = {
   assists: { ...NO_ASSISTS },
   weight: 'brake',
   haptics: true,
+  plainGauges: false,
+  awake: true,
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -623,7 +629,10 @@ export function loadSettings(): Settings {
   // Fast comes back on load; Skip never does (it stops at the next sign, and
   // a reload is the player's moment to look around).
   const speed: Speed = saved.speed === 'fast' ? 'fast' : 'normal';
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed };
+  // Own gauge colours unless switched to plain; the screen kept awake unless switched off.
+  const plainGauges = saved.plainGauges === true;
+  const awake = saved.awake !== false;
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game
