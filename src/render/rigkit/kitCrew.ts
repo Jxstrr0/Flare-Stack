@@ -24,7 +24,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
 import { CREW, crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
-import { createCrew, workSpot, type Crew } from '../crew';
+import { createCrew, turnToward, WALK_MPS, workSpot, type Crew } from '../crew';
 import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
@@ -52,6 +52,17 @@ interface Person {
 const RUN_ABOVE = 2.2;
 /** How fast one move blends into the next, seconds. */
 const BLEND = 0.25;
+/** The speed the run clip was recorded at, m/s (the walk's is crew.ts WALK_MPS): clips play faster or slower to match, so feet don't slide. */
+const RUN_MPS = 3.5;
+/** How fast the derrickhand turns on their own path, radians a second (the floor crew turn in crew.ts). */
+const DERRICK_TURN = 6;
+
+/** The clip speed for a move at `speed` m/s: walking and running keep step with the ground, the rest play as recorded. */
+export function clipRate(move: Move, speed: number): number {
+  if (move === 'walk') return Math.min(2, Math.max(0.3, speed / WALK_MPS));
+  if (move === 'run') return Math.min(2, Math.max(0.6, speed / RUN_MPS));
+  return 1;
+}
 
 export function packUrl(): string {
   return `${packs.base}${packs.crew}/`;
@@ -241,15 +252,26 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
     console.warn('Flare Stack: the rig v2 crew did not load; keeping the simple figures.', err);
   });
 
-  function play(p: Person, move: Move): void {
-    if (p.playing === move) return;
+  function play(p: Person, move: Move, rate = 1): void {
+    const now = p.playing ? p.actions[p.playing] : undefined;
+    if (p.playing === move) {
+      if (now) now.timeScale = rate;
+      return;
+    }
     const next = p.actions[move] ?? p.actions.idle;
     if (!next) return;
-    const prev = p.playing ? p.actions[p.playing] : undefined;
     next.reset().setLoop(move === 'look' ? THREE.LoopOnce : THREE.LoopRepeat, Infinity).play();
-    next.clampWhenFinished = false;
-    if (prev && prev !== next) prev.crossFadeTo(next, BLEND, false);
+    next.timeScale = rate;
+    // The look about plays once and holds its last pose, so it hands back to
+    // idle by blending from that pose rather than from the model's rest pose.
+    next.clampWhenFinished = move === 'look';
+    if (now && now !== next) now.crossFadeTo(next, BLEND, false);
     p.playing = move;
+  }
+
+  /** Faces the derrickhand toward `want` (radians), turning rather than snapping round; at once when `still`. */
+  function face(p: Person, want: number, dt: number, still: boolean): void {
+    p.root.rotation.y = still ? want : turnToward(p.root.rotation.y, want, DERRICK_TURN * dt);
   }
 
   const spot = new THREE.Vector3();
@@ -257,6 +279,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
   function moveDerrick(p: Person, dt: number, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void {
     const was = p.root.position.clone();
     let move: Move;
+    let rate = 1;
     if (blowout) {
       const m = blowout.crew.find((c) => c.id === 'derrickhand');
       const pose = m ? crewAt(blowout.t, [m])[0]! : null;
@@ -264,11 +287,12 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       if (!pose || pose.off) return;
       s = 0; // off the rig once it's over
       p.root.position.set(...pose.at);
-      p.root.rotation.y = pose.heading;
+      face(p, pose.heading, dt, still);
       // Down the ladder or the escape line: holding on, not running.
       const dy = Math.abs(p.root.position.y - was.y);
       const flat = Math.hypot(p.root.position.x - was.x, p.root.position.z - was.z);
       move = !pose.running ? 'idle' : dy > flat * 0.5 ? 'idle' : 'run';
+      if (move === 'run' && dt > 0) rate = clipRate('run', flat / dt);
     } else {
       // Up the path while the crew trips by hand, back down and off after.
       const target = up ? total : 0;
@@ -290,27 +314,29 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
         racking += (toFingers - racking) * Math.min(1, dt * 3);
         if (still) racking = toFingers;
         spot.x -= racking * D.rackStepM;
-        p.root.rotation.y = racking * -Math.PI / 2;
+        p.root.rotation.y = racking * -Math.PI / 2; // racking eases already
       } else if (seg === path.ladder) {
-        p.root.rotation.y = Math.PI / 2; // facing the ladder
+        face(p, Math.PI / 2, dt, still); // facing the ladder
       } else {
         const a = path.points[seg]!;
         const b = path.points[seg + 1]!;
         const sign = up ? 1 : -1;
-        p.root.rotation.y = Math.atan2((b[0] - a[0]) * sign, (b[2] - a[2]) * sign);
+        face(p, Math.atan2((b[0] - a[0]) * sign, (b[2] - a[2]) * sign), dt, still);
       }
       p.root.position.copy(spot);
       move = onBoard ? 'work' : 'walk';
+      // On the ladder the steps slow to the climb, one rung at a time, instead of a brisk walk.
+      rate = onBoard ? 1 : clipRate('walk', seg === path.ladder ? D.climbMPerS : D.walkMPerS);
     }
-    play(p, move);
+    play(p, move, rate);
     if (!still) p.mixer.update(dt);
   }
 
   return {
     group,
     positions: () => boxes.positions(),
-    update(dt, clock, work, blowout, still) {
-      boxes.update(dt, clock, work, blowout, still);
+    update(dt, clock, work, blowout, still, speedUp) {
+      boxes.update(dt, clock, work, blowout, still, speedUp);
       if (!people.length) return;
       const roots = boxes.group.children;
       people.forEach((p, i) => {
@@ -320,7 +346,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
         const speed = dt > 0 ? p.last.distanceTo(box.position) / dt : 0;
         p.last.copy(box.position);
         p.root.position.copy(box.position);
-        p.root.rotation.y = box.rotation.y;
+        p.root.rotation.y = box.rotation.y; // the box turns smoothly (crew.ts)
         const member = CREW[i];
         const atTable = !!member && workSpot(member, work) !== null;
         let move = blowout ? (speed > 0.15 ? 'run' : 'idle') : moveFor(speed, atTable);
@@ -333,7 +359,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
             p.lookIn = 8 + Math.random() * 14;
           }
         }
-        play(p, move);
+        play(p, move, clipRate(move, speed));
         // Paused (or reduced motion): hold the pose.
         if (!still) p.mixer.update(dt);
       });

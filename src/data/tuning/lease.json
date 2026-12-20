@@ -1,5 +1,9 @@
 {
   "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver) the mud over the shakers (src/render/mudflow.ts), the exhaust, steam and heat shimmer (src/render/exhaust.ts), and the lease lights and crew trucks (src/render/lease.ts). Presentation only: nothing here changes the well. Lengths in metres in the rig's frame (the well centre at x 0, z 0 on the rig floor, y up), heights above the pad where they say so. Starting values, tuned by eye.",
+  "plume": {
+    "easeS": 4,
+    "about": "Every plume (src/render/plume.ts: the flare's smoke, the exhaust and the steam) thins out or builds up over easeS real seconds when what feeds it changes, instead of switching: when the pumps stop for a connection the shaker's steam fades as the last warm mud runs off, then builds again."
+  },
   "wind": {
     "dirDeg": -20,
     "calmMps": 1.2,
@@ -98,11 +102,11 @@
     "mudSteam": {
       "puffs": 16,
       "lifeS": 3.2,
-      "riseMps": 1.0,
+      "riseMps": 1.3,
       "spreadM": 0.9,
-      "startM": 0.7,
-      "endM": 2.6,
-      "opacity": 0.6,
+      "startM": 0.45,
+      "endM": 1.7,
+      "opacity": 0.55,
       "colour": "#f2f4f6"
     },
     "rotaryUpM": 0.4,

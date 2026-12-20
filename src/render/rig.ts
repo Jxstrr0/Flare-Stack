@@ -1061,7 +1061,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // board; the pipe handler's racker does that job where it's fitted.
     const handTrip = (state.mode === 'trip' || state.mode === 'casing') && !hasKit(state.kit, 'pipeHandler');
     crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
-    crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
+    // With Fast or Skip the hands hurry between spots too (crew.ts caps it).
+    crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still, speedUp);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.

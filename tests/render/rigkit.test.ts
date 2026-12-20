@@ -12,7 +12,8 @@ import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
 import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
 import { blowoutTimes, CREW, offAt, pathLength } from '../../src/render/blowout';
-import { derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
+import { clipRate, derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
+import { turnToward } from '../../src/render/crew';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
@@ -92,6 +93,18 @@ describe('rig kit (rig v2)', () => {
     expect(moveFor(0, true)).toBe('work');
     expect(moveFor(1.4, true)).toBe('walk');
     expect(moveFor(4, false)).toBe('run');
+  });
+
+  it('plays the walk and run in step with the ground, and turns the short way round', () => {
+    expect(clipRate('walk', 1.4)).toBeCloseTo(1);
+    expect(clipRate('walk', 0.45)).toBeCloseTo(0.45 / 1.4); // the ladder: slow steps
+    expect(clipRate('walk', 2.1)).toBeCloseTo(1.5);
+    expect(clipRate('idle', 3)).toBe(1);
+    expect(clipRate('run', 99)).toBe(2);
+    // From just left of north to just right: a small turn through north, not round the back.
+    expect(turnToward(Math.PI - 0.1, -Math.PI + 0.1, 1)).toBeCloseTo(Math.PI + 0.1);
+    expect(turnToward(0, 2, 0.5)).toBeCloseTo(0.5);
+    expect(turnToward(0, 0.2, 0.5)).toBeCloseTo(0.2);
   });
 });
 

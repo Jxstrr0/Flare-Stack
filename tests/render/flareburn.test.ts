@@ -101,4 +101,20 @@ describe('plumes and wind', () => {
     expect(p.mesh.visible).toBe(true);
     p.dispose();
   });
+
+  it('thins out over easeS when what feeds it stops, instead of switching off', () => {
+    const p = createPlume([{ x: 0, y: 0, z: 0 }], F.smoke);
+    const frame = { wind: { x: 1, z: 0 }, lit: new THREE.Color(1, 1, 1) };
+    p.update({ ...frame, time: 10, strength: 1 });
+    expect(p.strength).toBe(1);
+    let t = 10;
+    for (; t < 10 + lease.plume.easeS / 2 - 1e-9; t += 0.1) p.update({ ...frame, time: t + 0.1, strength: 0 });
+    expect(p.strength).toBeGreaterThan(0.4);
+    expect(p.strength).toBeLessThan(0.6);
+    expect(p.mesh.visible).toBe(true);
+    for (; t < 10 + lease.plume.easeS + 0.5; t += 0.1) p.update({ ...frame, time: t + 0.1, strength: 0 });
+    expect(p.strength).toBe(0);
+    expect(p.mesh.visible).toBe(false);
+    p.dispose();
+  });
 });

@@ -11,8 +11,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { CREW, crewAt, type CrewMember, type Vec3 } from './blowout';
+import { approach } from './pose';
 
 const K = tuning.crew;
+/** A hand's walking pace, m/s (rigkit/kitCrew.ts plays its walk clip at this speed as recorded). */
+export const WALK_MPS = 1.4;
+/** How fast a hand turns to face a new way, radians a second (half a turn in about half a second). */
+const TURN = 6;
+
+/** `from` turned toward `to` (radians) by at most `step`, the short way round. */
+export function turnToward(from: number, to: number, step: number): number {
+  return from + approach(0, Math.atan2(Math.sin(to - from), Math.cos(to - from)), step);
+}
 
 /**
  * What the floorhands are doing: nothing to do (at their spots), the slips
@@ -35,9 +45,12 @@ export interface Crew {
   /**
    * Moves the crew. `work` is what the floorhands are doing at a connection
    * or trip (they step in to the table or the tongs); `blowout` is the crew's
-   * escape, if the well is lost.
+   * escape, if the well is lost. `speedUp` is how much Fast or Skip hurry
+   * the floor work (stage.ts); the hands hurry between spots too, up to
+   * crew.hurryMax times a walk, so they keep up instead of turning round
+   * halfway.
    */
-  update(dt: number, clock: number, work: CrewWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
+  update(dt: number, clock: number, work: CrewWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean, speedUp: number): void;
   /**
    * Rig v2 only (rigkit/kitCrew.ts): sends the derrickhand up to the monkey
    * board (`aloft`) or back down. `share` is how far up its stand the top
@@ -126,7 +139,6 @@ export function createCrew(): Crew {
   });
 
   const target = new THREE.Vector3();
-  const WALK = 1.4;
 
   function pose(f: Figure, swing: number, lean: number): void {
     f.legs[0].rotation.x = swing;
@@ -141,7 +153,8 @@ export function createCrew(): Crew {
   return {
     group,
     positions: () => figures.map((f) => [f.pos.x, f.pos.y, f.pos.z] as Vec3),
-    update(dt, clock, work, blowout, still) {
+    update(dt, clock, work, blowout, still, speedUp) {
+      const pace = Math.min(Math.max(1, speedUp), K.hurryMax);
       if (blowout) {
         const poses = crewAt(blowout.t, blowout.crew);
         poses.forEach((p, i) => {
@@ -165,16 +178,17 @@ export function createCrew(): Crew {
         const away = target.distanceTo(f.pos);
         if (still || away < 0.02) {
           f.pos.copy(target);
-          // Face the table, with a small idle sway.
-          f.heading = Math.atan2(-f.pos.x, -f.pos.z);
+          // Face the table (turning to it, not snapping round), with a small idle sway.
+          const toTable = Math.atan2(-f.pos.x, -f.pos.z);
+          f.heading = still ? toTable : turnToward(f.heading, toTable, TURN * dt);
           const lean = busy ? 0.35 + Math.sin(clock * 2.2 + f.phase) * 0.08 : 0;
           pose(f, 0, still ? 0 : lean + Math.sin(clock * 0.7 + f.phase) * 0.02);
           return;
         }
-        const step = Math.min(away, WALK * dt);
-        f.heading = Math.atan2(target.x - f.pos.x, target.z - f.pos.z);
+        const step = Math.min(away, WALK_MPS * pace * dt);
+        f.heading = turnToward(f.heading, Math.atan2(target.x - f.pos.x, target.z - f.pos.z), TURN * dt);
         f.pos.addScaledVector(target.sub(f.pos).normalize(), step);
-        f.phase += dt * 7;
+        f.phase += dt * 7 * pace;
         pose(f, Math.sin(f.phase) * 0.4, 0.04);
       });
     },
