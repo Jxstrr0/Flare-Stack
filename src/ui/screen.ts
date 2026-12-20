@@ -1098,7 +1098,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (!paused && menu.current() !== null) menu.show(null);
       if (paused) {
         const well = getWell(tour.wellId);
-        setText(pauseWell, t('pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
+        // With a career waiting, a free-play well says so: it pays nothing into
+        // the career (Kelbo played several and wondered where the money went).
+        const free = session.career !== null && WELL_CHOICES.includes(tour.wellId as WellChoice);
+        setText(pauseWell, t(free ? 'pause.well.free' : 'pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
         setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
       }
       setData(root, 'paused', paused ? 'true' : 'false');

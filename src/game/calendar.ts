@@ -49,7 +49,12 @@ export function careerDate(careerDay: number): CareerDate {
 
 /** The career day a date falls on (the first day of the career if it is earlier). */
 export function careerDayOf(date: CareerDate): number {
-  return Math.max(0, (date.year - 1) * YEAR_DAYS + dayOfYear(date.month, date.day) - START);
+  return Math.max(0, daysFromStart(date));
+}
+
+/** Days from career day 0 to a date: negative for a date before the career began. */
+function daysFromStart(date: CareerDate): number {
+  return (date.year - 1) * YEAR_DAYS + dayOfYear(date.month, date.day) - START;
 }
 
 /**
@@ -61,8 +66,12 @@ export function breakupWindow(seed: string, year: number): { from: number; to: n
   const b = tuning.breakup;
   const rng = Rng.fromSeed(`${seed}:breakup:${year}`);
   const shift = (): number => rng.int(-b.spreadDays, b.spreadDays);
-  const from = careerDayOf({ year, month: b.from[0] as number, day: b.from[1] as number }) + shift();
-  const to = careerDayOf({ year, month: b.to[0] as number, day: b.to[1] as number }) + shift();
+  // Not clamped to day 0: year 1's breakup (March to May) is before a career
+  // that starts on 1 September, so it must stay in the past. Clamped, both
+  // ends landed on day 0 and the spread could open a "spring breakup" in the
+  // career's first September with no land wells on the board (Kelbo, 20 Dec 2026).
+  const from = daysFromStart({ year, month: b.from[0] as number, day: b.from[1] as number }) + shift();
+  const to = daysFromStart({ year, month: b.to[0] as number, day: b.to[1] as number }) + shift();
   return { from, to };
 }
 
