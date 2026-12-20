@@ -13,8 +13,10 @@ and a shot you can share. Looks only: nothing in the sim or the save changes.
    - **Computer:** drag to turn, the wheel to move in and out, right-drag to
      slide. Keys: arrows turn, W A S D slide, + and − move in and out, Enter
      takes the photo, Escape leaves.
-4. **Sky** steps through the tour's own time, then 06:30, 12:30, 17:30 and
-   23:00, for golden hour or the floods at night. The tour's clock doesn't
+4. **Sky** steps through the tour's own time, then sunrise, 12:30, sunset
+   and 23:00. Sunrise and sunset are worked out for the tour's date and the
+   region's latitude (the sun 3° up, render.json `sky.golden.photoSunDeg`),
+   so golden hour lands even on a short winter day. The tour's clock doesn't
    move; at a picked hour the floods show fully warm and the frost as it
    would have grown (`settled` in `src/render/night.ts`).
 5. The round button takes the photo: one frame drawn bigger (1920 px on the
@@ -49,3 +51,13 @@ the first load. `main.ts` wires the pause card's button (`onPhoto`).
 - On a career well the stamp reads "Flare Stack · <rig name>" (the rig in
   the 3D window, `shownRigName` in `src/game/rigLook.ts`); off the career
   it says "Flare Stack".
+
+## The sky at sunrise and sunset
+
+The sky shader in `src/render/rig.ts` (render.json `sky.golden`, 20 Dec
+2026): while the sun is near the horizon the sky on its side burns orange,
+the sky opposite takes a pink band (the Belt of Venus), and the clouds'
+undersides catch the low sun. The sun's disc shows while it is up. Every day
+has some drifting cloud (a share drawn from the seed and the date), more as
+the weather clouds over; phones draw them with less detail. At dusk and dawn
+the prairie carries some of the sky's glow instead of going black.

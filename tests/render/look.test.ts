@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayOfYear, hex, skyAt, sunElevationDeg } from '../../src/render/look';
+import { dayOfYear, goldenAt, hex, hourAtSunDeg, skyAt, sunElevationDeg } from '../../src/render/look';
 
 describe('the sun over Esker Plains', () => {
   const nov2 = dayOfYear(11, 2);
@@ -54,5 +54,30 @@ describe('sky and light', () => {
       expect(h).toBeGreaterThanOrEqual(last);
       last = h;
     }
+  });
+});
+
+describe('sunrise and sunset for photo mode', () => {
+  it('finds the hour the sun stands at a height, morning and evening', () => {
+    const n = dayOfYear(7, 10);
+    const morning = hourAtSunDeg(n, 3, false);
+    const evening = hourAtSunDeg(n, 3, true);
+    expect(morning).toBeLessThan(evening);
+    expect(sunElevationDeg(n, morning)).toBeCloseTo(3, 1);
+    expect(sunElevationDeg(n, evening)).toBeCloseTo(3, 1);
+  });
+
+  it('falls back to noon in a polar winter, when the sun never gets that high', () => {
+    const n = dayOfYear(12, 21);
+    const h = hourAtSunDeg(n, 3, true, 78);
+    expect(sunElevationDeg(n, h, 78)).toBeLessThan(3);
+    expect(h).toBe(hourAtSunDeg(n, 3, false, 78));
+  });
+
+  it('is golden only round the horizon', () => {
+    expect(goldenAt(40)).toBe(0);
+    expect(goldenAt(-20)).toBe(0);
+    expect(goldenAt(1.5)).toBeCloseTo(1);
+    expect(goldenAt(6)).toBeGreaterThan(0);
   });
 });
