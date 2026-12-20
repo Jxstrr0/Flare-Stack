@@ -234,6 +234,11 @@
     "fireColour": "#ff8a2a",
     "smokeColour": "#2a2622"
   },
+  "wear": {
+    "about": "Rig wear on rig v2 (kitRig.ts): a rig gets dirtier and rustier with each well drilled since it was bought or last had kit fitted (src/game/rigLook.ts counts them), reaching full wear after fullAfterWells. Looks only. rustColour is the rust.",
+    "fullAfterWells": 16,
+    "rustColour": "#7a4a2a"
+  },
   "season": {
     "about": "The ground through the year in the 3D window (src/render/season.ts). Each look eases in and out between four days of the year [start, full, fading, gone]: wet is spring breakup (the frost coming out: mud, puddles on the pad, mud up the legs), green the summer grass, autumn the cured gold grass. The prairie's colour moves from prairie (dormant grass) toward green, autumn and mud by those amounts; the sky's light still sets how bright it is. Ossara is desert: sand, no seasons and no snow. Snow on the ground drifts against everything standing on the pad, up to driftM at full cover, highest on faces into the wind (lease.json wind.dirDeg). mudColour is the mud splashed up the rig's feet, puddle the water's own colour (it mirrors puddleSky of the sky).",
     "wet": [60, 85, 125, 158],

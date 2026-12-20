@@ -331,3 +331,15 @@ crew (same meshes, their own skeleton), drawn only while they're on the rig.
 In a blowout they ride the escape line (the geronimo) from the board to its
 foot, or go back down the way they came, and the fire waits for them like the
 rest of the crew (`crew.aloft()` joins the escape list in `rig.ts`).
+
+## Wear
+
+A rig gets dirtier the longer it works (Kelbo's visual list, 20 Dec 2026).
+`src/game/rigLook.ts` counts the wells each rig has drilled since it was
+bought or last had kit fitted (`wells` in its saved look, so no new save
+version; `wornAfterWell` in `finishWell` and the fleet's off-screen wells,
+`cleanedUp` when kit is bought for that rig). The 3D window turns the count
+into a share of render.json `wear.fullAfterWells` and rig v2's shader
+(`kitRig.ts` `setWear`) lets the pad dirt climb higher and rust bloom in
+patches and streaks on the steel. Looks only: wear never changes the well,
+the money or the rig's limits.
