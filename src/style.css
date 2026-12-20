@@ -4226,15 +4226,16 @@ body {
   transition: transform 160ms ease;
 }
 
+/* (Both chevrons are a turned square corner, so the turn stays in.) */
 .menu-item:active .menu-item__chevron,
 .title__button:active .title__chevron {
-  transform: translateX(3px);
+  transform: translateX(3px) rotate(45deg);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .menu-item:hover .menu-item__chevron,
   .title__button:hover .title__chevron {
-    transform: translateX(3px);
+    transform: translateX(3px) rotate(45deg);
   }
 }
 
