@@ -31,6 +31,14 @@ driller's cabin in the game.
   Kelbo when unsure.
 - Run `npm run check` before pushing: type check, tests, build and the
   first-load size budget, the same steps as the PR check.
+- **Reuse first** (Kelbo, 20 Dec 2026, to keep code and token use lean).
+  Before writing something new, look for what already does it: a helper in
+  `src/` (sim formulas, `src/render/plume.ts`, `src/ui/format.ts` for units, the string
+  table), three.js itself, or a built-in browser feature (CSS, `<dialog>`,
+  Web Audio, `Intl`). No new npm dependency, file or abstraction without a
+  one-line reason in the PR summary saying why the existing one won't do.
+  Extend a file before adding a sibling; read only the files the change
+  needs.
 - Kelbo is a beginner-plus coder, mostly on his phone. Explain changes in
   plain language, keep code readable, comment anything non-obvious.
 - **Canadian spelling** in everything players or Kelbo read (colour, metre,
