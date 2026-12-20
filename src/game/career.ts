@@ -26,7 +26,9 @@ import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
+import { companyPerDay, cushioned, joiningTrust, newCompany, sponsorsGain, starAfterWells, yardStars, type Company } from './company';
 import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
+import handsTuning from '../data/tuning/hands.json';
 import type { Incident } from '../sim/incidents';
 import { breakupOn, careerDate, careerDayOf, lullDays, regionClosed, waitOutCost, boardMonths } from './calendar';
 import seasonsTuning from '../data/tuning/seasons.json';
@@ -136,6 +138,8 @@ export interface Career {
   hands: Hands;
   /** The last career year the player waited out spring breakup, or null (docs/rules/SEASONS.md; save version 21). */
   waitedBreakup: number | null;
+  /** The training yard and community sponsorships (src/game/company.ts; save version 23). */
+  company: Company;
 }
 
 /** A legend well handed over: its template id and the career day it was. */
@@ -171,6 +175,7 @@ export function newCareer(seed = 'career'): Career {
     finaleSeen: false,
     hands: firstHands(),
     waitedBreakup: null,
+    company: newCompany(),
   };
 }
 
@@ -272,6 +277,8 @@ export interface CareerChange {
   lull?: number;
   /** How much of the well's reputation gain the top end held back (economy.json reputation.topTaper). */
   reputationTapered?: number;
+  /** How much of the well's reputation loss the sponsorships took off (src/game/company.ts). */
+  reputationCushioned?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
   quit?: HandsChange['quit'];
 }
@@ -313,8 +320,12 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // Interest on what Sundog owed going into the well.
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
   // The settlement's reputation already counts the incidents (settle()).
-  // A gain comes harder near the top (economy.json reputation.topTaper).
-  const reputationChange = taperedGain(career.reputation, s.reputation.change);
+  // The sponsorships add a little to a well handed over; a gain comes harder
+  // near the top (economy.json reputation.topTaper); the sponsorships soften
+  // a loss (src/game/company.ts).
+  const base = s.reputation.change + (handedOver ? sponsorsGain(career.company) : 0);
+  const tapered = taperedGain(career.reputation, base);
+  const reputationChange = cushioned(career.company, tapered);
   // The day the well was finished and the rig moved, then the lull between
   // jobs (docs/rules/SEASONS.md): the crew's days off and the next licence.
   // It costs nothing. A pad's walk to its next well gets a shorter one.
@@ -361,15 +372,15 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   // A Toolpush's own crew learns: a star after clean wells together, one lost at a lost-time incident.
   let crewStar = 0;
   if (RANKS.indexOf(career.rank) >= RANKS.indexOf('toolpush')) {
-    const learnt = crewAfterWell(career.crew, { handedOver, recordables: result.recordables, lostTime: result.lostTime });
+    const learnt = crewAfterWell(career.crew, { handedOver, recordables: result.recordables, lostTime: result.lostTime }, career.company);
     next.crew = learnt.crew;
     crewStar = learnt.star;
   }
   // The named hands remember the well: trust moves, and after a bad one a wary hand may quit.
-  const hands = afterWell(career.hands, handsSee(result, handedOver, s.outcome === 'lost'), career.seed, career.log.length, finished);
+  const hands = afterWell(career.hands, handsSee(result, handedOver, s.outcome === 'lost'), career.seed, career.log.length, finished, joiningTrust(career.company, handsTuning.newStart));
   next.hands = hands.hands;
   // The fleet's rigs worked (or sat stacked) while this well was drilled, and through the lull.
-  const fleet = applyFleet(career, next, days + lull, day);
+  const fleet = passDays(career, next, days + lull, day);
   const progress = promotionProgress(next);
   let promotedTo: RankId | null = null;
   if (progress && meets(progress)) {
@@ -377,8 +388,23 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     next.rank = progress.rank;
     next.wellsTowardPromotion = 0;
   }
-  const reputationTapered = s.reputation.change - reputationChange;
-  return { career: next, interest: Math.round(interest), reputationChange, promotedTo, padBonus, walking, crewStar, fleet, legend, quit: hands.quit, lull, ...(reputationTapered > 0 ? { reputationTapered } : {}) };
+  const reputationTapered = base - tapered;
+  const reputationCushioned = reputationChange - tapered;
+  return {
+    career: next,
+    interest: Math.round(interest),
+    reputationChange,
+    promotedTo,
+    padBonus,
+    walking,
+    crewStar,
+    fleet,
+    legend,
+    quit: hands.quit,
+    lull,
+    ...(reputationTapered > 0 ? { reputationTapered } : {}),
+    ...(reputationCushioned > 0 ? { reputationCushioned } : {}),
+  };
 }
 
 /**
@@ -388,14 +414,15 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
  * starts the count again. The player's crew and every fleet rig's crew learn
  * the same way. `star` is the change: -1, 0 or 1.
  */
-export function crewAfterWell(crew: CrewSkill, well: { handedOver: boolean; recordables: number; lostTime: number }): { crew: CrewSkill; star: number } {
+export function crewAfterWell(crew: CrewSkill, well: { handedOver: boolean; recordables: number; lostTime: number }, company: Company): { crew: CrewSkill; star: number } {
+  const after = starAfterWells(company, crewTuning.starAfterWells);
   if (well.lostTime > 0) {
     const star = crew.stars > 1 ? -1 : 0;
     return { crew: { stars: crew.stars + star, cleanWells: 0 }, star };
   }
   if (well.recordables > 0 || !well.handedOver) return { crew: { ...crew, cleanWells: 0 }, star: 0 };
-  if (crew.cleanWells + 1 >= crewTuning.starAfterWells && crew.stars < 5) return { crew: { stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
-  return { crew: { ...crew, cleanWells: Math.min(crewTuning.starAfterWells, crew.cleanWells + 1) }, star: 0 };
+  if (crew.cleanWells + 1 >= after && crew.stars < 5) return { crew: { stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
+  return { crew: { ...crew, cleanWells: Math.min(after, crew.cleanWells + 1) }, star: 0 };
 }
 
 /** The well as the named hands see it: from the tour's incidents, or only the counts. */
@@ -406,16 +433,19 @@ function handsSee(result: WellResult, handedOver: boolean, lost: boolean): WellF
 }
 
 /**
- * What the fleet's rigs did over `days` up to career day `day` (off-screen
- * wells, a stacked rig's cost, a call-out), paid into `next` in place.
- * Returns each rig's result; empty without a fleet.
+ * Days passing up to career day `day`, paid into `next` in place: the
+ * company's day rate (training yard, sponsorships), and what the fleet's rigs
+ * did (off-screen wells, a stacked rig's cost, a call-out). Returns each
+ * fleet rig's result; empty without a fleet.
  */
-function applyFleet(career: Career, next: Career, days: number, day: number): FleetResult[] {
+function passDays(career: Career, next: Career, days: number, day: number): FleetResult[] {
   const r = economy.reputation;
+  // The training yard and the sponsorships cost every day (src/game/company.ts).
+  next.money = Math.round(next.money - companyPerDay(career.company) * days);
   const fleet = resolveFleet(career, days, day);
   if (fleet.results.length === 0) return [];
   next.money = Math.round(next.money + fleet.money);
-  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + taperedGain(next.reputation, fleet.reputation)));
+  next.reputation = Math.min(r.max, Math.max(r.min, next.reputation + cushioned(career.company, taperedGain(next.reputation, fleet.reputation))));
   next.safety = {
     ...next.safety,
     recordables: next.safety.recordables + fleet.recordables,
@@ -735,7 +765,7 @@ export function waitOutBreakup(career: Career): CareerChange | null {
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * wait.days : 0;
   const day = career.day + wait.days;
   const next: Career = { ...career, money: Math.round(career.money - wait.dollars - interest), day, waitedBreakup: wait.year };
-  const fleet = applyFleet(career, next, wait.days, day);
+  const fleet = passDays(career, next, wait.days, day);
   return { career: next, interest: Math.round(interest), reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet, legend: null, breakup: { days: wait.days, dollars: wait.dollars } };
 }
 
@@ -778,7 +808,7 @@ export function waitForIceRoad(career: Career): CareerChange | null {
   const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * wait.days : 0;
   const day = career.day + wait.days;
   const next: Career = { ...career, money: Math.round(career.money - wait.dollars - interest), day };
-  const fleet = applyFleet(career, next, wait.days, day);
+  const fleet = passDays(career, next, wait.days, day);
   return { career: next, interest: Math.round(interest), reputationChange: 0, promotedTo: null, padBonus: 0, walking: false, crewStar: 0, fleet, legend: null, breakup: { days: wait.days, dollars: wait.dollars, iceRoad: true } };
 }
 
@@ -817,7 +847,8 @@ export function crewHires(career: Career, uid = career.rigUid): Hire[] {
   const own = uid === career.rigUid ? '' : `:${uid}`;
   const rng = Rng.fromSeed(`${career.seed}:${career.log.length}:crew${own}`);
   return Array.from({ length: crewTuning.hires }, () => {
-    const stars = rng.int(1, 5);
+    // The training yard's crews come out better (src/game/company.ts).
+    const stars = yardStars(career.company, rng.int(1, 5));
     return { stars, wageDollarsPerDay: wageDollarsPerDay(stars) };
   });
 }

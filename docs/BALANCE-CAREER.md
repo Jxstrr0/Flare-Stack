@@ -2,15 +2,15 @@
 
 Written by `BALANCE_REGION=career npm run balance` (tests/balance/career-run.ts). Do not edit by hand.
 
-3 careers, each a careful player from a new Sundog (relief driller, the single, $15k) for up to 200 steps or three wells past the finale. The player takes the hardest well its own rig can drill, on whichever contract pays best at par; buys kit in the careful order and the next land rig while keeping a reserve; as Rig manager sends idle fleet rigs board wells, buys the rig the next legend needs into the fleet and sits in it, and takes every legend its rig can drill; waits out spring breakup; leaves call-outs to the crew. Every well is played by the balance bot's careful driver.
+3 careers, each a careful player from a new Sundog (relief driller, the single, $15k) for up to 200 steps or three wells past the finale. The player takes the hardest well its own rig can drill, on whichever contract pays best at par; buys kit in the careful order and the next land rig while keeping a reserve; as Rig manager sends idle fleet rigs board wells, buys the rig the next legend needs into the fleet and sits in it, and takes every legend its rig can drill; then, keeping three reserves back, fits out its stacked fleet rigs, builds the training yard and signs the sponsorships; waits out spring breakup; leaves call-outs to the crew. Every well is played by the balance bot's careful driver.
 
 ## The careers
 
 | Career | Steps | Wells | Days | Wells a year (yr 1, 2, 3...) | Driller | Senior | Toolpush | Manager | Legends | Finale | Hands quit | Money at end | Rep |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| whole-0 | 97 | 96 | 1281 | 24, 29, 30, 13 | well 3 (day 25) | well 8 (day 89) | well 16 (day 196) | well 26 (day 377) | 6 of 6 | day 1227 | 0 | $16,659k | 100 |
-| whole-1 | 100 | 99 | 1310 | 23, 31, 27, 18 | well 3 (day 24) | well 8 (day 93) | well 17 (day 278) | well 27 (day 417) | 6 of 6 | day 1261 | 0 | $21,365k | 100 |
-| whole-2 | 109 | 108 | 1407 | 24, 26, 31, 27 | well 3 (day 27) | well 12 (day 143) | well 21 (day 322) | well 31 (day 455) | 6 of 6 | day 1373 | 0 | $10,811k | 100 |
+| whole-0 | 85 | 84 | 1125 | 24, 29, 29, 2 | well 3 (day 25) | well 8 (day 89) | well 16 (day 196) | well 26 (day 377) | 6 of 6 | day 1083 | 1 | $13,087k | 100 |
+| whole-1 | 91 | 90 | 1215 | 23, 29, 30, 8 | well 3 (day 24) | well 8 (day 93) | well 17 (day 278) | well 27 (day 417) | 6 of 6 | day 1168 | 0 | $17,287k | 100 |
+| whole-2 | 108 | 107 | 1368 | 24, 29, 31, 23 | well 3 (day 27) | well 12 (day 143) | well 21 (day 322) | well 31 (day 455) | 6 of 6 | day 1312 | 0 | $20,765k | 100 |
 
 ## Land rigs: payback
 
@@ -26,7 +26,17 @@ Net cost (price less the trade-in) over the extra profit a well on the new rig m
 | whole-1 | heavy | 35 | $2,465k | $209k | $410k | 12.3 |
 | whole-2 | double | 20 | $190k | $80k | $103k | 8.4 |
 | whole-2 | triple | 32 | $640k | $108k | $238k | 4.9 |
-| whole-2 | heavy | 40 | $2,350k | $238k | $384k | 16.1 |
+| whole-2 | heavy | 40 | $1,600k | $238k | $367k | 12.4 |
+
+## Late money
+
+Where a Rig manager’s money went (late-career update): rigs bought into the fleet, kit fitted to fleet rigs, top-tier kit (managed pressure drilling) on any rig, the training yard, and the yard’s and sponsorships’ day rates. The fleet’s net is what its rigs earned less their stacked days, from Rig manager on.
+
+| Career | Money at Manager | Fleet rigs | Fleet kit | Top-tier kit | Yard | Company upkeep | Fleet net | Sponsorships at end | Money at end |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| whole-0 | $824k | $22,000k | $290k | $1,500k | $1,200k | $135k | $1,930k | 1 | $13,087k |
+| whole-1 | $751k | $22,000k | $180k | $1,500k | $1,200k | $143k | $2,073k | 2 | $17,287k |
+| whole-2 | $1,002k | $22,000k | $290k | $3,000k | $1,200k | $371k | $2,979k | 3 | $20,765k |
 
 ## Legends
 
@@ -36,26 +46,26 @@ Net cost (price less the trade-in) over the extra profit a well on the new rig m
 | whole-0 | legend-coldspring | 421 | 1 |
 | whole-0 | legend-fireweed | 438 | 1 |
 | whole-0 | legend-ossara | 477 | 1 |
-| whole-0 | legend-frostbank | 601 | 1 |
-| whole-0 | legend-greybanks | 1227 | 1 |
+| whole-0 | legend-frostbank | 646 | 1 |
+| whole-0 | legend-greybanks | 1083 | 1 |
 | whole-1 | legend-esker | 441 | 1 |
 | whole-1 | legend-coldspring | 459 | 1 |
 | whole-1 | legend-fireweed | 475 | 1 |
 | whole-1 | legend-ossara | 529 | 1 |
-| whole-1 | legend-frostbank | 631 | 1 |
-| whole-1 | legend-greybanks | 1261 | 1 |
+| whole-1 | legend-frostbank | 675 | 1 |
+| whole-1 | legend-greybanks | 1168 | 1 |
 | whole-2 | legend-esker | 479 | 1 |
 | whole-2 | legend-coldspring | 497 | 1 |
 | whole-2 | legend-fireweed | 509 | 1 |
 | whole-2 | legend-ossara | 592 | 1 |
-| whole-2 | legend-frostbank | 688 | 1 |
-| whole-2 | legend-greybanks | 1373 | 1 |
+| whole-2 | legend-frostbank | 773 | 1 |
+| whole-2 | legend-greybanks | 1312 | 1 |
 
 ## The named hands
 
 | Career | First "trusts" (career day, by hand) | Moved on |
 | --- | --- | --- |
-| whole-0 | gord 196, noor 196, shay 196, mitch 196 | none |
+| whole-0 | gord 196, noor 196, shay 196, mitch 196 | mitch (day 675) |
 | whole-1 | gord 202, noor 202, shay 202, mitch 202 | none |
 | whole-2 | gord 345, noor 345, shay 345, mitch 411 | none |
 
@@ -106,62 +116,50 @@ Net cost (price less the trade-in) over the extra profit a well on the new rig m
 | 39 | 536 | manager | heavy | fireweed-06 | daywork | handedOver | $419k |  | $3,579k | 95 |  |
 | 40 | 543 | manager | heavy | fireweed-06 | daywork | handedOver | $389k |  | $3,997k | 97 |  |
 | 41 | 558 | manager | heavy | ossara-04 | daywork | handedOver | $572k |  | $4,450k | 99 | bought hiTempMwd |
-| 42 | 573 | manager | heavy | ossara-06 | daywork | handedOver | $487k |  | $4,937k | 100 |  |
-| 43 | 586 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $1,954k | $634k | $3,525k | 100 | bought a arctic into the fleet; sat in the arctic; sent ossara-04 to the heavy |
-| 44 | 602 | manager | heavy | ossara-07 | daywork | handedOver | $599k | -$219k | $3,825k | 100 | bought shakers; sat in the fleet's heavy (nothing for the arctic) |
-| 45 | 620 | manager | heavy | ossara-04 | daywork | handedOver | $518k | -$156k | $4,186k | 100 |  |
-| 46 | 633 | manager | heavy | fireweed-07 | daywork | handedOver | $359k | -$88k | $4,458k | 100 |  |
-| 47 | 640 | manager | heavy | fireweed-07 | daywork | handedOver | $414k | -$71k | $4,831k | 100 |  |
-| 48 | 646 | manager | heavy | fireweed-07 | daywork | handedOver | $402k | -$142k | $5,121k | 100 |  |
-| 49 | 658 | manager | heavy | ossara-06 | daywork | handedOver | $465k | -$204k | $5,382k | 100 |  |
-| 50 | 675 | manager | heavy | ossara-02 | daywork | handedOver | $442k | -$214k | $5,610k | 100 |  |
-| 51 | 693 | manager | heavy | ossara-02 | daywork | handedOver | $415k | -$186k | $5,840k | 100 |  |
-| 52 | 708 | manager | heavy | ossara-07 | daywork | handedOver | $627k | -$176k | $6,291k | 100 |  |
-| 53 | 723 | manager | heavy | fireweed-08 | turnkey | handedOver | $771k | -$80k | $6,981k | 100 |  |
-| 54 | 730 | manager | heavy | fireweed-08 | turnkey | handedOver | $778k | -$186k | $7,603k | 100 |  |
-| 55 | 745 | manager | heavy | ossara-07 | daywork | handedOver | $501k | -$175k | $7,929k | 100 |  |
-| 56 | 760 | manager | heavy | ossara-06 | daywork | handedOver | $422k | -$176k | $8,176k | 100 |  |
-| 57 | 775 | manager | heavy | ossara-06 | daywork | handedOver | $564k | -$191k | $8,548k | 100 |  |
-| 58 | 790 | manager | heavy | ossara-07 | daywork | handedOver | $602k | -$229k | $8,922k | 100 |  |
-| 59 | 810 | manager | heavy | fireweed-07 | daywork | handedOver | $326k | -$75k | $9,173k | 100 |  |
-| 60 | 816 | manager | heavy | fireweed-07 | daywork | handedOver | $321k | -$85k | $9,439k | 100 |  |
-| 61 | 823 | manager | heavy | fireweed-07 | daywork | handedOver | $299k | -$135k | $9,633k | 100 |  |
-| 62 | 834 | manager | heavy | coldspring-07 | daywork | handedOver | $169k | -$153k | $9,650k | 100 |  |
-| 63 | 847 | manager | heavy | fireweed-06 | daywork | handedOver | $306k | -$81k | $9,874k | 100 |  |
-| 64 | 854 | manager | heavy | fireweed-06 | daywork | handedOver | $304k | -$83k | $10,126k | 100 |  |
-| 65 | 861 | manager | heavy | fireweed-06 | daywork | handedOver | $296k | -$203k | $10,249k | 100 |  |
-| 66 | 877 | manager | heavy | fireweed-06 | daywork | handedOver | $319k | $778k | $11,346k | 100 | sent frostbank-05 to the arctic |
-| 67 | 884 | manager | heavy | fireweed-06 | daywork | handedOver | $304k | -$83k | $11,597k | 100 |  |
-| 68 | 891 | manager | heavy | fireweed-06 | daywork | handedOver | $297k | -$143k | $11,782k | 100 |  |
-| 69 | 903 | manager | heavy | coldspring-08 | daywork | handedOver | $316k | $235k | $12,332k | 100 | sent frostbank-01 to the arctic |
-| 70 | 924 | manager | heavy | ossara-06 | daywork | handedOver | $380k | $800k | $13,513k | 100 | sent frostbank-04 to the arctic |
-| 71 | 938 | manager | heavy | ossara-06 | daywork | handedOver | $379k | $330k | $14,222k | 100 | sent frostbank-02 to the arctic |
-| 72 | 953 | manager | heavy | ossara-07 | daywork | handedOver | $428k | -$152k | $14,498k | 100 |  |
-| 73 | 966 | manager | heavy | ossara-04 | daywork | handedOver | $421k | -$152k | $14,767k | 100 |  |
-| 74 | 978 | manager | heavy | ossara-07 | daywork | handedOver | $441k | -$147k | $15,061k | 100 |  |
-| 75 | 990 | manager | heavy | ossara-07 | daywork | handedOver | $471k | -$179k | $15,354k | 100 |  |
-| 76 | 1005 | manager | heavy | fireweed-06 | daywork | handedOver | $297k | -$83k | $15,568k | 100 |  |
-| 77 | 1012 | manager | heavy | fireweed-06 | daywork | handedOver | $308k | -$83k | $15,823k | 100 |  |
-| 78 | 1019 | manager | heavy | fireweed-06 | daywork | handedOver | $302k | -$80k | $16,075k | 100 |  |
-| 79 | 1026 | manager | heavy | fireweed-06 | daywork | handedOver | $306k | -$191k | $16,219k | 100 |  |
-| 80 | 1042 | manager | heavy | fireweed-06 | daywork | handedOver | $297k | -$85k | $16,432k | 100 |  |
-| 81 | 1049 | manager | heavy | fireweed-06 | daywork | handedOver | $308k | -$141k | $16,629k | 100 |  |
-| 82 | 1061 | manager | heavy | ossara-08 | daywork | handedOver | $383k | -$182k | $16,829k | 100 |  |
-| 83 | 1076 | manager | heavy | coldspring-07 | daywork | handedOver | $190k | -$158k | $16,861k | 100 |  |
-| 84 | 1089 | manager | heavy | ossara-07 | daywork | handedOver | $426k | -$194k | $17,094k | 100 |  |
-| 85 | 1105 | manager | heavy | ossara-04 | daywork | handedOver | $403k | -$153k | $17,345k | 100 |  |
-| 86 | 1118 | manager | heavy | ossara-06 | daywork | handedOver | $437k | -$214k | $17,568k | 100 |  |
-| 87 | 1136 | manager | heavy | fireweed-06 | daywork | handedOver | $299k | -$74k | $17,793k | 100 |  |
-| 88 | 1142 | manager | heavy | fireweed-06 | daywork | handedOver | $311k | -$197k | $17,937k | 100 |  |
-| 89 | 1158 | manager | heavy | fireweed-07 | daywork | handedOver | $387k | -$75k | $18,250k | 100 |  |
-| 90 | 1164 | manager | heavy | fireweed-07 | daywork | handedOver | $273k | -$178k | $18,374k | 100 |  |
-| 91 | 1179 | manager | heavy | fireweed-06 | daywork | handedOver | $308k | -$69k | $18,613k | 100 |  |
-| 92 | 1185 | manager | heavy | fireweed-06 | daywork | handedOver | $298k | -$81k | $18,860k | 100 |  |
-| 93 | 1192 | manager | heavy | fireweed-06 | daywork | handedOver | $299k | -$177k | $19,012k | 100 |  |
-| 94 | 1208 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $14,051k | -$51k | $15,012k | 100 | bought a semi into the fleet; sat in the semi; sent coldspring-05 to the heavy |
-| 95 | 1227 | manager | semi | greybanks-07 | daywork | handedOver | $2,305k | $418k | $17,665k | 100 | bought heatedFloor; sent frostbank-01 to the arctic; sent coldspring-05 to the heavy |
-| 96 | 1246 | manager | arctic | frostbank-05 | daywork | handedOver | $769k | -$1,223k | $17,131k | 100 | bought shakers; sat in the fleet's arctic (nothing for the semi); sent esker-01 to the heavy |
-| 97 | 1264 | manager | arctic | frostbank-06 | daywork | handedOver | $747k | -$1,106k | $16,659k | 100 | left a call-out to the crew; bought ironRoughneck; sent esker-06 to the heavy |
+| 42 | 573 | manager | heavy | ossara-06 | daywork | handedOver | $453k |  | $3,402k | 100 | bought mpd |
+| 43 | 585 | manager | heavy | ossara-07 | daywork | handedOver | $466k |  | $3,868k | 100 |  |
+| 44 | 598 | manager | heavy | ossara-07 | daywork | handedOver | $572k |  | $4,439k | 100 |  |
+| 45 | 613 | manager | heavy | ossara-07 | daywork | handedOver | $479k |  | $4,919k | 100 |  |
+| 46 | 632 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $1,973k | $396k | $3,288k | 96 | bought a arctic into the fleet; sat in the arctic; sent ossara-04 to the heavy |
+| 47 | 647 | manager | heavy | coldspring-04 | daywork | handedOver | $217k | -$38k | $3,388k | 98 | bought shakers; sat in the fleet's heavy (nothing for the arctic) |
+| 48 | 660 | manager | heavy | fireweed-06 | daywork | handedOver | $366k | -$17k | $3,737k | 100 |  |
+| 49 | 665 | manager | heavy | fireweed-06 | daywork | handedOver | $366k | -$21k | $4,112k | 100 |  |
+| 50 | 672 | manager | heavy | fireweed-06 | daywork | handedOver | $254k | -$21k | $4,375k | 93 |  |
+| 51 | 680 | manager | heavy | fireweed-06 | daywork | handedOver | $387k | -$45k | $4,747k | 94 |  |
+| 52 | 694 | manager | heavy | ossara-07 | daywork | handedOver | $678k | -$43k | $5,382k | 94 |  |
+| 53 | 709 | manager | heavy | fireweed-08 | turnkey | handedOver | $792k | -$20k | $6,153k | 96 |  |
+| 54 | 716 | manager | heavy | fireweed-08 | turnkey | handedOver | $800k | -$47k | $6,937k | 98 |  |
+| 55 | 731 | manager | heavy | ossara-07 | daywork | handedOver | $523k | -$50k | $7,410k | 98 |  |
+| 56 | 748 | manager | heavy | ossara-06 | daywork | handedOver | $488k | -$44k | $7,854k | 100 |  |
+| 57 | 763 | manager | heavy | ossara-06 | daywork | handedOver | $674k | -$48k | $8,479k | 100 |  |
+| 58 | 779 | manager | heavy | ossara-07 | daywork | handedOver | $716k | -$58k | $9,138k | 100 |  |
+| 59 | 798 | manager | heavy | fireweed-07 | daywork | handedOver | $380k | -$19k | $9,498k | 100 |  |
+| 60 | 804 | manager | heavy | fireweed-07 | daywork | handedOver | $373k | -$21k | $9,880k | 100 |  |
+| 61 | 811 | manager | heavy | fireweed-07 | daywork | handedOver | $358k | -$34k | $10,234k | 100 |  |
+| 62 | 823 | manager | heavy | coldspring-07 | daywork | handedOver | $299k | -$40k | $10,493k | 100 |  |
+| 63 | 836 | manager | heavy | fireweed-06 | daywork | handedOver | $372k | -$21k | $10,844k | 100 |  |
+| 64 | 843 | manager | heavy | fireweed-06 | daywork | handedOver | $366k | -$21k | $11,219k | 100 |  |
+| 65 | 850 | manager | heavy | fireweed-06 | daywork | handedOver | $357k | -$51k | $11,556k | 100 |  |
+| 66 | 867 | manager | heavy | fireweed-06 | daywork | handedOver | $360k | $747k | $12,663k | 100 | sent frostbank-05 to the arctic |
+| 67 | 874 | manager | heavy | fireweed-06 | daywork | handedOver | $348k | -$84k | $12,957k | 100 |  |
+| 68 | 881 | manager | heavy | fireweed-06 | daywork | handedOver | $338k | -$144k | $13,181k | 100 |  |
+| 69 | 893 | manager | heavy | coldspring-08 | daywork | handedOver | $269k | $225k | $13,676k | 100 | sent frostbank-01 to the arctic |
+| 70 | 914 | manager | heavy | ossara-06 | daywork | handedOver | $429k | $768k | $14,873k | 100 | sent frostbank-04 to the arctic |
+| 71 | 928 | manager | heavy | ossara-02 | daywork | handedOver | $544k | $314k | $15,731k | 100 | sent frostbank-02 to the arctic |
+| 72 | 944 | manager | heavy | ossara-07 | daywork | handedOver | $482k | $181k | $16,394k | 100 | sent frostbank-01 to the arctic |
+| 73 | 957 | manager | heavy | ossara-07 | daywork | handedOver | $497k | -$37k | $16,855k | 100 |  |
+| 74 | 969 | manager | heavy | ossara-07 | daywork | handedOver | $490k | -$44k | $17,301k | 100 |  |
+| 75 | 984 | manager | heavy | ossara-06 | daywork | handedOver | $454k | -$50k | $17,704k | 100 |  |
+| 76 | 1000 | manager | heavy | ossara-07 | daywork | handedOver | $474k | -$50k | $18,128k | 100 |  |
+| 77 | 1017 | manager | heavy | ossara-01 | daywork | handedOver | $393k | -$47k | $18,475k | 100 |  |
+| 78 | 1033 | manager | heavy | fireweed-07 | daywork | handedOver | $295k | -$21k | $18,749k | 100 |  |
+| 79 | 1040 | manager | heavy | fireweed-07 | daywork | handedOver | $309k | -$21k | $19,067k | 100 |  |
+| 80 | 1047 | manager | heavy | fireweed-07 | daywork | handedOver | $299k | -$16k | $19,380k | 100 |  |
+| 81 | 1052 | manager | heavy | fireweed-07 | daywork | handedOver | $307k | -$38k | $19,678k | 100 |  |
+| 82 | 1066 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $10,402k | $92k | $12,172k | 100 | bought a semi into the fleet; sat in the semi; sent coldspring-03 to the heavy |
+| 83 | 1083 | manager | semi | greybanks-07 | turnkey | handedOver | $841k | $156k | $11,819k | 100 | bought heatedFloor; fitted gasDetector to the fleet's arctic; built the training yard; sent esker-05 to the heavy |
+| 84 | 1096 | manager | semi | greybanks-07 | turnkey | handedOver | -$329k | $135k | $11,361k | 100 | bought shakers; fitted ironRoughneck to the fleet's arctic; sponsored rink; sent coldspring-03 to the heavy |
+| 85 | 1112 | manager | semi | greybanks-08 | daywork | handedOver | $1,869k | $128k | $13,087k | 100 | bought extraPump; fitted extraPump to the fleet's arctic; sent coldspring-07 to the heavy |
 
 </details>
 
@@ -212,63 +210,54 @@ Net cost (price less the trade-in) over the extra profit a well on the new rig m
 | 41 | 572 | manager | heavy | ossara-04 | daywork | handedOver | $518k |  | $4,191k | 100 | bought ironRoughneck |
 | 42 | 587 | manager | heavy | ossara-07 | daywork | handedOver | $417k |  | $4,498k | 100 | bought extraPump |
 | 43 | 602 | manager | heavy | ossara-07 | daywork | handedOver | $428k |  | $4,806k | 100 | bought hiTempMwd |
-| 44 | 617 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $2,401k | $314k | $3,521k | 100 | bought a arctic into the fleet; sat in the arctic; sent ossara-02 to the heavy |
-| 45 | 632 | manager | heavy | fireweed-08 | turnkey | handedOver | $732k | -$79k | $4,094k | 100 | bought shakers; sat in the fleet's heavy (nothing for the arctic) |
-| 46 | 639 | manager | heavy | fireweed-08 | turnkey | handedOver | $750k | -$179k | $4,695k | 100 |  |
-| 47 | 653 | manager | heavy | fireweed-08 | turnkey | handedOver | $747k | -$79k | $5,363k | 100 |  |
-| 48 | 660 | manager | heavy | fireweed-08 | turnkey | handedOver | $742k | -$72k | $6,063k | 100 |  |
-| 49 | 666 | manager | heavy | fireweed-08 | turnkey | handedOver | $745k | -$85k | $6,753k | 100 |  |
-| 50 | 673 | manager | heavy | fireweed-08 | turnkey | handedOver | $732k | -$172k | $7,343k | 100 |  |
-| 51 | 687 | manager | heavy | ossara-03 | daywork | handedOver | $332k | -$171k | $7,504k | 100 |  |
-| 52 | 702 | manager | heavy | fireweed-07 | daywork | handedOver | $291k | -$81k | $7,713k | 100 |  |
-| 53 | 708 | manager | heavy | fireweed-07 | daywork | handedOver | $298k | -$81k | $7,960k | 100 |  |
-| 54 | 715 | manager | heavy | fireweed-07 | daywork | handedOver | $352k | -$78k | $8,264k | 100 |  |
-| 55 | 722 | manager | heavy | fireweed-07 | daywork | handedOver | $338k | -$156k | $8,476k | 100 |  |
-| 56 | 735 | manager | heavy | ossara-02 | daywork | handedOver | $453k | -$207k | $8,722k | 100 |  |
-| 57 | 752 | manager | heavy | ossara-07 | daywork | handedOver | $364k | -$183k | $8,903k | 100 |  |
-| 58 | 767 | manager | heavy | ossara-03 | daywork | handedOver | $433k | -$153k | $9,183k | 100 |  |
-| 59 | 780 | manager | heavy | ossara-07 | daywork | handedOver | $424k | -$153k | $9,454k | 100 |  |
-| 60 | 793 | manager | heavy | fireweed-07 | daywork | handedOver | $288k | -$67k | $9,675k | 100 |  |
-| 61 | 798 | manager | heavy | fireweed-07 | daywork | handedOver | $298k | -$87k | $9,916k | 100 |  |
-| 62 | 805 | manager | heavy | fireweed-07 | daywork | handedOver | $289k | -$136k | $10,100k | 100 |  |
-| 63 | 817 | manager | heavy | fireweed-05 | daywork | handedOver | $294k | -$75k | $10,319k | 100 |  |
-| 64 | 823 | manager | heavy | fireweed-05 | daywork | handedOver | $286k | -$200k | $10,435k | 100 |  |
-| 65 | 840 | manager | heavy | coldspring-08 | daywork | handedOver | $279k | -$218k | $10,495k | 100 |  |
-| 66 | 858 | manager | heavy | coldspring-08 | daywork | handedOver | $279k | -$244k | $10,531k | 100 |  |
-| 67 | 878 | manager | heavy | coldspring-08 | daywork | handedOver | $326k | -$243k | $10,614k | 100 |  |
-| 68 | 898 | manager | heavy | coldspring-08 | daywork | handedOver | $172k | $191k | $10,976k | 100 | sent frostbank-01 to the arctic |
-| 69 | 919 | manager | heavy | fireweed-02 | daywork | handedOver | $263k | $664k | $11,904k | 100 | sent frostbank-06 to the arctic |
-| 70 | 925 | manager | heavy | fireweed-02 | daywork | handedOver | $262k | -$167k | $12,029k | 100 |  |
-| 71 | 939 | manager | heavy | ossara-06 | daywork | handedOver | $396k | $189k | $12,615k | 100 | sent frostbank-01 to the arctic |
-| 72 | 951 | manager | heavy | ossara-07 | daywork | handedOver | $494k | -$193k | $12,916k | 100 |  |
-| 73 | 967 | manager | heavy | ossara-04 | daywork | handedOver | $508k | -$218k | $13,206k | 100 |  |
-| 74 | 986 | manager | heavy | ossara-07 | daywork | handedOver | $428k | -$158k | $13,476k | 100 |  |
-| 75 | 999 | manager | heavy | ossara-05 | daywork | handedOver | $395k | -$153k | $13,718k | 100 |  |
-| 76 | 1012 | manager | heavy | fireweed-06 | daywork | handedOver | $306k | -$68k | $13,956k | 100 |  |
-| 77 | 1017 | manager | heavy | fireweed-06 | daywork | handedOver | $307k | -$72k | $14,221k | 100 |  |
-| 78 | 1023 | manager | heavy | fireweed-06 | daywork | handedOver | $308k | -$188k | $14,372k | 100 |  |
-| 79 | 1039 | manager | heavy | ossara-05 | daywork | handedOver | $390k | -$160k | $14,601k | 100 |  |
-| 80 | 1052 | manager | heavy | ossara-01 | daywork | handedOver | $348k | -$170k | $14,779k | 100 |  |
-| 81 | 1066 | manager | heavy | ossara-08 | daywork | handedOver | $377k | -$226k | $14,930k | 100 |  |
-| 82 | 1085 | manager | heavy | ossara-07 | daywork | handedOver | $503k | -$153k | $15,280k | 100 |  |
-| 83 | 1098 | manager | heavy | fireweed-07 | daywork | handedOver | $330k | -$88k | $15,523k | 100 |  |
-| 84 | 1105 | manager | heavy | fireweed-07 | daywork | handedOver | $297k | -$82k | $15,768k | 100 |  |
-| 85 | 1112 | manager | heavy | fireweed-07 | daywork | handedOver | $298k | -$143k | $15,953k | 100 |  |
-| 86 | 1124 | manager | heavy | ossara-06 | daywork | handedOver | $381k | -$175k | $16,159k | 100 |  |
-| 87 | 1139 | manager | heavy | ossara-04 | daywork | handedOver | $489k | -$187k | $16,461k | 100 |  |
-| 88 | 1154 | manager | heavy | ossara-07 | daywork | handedOver | $460k | -$200k | $16,722k | 100 |  |
-| 89 | 1171 | manager | heavy | fireweed-07 | daywork | handedOver | $291k | -$76k | $16,936k | 100 |  |
-| 90 | 1177 | manager | heavy | fireweed-07 | daywork | handedOver | $316k | -$77k | $17,205k | 100 |  |
-| 91 | 1184 | manager | heavy | fireweed-07 | daywork | handedOver | $354k | -$78k | $17,511k | 100 |  |
-| 92 | 1190 | manager | heavy | fireweed-07 | daywork | handedOver | $304k | -$173k | $17,672k | 100 |  |
-| 93 | 1205 | manager | heavy | fireweed-06 | daywork | handedOver | $302k | -$77k | $17,897k | 100 |  |
-| 94 | 1211 | manager | heavy | fireweed-06 | daywork | handedOver | $302k | -$69k | $18,160k | 100 |  |
-| 95 | 1217 | manager | heavy | fireweed-06 | daywork | handedOver | $306k | -$164k | $18,332k | 100 |  |
-| 96 | 1230 | manager | heavy | esker-02 | daywork | handedOver | $18k | $929k | $19,279k | 100 | sent frostbank-06 to the arctic |
-| 97 | 1243 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $12,440k | $721k | $14,440k | 100 | bought a semi into the fleet; sat in the semi; sent frostbank-04 to the arctic; sent coldspring-03 to the heavy |
-| 98 | 1262 | manager | arctic | frostbank-06 | daywork | handedOver | $792k | -$1,003k | $14,159k | 100 | bought heatedFloor; sat in the fleet's arctic (nothing for the semi); sent esker-08 to the heavy |
-| 99 | 1278 | manager | semi | greybanks-09 | daywork | handedOver | $3,224k | $146k | $17,409k | 100 | bought ironRoughneck; sat in the fleet's semi (nothing for the arctic); sent ossara-01 to the heavy |
-| 100 | 1296 | manager | semi | greybanks-06 | turnkey | handedOver | $3,524k | $513k | $21,365k | 100 | bought shakers; sent ossara-06 to the heavy; sent frostbank-01 to the arctic |
+| 44 | 616 | manager | heavy | ossara-06 | daywork | handedOver | $436k |  | $3,742k | 100 | bought mpd |
+| 45 | 629 | manager | heavy | fireweed-08 | turnkey | handedOver | $730k |  | $4,472k | 100 |  |
+| 46 | 636 | manager | heavy | fireweed-08 | turnkey | handedOver | $710k |  | $5,212k | 100 |  |
+| 47 | 642 | manager | heavy | fireweed-08 | turnkey | handedOver | $726k |  | $5,968k | 100 |  |
+| 48 | 658 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $2,200k | $114k | $4,282k | 100 | bought a arctic into the fleet; sat in the arctic; sent coldspring-02 to the heavy |
+| 49 | 676 | manager | heavy | ossara-04 | daywork | handedOver | $357k | -$51k | $4,508k | 100 | bought shakers; sat in the fleet's heavy (nothing for the arctic) |
+| 50 | 693 | manager | heavy | ossara-05 | daywork | handedOver | $363k | -$45k | $4,826k | 100 |  |
+| 51 | 709 | manager | heavy | ossara-03 | daywork | handedOver | $279k | -$42k | $5,063k | 100 |  |
+| 52 | 723 | manager | heavy | fireweed-07 | daywork | handedOver | $265k | -$20k | $5,307k | 100 |  |
+| 53 | 729 | manager | heavy | fireweed-07 | daywork | handedOver | $271k | -$20k | $5,588k | 100 |  |
+| 54 | 736 | manager | heavy | fireweed-07 | daywork | handedOver | $304k | -$19k | $5,903k | 100 |  |
+| 55 | 743 | manager | heavy | fireweed-07 | daywork | handedOver | $309k | -$39k | $6,204k | 100 |  |
+| 56 | 756 | manager | heavy | ossara-02 | daywork | handedOver | $360k | -$50k | $6,513k | 100 |  |
+| 57 | 772 | manager | heavy | ossara-07 | daywork | handedOver | $389k | -$40k | $6,862k | 100 |  |
+| 58 | 786 | manager | heavy | ossara-03 | daywork | handedOver | $477k | -$40k | $7,299k | 100 |  |
+| 59 | 799 | manager | heavy | fireweed-07 | daywork | handedOver | $269k | -$17k | $7,551k | 100 |  |
+| 60 | 805 | manager | heavy | fireweed-07 | daywork | handedOver | $270k | -$36k | $7,815k | 100 |  |
+| 61 | 817 | manager | heavy | fireweed-05 | daywork | handedOver | $263k | -$22k | $8,057k | 100 |  |
+| 62 | 824 | manager | heavy | fireweed-05 | daywork | handedOver | $266k | -$16k | $8,337k | 100 |  |
+| 63 | 829 | manager | heavy | fireweed-05 | daywork | handedOver | $262k | -$42k | $8,587k | 100 |  |
+| 64 | 843 | manager | heavy | fireweed-06 | daywork | handedOver | $277k | -$22k | $8,843k | 100 |  |
+| 65 | 850 | manager | heavy | fireweed-06 | daywork | handedOver | $277k | -$45k | $9,105k | 100 |  |
+| 66 | 865 | manager | heavy | coldspring-05 | daywork | handedOver | $58k | $804k | $9,967k | 100 | sent frostbank-06 to the arctic |
+| 67 | 884 | manager | heavy | coldspring-08 | daywork | handedOver | $100k | $177k | $10,244k | 100 | sent frostbank-01 to the arctic |
+| 68 | 904 | manager | heavy | coldspring-03 | daywork | handedOver | $102k | $857k | $11,203k | 100 | sent frostbank-06 to the arctic |
+| 69 | 918 | manager | heavy | fireweed-03 | daywork | handedOver | $245k | $777k | $12,224k | 100 | sent frostbank-06 to the arctic |
+| 70 | 925 | manager | heavy | fireweed-03 | daywork | handedOver | $247k | -$85k | $12,417k | 100 |  |
+| 71 | 932 | manager | heavy | fireweed-03 | daywork | handedOver | $255k | -$174k | $12,528k | 100 |  |
+| 72 | 946 | manager | heavy | ossara-04 | daywork | handedOver | $406k | $155k | $13,089k | 100 | sent frostbank-01 to the arctic |
+| 73 | 964 | manager | heavy | ossara-07 | daywork | handedOver | $400k | -$39k | $13,450k | 100 |  |
+| 74 | 977 | manager | heavy | ossara-05 | daywork | handedOver | $362k | -$38k | $13,774k | 100 |  |
+| 75 | 990 | manager | heavy | ossara-06 | daywork | handedOver | $356k | -$41k | $14,089k | 100 |  |
+| 76 | 1003 | manager | heavy | ossara-04 | daywork | handedOver | $359k | -$49k | $14,399k | 100 |  |
+| 77 | 1020 | manager | heavy | ossara-05 | daywork | handedOver | $355k | -$40k | $14,714k | 100 |  |
+| 78 | 1033 | manager | heavy | ossara-01 | daywork | handedOver | $317k | -$43k | $14,989k | 100 |  |
+| 79 | 1047 | manager | heavy | ossara-08 | daywork | handedOver | $307k | -$57k | $15,239k | 100 |  |
+| 80 | 1066 | manager | heavy | ossara-07 | daywork | handedOver | $396k | -$37k | $15,599k | 100 |  |
+| 81 | 1078 | manager | heavy | fireweed-08 | turnkey | handedOver | $720k | -$21k | $16,297k | 100 |  |
+| 82 | 1086 | manager | heavy | fireweed-08 | turnkey | handedOver | $715k | -$21k | $17,022k | 100 |  |
+| 83 | 1092 | manager | heavy | fireweed-08 | turnkey | handedOver | $715k | -$36k | $17,731k | 100 |  |
+| 84 | 1104 | manager | heavy | ossara-06 | daywork | handedOver | $347k | -$44k | $18,034k | 100 |  |
+| 85 | 1119 | manager | heavy | fireweed-08 | turnkey | handedOver | $714k | -$19k | $18,729k | 100 |  |
+| 86 | 1125 | manager | heavy | fireweed-08 | turnkey | handedOver | $712k | -$20k | $19,451k | 100 |  |
+| 87 | 1132 | manager | heavy | fireweed-08 | turnkey | handedOver | $728k | -$43k | $20,166k | 100 |  |
+| 88 | 1147 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $6,774k | $364k | $9,303k | 100 | bought a semi into the fleet; sat in the semi; sent ossara-07 to the heavy |
+| 89 | 1168 | manager | semi | greybanks-07 | daywork | handedOver | $2,303k | $98k | $11,634k | 100 | bought heatedFloor; sent esker-06 to the heavy |
+| 90 | 1185 | manager | semi | greybanks-08 | daywork | handedOver | $1,870k | $123k | $13,454k | 100 | bought shakers; fitted gasDetector to the fleet's arctic; sponsored rink; sent esker-06 to the heavy |
+| 91 | 1198 | manager | semi | greybanks-09 | turnkey | handedOver | $5,396k | -$24k | $17,287k | 100 | bought extraPump; fitted ironRoughneck to the fleet's arctic; built the training yard; sponsored fireHall; sent esker-02 to the heavy |
 
 </details>
 
@@ -316,75 +305,74 @@ Net cost (price less the trade-in) over the extra profit a well on the new rig m
 | 38 | 546 | manager | triple | fireweed-06 | turnkey | handedOver | $455k |  | $2,689k | 100 | bought hiTempMwd |
 | 39 | 553 | manager | triple | fireweed-06 | turnkey | handedOver | $458k |  | $3,177k | 100 |  |
 | 40 | 559 | manager | triple | fireweed-06 | turnkey | handedOver | $458k |  | $3,665k | 100 |  |
-| 41 | 573 | manager | heavy | legend: legend-ossara | turnkey | handedOver | $1,394k |  | $2,708k | 100 | bought heavy rig for $2350k |
-| 42 | 592 | manager | heavy | ossara-06 | daywork | handedOver | $389k |  | $3,028k | 100 | bought heatedFloor |
-| 43 | 606 | manager | heavy | ossara-06 | daywork | handedOver | $484k |  | $3,431k | 100 | bought shakers |
-| 44 | 620 | manager | heavy | ossara-07 | daywork | handedOver | $442k |  | $3,753k | 100 | bought ironRoughneck |
-| 45 | 633 | manager | heavy | fireweed-06 | daywork | handedOver | $294k |  | $3,938k | 100 | bought extraPump |
-| 46 | 640 | manager | heavy | fireweed-06 | daywork | handedOver | $307k |  | $4,275k | 100 |  |
-| 47 | 656 | manager | heavy | ossara-05 | daywork | handedOver | $386k |  | $4,541k | 100 | bought hiTempMwd |
-| 48 | 670 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $363k |  | $904k | 100 | bought a arctic into the fleet; sat in the arctic; sent coldspring-05 to the heavy |
-| 49 | 689 | manager | heavy | ossara-07 | daywork | handedOver | $530k | -$176k | $1,377k | 100 | left a call-out to the crew; bought shakers; sat in the fleet's heavy (nothing for the arctic) |
-| 50 | 703 | manager | heavy | ossara-08 | daywork | handedOver | $463k | -$170k | $1,671k | 100 |  |
-| 51 | 718 | manager | heavy | ossara-07 | daywork | handedOver | $488k | -$152k | $2,007k | 100 |  |
-| 52 | 730 | manager | heavy | ossara-07 | daywork | handedOver | $424k | -$166k | $2,265k | 100 |  |
-| 53 | 744 | manager | heavy | ossara-04 | daywork | handedOver | $530k | -$217k | $2,578k | 100 |  |
-| 54 | 762 | manager | heavy | ossara-06 | daywork | handedOver | $387k | -$202k | $2,763k | 100 |  |
-| 55 | 779 | manager | heavy | fireweed-06 | daywork | handedOver | $310k | -$74k | $2,999k | 100 |  |
-| 56 | 785 | manager | heavy | fireweed-06 | daywork | handedOver | $314k | -$142k | $3,200k | 100 |  |
-| 57 | 797 | manager | heavy | fireweed-07 | daywork | handedOver | $300k | -$77k | $3,424k | 100 |  |
-| 58 | 803 | manager | heavy | fireweed-07 | daywork | handedOver | $290k | -$72k | $3,673k | 100 |  |
-| 59 | 809 | manager | heavy | fireweed-07 | daywork | handedOver | $358k | -$180k | $3,880k | 100 |  |
-| 60 | 824 | manager | heavy | coldspring-08 | daywork | handedOver | $298k | -$224k | $3,955k | 100 |  |
-| 61 | 843 | manager | heavy | fireweed-04 | daywork | handedOver | $260k | -$73k | $4,143k | 100 |  |
-| 62 | 849 | manager | heavy | fireweed-04 | daywork | handedOver | $257k | -$141k | $4,289k | 100 |  |
-| 63 | 861 | manager | heavy | fireweed-03 | daywork | handedOver | $314k | $177k | $4,780k | 100 | sent frostbank-01 to the arctic |
-| 64 | 868 | manager | heavy | fireweed-03 | daywork | handedOver | $285k | -$84k | $5,010k | 100 |  |
-| 65 | 875 | manager | heavy | fireweed-03 | daywork | handedOver | $285k | -$79k | $5,247k | 100 |  |
-| 66 | 881 | manager | heavy | fireweed-03 | daywork | handedOver | $303k | -$158k | $5,422k | 100 |  |
-| 67 | 894 | manager | heavy | esker-07 | daywork | handedOver | $282k |  | $5,703k | 100 | sent frostbank-02 to the arctic |
-| 68 | 910 | manager | heavy | coldspring-03 | daywork | handedOver | $133k | $238k | $6,437k | 100 | left a call-out to the crew; sent frostbank-02 to the arctic |
-| 69 | 927 | manager | heavy | ossara-06 | daywork | handedOver | $416k | $238k | $7,091k | 100 | sent frostbank-02 to the arctic |
-| 70 | 941 | manager | heavy | ossara-07 | daywork | handedOver | $437k | $563k | $8,090k | 95 | sent frostbank-04 to the arctic |
-| 71 | 957 | manager | heavy | ossara-07 | daywork | handedOver | $423k | -$156k | $8,357k | 96 |  |
-| 72 | 970 | manager | heavy | ossara-06 | daywork | handedOver | $387k | -$203k | $8,541k | 98 |  |
-| 73 | 987 | manager | heavy | ossara-07 | daywork | handedOver | $437k | -$182k | $8,796k | 100 |  |
-| 74 | 1002 | manager | heavy | ossara-05 | daywork | handedOver | $424k | -$183k | $9,037k | 100 |  |
-| 75 | 1017 | manager | heavy | fireweed-07 | daywork | handedOver | $294k | -$86k | $9,245k | 100 |  |
-| 76 | 1024 | manager | heavy | fireweed-07 | daywork | handedOver | $335k | -$152k | $9,458k | 100 |  |
-| 77 | 1037 | manager | heavy | ossara-07 | daywork | handedOver | $455k | -$162k | $9,750k | 100 |  |
-| 78 | 1050 | manager | heavy | fireweed-07 | daywork | handedOver | $293k | -$73k | $9,970k | 100 |  |
-| 79 | 1056 | manager | heavy | fireweed-07 | daywork | handedOver | $289k | -$83k | $10,206k | 100 |  |
-| 80 | 1063 | manager | heavy | fireweed-07 | daywork | handedOver | $294k | -$68k | $10,461k | 100 |  |
-| 81 | 1069 | manager | heavy | fireweed-07 | daywork | handedOver | $301k | -$187k | $10,606k | 100 |  |
-| 82 | 1085 | manager | heavy | ossara-06 | daywork | handedOver | $465k | -$173k | $10,898k | 100 |  |
-| 83 | 1099 | manager | heavy | fireweed-08 | turnkey | handedOver | $746k | -$69k | $11,575k | 100 |  |
-| 84 | 1105 | manager | heavy | fireweed-08 | turnkey | handedOver | $733k | -$138k | $12,200k | 100 |  |
-| 85 | 1116 | manager | heavy | ossara-02 | daywork | handedOver | $448k | -$151k | $12,498k | 100 |  |
-| 86 | 1129 | manager | heavy | ossara-04 | daywork | handedOver | $410k | -$146k | $12,762k | 100 |  |
-| 87 | 1141 | manager | heavy | fireweed-07 | daywork | handedOver | $335k | -$68k | $13,029k | 100 |  |
-| 88 | 1147 | manager | heavy | fireweed-07 | daywork | handedOver | $302k | -$81k | $13,280k | 100 |  |
-| 89 | 1153 | manager | heavy | fireweed-07 | daywork | handedOver | $327k | -$73k | $13,564k | 100 |  |
-| 90 | 1159 | manager | heavy | fireweed-07 | daywork | handedOver | $324k | -$173k | $13,745k | 100 |  |
-| 91 | 1174 | manager | heavy | fireweed-05 | daywork | handedOver | $285k | -$74k | $13,956k | 100 |  |
-| 92 | 1180 | manager | heavy | fireweed-05 | daywork | handedOver | $289k | -$74k | $14,201k | 100 |  |
-| 93 | 1186 | manager | heavy | fireweed-05 | daywork | handedOver | $285k | -$79k | $14,437k | 100 |  |
-| 94 | 1193 | manager | heavy | fireweed-05 | daywork | handedOver | $283k | -$169k | $14,581k | 100 |  |
-| 95 | 1207 | manager | heavy | coldspring-07 | daywork | handedOver | $173k | -$150k | $14,605k | 100 |  |
-| 96 | 1219 | manager | heavy | coldspring-05 | daywork | handedOver | $152k | -$195k | $14,562k | 100 |  |
-| 97 | 1236 | manager | heavy | fireweed-05 | daywork | handedOver | $291k | $590k | $15,442k | 100 | sent frostbank-04 to the arctic |
-| 98 | 1242 | manager | heavy | fireweed-05 | daywork | handedOver | $295k | -$80k | $15,687k | 100 |  |
-| 99 | 1249 | manager | heavy | fireweed-05 | daywork | handedOver | $297k | -$173k | $15,840k | 100 |  |
-| 100 | 1263 | manager | heavy | coldspring-08 | daywork | handedOver | $260k | -$178k | $15,922k | 100 |  |
-| 101 | 1278 | manager | heavy | ossara-04 | daywork | handedOver | $405k | $816k | $17,143k | 100 | sent frostbank-05 to the arctic |
-| 102 | 1293 | manager | heavy | ossara-07 | daywork | handedOver | $540k | $212k | $17,895k | 100 | sent frostbank-01 to the arctic |
-| 103 | 1311 | manager | heavy | ossara-06 | daywork | handedOver | $416k | -$170k | $18,141k | 100 |  |
-| 104 | 1325 | manager | heavy | ossara-07 | daywork | handedOver | $419k | -$147k | $18,413k | 100 |  |
-| 105 | 1337 | manager | heavy | ossara-05 | daywork | handedOver | $429k | -$205k | $18,638k | 100 |  |
-| 106 | 1355 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $7,773k | -$70k | $8,341k | 100 | bought a semi into the fleet; sat in the semi; sent coldspring-04 to the heavy |
-| 107 | 1374 | manager | heavy | ossara-08 | daywork | handedOver | $354k | -$1,562k | $7,063k | 100 | bought heatedFloor; sat in the fleet's heavy (nothing for the semi) |
-| 108 | 1393 | manager | heavy | fireweed-08 | turnkey | handedOver | $751k | -$83k | $7,731k | 100 | sent greybanks-09 to the semi |
-| 109 | 1400 | manager | heavy | fireweed-08 | turnkey | handedOver | $752k | -$570k | $10,811k | 100 | left a call-out to the crew |
+| 41 | 573 | manager | heavy | legend: legend-ossara | turnkey | handedOver | $1,394k |  | $1,958k | 100 | bought mpd; bought heavy rig for $1600k |
+| 42 | 592 | manager | heavy | ossara-06 | daywork | handedOver | $389k |  | $2,278k | 100 | bought heatedFloor |
+| 43 | 606 | manager | heavy | ossara-06 | daywork | handedOver | $484k |  | $2,681k | 100 | bought shakers |
+| 44 | 620 | manager | heavy | ossara-07 | daywork | handedOver | $442k |  | $3,003k | 100 | bought ironRoughneck |
+| 45 | 633 | manager | heavy | fireweed-06 | daywork | handedOver | $294k |  | $3,188k | 100 | bought extraPump |
+| 46 | 640 | manager | heavy | fireweed-06 | daywork | handedOver | $307k |  | $3,525k | 100 |  |
+| 47 | 656 | manager | heavy | ossara-05 | daywork | handedOver | $386k |  | $3,791k | 100 | bought hiTempMwd |
+| 48 | 669 | manager | heavy | fireweed-07 | daywork | handedOver | $267k |  | $2,557k | 100 | bought mpd |
+| 49 | 675 | manager | heavy | fireweed-07 | daywork | handedOver | $273k |  | $2,860k | 100 |  |
+| 50 | 682 | manager | heavy | fireweed-07 | daywork | handedOver | $273k |  | $3,163k | 100 |  |
+| 51 | 688 | manager | heavy | fireweed-07 | daywork | handedOver | $258k |  | $3,451k | 100 |  |
+| 52 | 701 | manager | heavy | ossara-07 | daywork | handedOver | $384k |  | $3,836k | 100 |  |
+| 53 | 713 | manager | heavy | ossara-08 | daywork | handedOver | $317k |  | $4,153k | 100 |  |
+| 54 | 729 | manager | heavy | fireweed-08 | turnkey | handedOver | $708k |  | $4,861k | 100 |  |
+| 55 | 736 | manager | heavy | fireweed-08 | turnkey | handedOver | $721k |  | $5,612k | 100 |  |
+| 56 | 743 | manager | heavy | fireweed-08 | turnkey | handedOver | $731k |  | $6,373k | 100 |  |
+| 57 | 757 | manager | arctic | legend: legend-frostbank | turnkey | handedOver | $859k | $131k | $3,363k | 100 | bought a arctic into the fleet; sat in the arctic; sent coldspring-06 to the heavy |
+| 58 | 774 | manager | heavy | ossara-04 | daywork | handedOver | $375k | -$42k | $3,615k | 100 | bought shakers; sat in the fleet's heavy (nothing for the arctic) |
+| 59 | 788 | manager | heavy | fireweed-07 | daywork | handedOver | $269k | -$19k | $3,865k | 100 |  |
+| 60 | 795 | manager | heavy | fireweed-07 | daywork | handedOver | $265k | -$45k | $4,115k | 100 |  |
+| 61 | 810 | manager | heavy | fireweed-05 | daywork | handedOver | $268k | -$19k | $4,364k | 100 |  |
+| 62 | 816 | manager | heavy | fireweed-05 | daywork | handedOver | $264k | -$36k | $4,622k | 100 |  |
+| 63 | 828 | manager | heavy | coldspring-08 | daywork | handedOver | $243k | -$57k | $4,808k | 100 |  |
+| 64 | 847 | manager | heavy | fireweed-04 | daywork | handedOver | $242k | -$19k | $5,031k | 100 |  |
+| 65 | 853 | manager | heavy | fireweed-04 | daywork | handedOver | $235k | -$21k | $5,276k | 100 |  |
+| 66 | 860 | manager | heavy | fireweed-04 | daywork | handedOver | $236k | -$178k | $5,363k | 100 |  |
+| 67 | 875 | manager | heavy | esker-07 | daywork | handedOver | $237k | $613k | $6,213k | 100 | sent frostbank-05 to the arctic |
+| 68 | 888 | manager | heavy | fireweed-05 | daywork | handedOver | $154k | $176k | $6,544k | 94 | sent frostbank-01 to the arctic |
+| 69 | 894 | manager | heavy | fireweed-05 | daywork | handedOver | $294k | -$187k | $6,681k | 96 |  |
+| 70 | 910 | manager | heavy | fireweed-04 | daywork | handedOver | $263k | $589k | $7,533k | 99 | sent frostbank-05 to the arctic |
+| 71 | 915 | manager | heavy | fireweed-04 | daywork | handedOver | $263k | -$75k | $7,751k | 100 |  |
+| 72 | 922 | manager | heavy | fireweed-04 | daywork | handedOver | $263k | -$202k | $7,841k | 100 |  |
+| 73 | 939 | manager | heavy | ossara-02 | daywork | handedOver | $384k |  | $8,225k | 100 | sent frostbank-02 to the arctic |
+| 74 | 951 | manager | heavy | ossara-07 | daywork | handedOver | $398k | -$45k | $8,815k | 100 | left a call-out to the crew |
+| 75 | 966 | manager | heavy | ossara-07 | daywork | handedOver | $392k | -$46k | $9,162k | 100 |  |
+| 76 | 982 | manager | heavy | ossara-05 | daywork | handedOver | $360k | -$53k | $9,469k | 100 |  |
+| 77 | 999 | manager | heavy | ossara-07 | daywork | handedOver | $393k | -$40k | $9,822k | 100 |  |
+| 78 | 1013 | manager | heavy | ossara-07 | daywork | handedOver | $509k | -$43k | $10,288k | 97 |  |
+| 79 | 1027 | manager | heavy | fireweed-08 | turnkey | handedOver | $706k | -$18k | $10,976k | 99 |  |
+| 80 | 1033 | manager | heavy | fireweed-08 | turnkey | handedOver | $718k | -$21k | $11,703k | 100 |  |
+| 81 | 1040 | manager | heavy | fireweed-08 | turnkey | handedOver | -$1,144k | -$28k | $10,561k | 91 |  |
+| 82 | 1049 | manager | heavy | fireweed-08 | turnkey | handedOver | $724k | -$47k | $11,268k | 93 |  |
+| 83 | 1065 | manager | heavy | ossara-06 | daywork | handedOver | $468k | -$43k | $11,693k | 94 |  |
+| 84 | 1079 | manager | heavy | fireweed-06 | daywork | handedOver | $311k | -$17k | $11,986k | 96 |  |
+| 85 | 1085 | manager | heavy | fireweed-06 | daywork | handedOver | $313k | -$35k | $12,294k | 98 |  |
+| 86 | 1097 | manager | heavy | ossara-02 | daywork | handedOver | $386k | -$36k | $12,644k | 100 |  |
+| 87 | 1109 | manager | heavy | fireweed-08 | turnkey | handedOver | $731k | -$16k | $13,359k | 100 |  |
+| 88 | 1114 | manager | heavy | fireweed-08 | turnkey | handedOver | $731k | -$16k | $14,104k | 100 |  |
+| 89 | 1120 | manager | heavy | fireweed-08 | turnkey | handedOver | $706k | -$46k | $14,793k | 100 |  |
+| 90 | 1135 | manager | heavy | ossara-04 | daywork | handedOver | $360k | -$41k | $15,112k | 100 |  |
+| 91 | 1149 | manager | heavy | ossara-04 | daywork | handedOver | $356k | -$45k | $15,424k | 100 |  |
+| 92 | 1163 | manager | heavy | fireweed-05 | daywork | handedOver | $260k | -$18k | $15,665k | 100 |  |
+| 93 | 1170 | manager | heavy | fireweed-05 | daywork | handedOver | $263k | -$19k | $15,940k | 100 |  |
+| 94 | 1176 | manager | heavy | fireweed-05 | daywork | handedOver | $260k | -$20k | $16,210k | 100 |  |
+| 95 | 1182 | manager | heavy | fireweed-05 | daywork | handedOver | $258k | -$42k | $16,456k | 100 |  |
+| 96 | 1196 | manager | heavy | coldspring-07 | daywork | handedOver | $150k | -$39k | $16,567k | 100 |  |
+| 97 | 1209 | manager | heavy | coldspring-05 | daywork | handedOver | $117k | -$49k | $16,635k | 100 |  |
+| 98 | 1226 | manager | heavy | fireweed-05 | daywork | handedOver | $265k | $590k | $17,489k | 100 | sent frostbank-04 to the arctic |
+| 99 | 1232 | manager | heavy | fireweed-05 | daywork | handedOver | $269k | -$80k | $17,708k | 100 |  |
+| 100 | 1239 | manager | heavy | fireweed-05 | daywork | handedOver | $270k | -$173k | $17,834k | 100 |  |
+| 101 | 1253 | manager | heavy | coldspring-08 | daywork | handedOver | $208k | $240k | $18,282k | 100 | sent frostbank-02 to the arctic |
+| 102 | 1268 | manager | heavy | fireweed-07 | daywork | handedOver | $272k | $570k | $19,124k | 100 | sent frostbank-03 to the arctic |
+| 103 | 1275 | manager | heavy | fireweed-07 | daywork | handedOver | $268k | -$69k | $19,353k | 100 |  |
+| 104 | 1281 | manager | heavy | fireweed-07 | daywork | handedOver | $297k | -$162k | $19,518k | 100 |  |
+| 105 | 1295 | manager | semi | legend: legend-greybanks | turnkey | handedOver | $9,947k | $1,278k | $12,743k | 100 | bought a semi into the fleet; sat in the semi; sent frostbank-06 to the arctic; sent ossara-01 to the heavy |
+| 106 | 1312 | manager | semi | greybanks-09 | daywork | handedOver | $3,039k | $353k | $14,737k | 100 | bought heatedFloor; fitted gasDetector to the fleet's arctic; built the training yard; sponsored rink; sent ossara-01 to the heavy; sent frostbank-01 to the arctic |
+| 107 | 1330 | manager | semi | greybanks-08 | turnkey | handedOver | $3,446k | $352k | $18,394k | 100 | left a call-out to the crew; bought shakers; fitted ironRoughneck to the fleet's arctic; sponsored fireHall; sent ossara-06 to the heavy |
+| 108 | 1347 | manager | semi | greybanks-09 | turnkey | handedOver | $2,484k | $295k | $20,765k | 100 | bought extraPump; fitted extraPump to the fleet's arctic; sponsored bursary; sent ossara-04 to the heavy |
 
 </details>
 
