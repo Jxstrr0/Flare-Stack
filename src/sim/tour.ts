@@ -214,7 +214,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 21; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits)
+export const TOUR_STATE_VERSION = 23; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged)
 
 /** What the rig is doing. */
 export type Mode =
@@ -385,6 +385,11 @@ export interface TourState {
   assists: Assists;
   /** Any assist was on at some point: the well carries the "Assisted" mark. */
   assistedEver: boolean;
+  /**
+   * A practice run of a lost career well (src/game/session.ts retryWell): the
+   * same well and rock, but nothing is paid into the career. Save version 22.
+   */
+  practice: boolean;
   /** The crew: incidents this tour, a crew member down, a lost-time stop (src/sim/crew.ts). */
   crew: CrewState;
   /** Ice in the lines and steaming (freeze-ups). */
@@ -585,6 +590,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     kit: kit.map((k) => ({ ...k })),
     assists: { ...NO_ASSISTS },
     assistedEver: false,
+    practice: false,
     crew: newCrew(crewStars, traits),
     freeze: newFreeze(),
     h2s: newH2s(),

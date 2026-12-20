@@ -22,6 +22,7 @@ import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from '
 import { createFloorTools, createRotary } from './rotary';
 import { postFloorSound } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
+import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -42,6 +43,7 @@ import { createLease } from './lease';
 import { createShakerCam } from './shakercam';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
+import { createSeaLife, type SeaLife } from './sealife';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
@@ -442,6 +444,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let siteRegion: RegionSpec | null = null;
   let site: SiteView | null = null;
   let sea: SeaView | null = null;
+  // Spray, the supply boat, the crew change helicopter and gulls, offshore (sealife.ts).
+  let seaLife: SeaLife | null = null;
+  /** The sky's hour this frame (light() sets it), for the boat's and helicopter's day. */
+  let skyHour = 12;
   let latitudeDeg = tuning.sun.latitudeDeg;
   const seaColour = colour(tuning.sea.colour);
   function placeSite(state: TourState): void {
@@ -454,7 +460,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     latitudeDeg = region?.latitudeDeg ?? tuning.sun.latitudeDeg;
     siteKind = !well ? 'land' : isOffshore(well.rig) ? (well.rig === 'semi' ? 'semi' : 'jackup') : isArctic(well.rig) ? 'arctic' : 'land';
     const offshore = siteKind === 'jackup' || siteKind === 'semi';
-    for (const old of [site, sea]) {
+    for (const old of [site, sea, seaLife]) {
       if (!old) continue;
       scene.remove(old.group);
       old.dispose();
@@ -463,8 +469,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const seaM = offshore && well ? -airGapM(well) : 0;
     site = siteKind === 'land' ? null : createSite(siteKind, seaM, R);
     sea = offshore ? createSea(seaM, small) : null;
+    seaLife = offshore ? createSeaLife(siteKind as 'jackup' | 'semi', -R.floorHeight, seaM) : null;
     if (site) scene.add(site.group);
     if (sea) scene.add(sea.group);
+    if (seaLife) {
+      scene.add(seaLife.group);
+      scaleParticles();
+    }
     ground.visible = !offshore;
     baked?.setSite?.(offshore);
     // Offshore crews come and go by helicopter: no trucks.
@@ -528,6 +539,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
       baked = rig;
+      rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
       night.showStack(rig.group.name !== 'kit-rig');
@@ -633,7 +645,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   }
 
   // --- Crew, weather and the blowout ----------------------------------------------
-  const crew = useKit() ? createKitCrew() : createCrew();
+  const crew = useKit() ? createKitCrew(style) : createCrew();
   scene.add(crew.group);
   // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
   const handler = createHandler(style);
@@ -678,7 +690,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   painter.board.position.z += R.floorHalf - R0.floorHalf;
   scene.add(painter.board);
   painter.adopt(scene);
-  const stopLook = onShownLook((look, uid) => painter.setLook(look, uid));
+  // The rig's wear (render.json wear): grime and rust from the wells since
+  // it was bought or last had kit fitted, on rig v2's bake.
+  let wear = 0;
+  const stopLook = onShownLook((look, uid) => {
+    painter.setLook(look, uid);
+    wear = (look?.wells ?? 0) / tuning.wear.fullAfterWells;
+    baked?.setWear?.(wear);
+  });
   owned.push(painter, { dispose: () => void stopLook() });
 
   // --- The Supporter pennant on the derrick (render.json supporter) ----------
@@ -739,6 +758,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // how far a warming lamp's colour is from that (white once fully warm).
   const floodBase = colour(tuning.floods.colour);
   const floodWhite = new THREE.Color(1 / floodBase.r, 1 / floodBase.g, 1 / floodBase.b);
+  // The way the wind blows across the pad (lease.json wind: 0 deg = +x, 90 = +z), for snow drifts.
+  const windDir = new THREE.Vector2(Math.cos(leaseTuning.wind.dirDeg * DEG), Math.sin(leaseTuning.wind.dirDeg * DEG));
 
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
@@ -774,13 +795,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const golden = shot?.golden;
     const pinnedHour = golden ? hourAtSunDeg(n, tuning.sky.golden.photoSunDeg, golden === 'sunset', latitudeDeg) : (shotHour(shot) ?? atPin);
     const hour = pinnedHour ?? clock.hour + clock.minute / 60;
+    skyHour = hour;
     // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
     const elev = sunElevationDeg(n, hour, latitudeDeg);
     const look = skyAt(elev);
     skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
     const drawn = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
-    // Frostbank is drilled only in winter: the pad is always under snow.
-    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : drawn;
+    // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
+    const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
+    // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
+    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0 } : drawn;
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -790,6 +814,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       look.hemiColour = mixRGB(look.hemiColour, overcast, w.cloud * 0.5);
       look.sun *= 1 - w.cloud * 0.9;
       look.stars *= 1 - w.cloud;
+    }
+    // The prairie's season tints its colour; the sky still sets how bright it is.
+    if (siteKind === 'land') {
+      const tint = groundTint(season);
+      look.ground = [look.ground[0] * tint[0], look.ground[1] * tint[1], look.ground[2] * tint[2]];
     }
     // Snow on the ground, lit by the sky (and the floods at night).
     if (w.cover > 0) {
@@ -906,6 +935,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
     nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
+    // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
+    const offshore = siteKind === 'jackup' || siteKind === 'semi';
+    baked?.setSeason?.({
+      wet: offshore ? 0 : season.wet * (1 - w.cover),
+      driftM: offshore ? 0 : w.cover * tuning.season.driftM,
+      windX: windDir.x,
+      windZ: windDir.y,
+      sky: skyUniforms.uHorizon.value,
+    });
     // What lights a snowflake or the spray: the sky, plus the floods at night
     // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
@@ -932,6 +970,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // crew's usual spots; a new one from where they stand now.
       const at = sceneClock > 0.5 ? CREW.map((m) => m.at) : crew.positions();
       const escape = CREW.map((m, i) => ({ ...m, at: at[i]! }));
+      // The derrickhand, if they're up the derrick: the fire waits for them too.
+      const aloft = crew.aloft?.();
+      if (aloft) escape.push(aloft);
       lost = { crew: escape, times: blowoutTimes(state.lost.reason, escape) };
     } else if (!state.lost) lost = null;
     const sceneT = sceneClock ?? 0;
@@ -947,6 +988,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const hsM = seaNowFt(state, siteWell, siteRegion) * FT;
       const heaveM = still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
       sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
+      seaLife?.update({ hourOfDay: skyHour, hsM, sea, dark: 1 - skyLight, lit, time: flickerClock, dt, still });
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
@@ -1015,6 +1057,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // the hand tongs make the joint up; with the pipe handler working, clear.
     const handsOn = pose.slips && !handler.handsOff();
     const crewWork = !handsOn ? 'none' : work.tongs ? 'tongs' : 'slips';
+    // On a trip by hand the derrickhand works the stands up on the monkey
+    // board; the pipe handler's racker does that job where it's fitted.
+    const handTrip = (state.mode === 'trip' || state.mode === 'casing') && !hasKit(state.kit, 'pipeHandler');
+    crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
     crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
@@ -1076,6 +1122,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const pxPerM = (viewPx.height * viewPx.pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
     snow.uniforms.uScale!.value = pxPerM;
     fx.setScale(pxPerM);
+    seaLife?.setScale(pxPerM);
   }
   function applyShot(): void {
     if (!shot) return;
@@ -1175,6 +1222,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       for (const o of owned) o.dispose();
       site?.dispose();
       sea?.dispose();
+      seaLife?.dispose();
       baked?.dispose();
     },
   };

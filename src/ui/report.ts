@@ -114,7 +114,8 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     }),
     title: tDynamic(`report.title.${report.verdict}`),
     level: lost ? 'danger' : report.verdict === 'writeUp' || report.verdict === 'suspended' ? 'warn' : 'ok',
-    assisted: report.assisted ? t('report.assisted') : null,
+    // The small mark: Assisted, Practice run, or both.
+    assisted: [report.assisted ? t('report.assisted') : '', report.practice ? t('report.practice') : ''].filter(Boolean).join(' · ') || null,
     inZone:
       report.inZonePct === null || report.inZonePct === undefined
         ? null
@@ -136,11 +137,11 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
       [t('report.kicksShutIn'), num(report.kicks.length)],
       [t('done.maxGain'), f.full(f.volume, report.maxGainBbl)],
     ],
-    money: moneyView(s, f),
-    reputation: {
-      title: t('report.reputation', { change: signedNum(s.reputation.change) }),
-      reasons: repReasons(s),
-    },
+    money: { ...moneyView(s, f), ...(report.practice ? { title: t('report.moneyPractice') } : {}) },
+    // A practice run counts for nothing on the career.
+    reputation: report.practice
+      ? { title: t('report.repPractice'), reasons: [] }
+      : { title: t('report.reputation', { change: signedNum(s.reputation.change) }), reasons: repReasons(s) },
     safety: safetyView(report),
     kicks: report.kicks.map((k) => ({
       text: kickLine(k.kick, k.n, f),
@@ -300,6 +301,9 @@ export interface ReportCard {
 /** The end-of-well card: it covers the cab once the well is handed over or lost. */
 export function createReport(hooks: {
   onAgain: () => void;
+  /** Try the lost well again (session.ts retryWell); the button shows only when canRetry says so. */
+  onRetry?: () => void;
+  canRetry?: () => boolean;
   /** The "How it really works" cards new to this player on the finished well (src/game/explainers.ts). */
   explainers?: () => ExplainerId[];
 }): ReportCard {
@@ -352,6 +356,9 @@ export function createReport(hooks: {
   const explainBox = el('section', { class: 'report__explain-box', hidden: true }, [explainTitle, explainNote, explainList]);
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
   again.addEventListener('click', () => hooks.onAgain());
+  // Try again: the same well and rock, for a lost well (a practice run on the career).
+  const retry = el('button', { class: 'choice report__retry', type: 'button', hidden: true }, [t('report.retry')]);
+  retry.addEventListener('click', () => hooks.onRetry?.());
   // Share: the report as a picture (src/ui/shareCard.ts), loaded only when asked for.
   const share = el('button', { class: 'choice report__share', type: 'button' }, [t('share.button')]);
   const shareNote = el('p', { class: 'overlay__fine', 'aria-live': 'polite' });
@@ -392,7 +399,7 @@ export function createReport(hooks: {
           kicksTitle,
           kicks,
           explainBox,
-          el('div', { class: 'report__actions' }, [share, again]),
+          el('div', { class: 'report__actions' }, [share, retry, again]),
           shareNote,
         ]),
       ]),
@@ -405,6 +412,7 @@ export function createReport(hooks: {
     root,
     show(view) {
       shown = view;
+      retry.hidden = !(hooks.canRetry?.() ?? false);
       setText(shareNote, '');
       setText(kicker, view.kicker);
       assisted.hidden = !view.assisted;

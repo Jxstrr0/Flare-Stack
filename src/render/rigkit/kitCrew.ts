@@ -10,17 +10,25 @@
 // walk, or run. Until the people have loaded, and if they never do, the
 // box figures show instead.
 //
+// The derrickhand (render.json crew.derrickhand) only exists here: while
+// the crew trips pipe by hand they climb to the monkey board, the racking
+// board this rig's kit bakes, and rack each stand; in a blowout they ride
+// the escape line down, and the fire waits for them like everyone else.
+//
 // Never graphic: the moves are standing, working, walking and running.
 // Nobody falls or gets hurt on screen (Kelbo, 17 Dec 2026).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
-import { CREW } from '../blowout';
+import { CREW, crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
 import { createCrew, workSpot, type Crew } from '../crew';
+import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
+const D = K.derrickhand;
 
 interface CrewManifest {
   version: number;
@@ -56,7 +64,85 @@ export function moveFor(speed: number, working: boolean): Move {
   return working ? 'work' : 'idle';
 }
 
-export function createKitCrew(): Crew {
+// --- The derrickhand ---------------------------------------------------------
+
+export interface DerrickPath {
+  /** From the ground off the rig, up the catwalk and ramp, up the ladder, out to the stand on the board. */
+  points: Vec3[];
+  /** Which segment of `points` is the ladder (climbed slower). */
+  ladder: number;
+  /** The board's height and the mast's half-width there (land.py half_at). */
+  boardY: number;
+  half: number;
+  ground: number;
+}
+
+/** The derrickhand's way up to the monkey board on one rig style (kit.json, land.py). */
+export function derrickPath(style: KitStyle): DerrickPath {
+  const k = kitSizes(style);
+  const ground = -k.floorHeight;
+  const y = k.rackingBoardY;
+  const half = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
+  const lx = -k.mastBaseHalf + D.ladder[0]!;
+  const lz = -k.mastBaseHalf + D.ladder[1]!;
+  const points: Vec3[] = [
+    [D.offAt[0]!, ground, D.offAt[1]!],
+    [0, ground + 1, -5.2 - rampRun(style)], // the catwalk's far end
+    [0, -0.2, -5.2], // the top of the V-door ramp
+    [lx, 0, lz], // the ladder's foot
+    [lx, y, lz], // off the ladder onto the board
+    [-half - 0.3, y, -half + 0.1], // along the belly board
+    [0, y, -half - D.standOut], // the derrickhand's stand
+  ];
+  return { points, ladder: 3, boardY: y, half, ground };
+}
+
+function segLength(a: Vec3, b: Vec3): number {
+  return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+}
+
+/** Where along the path `s` metres is, and which segment that's on. */
+function onPath(points: Vec3[], s: number): { at: Vec3; seg: number } {
+  let left = Math.max(0, s);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const len = segLength(a, b);
+    if (left <= len && len > 0) {
+      const f = left / len;
+      return { at: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], seg: i - 1 };
+    }
+    left -= len;
+  }
+  return { at: [...points[points.length - 1]!] as Vec3, seg: points.length - 2 };
+}
+
+/**
+ * The derrickhand's way off the rig `s` metres up their path (null: down
+ * and off the rig already). On the board: the escape line (the geronimo)
+ * from the board's corner to its foot and away; anywhere else: back the way
+ * they came.
+ */
+export function derrickEscape(path: DerrickPath, s: number): CrewMember | null {
+  if (s <= 0) return null;
+  const total = pathLength(path.points);
+  const { at, seg } = onPath(path.points, s);
+  const { half, boardY: y, ground } = path;
+  let route: Vec3[];
+  if (s >= total - 0.01 || seg >= path.ladder + 1) {
+    route = [
+      [-half - 0.3, y, -half + 0.1],
+      [-half - 0.6, y, -half - 0.3], // clip on under the line
+      [D.geronimoFoot[0]!, ground, D.geronimoFoot[1]!],
+      [D.runOff[0]!, ground, D.runOff[1]!],
+    ];
+  } else {
+    route = path.points.slice(0, seg + 1).reverse();
+  }
+  return { id: 'derrickhand', at, reactS: D.reactS, route };
+}
+
+export function createKitCrew(style: KitStyle = 'single'): Crew {
   const boxes = createCrew();
   const group = new THREE.Group();
   group.name = 'kit-crew';
@@ -65,6 +151,14 @@ export function createKitCrew(): Crew {
   const owned: { dispose(): void }[] = [];
   let supporter = false;
   let disposed = false;
+  // The derrickhand: their path for this rig, how far up it they are (m), where they're headed.
+  const path = derrickPath(style);
+  const total = pathLength(path.points);
+  let derrick: Person | null = null;
+  let up = false;
+  let topShare = 0;
+  let s = 0;
+  let racking = 0;
 
   const paintHats = (): void => {
     const colours = supporter ? K.colours.supporterHat : K.colours.hat;
@@ -129,6 +223,18 @@ export function createKitCrew(): Crew {
     if (disposed) return;
     people.push(...loaded);
     for (const p of people) group.add(p.root);
+    // The derrickhand: a copy of one of the crew (same meshes and materials,
+    // its own skeleton and moves), hidden until a trip.
+    const model = loaded[D.pack] ?? loaded[0];
+    if (model) {
+      const root = cloneSkinned(model.root);
+      root.visible = false;
+      const mixer = new THREE.AnimationMixer(root);
+      const actions: Person['actions'] = {};
+      for (const [name, action] of Object.entries(model.actions)) actions[name as Move] = mixer.clipAction(action.getClip());
+      derrick = { root, mixer, actions, playing: null, hats: [], last: new THREE.Vector3(), lookIn: 0 };
+      group.add(root);
+    }
     paintHats();
     boxes.group.visible = false;
   })().catch((err: unknown) => {
@@ -144,6 +250,60 @@ export function createKitCrew(): Crew {
     next.clampWhenFinished = false;
     if (prev && prev !== next) prev.crossFadeTo(next, BLEND, false);
     p.playing = move;
+  }
+
+  const spot = new THREE.Vector3();
+
+  function moveDerrick(p: Person, dt: number, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void {
+    const was = p.root.position.clone();
+    let move: Move;
+    if (blowout) {
+      const m = blowout.crew.find((c) => c.id === 'derrickhand');
+      const pose = m ? crewAt(blowout.t, [m])[0]! : null;
+      p.root.visible = !!pose && !pose.off;
+      if (!pose || pose.off) return;
+      s = 0; // off the rig once it's over
+      p.root.position.set(...pose.at);
+      p.root.rotation.y = pose.heading;
+      // Down the ladder or the escape line: holding on, not running.
+      const dy = Math.abs(p.root.position.y - was.y);
+      const flat = Math.hypot(p.root.position.x - was.x, p.root.position.z - was.z);
+      move = !pose.running ? 'idle' : dy > flat * 0.5 ? 'idle' : 'run';
+    } else {
+      // Up the path while the crew trips by hand, back down and off after.
+      const target = up ? total : 0;
+      if (still) s = target;
+      else {
+        const { seg } = onPath(path.points, s);
+        const speed = seg === path.ladder ? D.climbMPerS : D.walkMPerS;
+        s += Math.sign(target - s) * Math.min(Math.abs(target - s), speed * dt);
+      }
+      p.root.visible = s > 0;
+      if (s <= 0) return;
+      const { at, seg } = onPath(path.points, s);
+      spot.set(...at);
+      const onBoard = s >= total - 0.01;
+      if (onBoard) {
+        // At the stand: facing the pipe to take the stand off the elevators
+        // as they come up past the board, then a step to the fingers.
+        const toFingers = topShare > 0.85 ? 0 : 1;
+        racking += (toFingers - racking) * Math.min(1, dt * 3);
+        if (still) racking = toFingers;
+        spot.x -= racking * D.rackStepM;
+        p.root.rotation.y = racking * -Math.PI / 2;
+      } else if (seg === path.ladder) {
+        p.root.rotation.y = Math.PI / 2; // facing the ladder
+      } else {
+        const a = path.points[seg]!;
+        const b = path.points[seg + 1]!;
+        const sign = up ? 1 : -1;
+        p.root.rotation.y = Math.atan2((b[0] - a[0]) * sign, (b[2] - a[2]) * sign);
+      }
+      p.root.position.copy(spot);
+      move = onBoard ? 'work' : 'walk';
+    }
+    play(p, move);
+    if (!still) p.mixer.update(dt);
   }
 
   return {
@@ -177,7 +337,13 @@ export function createKitCrew(): Crew {
         // Paused (or reduced motion): hold the pose.
         if (!still) p.mixer.update(dt);
       });
+      if (derrick) moveDerrick(derrick, dt, blowout, still);
     },
+    board(aloft, share) {
+      up = aloft;
+      topShare = share;
+    },
+    aloft: () => derrickEscape(path, s),
     setSupporter(yes) {
       supporter = yes;
       boxes.setSupporter(yes);
@@ -188,6 +354,7 @@ export function createKitCrew(): Crew {
       boxes.dispose();
       group.removeFromParent();
       for (const p of people) p.mixer.stopAllAction();
+      derrick?.mixer.stopAllAction();
       for (const o of owned) o.dispose();
     },
   };

@@ -206,7 +206,20 @@
       {"id": "floorhand2", "at": [1.2, 0, -0.9], "slipsAt": [0.75, 0, 0.45], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
       {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
     ],
-    "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"}
+    "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"},
+    "derrickhand": {
+      "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand from the elevators into the fingers, and comes down when the trip ends. They walk on from offAt (x, z; on the ground) up the catwalk and the V-door ramp, climb the ladder on the V-door leg (ladder: x, z from that leg's foot, matching tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. rackStepM is the step toward the fingers with each stand. In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
+      "offAt": [-3, -22],
+      "ladder": [-0.9, 0.2],
+      "walkMPerS": 1.4,
+      "climbMPerS": 0.45,
+      "standOut": 0.5,
+      "rackStepM": 0.35,
+      "reactS": 0.6,
+      "geronimoFoot": [-6, -32.5],
+      "runOff": [-9, -40],
+      "pack": 2
+    }
   },
   "blowout": {
     "about": "The blowout scene (Kelbo, 17 Dec 2026): the spray, the crew clearing the floor, then the fire once everyone is out. Seconds after the alarm. The fire starts fireAfterAllOffS after the last hand is off the rig (worked out from their routes at runMPerS), never before; the end-of-tour card shows cardAfterS after the fire starts (or after the crew is off, when nothing burns). lookUp tilts the view that far from the table toward the top of the derrick (0 to 1), keeping the floor in sight.",
@@ -220,6 +233,26 @@
     "sprayColour": "#6e5c46",
     "fireColour": "#ff8a2a",
     "smokeColour": "#2a2622"
+  },
+  "wear": {
+    "about": "Rig wear on rig v2 (kitRig.ts): a rig gets dirtier and rustier with each well drilled since it was bought or last had kit fitted (src/game/rigLook.ts counts them), reaching full wear after fullAfterWells. Looks only. rustColour is the rust.",
+    "fullAfterWells": 16,
+    "rustColour": "#7a4a2a"
+  },
+  "season": {
+    "about": "The ground through the year in the 3D window (src/render/season.ts). Each look eases in and out between four days of the year [start, full, fading, gone]: wet is spring breakup (the frost coming out: mud, puddles on the pad, mud up the legs), green the summer grass, autumn the cured gold grass. The prairie's colour moves from prairie (dormant grass) toward green, autumn and mud by those amounts; the sky's light still sets how bright it is. Ossara is desert: sand, no seasons and no snow. Snow on the ground drifts against everything standing on the pad, up to driftM at full cover, highest on faces into the wind (lease.json wind.dirDeg). mudColour is the mud splashed up the rig's feet, puddle the water's own colour (it mirrors puddleSky of the sky).",
+    "wet": [60, 85, 125, 158],
+    "green": [130, 165, 215, 248],
+    "autumn": [232, 262, 300, 322],
+    "prairie": "#76694f",
+    "greenColour": "#6c7748",
+    "autumnColour": "#a48b4d",
+    "mudGround": "#5a4530",
+    "sand": "#b89c6b",
+    "driftM": 0.7,
+    "mudColour": "#5b4027",
+    "puddle": "#2a2620",
+    "puddleSky": 0.45
   },
   "weather": {
     "about": "Presentation only: cloud, falling snow and snow on the ground, drawn from a hash of the tour seed and the date (src/render/weather.ts). months runs January to December: snowChance is the chance a day has a spell of snow, cloudChance the chance a dry day is cloudy, cover how white the ground already is that month. A spell lasts snowHours, eases in and out over snowEaseHours, falls at a strength in snowStrength, and whitens the ground by coverPerHour times that strength. ?weather=clear, cloud or snow in the address forces a look for testing.",
@@ -364,6 +397,13 @@
     "heightScale": 1,
     "skyShare": 0.3,
     "heavePeriodS": 11
+  },
+  "seaLife": {
+    "about": "Life round an offshore rig (src/render/sealife.ts). spray: white water bursting up the legs or columns on the side the waves come from, from count particles per leg, minHsM of sea before any shows and full at fullHsM, rising up to riseM per metre of wave, each burst lasting burstS real seconds; sizeM is a drop cloud's size. boat: the supply boat standing off the rig at x, z (heading headingDeg, 0 = bow toward +z), lengthM long, on station from hours[0] to hours[1] while the sea is under maxHsM; it rolls rollDeg per metre of sea. heli: the crew change helicopter, on the helideck from arriveH game hours before each crew change to leaveH after (safety.json crewChangeHours), flying in and out in flyS real seconds from far (x, height over the deck, z); rotorRps turns a second. gulls: count gulls wheeling round the rig in daylight, radiusM from the derrick, heightM over the rig floor, a lap in lapS real seconds, wings spanM wide flapping flapHz.",
+    "spray": { "count": 70, "minHsM": 0.6, "fullHsM": 4, "riseM": 2.2, "burstS": 2.4, "sizeM": 1.4, "colour": "#e8eef2" },
+    "boat": { "x": -62, "z": -70, "headingDeg": 90, "lengthM": 64, "hours": [7, 17], "maxHsM": 3.5, "rollDeg": 1.6, "hull": "#c8462e", "house": "#e9e6df", "deck": "#4a4e52", "cargo": ["#2f6f9a", "#d08a2a", "#8a8f94"] },
+    "heli": { "far": [-260, 140, -720], "arriveH": 0.5, "leaveH": 0.25, "flyS": 40, "rotorRps": 4, "body": "#e7e3d8", "trim": "#c8462e" },
+    "gulls": { "count": 9, "radiusM": [18, 55], "heightM": [8, 34], "lapS": [14, 26], "spanM": 1.3, "flapHz": 2.2, "colour": "#eef0f0" }
   },
   "site": {
     "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck and four columns, the helideck; the Arctic rig's windwalls (windwallM high) round the floor. hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the baked lease is 52 m square, its flare stack at z -40) and how deep it goes (depthM jackup, semiDepthM semi). Colours by eye; no green.",
