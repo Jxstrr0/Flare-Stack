@@ -20,7 +20,11 @@ single rig (valued at $300k).
   is the bank line: 0.05% a day interest on what Sundog owed going into the
   well, for the well's days plus one day to move the rig.
 - Reputation: the settlement's lines (clean well, under par, kicks) plus −3
-  for each recordable and −15 for each lost-time incident.
+  for each recordable and −15 for each lost-time incident. A gain comes
+  harder near the top: it is scaled by (100 − reputation) / 80, never under
+  a quarter of it or under 1 (`reputation.topTaper`, `topTaperFloor`), and
+  the career screen says how much the top held back. Losses count in full
+  (19 Dec 2026; before this a careful career hit 100 by well 19).
 - Promotion: wells handed over at TD count toward the next rank; a lost-time
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
