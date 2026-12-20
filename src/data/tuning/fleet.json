@@ -23,13 +23,14 @@
   "chairAboveFt": 60,
   "chairMudUnderPpg": 0.4,
   "chairPastFt": 300,
-  "kitAbout": "What a fleet rig's kit does to its off-screen wells (late-career update, docs/rules/GREYBANKS.md section 9): hours are multiplied by each kitHours factor it has (the time the kit saves on a played well, as a share of a whole well), the chance of a recordable or lost-time incident by each kitIncidents factor (second-hand kit: that factor times safety.json multipliers.secondHand, so it no longer helps), and the chance a kick is written up by each kitWriteUps factor (the kick is caught sooner). Starting values, not yet reviewed.",
+  "kitAbout": "What a fleet rig's kit does to its off-screen wells (late-career update, docs/rules/GREYBANKS.md section 9): hours are multiplied by each kitHours factor it has (the time the kit saves on a played well, as a share of a whole well), the chance of a recordable or lost-time incident by each kitIncidents factor (second-hand kit: that factor times safety.json multipliers.secondHand, so it no longer helps), the chance a kick is written up by each kitWriteUps factor (the kick is caught sooner), and the blowout chance by each kitBlowouts factor. Top-tier kit's upkeep (upgrades.json upkeepPerDay) is paid on the off-screen well's hours. Starting values, not yet reviewed.",
   "kitHours": {
     "ironRoughneck": 0.96,
     "pipeHandler": 0.94,
     "autodriller": 0.98,
     "extraPump": 0.97,
-    "shakers": 0.98
+    "shakers": 0.98,
+    "mpd": 0.98
   },
   "kitIncidents": {
     "ironRoughneck": 0.8,
@@ -38,6 +39,10 @@
   },
   "kitWriteUps": {
     "pvt": 0.6,
-    "gasDetector": 0.8
+    "gasDetector": 0.8,
+    "mpd": 0.5
+  },
+  "kitBlowouts": {
+    "mpd": 0.5
   }
 }

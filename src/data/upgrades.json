@@ -1,5 +1,5 @@
 {
-  "about": "Rig upgrades on Esker Plains (plan v2.1, Rig upgrades): price in dollars, kind (travels: moves with the player to a new rig; rig: stays with the rig it was bought for) and what each one changes, read by src/sim/kit.ts. Any upgrade can be bought second-hand at secondHandShare of the price; second-hand kit raises the incident risk on the crew tasks it touches (safety.json, from the crew incidents PR). Prices are plan v2's starting values; the balance bot tunes them toward paying back in two to four wells.",
+  "about": "Rig upgrades on Esker Plains (plan v2.1, Rig upgrades): price in dollars, kind (travels: moves with the player to a new rig; rig: stays with the rig it was bought for) and what each one changes, read by src/sim/kit.ts. Any upgrade can be bought second-hand at secondHandShare of the price; second-hand kit raises the incident risk on the crew tasks it touches (safety.json, from the crew incidents PR). Prices are plan v2's starting values; the balance bot tunes them toward paying back in two to four wells. Top-tier kit (late-career update) has upkeepPerDay: what it costs Sundog to run, dollars a day, charged on the rig's time for every well it works (src/sim/kit.ts kitUpkeepPerDay), on any contract, played or off screen; a stacked rig pays none.",
   "secondHandShare": 0.6,
   "items": {
     "pvt": {
@@ -61,13 +61,32 @@
       "about": "High-temperature MWD (docs/rules/OSSARA.md, section 4): the tool behind the bit is rated 350 °F instead of 300 °F (heat.json), so it stays alive in a hot, deep hole. Fits only the big rigs (rigs). Plan v2 names the upgrade; the price is my pick.",
       "price": 120000,
       "kind": "rig",
-      "rigs": ["triple", "heavy"]
+      "rigs": [
+        "triple",
+        "heavy"
+      ]
     },
     "mudChiller": {
       "about": "The mud chiller (docs/rules/FROSTBANK.md, section 4): cools the mud going down so it doesn't thaw the permafrost. Built into the Arctic winter rig and fits only it (rigs). Running it costs arctic.json chillerDollarsPerHour; the price is what a replacement would cost.",
       "price": 150000,
       "kind": "rig",
-      "rigs": ["arctic"]
+      "rigs": [
+        "arctic"
+      ]
+    },
+    "mpd": {
+      "about": "Managed pressure drilling kit (plan v2.1, Rig upgrades: $1.5M, late game): a rotating control device seals the annulus at the rig floor and an automated choke holds surface back-pressure, so the bottom of the hole keeps the pressure it had while drilling. On a connection or a trip (pumps off) the choke holds back holdShare of the annular friction the pump fader was giving (src/sim/tour.ts step 5), so the hole doesn't lose its ECD and a sand the mud only just holds doesn't flow. Its flow meter (a Coriolis meter on the return line) reads the pit gain live and lights KICK amber at warnGainBbl instead of alarms.json's 5. Fits only the big rigs (rigs). Running it takes a service crew: upkeepPerDay. Price from the plan; holdShare, warnGainBbl and upkeepPerDay are my picks.",
+      "price": 1500000,
+      "kind": "rig",
+      "rigs": [
+        "triple",
+        "heavy",
+        "jackup",
+        "semi"
+      ],
+      "holdShare": 1,
+      "warnGainBbl": 2,
+      "upkeepPerDay": 12000
     }
   }
 }
