@@ -38,6 +38,7 @@ import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
 import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
+import type { CompanyRefusal, SponsorId } from './game/company';
 import type { RigId } from './sim/data';
 import { buildReport } from './game/report';
 import { settle } from './game/economy';
@@ -50,6 +51,8 @@ import {
   sellFleetRigFor,
   sendOfferFor,
   sitInFor,
+  buildYardFor,
+  sponsorFor,
   quitPadFor,
   hireCrewFor,
   setRigLookFor,
@@ -209,7 +212,7 @@ async function boot(): Promise<void> {
 
   /** Writes the tour into its save slot (in the background). */
   /** After a fleet change that went through: save it and redraw the career screen. Passes the refusal on. */
-  function fleetChange(refusal: FleetRefusal | null): FleetRefusal | null {
+  function fleetChange<R extends string>(refusal: R | null): R | null {
     if (!refusal) {
       saveSession(session);
       storeSlot();
@@ -513,6 +516,12 @@ async function boot(): Promise<void> {
       saveSession(session);
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
+    },
+    onBuildYard(): CompanyRefusal | 'none' | null {
+      return fleetChange(buildYardFor(session));
+    },
+    onSponsor(id: SponsorId, keep: boolean): CompanyRefusal | 'none' | null {
+      return fleetChange(sponsorFor(session, id, keep));
     },
     onRigLook(uid: number, look: RigLook): void {
       setRigLookFor(session, uid, look);

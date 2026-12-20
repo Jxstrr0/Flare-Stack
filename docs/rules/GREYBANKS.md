@@ -438,7 +438,11 @@ reputation    = half of what a played well would earn or lose
 
 The results are shown on a **fleet report** card between wells, and they
 count in Sundog's safety record. An idle rig costs `stackedShare` (0.2) of
-its day rate for the days the player's well takes.
+its day rate for the days the player's well takes, or `coldStackedShare`
+(0.05) while no work it could drill is open: **cold stacked**, crew sent
+home, rig laid up (an Arctic rig out of the ice-road season, a land rig in
+breakup; late-career update, 20 Dec 2026, my pick). Before, an Arctic rig
+kept after its legend cost about $180k a well all summer.
 
 **Taking the chair.** When an off-screen well rolls a kick, the toolpush
 calls the player out: between wells, a **call-out** offers to play that

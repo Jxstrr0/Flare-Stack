@@ -41,7 +41,10 @@ import {
   type Offer,
   type UpgradeId,
 } from '../../src/game/career';
-import { buyFleetRig, fleetContract, fleetSlots, idleRigsFor, leaveCallout, sellFleetRig, sendOffer, sitIn } from '../../src/game/fleet';
+import { buyFleetRig, fleetContract, fleetSlots, idleRigsFor, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn } from '../../src/game/fleet';
+import { buildYard, companyPerDay, sponsor, SPONSORS } from '../../src/game/company';
+import careerTuning from '../../src/data/tuning/career.json';
+import { KIT_DATA } from '../../src/sim/kit';
 import { trustWord, workingTraits } from '../../src/game/hands';
 import { careerDate } from '../../src/game/calendar';
 import { playWell, type WellRun } from './bot';
@@ -88,6 +91,19 @@ export interface CareerRun {
   end: Career;
   /** Day each named hand first read "Trusts you" (hands.json trusts), by name. */
   trustedDay: Record<string, number>;
+  /** Where the late money went, dollars by what it bought (the report's Late money table). */
+  spent: Spent;
+}
+
+/** Late-career spending, dollars. */
+export interface Spent {
+  /** Money on hand the day the player made Rig manager (null before). */
+  atManager: number | null;
+  fleetRigs: number;
+  fleetKit: number;
+  topKit: number;
+  yard: number;
+  upkeep: number;
 }
 
 /** The legend ids still to do, with the rig each needs (null for Old Nine, which brings its own). */
@@ -118,12 +134,15 @@ function hardness(offer: Offer): number {
 }
 
 /** Between wells: kit, rigs and the fleet. Returns the career and what was done, in words. */
-function shop(career: Career, notes: string[]): Career {
+function shop(career: Career, notes: string[], spent: Spent): Career {
   // Kit, one item at a time.
   for (const id of SHOPPING) {
     if (career.upgrades.some((u) => u.id === id)) continue;
     const bought = buyKit(career, id, false);
+    // Kit that doesn't fit this rig (MWD on a semi) is skipped, not waited on.
+    if (bought === 'rig') continue;
     if (typeof bought !== 'string' && bought.money >= reserve(career)) {
+      if (KIT_DATA[id].upkeepPerDay) spent.topKit += career.money - bought.money;
       career = bought;
       notes.push(`bought ${id}`);
     }
@@ -174,6 +193,7 @@ function shop(career: Career, notes: string[]): Career {
         if (career.money >= RIGS[need].price + reserve(career)) {
           const bought = buyFleetRig(career, need);
           if (typeof bought !== 'string') {
+            spent.fleetRigs += career.money - bought.money;
             notes.push(`bought a ${need} into the fleet`);
             career = bought;
             const uid = career.fleet.at(-1)!.uid;
@@ -194,9 +214,52 @@ function shop(career: Career, notes: string[]): Career {
     if (career.money >= RIGS[land].price + reserve(career) * 3) {
       const bought = buyFleetRig(career, land);
       if (typeof bought !== 'string') {
+        spent.fleetRigs += career.money - bought.money;
         notes.push(`bought a ${land} into the fleet`);
         career = bought;
       }
+    }
+  }
+  // Late money only once every legend left has its rig: saving for the next one comes first.
+  return left.every((l) => l.rig === null || ownedRig(career, l.rig)) ? spendLateMoney(career, notes, spent) : career;
+}
+
+/**
+ * Late money (late-career update), with three reserves kept back: one kit
+ * item a step for each stacked fleet rig, in the careful order; then the
+ * training yard; then a sponsorship a step, while a year of it is on hand.
+ */
+function spendLateMoney(career: Career, notes: string[], spent: Spent): Career {
+  const keep = (c: Career) => reserve(c) * 3;
+  for (const uid of career.fleet.filter((r) => r.job === null).map((r) => r.uid)) {
+    const rig = career.fleet.find((r) => r.uid === uid)!;
+    for (const id of SHOPPING) {
+      if (rig.upgrades.some((u) => u.id === id)) continue;
+      const out = outfitFleetRig(career, uid, id, false);
+      if (out === 'rig') continue;
+      if (typeof out !== 'string' && out.money >= keep(career)) {
+        spent[KIT_DATA[id].upkeepPerDay ? 'topKit' : 'fleetKit'] += career.money - out.money;
+        notes.push(`fitted ${id} to the fleet's ${rig.rig}`);
+        career = out;
+      }
+      break;
+    }
+  }
+  const yardPrice = careerTuning.company.yard.price;
+  if (!career.company.yard && career.money - yardPrice >= keep(career)) {
+    const built = buildYard(career);
+    if (typeof built !== 'string') {
+      spent.yard += yardPrice;
+      notes.push('built the training yard');
+      career = built;
+    }
+  }
+  const next = SPONSORS.find((id) => !career.company.sponsors.includes(id));
+  if (next && career.money >= keep(career) + careerTuning.company.sponsors[next].perDay * 365) {
+    const signed = sponsor(career, next);
+    if (typeof signed !== 'string') {
+      notes.push(`sponsored ${next}`);
+      career = signed;
     }
   }
   return career;
@@ -231,8 +294,10 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
   const trustedDay: Record<string, number> = {};
   let finaleDay: number | null = null;
   let stuckInARow = 0;
+  const spent: Spent = { atManager: null, fleetRigs: 0, fleetKit: 0, topKit: 0, yard: 0, upkeep: 0 };
   for (let n = 1; n <= maxSteps; n++) {
     const notes: string[] = [];
+    if (spent.atManager === null && career.rank === 'manager') spent.atManager = career.money;
     if (career.callout) {
       const left = leaveCallout(career);
       if (left) {
@@ -240,7 +305,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
         notes.push('left a call-out to the crew');
       }
     }
-    if (!career.pad) career = shop(career, notes);
+    if (!career.pad) career = shop(career, notes, spent);
     // Nothing the player's own rig can drill (an Arctic rig out of season, a
     // land rig in breakup): sit in an idle fleet rig that can drill the board.
     if (!legendOffer(career) && myOffers(career).length === 0 && !career.pad) {
@@ -253,6 +318,8 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     }
     const day = career.day;
     const year = careerDate(day).year;
+    // The company's day rate, paid as the well's or the wait's days pass (passDays in career.ts).
+    const perDay = companyPerDay(career.company);
     const legend = legendOffer(career);
     const mine = myOffers(career);
     let offer: Offer | null = legend;
@@ -268,6 +335,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
       const base = { n, day, year, contract: '', rig: career.rig, outcome: null, profit: 0, realMinutes: 0, handsQuit: 0, notes };
       if (wait) {
         career = wait.career;
+        spent.upkeep += perDay * (career.day - day);
         const fleetProfit = wait.fleet.reduce((sum, f) => sum + ((f.well?.profit ?? 0) - f.stackedDollars), 0);
         const what = wait.breakup?.iceRoad ? 'ice road' : 'breakup';
         steps.push({ ...base, kind: 'breakup', templateId: `${what}, ${wait.breakup?.days ?? 0} days`, fleetProfit, money: career.money, reputation: career.reputation, rank: career.rank });
@@ -300,6 +368,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     });
     forgetSavedWells();
     career = change.career;
+    spent.upkeep += perDay * (career.day - day);
     if (change.promotedTo) notes.push(`promoted to ${change.promotedTo}`);
     if (change.legend) legends[change.legend] = career.day;
     if (finaleDay === null && Object.keys(legends).length === 6) finaleDay = career.day;
@@ -324,5 +393,5 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     });
     if (finaleDay !== null && steps.filter((s) => s.day >= finaleDay! && s.kind !== 'breakup').length >= afterFinale) break;
   }
-  return { seed, steps, legends, finaleDay, end: career, trustedDay };
+  return { seed, steps, legends, finaleDay, end: career, trustedDay, spent };
 }

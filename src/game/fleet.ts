@@ -19,8 +19,9 @@ import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit'
 import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import { crewAfterWell, fitKit, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { crewAfterWell, fitKit, openTemplates, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { weatherStandby } from './economy';
+import { yardStars, type Company } from './company';
 
 /** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
 export interface FleetJob {
@@ -121,7 +122,7 @@ export function buyFleetRig(career: Career, rig: RigId): Career | FleetRefusal {
     rig,
     rigSpent: price,
     upgrades: built.map((id) => ({ id, secondHand: false })),
-    crew: { stars: fleetTuning.newCrewStars, cleanWells: 0 },
+    crew: { stars: yardStars(career.company, fleetTuning.newCrewStars), cleanWells: 0 },
     job: null,
   };
   return { ...career, money: career.money - price, nextRigUid: career.nextRigUid + 1, fleet: [...career.fleet, added] };
@@ -216,6 +217,18 @@ export function fleetContract(offer: Offer, rig: RigId): ContractType {
   return best;
 }
 
+/**
+ * The share of its day rate a stacked rig costs: stackedShare while there is
+ * work open it could drill (its crew kept on, ready to go), coldStackedShare
+ * while there is none (an Arctic rig out of the ice-road season, a land rig
+ * in breakup, a semi below the reputation for any Grey Banks well): the crew
+ * goes home and the rig is laid up (late-career update).
+ */
+export function stackedShare(career: Career, rig: RigId): number {
+  const work = openTemplates(career).some((t) => workable(career, t) && rigCanDrill(rig, t));
+  return work ? fleetTuning.stackedShare : fleetTuning.coldStackedShare;
+}
+
 /** Sends an offer to a stacked fleet rig: its toolpush drills it off screen while the player drills theirs. */
 export function sendOffer(career: Career, offer: Offer, uid: number): Career | FleetRefusal {
   const rig = idleRigsFor(career, offer).find((r) => r.uid === uid);
@@ -307,7 +320,7 @@ export function resolveFleet(
   let callout: Callout | null = career.callout;
   const fleet = career.fleet.map((rig) => {
     if (!rig.job) {
-      const stacked = Math.round(fleetTuning.stackedShare * RIGS[rig.rig].dayRate * days);
+      const stacked = Math.round(stackedShare(career, rig.rig) * RIGS[rig.rig].dayRate * days);
       money -= stacked;
       results.push({ uid: rig.uid, rig: rig.rig, well: null, stackedDollars: stacked, hours: 0, kicks: 0, writeUps: 0, callout: false });
       return rig;
@@ -330,7 +343,7 @@ export function resolveFleet(
     reputation += r.well.reputationChange;
     recordables += r.well.recordables;
     lostTime += r.well.lostTime;
-    const learnt = learn(rig.crew, r.well);
+    const learnt = learn(rig.crew, r.well, career.company);
     results.push({ uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false, crewStar: learnt.star });
     return { ...rig, job: null, crew: learnt.crew };
   });
@@ -443,7 +456,7 @@ export function finishCallout(career: Career, chair: ChairResult): { career: Car
 /** Pays an off-screen well into the career and frees its rig; its crew learns from it. */
 function payFleetWell(career: Career, rig: FleetRig, well: CareerWell): { career: Career; crewStar: number } {
   const r = economy.reputation;
-  const learnt = learn(rig.crew, well);
+  const learnt = learn(rig.crew, well, career.company);
   const paid: Career = {
     ...career,
     money: Math.round(career.money + well.profit),
@@ -461,8 +474,8 @@ function payFleetWell(career: Career, rig: FleetRig, well: CareerWell): { career
 }
 
 /** A fleet rig's crew after its off-screen well: it learns as the player's crew does. */
-function learn(crew: CrewSkill, well: CareerWell): { crew: CrewSkill; star: number } {
-  return crewAfterWell(crew, { handedOver: well.outcome === 'handedOver', recordables: well.recordables, lostTime: well.lostTime });
+function learn(crew: CrewSkill, well: CareerWell, company: Company): { crew: CrewSkill; star: number } {
+  return crewAfterWell(crew, { handedOver: well.outcome === 'handedOver', recordables: well.recordables, lostTime: well.lostTime }, company);
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   wellForOffer,
   type Career,
   type CareerChange,
+  type RankId,
   type CrewSkill,
   type Hire,
   type Offer,
@@ -36,7 +37,8 @@ import { RIGS, type RigId } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
-import { fleetSlots, idleRigsFor, type FleetResult } from '../game/fleet';
+import { fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
+import { companyPerDay, SPONSORS, type SponsorId } from '../game/company';
 import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
@@ -143,6 +145,16 @@ export interface CareerView {
   breakup: { line: string; wait: ShopButton | null; waited?: string } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
   rig: { uid: number; name: string; title: string; paint: RigPaintButton };
+  /** The Company card, a Rig manager's: the training yard and community sponsorships (src/game/company.ts). */
+  company: CompanyCard | null;
+}
+
+/** The Company card. */
+export interface CompanyCard {
+  /** What the company costs a day, or what it's for before anything is bought. */
+  line: string;
+  yard: { name: string; effect: string; built: string | null; build: ShopButton | null };
+  sponsors: { id: SponsorId; name: string; effect: string; kept: string | null; sign: ShopButton | null; drop: string | null }[];
 }
 
 /** One named hand on the Hands card. */
@@ -249,6 +261,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
       paint: paintButton(career, career.rigUid, career.rig),
     },
     legends: legendCards(career, f),
+    company: companyCard(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
     date: t('career.date', { date: dateText(career.day) }),
     daysOff: change?.lull
@@ -264,6 +277,43 @@ const MONTH = new Intl.DateTimeFormat('en-CA', { month: 'long', timeZone: 'UTC' 
 export function dateText(careerDay: number): string {
   const d = careerDate(careerDay);
   return t('career.dateText', { day: num(d.day), month: MONTH.format(new Date(Date.UTC(2001, d.month - 1, 1))), year: num(d.year) });
+}
+
+/** A stacked fleet rig's line: what it costs a day, warm or cold stacked (no work open for it). */
+function stackedLine(career: Career, rig: RigId, stars: number, f: Formatter): string {
+  const share = stackedShare(career, rig);
+  const key = share < fleetTuning.stackedShare ? 'career.fleet.coldStacked' : 'career.fleet.stacked';
+  return tDynamic(key, { money: f.money(Math.round(share * RIGS[rig].dayRate)), stars: num(stars) });
+}
+
+/** The Company card: from Rig manager, the training yard and the sponsorships, each with what it does and costs. */
+function companyCard(career: Career, f: Formatter): CompanyCard | null {
+  const c = careerTuning.company;
+  if (RANKS.indexOf(career.rank) < RANKS.indexOf(c.rank as RankId)) return null;
+  const perDay = companyPerDay(career.company);
+  const month = (dollars: number) => career.money >= dollars * 30;
+  return {
+    line: perDay > 0 ? t('career.company.line', { money: f.money(perDay) }) : t('career.company.lineNone'),
+    yard: {
+      name: t('career.company.yard.name'),
+      effect: t('career.company.yard.effect', { wells: num(c.yard.starAfterWells), trust: num(c.yard.trustBonus), money: f.money(c.yard.perDay) }),
+      built: career.company.yard ? t('career.company.yard.built') : null,
+      build: career.company.yard ? null : { label: t('career.company.yard.build', { money: f.money(c.yard.price) }), price: c.yard.price, affordable: career.money >= c.yard.price },
+    },
+    sponsors: SPONSORS.map((id) => {
+      const kept = career.company.sponsors.includes(id);
+      const sp = c.sponsors[id];
+      return {
+        id,
+        name: tDynamic(`career.company.sponsor.${id}`),
+        effect: t('career.company.sponsor.effect', { n: num(sp.perWell), pct: num(Math.round(sp.cushion * 100)), money: f.money(sp.perDay) }),
+        kept: kept ? t('career.company.sponsor.kept') : null,
+        // Nothing up front: the button's price is the day rate, and it needs a month of it on hand.
+        sign: kept ? null : { label: t('career.company.sponsor.sign', { money: f.money(sp.perDay) }), price: sp.perDay, affordable: month(sp.perDay) },
+        drop: kept ? t('career.company.sponsor.drop') : null,
+      };
+    }),
+  };
 }
 
 /** Spring breakup on the career screen: the call a week ahead, or the bans and the Wait out button. */
@@ -379,7 +429,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
       name,
       title,
       paint: paintButton(career, r.uid, r.rig),
-      status: t('career.fleet.stacked', { money: f.money(Math.round(fleetTuning.stackedShare * RIGS[r.rig].dayRate)), stars: num(r.crew.stars) }),
+      status: stackedLine(career, r.rig, r.crew.stars, f),
       kit: kitLine(r.upgrades),
       sitIn: career.pad ? null : t('career.fleet.sitIn'),
       sell: t('career.fleet.sell', { price: f.money(Math.round(r.rigSpent * careerTuning.tradeInShare)) }),
@@ -655,6 +705,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
     }),
   ];
   if (change.reputationTapered) parts.push(t('career.change.repTop', { n: num(change.reputationTapered) }));
+  if (change.reputationCushioned) parts.push(t('career.change.repCushion', { n: num(change.reputationCushioned) }));
   if (change.interest > 0) parts.push(t('career.change.interest', { money: f.money(change.interest) }));
   if (change.padBonus > 0) parts.push(t('career.change.padBonus', { money: f.money(change.padBonus) }));
   if (change.walking) parts.push(t('career.change.walking', { hours: num(careerTuning.pads.walkHours) }));

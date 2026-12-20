@@ -134,6 +134,31 @@ include it.
   (`fleet.json`). Price from the plan; upkeep, hold share and alarm are my
   picks, not yet reviewed.
 
+## The company (Rig manager)
+
+Late-career update, after 1.0 (`src/game/company.ts`, numbers in
+`career.json` `company`, saved as `career.company`, save version 23). Once
+the rigs are bought, money still has somewhere to go. Both parts cost every
+career day that passes, wells, lulls and waits alike (`passDays` in
+`career.ts`, the same place the fleet's stacked days are paid).
+
+| | Price | A day | What it does |
+| --- | --- | --- | --- |
+| Training yard | $1.2M, once | $1.5k | New crews for hire and new fleet rigs' crews come a star better (up to 5); a crew earns a star after 4 clean wells together instead of 5; a named hand who joins starts 15 trust higher |
+| Esker Plains minor hockey | none | $2.5k | +1 reputation a well handed over (before the taper), 20% off every reputation hit |
+| Coldspring volunteer fire hall | none | $2.5k | the same |
+| Fireweed Basin apprentice bursary | none | $2.5k | the same |
+
+- A sponsorship needs a month of its day rate on hand to sign, so it never
+  signs Sundog into the bank line. Stopping one is free and gives nothing
+  back. The sign-up gives no reputation by itself, so signing and stopping
+  can't be farmed.
+- The cushion (Kelbo's pick, 20 Dec 2026, for when reputation is at the
+  top) cuts every loss, the player's wells and the fleet's net change:
+  three sponsorships take 60% off. The career line says how much it
+  softened ("The sponsorships softened the hit").
+- All the numbers are my picks, not yet reviewed by Kelbo.
+
 ## In the session (`src/game/session.ts`)
 
 - `startCareer(session, seed)` starts a career; `session.career` is null in
