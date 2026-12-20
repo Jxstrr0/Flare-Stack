@@ -590,21 +590,21 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ...keyList('keys.gamepad', ['keys.g.brake', 'keys.g.faders', 'keys.g.buttons', 'keys.g.look']),
   ]);
   const restartNote = el('p', { class: 'overlay__fine' }, [t('menu.newTourNote')]);
-  const pauseWell = el('p', { class: 'overlay__note' });
+  const pauseWell = el('p', { class: 'overlay__note menu-well' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
   const extras = hooks.pauseExtras?.(actionButton) ?? {};
   // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
   // with each group of switches a tap away instead of one long scroll.
-  const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true));
-  const photoItem = menuItem(t('photo.open'), () => hooks.onPhoto?.(() => photoItem.button.focus({ preventScroll: true })));
+  const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true), 'career');
+  const photoItem = menuItem(t('photo.open'), () => hooks.onPhoto?.(() => photoItem.button.focus({ preventScroll: true })), 'photo');
   photoItem.button.hidden = !hooks.onPhoto;
-  const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'));
+  const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'), 'daily');
   dailyItem.button.hidden = !extras.daily;
-  const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'));
-  const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'));
-  const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'));
-  const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.());
+  const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
+  const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
+  const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
+  const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
   const menu = createMenuPages(
     {
@@ -1090,6 +1090,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         if (id === 'shutIn') setData(button, 'kind', 'danger');
       }
 
+      // The tour's region colours the menus (style.css, "Menu flair: the look").
+      setData(document.documentElement, 'region', getWell(tour.wellId).region);
       // Pause covers the gauges, so a kick can't be frozen and studied.
       pauseOverlay.hidden = !paused;
       // Each pause opens on the menu page.

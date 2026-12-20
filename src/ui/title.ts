@@ -13,6 +13,7 @@
 
 import { t } from '../data/strings';
 import { el, setText } from './dom';
+import { icon, type IconName } from './icons';
 import { mapleLeaf } from './screen';
 import sceneSvg from './titleScene.svg?raw';
 
@@ -50,10 +51,15 @@ export interface TitleScreen {
 }
 
 /** A menu button with a name and a short line under it. */
-function titleButton(kind: string, onClick: () => void): { button: HTMLButtonElement; name: HTMLElement; detail: HTMLElement } {
+function titleButton(
+  kind: string,
+  onClick: () => void,
+  iconName?: IconName,
+): { button: HTMLButtonElement; name: HTMLElement; detail: HTMLElement } {
   const name = el('span', { class: 'title__name' });
   const detail = el('span', { class: 'title__detail' });
   const button = el('button', { class: `title__button title__button--${kind}`, type: 'button' }, [
+    ...(iconName ? [icon(iconName)] : []),
     el('span', { class: 'title__words' }, [name, detail]),
   ]);
   button.addEventListener('click', onClick);
@@ -68,10 +74,10 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
 
   const go = titleButton('continue', () => hooks.onContinue());
   go.button.append(el('span', { class: 'title__chevron', 'aria-hidden': 'true' }));
-  const career = titleButton('career', () => hooks.onCareer());
-  const daily = titleButton('daily', () => hooks.onDaily());
-  const saves = titleButton('saves', () => hooks.onSaves());
-  const settings = titleButton('settings', () => hooks.onSettings());
+  const career = titleButton('career', () => hooks.onCareer(), 'career');
+  const daily = titleButton('daily', () => hooks.onDaily(), 'daily');
+  const saves = titleButton('saves', () => hooks.onSaves(), 'saves');
+  const settings = titleButton('settings', () => hooks.onSettings(), 'settings');
   setText(career.name, t('career.button'));
   setText(daily.name, t('daily.title'));
   setText(daily.detail, t('title.dailyDetail'));

@@ -87,5 +87,14 @@ screen uses those variables and no new hex values.
   (`countTo()` in `src/ui/motion.ts`), and a promotion glows once. Motion
   never touches the cab, stays under a second, and only moves transform,
   opacity and clip-path. Reduce motion turns all of it off.
+- **Menu flair, the look** (the second "Menu flair" block): cards are lit
+  from above and throw a shadow, the main button glows, menu rows carry a
+  line icon (`src/ui/icons.ts`, our own drawings, decorative) and a thin bar
+  in the tour's region colour, and a dot of that colour sits by the well's
+  name on the pause card and the report. `screen.ts` puts the region on
+  `<html>` (`data-region`); each region's `--region` is soft and cool (sky
+  blue, spruce teal, fireweed pink, dusk violet, sea slate, sea ice), never
+  amber or red. A well that went well gets a stamp on its profit box (Under
+  par, TD reached, Kick killed) that lands once the profit has counted up.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
