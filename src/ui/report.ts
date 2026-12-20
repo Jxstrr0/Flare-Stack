@@ -16,6 +16,7 @@ import { dayLabel } from './daily';
 import type { ExplainerId } from '../game/explainers';
 import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
+import { countTo } from './motion';
 import { el, setData, setText, svg } from './dom';
 import { num, type Formatter } from './format';
 
@@ -456,7 +457,8 @@ export function createReport(hooks: {
       note.hidden = !view.note;
       setText(note, view.note ?? '');
       setText(heroLabel, view.hero.label);
-      setText(heroValue, view.hero.value);
+      // The profit counts up from nothing as the report opens.
+      countTo(heroValue, view.hero.value, 0);
       setData(heroValue, 'level', view.hero.level);
       setText(heroNoteEl, view.heroNote);
       list.replaceChildren(...pairs(view.rows));

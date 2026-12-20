@@ -4060,3 +4060,196 @@ body {
   background: var(--text);
   color: var(--cab-0);
 }
+
+/* --- Menu flair (Kelbo, 20 Dec 2026: "add some flair and life") ----------------
+   Motion for the menus, never the cab: cards rise in, menu pages slide in from
+   the side they belong to, buttons sink and catch the light when pressed, the
+   well report's depth curve draws itself, and a promotion glows. All of it is
+   short (under a second) and only moves transform, opacity and clip-path, which
+   phones draw cheaply. With reduce motion on, the rule near "Sound sliders"
+   cuts every animation to nothing, so screens simply appear as before.
+   Animations fill "backwards" only: once done, the element has no transform
+   left on it (a leftover transform would trap fixed-position children). */
+@keyframes flair-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flair-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flair-page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flair-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flair-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The depth curve on the well report, drawn left to right. */
+@keyframes flair-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* A floodlit pulse round something worth celebrating, settling to nothing. */
+@keyframes flair-glow {
+  0% {
+    box-shadow: 0 0 0 0 var(--glow-fill);
+  }
+  30% {
+    box-shadow: 0 0 0 3px var(--glow-fill), 0 0 28px var(--glow-fill);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes flair-ink-glow {
+  0% {
+    text-shadow: 0 0 0 transparent;
+  }
+  35% {
+    text-shadow: 0 0 22px var(--glow-fill);
+  }
+  100% {
+    text-shadow: 0 0 10px var(--glow-ink);
+  }
+}
+
+.overlay:not([hidden]) .overlay__card {
+  animation: flair-card-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.menu-page:not([hidden]) {
+  animation: flair-page-in 220ms ease-out backwards;
+}
+
+.menu-page--main:not([hidden]) {
+  animation-name: flair-page-back;
+}
+
+.menu-panel:not([hidden]) {
+  animation: flair-fade 180ms ease-out backwards;
+}
+
+/* The start screen: the wordmark fades in, then the menu rises into place. */
+.title:not([hidden]) .title__head {
+  animation: flair-fade 700ms ease-out backwards;
+}
+
+.title:not([hidden]) .title__menu {
+  animation: flair-rise 480ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Buttons sink a touch and a band of light sweeps across them as they're pressed. */
+.menu-item,
+.title__button,
+.big-button,
+.choice,
+.menu-tab,
+.menu-back {
+  background-image: linear-gradient(100deg, transparent 35%, var(--press-shine) 50%, transparent 65%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
+  transition:
+    transform 120ms ease,
+    background-position 380ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+:root {
+  --press-shine: rgba(255, 236, 200, 0.14); /* the light band across a pressed button */
+}
+
+.big-button,
+.title__button--continue {
+  --press-shine: rgba(255, 255, 255, 0.55);
+}
+
+.menu-item:active,
+.title__button:active,
+.big-button:active:not(:disabled),
+.choice:active:not(:disabled),
+.menu-tab:active,
+.menu-back:active {
+  transform: scale(0.97);
+  background-position: -30% 0;
+}
+
+/* The chevron leans the way the row goes. */
+.menu-item__chevron,
+.title__chevron {
+  transition: transform 160ms ease;
+}
+
+/* (Both chevrons are a turned square corner, so the turn stays in.) */
+.menu-item:active .menu-item__chevron,
+.title__button:active .title__chevron {
+  transform: translateX(3px) rotate(45deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover .menu-item__chevron,
+  .title__button:hover .title__chevron {
+    transform: translateX(3px) rotate(45deg);
+  }
+}
+
+/* The well report: the curve draws itself and the profit glows as it counts up
+   (the count is src/ui/motion.ts). A lost well's red figure doesn't glow. */
+.overlay:not([hidden]) .report__plot svg {
+  animation: flair-draw 900ms 200ms ease-out backwards;
+}
+
+.overlay:not([hidden]) .report__hero-value[data-level='ok'] {
+  animation: flair-ink-glow 1.4s 150ms ease-out backwards;
+}
+
+/* A promotion on the career screen glows once as the screen opens. */
+.career__change[data-promoted='true'] {
+  animation: flair-glow 1.6s 250ms ease-out backwards;
+}

@@ -78,4 +78,14 @@ screen uses those variables and no new hex values.
   with reduced motion). On Flat graphics, or a phone without 3D, the drawing
   stays. Leaving the start screen hands the canvas back to the cab window.
 
+- **Menu flair** (20 Dec 2026, Kelbo asked for "flair and life"; he picked
+  "Mix A and C" from https://claude.ai/artifact/488B6k8zXkbb8Yz5wysgDZ): the
+  "Menu flair" block at the end of `src/style.css`. Cards rise in, menu pages
+  slide in from the side they belong to, buttons sink and a band of light
+  sweeps across them when pressed, the well report's depth curve draws
+  itself, the profit and the career money count to their value
+  (`countTo()` in `src/ui/motion.ts`), and a promotion glows once. Motion
+  never touches the cab, stays under a second, and only moves transform,
+  opacity and clip-path. Reduce motion turns all of it off.
+
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
