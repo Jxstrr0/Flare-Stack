@@ -20,6 +20,7 @@ import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { followQuill, rigPose, shownPose } from './pose';
 import { createRotary } from './rotary';
+import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -662,6 +663,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // how far a warming lamp's colour is from that (white once fully warm).
   const floodBase = colour(tuning.floods.colour);
   const floodWhite = new THREE.Color(1 / floodBase.r, 1 / floodBase.g, 1 / floodBase.b);
+  // The way the wind blows across the pad (lease.json wind: 0 deg = +x, 90 = +z), for snow drifts.
+  const windDir = new THREE.Vector2(Math.cos(leaseTuning.wind.dirDeg * DEG), Math.sin(leaseTuning.wind.dirDeg * DEG));
 
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
@@ -700,8 +703,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const look = skyAt(elev);
     skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
     const drawn = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
-    // Frostbank is drilled only in winter: the pad is always under snow.
-    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : drawn;
+    // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
+    const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
+    // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
+    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0 } : drawn;
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -711,6 +716,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       look.hemiColour = mixRGB(look.hemiColour, overcast, w.cloud * 0.5);
       look.sun *= 1 - w.cloud * 0.9;
       look.stars *= 1 - w.cloud;
+    }
+    // The prairie's season tints its colour; the sky still sets how bright it is.
+    if (siteKind === 'land') {
+      const tint = groundTint(season);
+      look.ground = [look.ground[0] * tint[0], look.ground[1] * tint[1], look.ground[2] * tint[2]];
     }
     // Snow on the ground, lit by the sky (and the floods at night).
     if (w.cover > 0) {
@@ -812,6 +822,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
     nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
+    // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
+    const offshore = siteKind === 'jackup' || siteKind === 'semi';
+    baked?.setSeason?.({
+      wet: offshore ? 0 : season.wet * (1 - w.cover),
+      driftM: offshore ? 0 : w.cover * tuning.season.driftM,
+      windX: windDir.x,
+      windZ: windDir.y,
+      sky: skyUniforms.uHorizon.value,
+    });
     // What lights a snowflake or the spray: the sky, plus the floods at night
     // (scaled back while they warm up).
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
