@@ -1859,6 +1859,149 @@
       "changes": "generation VOjJbLABo9Krmutt8PUd; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
       "used_in": "pipe handler upgrade on rig v2 (src/render/rigkit/handler.ts)"
+    },
+    {
+      "id": "sfx-flr-001",
+      "file": "packs/floor/dog-sfx-flr-0001-slips-set.mp3",
+      "title": "DOG-SFX-FLR-0001, rig floor: the slips dropped into the bowl",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation F4QGCisms8tBmoAvJs3G; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "slips in src/render/rotary.ts; played by src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-002",
+      "file": "packs/floor/dog-sfx-flr-0002-slips-pull.mp3",
+      "title": "DOG-SFX-FLR-0002, rig floor: the slips pulled from the bowl",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation bqIPfBIbSTTilA4GU98f; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "slips in src/render/rotary.ts; played by src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-003",
+      "file": "packs/floor/dog-sfx-flr-0003-tong-break.mp3",
+      "title": "DOG-SFX-FLR-0003, rig floor: the tongs breaking out a connection",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 65Lk8J5cQHutLDBwMgYB; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "tongs on the rig floor (next floor PR)"
+    },
+    {
+      "id": "sfx-flr-004",
+      "file": "packs/floor/dog-sfx-flr-0004-spinner.mp3",
+      "title": "DOG-SFX-FLR-0004, rig floor: the pipe spinner",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation IXEM5MO0OsrBrBOnk20j; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "tongs on the rig floor (next floor PR)"
+    },
+    {
+      "id": "sfx-flr-005",
+      "file": "packs/floor/dog-sfx-flr-0005-iron-roughneck.mp3",
+      "title": "DOG-SFX-FLR-0005, rig floor: the iron roughneck making up a joint",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation oAfzXrb8TEoExokhyG8i; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "iron roughneck on the rig floor (next floor PR)"
+    },
+    {
+      "id": "sfx-flr-006",
+      "file": "packs/floor/dog-sfx-flr-0006-elevator-latch.mp3",
+      "title": "DOG-SFX-FLR-0006, rig floor: the elevators latching",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation R8rZy77KZ7Cq9cURMJZB; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "elevators on the rig floor (next floor PR)"
+    },
+    {
+      "id": "sfx-flr-007",
+      "file": "packs/floor/dog-sfx-flr-0007-topdrive-groan.mp3",
+      "title": "DOG-SFX-FLR-0007, rig floor: the top drive groaning under torque",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation q6RSy3trczOeA6x6MNF2; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "top drive groan, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-008",
+      "file": "packs/floor/dog-sfx-flr-0008-wind-mast.mp3",
+      "title": "DOG-SFX-FLR-0008, ambience: wind on the mast (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation sRr5chEiBcQXizU7kJVC; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-009",
+      "file": "packs/floor/dog-sfx-flr-0009-rain-roof.mp3",
+      "title": "DOG-SFX-FLR-0009, ambience: rain on the doghouse roof (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation aht7qVEtd8THvTA4lalX; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-010",
+      "file": "packs/floor/dog-sfx-flr-0010-sleet-roof.mp3",
+      "title": "DOG-SFX-FLR-0010, ambience: sleet on the doghouse roof (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation lD0Habaqf87Annm4GHdx; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-011",
+      "file": "packs/floor/dog-sfx-flr-0011-shaker.mp3",
+      "title": "DOG-SFX-FLR-0011, ambience: the shale shaker (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation 9e7UuhzDUIygEXGAqgZt; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-012",
+      "file": "packs/floor/dog-sfx-flr-0012-flowline.mp3",
+      "title": "DOG-SFX-FLR-0012, ambience: mud in the flowline (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation Bo944VcDWs9vbyhp3mLW; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "sfx-flr-013",
+      "file": "packs/floor/dog-sfx-flr-0013-flare-roar.mp3",
+      "title": "DOG-SFX-FLR-0013, ambience: the flare stack's roar (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation gAFiW3Yr6Pwv2yLlmiE7; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-19",
+      "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
     }
   ]
 }

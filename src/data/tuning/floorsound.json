@@ -1,0 +1,66 @@
+{
+  "about": "The rig floor's recorded sounds and the ambience under the machinery (DOG-SFX-FLR-0001 to 0013, ElevenLabs sound effects, 19 Dec 2026; Kelbo picked them). src/audio/floorsounds.ts: the 3D scene posts one-shots (slips, tongs, spinner, iron roughneck, elevators) when it shows them, and each frame what it shows of the weather and the flare; src/audio/ambience.ts plays them on the machinery bus with the shaker and flowline from the sim. Loops hold loopSeconds of sound with loopPadSeconds of the same loop before and after (as the machinery pack). Levels are gains on the machinery bus; the files are evened to about -16 LUFS. wind: base + cloud x cloud + snowfall x snow, plus the sea (offshore) over its wait limit. rain only plays offshore, in seas past the wait limit (the game draws no rain). sleet follows the snowfall. muffle: heavy snow closes a low-pass on the whole machinery bus from openHz down to snowHz. shaker and flowline follow the returns (flowOutBblMin over fullBblMin); a kick (returns over 100% by kickPct) adds the hiss. The groan plays when the top drive's torque passes groanShare of its limit, or it stalls, no more often than every groanGapSeconds. The flare roar follows the flame (render flareburn.ts, 0 the pilot to 1 roaring), from flarePilot of full at the pilot. staleSeconds: with no 3D window (Flat), the scene stops posting and the ambience fades out.",
+  "pack": "packs/floor/",
+  "files": {
+    "slipsSet": "dog-sfx-flr-0001-slips-set",
+    "slipsPull": "dog-sfx-flr-0002-slips-pull",
+    "tongBreak": "dog-sfx-flr-0003-tong-break",
+    "spinner": "dog-sfx-flr-0004-spinner",
+    "roughneck": "dog-sfx-flr-0005-iron-roughneck",
+    "elevatorLatch": "dog-sfx-flr-0006-elevator-latch",
+    "groan": "dog-sfx-flr-0007-topdrive-groan",
+    "wind": "dog-sfx-flr-0008-wind-mast",
+    "rain": "dog-sfx-flr-0009-rain-roof",
+    "sleet": "dog-sfx-flr-0010-sleet-roof",
+    "shaker": "dog-sfx-flr-0011-shaker",
+    "flowline": "dog-sfx-flr-0012-flowline",
+    "flare": "dog-sfx-flr-0013-flare-roar"
+  },
+  "loopSeconds": {
+    "wind": 10,
+    "rain": 10,
+    "sleet": 10,
+    "shaker": 8,
+    "flowline": 8,
+    "flare": 10
+  },
+  "loopPadSeconds": 0.1,
+  "levels": {
+    "slipsSet": 0.35,
+    "slipsPull": 0.3,
+    "tongBreak": 0.35,
+    "spinner": 0.25,
+    "roughneck": 0.3,
+    "elevatorLatch": 0.3,
+    "groan": 0.3,
+    "wind": 0.22,
+    "rain": 0.2,
+    "sleet": 0.14,
+    "shaker": 0.12,
+    "flowline": 0.12,
+    "flare": 0.16,
+    "kickHiss": 0.08
+  },
+  "wind": {
+    "base": 0.2,
+    "cloud": 0.35,
+    "snow": 0.45,
+    "seaOverLimit": 0.6
+  },
+  "muffle": {
+    "openHz": 18000,
+    "snowHz": 3500
+  },
+  "returns": {
+    "fullBblMin": 12,
+    "kickPct": 8,
+    "kickFullPct": 40
+  },
+  "groanShare": 0.85,
+  "groanGapSeconds": 6,
+  "smoothSeconds": 0.6,
+  "staleSeconds": 1,
+  "lateSeconds": 0.4,
+  "maxQueued": 12,
+  "flarePilot": 0.15
+}

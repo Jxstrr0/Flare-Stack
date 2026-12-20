@@ -63,6 +63,45 @@ the first time one is wanted.
 - Trimmed, evened to about -16 LUFS, mono 32 kHz 64 kbps. Levels and the
   racker's timing are in `src/data/tuning/handler.json`; tune by ear.
 
+## The rig floor and the weather (19 Dec 2026)
+
+Thirteen ElevenLabs sound effects (`eleven_text_to_sound_v3`, one take each,
+128 credits; Kelbo approved up to 2,000 on 19 Dec 2026) in
+`public/packs/floor/`, about 650 kB. They load the first time the rig is
+heard after sound starts. `src/audio/floorsounds.ts` decides what plays and
+how loud (pure, tested); `src/audio/ambience.ts` plays it on the machinery
+bus, under the incident duck. Levels are in `src/data/tuning/floorsound.json`;
+tune by ear.
+
+| Line id | File | Plays when |
+| --- | --- | --- |
+| DOG-SFX-FLR-0001 | `dog-sfx-flr-0001-slips-set.mp3` | the slips you see drop into the bowl |
+| DOG-SFX-FLR-0002 | `dog-sfx-flr-0002-slips-pull.mp3` | the slips come out of the bowl |
+| DOG-SFX-FLR-0003 | `dog-sfx-flr-0003-tong-break.mp3` | (next floor PR) the tongs break out a joint |
+| DOG-SFX-FLR-0004 | `dog-sfx-flr-0004-spinner.mp3` | (next floor PR) the pipe spinner |
+| DOG-SFX-FLR-0005 | `dog-sfx-flr-0005-iron-roughneck.mp3` | (next floor PR) the iron roughneck, where it's owned |
+| DOG-SFX-FLR-0006 | `dog-sfx-flr-0006-elevator-latch.mp3` | (next floor PR) the elevators latch |
+| DOG-SFX-FLR-0007 | `dog-sfx-flr-0007-topdrive-groan.mp3` | the top drive's torque climbs past 85% of its limit, or it stalls (at most every 6 s) |
+| DOG-SFX-FLR-0008 | `dog-sfx-flr-0008-wind-mast.mp3` | loop: always a little wind, more with cloud and snow, most with the sea at the limit |
+| DOG-SFX-FLR-0009 | `dog-sfx-flr-0009-rain-roof.mp3` | loop: offshore, as the sea passes 70% of the drilling limit |
+| DOG-SFX-FLR-0010 | `dog-sfx-flr-0010-sleet-roof.mp3` | loop: with falling snow |
+| DOG-SFX-FLR-0011 | `dog-sfx-flr-0011-shaker.mp3` | loop: with the mud coming back over the shakers |
+| DOG-SFX-FLR-0012 | `dog-sfx-flr-0012-flowline.mp3` | loop: with the returns; pitched up and high-passed, it is also the kick's hiss when returns run over the pumps |
+| DOG-SFX-FLR-0013 | `dog-sfx-flr-0013-flare-roar.mp3` | loop: the pilot always, louder as the flare burns harder (`src/render/flareburn.ts`) |
+
+- **You hear what the window shows.** The 3D scene posts its weather each
+  frame it draws (`setSceneAmbient`, from `light()` in `src/render/rig.ts`).
+  With the window shut or Flat graphics, the loops fade out after a second.
+- **Snow muffles.** A low-pass sits after the duck on the whole machinery
+  bus; falling snow closes it from 18 kHz toward 3.5 kHz.
+- **The slips are timed by the scene.** `src/render/rotary.ts` posts
+  slipsSet or slipsPull as the slips start to move, so the clank lands on
+  what you see. While the scene draws, the older slips cue from the sim stays
+  quiet; with the window shut it still plays.
+- Loops are 8 or 10 s, with 0.1 s of their own sound padded each side so the
+  middle loops seamlessly. Trimmed, evened to about -16 LUFS, mono 32 kHz
+  64 kbps. Masters are kept outside the repo.
+
 ## The phone buzz (milestone 12)
 
 Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the

@@ -378,6 +378,8 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
       name on the well report and share card (PR 134). `docs/PAINT.md`
 - [x] The double, triple and heavy rigs in the kit, each well on its own rig
 - [x] The rotary table: master bushing and three-piece slips set in the bowl
+- [x] Rig floor and weather sounds: slips, top drive groan, wind, rain, sleet,
+      snow muffling, shaker, flowline, kick hiss and flare roar (`docs/SOUND.md`)
 - [ ] Floor tools: manual tongs, iron roughneck, elevators; crew hands-on work
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
