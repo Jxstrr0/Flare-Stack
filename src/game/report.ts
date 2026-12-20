@@ -137,3 +137,80 @@ export function shareFileName(wellId: string, today: Date): string {
   const d = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
   return `flarestack-${wellId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${d}.png`;
 }
+
+// --- Well history: your runs on the same well (localStorage, not the save) ---
+//
+// Each finished or lost tour adds a line under its well, so the report can
+// set this run beside earlier ones on the same well (the lesson wells, the
+// practice well, a lost well tried again). Kept for the player like the
+// explainers (flarestack.history.v1), not in the save: it carries over to a
+// new career, and a save code never holds it.
+
+export const HISTORY_KEY = 'flarestack.history.v1';
+/** Runs kept per well, newest first, and wells kept in all (the oldest go first). */
+const RUNS_PER_WELL = 10;
+const WELLS_KEPT = 60;
+
+export interface WellRun {
+  /** Tells one tour from another: its seed and how long it ran. */
+  id: string;
+  /** The player's local date it ended, YYYY-MM-DD. */
+  day: string;
+  verdict: Verdict;
+  hours: number;
+  profit: number;
+  depthFt: number;
+}
+
+type History = Record<string, WellRun[]>;
+
+function readHistory(storage: Pick<Storage, 'getItem'> | null): History {
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(HISTORY_KEY) ?? '{}');
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as History) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Tells one tour from another in the history: its seed and how long it ran. */
+export function runId(tour: TourState): string {
+  return `${tour.seed}:${Math.round(tour.seconds)}`;
+}
+
+/** A finished tour's line for the history. `today` is the player's date. */
+export function runOf(tour: TourState, report: WellReport, today: Date): WellRun {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return {
+    id: runId(tour),
+    day: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
+    verdict: report.verdict,
+    hours: report.hours,
+    profit: report.settlement.profit,
+    depthFt: report.depthFt,
+  };
+}
+
+/** Adds a run under its well, once (a reload of a finished tour doesn't add it again). */
+export function recordRun(storage: Pick<Storage, 'getItem' | 'setItem'> | null, wellId: string, run: WellRun): void {
+  const history = readHistory(storage);
+  const runs = Array.isArray(history[wellId]) ? history[wellId]! : [];
+  if (runs.some((r) => r.id === run.id)) return;
+  delete history[wellId];
+  // The well goes last, so the first keys are the wells played longest ago.
+  history[wellId] = [run, ...runs].slice(0, RUNS_PER_WELL);
+  const wells = Object.keys(history);
+  for (const old of wells.slice(0, Math.max(0, wells.length - WELLS_KEPT))) delete history[old];
+  try {
+    storage?.setItem(HISTORY_KEY, JSON.stringify(history));
+  } catch {
+    // Full or blocked: the history just doesn't grow this time.
+  }
+}
+
+/** This player's runs on a well, newest first (only well-formed lines). */
+export function runsOn(storage: Pick<Storage, 'getItem'> | null, wellId: string): WellRun[] {
+  const runs = readHistory(storage)[wellId];
+  if (!Array.isArray(runs)) return [];
+  return runs.filter((r): r is WellRun => r !== null && typeof r === 'object' && typeof r.id === 'string' && typeof r.verdict === 'string' && Number.isFinite(r.hours) && Number.isFinite(r.profit));
+}
