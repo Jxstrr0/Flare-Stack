@@ -97,6 +97,10 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   let width = 0;
   let height = 0;
   let shot: Shot | null = null;
+  /** The heaviest frame's draw calls and triangles, this second and last (the ?perf=1 readout's "frame"). */
+  let peakNow = { calls: 0, tris: 0 };
+  let peakLast = { calls: 0, tris: 0 };
+  let peakSince = 0;
   /** The rig style the scene is built for, and whether it uses the small (1k) lightmaps. */
   let style: KitStyle = 'single';
   let small = false;
@@ -355,7 +359,21 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       scene.setGaze(gaze);
       // Says on the page whether the doghouse's inside is drawn (the 3D window check reads it).
       host.dataset.cabin = input.cabin ? 'on' : 'off';
+      // Draw calls and triangles add up over the frame's pictures (the
+      // window, the shaker camera's when one is due, its monitor) for ?perf=1.
+      r.info.autoReset = false;
+      r.info.reset();
       r.render(scene.scene, scene.camera);
+      const main = { calls: r.info.render.calls, tris: r.info.render.triangles };
+      // Says on the page whether the shaker camera's monitor shows (the 3D window check reads it).
+      host.dataset.monitor = scene.drawMonitor(r, tier === 'lite') ? 'on' : 'off';
+      const whole = { calls: r.info.render.calls, tris: r.info.render.triangles };
+      if (nowMs - peakSince > 1000) {
+        peakLast = peakNow;
+        peakNow = whole;
+        peakSince = nowMs;
+      } else if (whole.calls > peakNow.calls) peakNow = whole;
+      const peak = peakLast.calls > peakNow.calls ? peakLast : peakNow;
       show('3d');
 
       if (governor && since > 0) {
@@ -366,11 +384,12 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
         }
       }
       if (overlay) {
-        const info = r.info.render;
         const fps = governor?.lastFps;
         overlay.textContent =
           `${tier} · px ${r.getPixelRatio().toFixed(2)} · cap ${input.graphics.fps}` +
-          `${fps ? ` · ${Math.round(fps)} fps` : ''}\ncalls ${info.calls} · tris ${(info.triangles / 1000).toFixed(1)}k · rig ${rig?.rigKind ?? '-'}`;
+          `${fps ? ` · ${Math.round(fps)} fps` : ''}\ncalls ${main.calls} · tris ${(main.tris / 1000).toFixed(1)}k · rig ${rig?.rigKind ?? '-'}` +
+          // The whole frame, the shaker camera included: the most of the last second.
+          `\nframe ${peak.calls} · ${(peak.tris / 1000).toFixed(1)}k`;
       }
     },
     dispose() {

@@ -1,0 +1,21 @@
+# Life round the lease
+
+Added 19 Dec 2026 (Kelbo's picks 5 to 8 from the lease-life ideas).
+Presentation only: it reads the tour and never changes it. Numbers in
+`src/data/tuning/lease.json`, tests in `tests/render/`. The flare's colour
+and smoke are with the rest of the night lighting in `docs/NIGHT.md`.
+
+| Piece | What the player sees | Driven by |
+| --- | --- | --- |
+| Wind | Smoke, steam and exhaust drift the way the baked windsocks point: a light breeze on a clear day, stronger under cloud and in a snowstorm. | The sky's cloud and falling snow (`wind`, `src/render/plume.ts` `windOver`). |
+| Mud over the shakers | Mud coming back up the hole runs over the shale shaker's screens on rig v2's mud tank: the pool spreads part way down them and ripples down the slope, drilled cuttings creep off the far end and drop onto the tank while the bit makes hole, and gas in the mud froths. On a kick the well gives back more than the pumps put in, so the pool surges down the screens and, past about 135% returns, spills off the end. Pumps off, the screens drain. Oil-based mud is darker. | `tour.live.flowOutBblMin`, `returnsPct`, `ropFtHr`, gas units and the plan's mud (`shaker`, `src/render/mudflow.ts`). The first rig (`?rig=v1`) has no shaker, so nothing shows there. |
+| Diesel exhaust | A faint grey haze drifts off the gen sets' stacks, thicker while the rig works hard (hoisting, or the pumps toward full rate). | Pump rate and the mode (`exhaust`, `src/render/exhaust.ts`). |
+| Cold-day steam | Below 40 °F (full by 0 °F) the gen sets' exhaust turns into white plumes, and the boiler house stack and the shacks' heater vents steam too. Warm mud coming back steams off the shaker and rises round the rotary table, right in front of the driller. Steam stays white under the floods at night. | Air temperature, and the returns for the mud steam (`exhaust`). |
+| Heat shimmer | On a hot day (above 85 °F, full by 100 °F: Ossara's desert in summer) shimmering pools of sky lie on the far ground, a desert mirage. Gone at night. | Air temperature and the sky's light (`exhaust` mirage). |
+| Lease lights | Through dusk the light plants come on one by one, each on its own photocell: the metal-halide lamps flicker as they strike, then warm to full over a few seconds and throw a pool of light on the pad. The shacks' porch lights come on too. At dawn they go off in turn. | The sun's height (`lights`, `src/render/lease.ts`). |
+| Crew change trucks | Half an hour before 06:00 and 18:00 the next crew's pickups come up the lease road and pull in by the shacks. Just after the change the last crew's back out and drive away, headlights and tail lights on in the dark. Land rigs only: offshore crews fly. | The hour of the day and `safety.json` `crewChangeHours` (`trucks`). |
+| Shaker camera | A small live picture of the shakers in the top right of the 3D window, like the security-camera monitor in a real doghouse: grainy, a little washed out, with a blinking red recording dot. It's how the driller watches the mud come back and surge on a kick, since the shakers are behind the seat. It shows when the window has room (the landscape cab, a tall phone held upright) and on the Full tier only: its picture is redrawn 10 times a second, and whole frames with it stay inside the phone budget (the 3D window check counts them). | The scene from a camera on a post over the shakers (`shakerCam`, `src/render/shakercam.ts`). |
+
+The shakers sit on the mud tank beside the doghouse, behind the driller:
+the shaker camera's monitor shows them in the cab, and photo mode can walk
+round to them.

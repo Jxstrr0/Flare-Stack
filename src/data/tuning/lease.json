@@ -1,9 +1,248 @@
 {
-  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver). Presentation only: nothing here changes the well. The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind). Starting values, tuned by eye.",
+  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver) the mud over the shakers (src/render/mudflow.ts), the exhaust, steam and heat shimmer (src/render/exhaust.ts), and the lease lights and crew trucks (src/render/lease.ts). Presentation only: nothing here changes the well. Lengths in metres in the rig's frame (the well centre at x 0, z 0 on the rig floor, y up), heights above the pad where they say so. Starting values, tuned by eye.",
   "wind": {
     "dirDeg": -20,
     "calmMps": 1.2,
     "cloudMps": 2.5,
-    "snowMps": 3.5
+    "snowMps": 3.5,
+    "about": "The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind)."
+  },
+  "shaker": {
+    "about": "Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank (tools/blender/rigkit/land.py mud_system: the same spot on every rig style; heights are above the pad, which is floorHeight under the rig floor). The screens run across x0 to x1 and slope down from feedZ (feedUpM above the pad) to endZ (endUpM up), where the cuttings drop dropM onto the tank deck. The mud pool reaches reachIdle of the way down the screens at a trickle and reachFull at fullBblMin coming back (bbl a minute); on a kick, every percent of returns over 100 pushes it surgePerPct further, and past the end (1) it spills off. It flows at speedMin plus speedFull at full flow (screen lengths a second), eases toward its reach at easePerSecond (real seconds), and froths with gas at the shakers up to full at foamUnits. Cuttings walk off the end while the bit makes hole (fullAtFtHr of ROP is the most). mud is water-based mud's colour, oilMud oil-based mud's, cuttings the shale's.",
+    "x0": -11.35,
+    "x1": -9.85,
+    "feedZ": 5.85,
+    "endZ": 8.1,
+    "feedUpM": 4.03,
+    "endUpM": 3.78,
+    "dropM": 1.0,
+    "reachIdle": 0.25,
+    "reachFull": 0.6,
+    "fullBblMin": 16,
+    "surgePerPct": 0.012,
+    "speedMin": 0.15,
+    "speedFull": 0.5,
+    "easePerSecond": 0.8,
+    "foamUnits": 500,
+    "fullAtFtHr": 120,
+    "mud": "#6e5a46",
+    "oilMud": "#3b3029",
+    "cuttings": "#8a8172"
+  },
+  "exhaust": {
+    "about": "Diesel exhaust, steam and heat shimmer round the lease (src/render/exhaust.ts). Where they come from, on rig v2 (tools/blender/rigkit/land.py; heights above the pad): the gen sets' stacks (genSetX across, one per gen set as kit.json genSets says, stackDx either side, at stackZ and stackUpM), the boiler house stack (boiler: x, z, up), the shacks' heater vents (heaters) and the warm mud at the shaker (warmMud) and round the rotary table (rotaryUpM above the rig floor). Diesel haze always drifts off the gen sets, thicker under load (hoisting, or pumping toward fullGpm). Below steamF the cold makes steam: the gen sets' exhaust and the boiler and heaters turn into white plumes, full by fullF; warm mud steams while it comes back (fullBblMin is the most). Each plume is a src/render/plume.ts look; steam scatters light, so it is lit steamGain times brighter than a solid surface (like the snow). The mirage shows the sky overhead, bluer than the hazy horizon. Heat shimmer: above shimmerF (full by shimmerFullF) and by day, sky-coloured mirage pools wobble on the far ground (a ring mirageM out, mirageHighM tall).",
+    "genSetX": [
+      -22.5,
+      -17.0,
+      -28.0,
+      -33.5
+    ],
+    "stackDx": 0.8,
+    "stackZ": -21.0,
+    "stackUpM": 5.6,
+    "boiler": [
+      20.0,
+      -8.0,
+      9.2
+    ],
+    "heaters": [
+      [
+        17.0,
+        12.0,
+        3.9
+      ],
+      [
+        17.0,
+        26.0,
+        3.9
+      ],
+      [
+        -20.0,
+        17.0,
+        3.9
+      ]
+    ],
+    "warmMud": [
+      -10.6,
+      6.6,
+      4.1
+    ],
+    "steamF": 40,
+    "fullF": 0,
+    "fullGpm": 800,
+    "fullBblMin": 16,
+    "shimmerF": 85,
+    "shimmerFullF": 100,
+    "mirageM": 150,
+    "mirageHighM": 9,
+    "diesel": {
+      "puffs": 10,
+      "lifeS": 4,
+      "riseMps": 2.5,
+      "spreadM": 1.0,
+      "startM": 0.5,
+      "endM": 3.2,
+      "opacity": 0.12,
+      "colour": "#77736c"
+    },
+    "steam": {
+      "puffs": 14,
+      "lifeS": 5,
+      "riseMps": 2.2,
+      "spreadM": 1.4,
+      "startM": 0.6,
+      "endM": 4.5,
+      "opacity": 0.5,
+      "colour": "#e9edf1"
+    },
+    "mudSteam": {
+      "puffs": 16,
+      "lifeS": 3.2,
+      "riseMps": 1.0,
+      "spreadM": 0.9,
+      "startM": 0.7,
+      "endM": 2.6,
+      "opacity": 0.6,
+      "colour": "#f2f4f6"
+    },
+    "rotaryUpM": 0.4,
+    "steamGain": 1.8
+  },
+  "lights": {
+    "about": "Lease lights coming on at dusk (src/render/lease.ts), on rig v2 (tools/blender/rigkit/land.py lease_kit; heights above the pad). Each light has its own photocell: it comes on when the sun drops below render.json's floodsBelowDeg plus its offsetDeg (positive = earlier), so they come on one by one through dusk and go off in turn at dawn. A light tower's metal-halide lamps strike: they flicker for flickerS real seconds and take strikeS to reach full; a porch light just comes on. towers: the two light plants (x, z, lamp height, offsetDeg), each with four lamps spaceM apart and a pool of light poolM wide on the pad under it; porches: the shacks' door lights (x, z, height, offsetDeg). Colours by eye.",
+    "towers": [
+      [
+        -14.0,
+        14.5,
+        9.25,
+        1.5
+      ],
+      [
+        14.0,
+        -14.5,
+        9.25,
+        -0.5
+      ]
+    ],
+    "lampDx": [
+      -0.7,
+      -0.25,
+      0.25,
+      0.7
+    ],
+    "glowM": 2.2,
+    "poolM": 22,
+    "poolOpacity": 0.35,
+    "flickerS": 2.5,
+    "strikeS": 7,
+    "towerColour": "#f4f1ff",
+    "porches": [
+      [
+        15.1,
+        8.0,
+        2.8,
+        2.5
+      ],
+      [
+        15.1,
+        22.0,
+        2.8,
+        0.5
+      ],
+      [
+        -18.2,
+        14.0,
+        2.8,
+        -1.0
+      ]
+    ],
+    "porchGlowM": 1.1,
+    "porchColour": "#ffd9a0"
+  },
+  "trucks": {
+    "about": "The crew's pickup trucks (src/render/lease.ts), on land rigs only (offshore crews come by helicopter). Crews change at safety.json crewChangeHours (06:00 and 18:00): the day crew parks in dayBays and the night crew in nightBays (x, z, heading in degrees: 0 faces +z, 90 +x, 270 nose-in toward the shacks). arriveH game hours before the change the next crew's trucks drive in along the lease road, roadX out past the pad (plus the pad's extra size over the single's, kit.json padHalf - 30), from roadFarZ, turning in at gateZ; leaveH after the change the last crew's trucks back out backM and drive away the same way. A drive takes driveS real seconds whatever the game speed. paints are the trucks' colours; at night they drive with their headlights and tail lights on (headlightM glows).",
+    "dayBays": [
+      [
+        23.5,
+        4.0,
+        270
+      ],
+      [
+        23.5,
+        7.0,
+        270
+      ],
+      [
+        23.5,
+        10.0,
+        270
+      ]
+    ],
+    "nightBays": [
+      [
+        23.5,
+        16.0,
+        270
+      ],
+      [
+        23.5,
+        19.0,
+        270
+      ],
+      [
+        23.5,
+        22.0,
+        270
+      ]
+    ],
+    "roadX": 40.0,
+    "roadFarZ": -110.0,
+    "gateZ": 11.5,
+    "arriveH": 0.5,
+    "leaveH": 0.25,
+    "driveS": 14,
+    "paints": [
+      "#e8e8e4",
+      "#9c2a22",
+      "#2f4f7a",
+      "#6f7378",
+      "#e8e8e4",
+      "#3a4046"
+    ],
+    "headlightM": 1.2,
+    "headlightColour": "#fff6dc",
+    "tailColour": "#ff2a1a",
+    "backM": 4.0
+  },
+  "shakerCam": {
+    "about": "The shaker camera (src/render/shakercam.ts): a security camera on a post over the shale shakers, shown as a small live picture in the top right of the 3D window's clear part. at and look are x, height above the pad, z (land.py's lease). The picture is widthPx x heightPx, redrawn fps times a second (liteFps on the Lite tier, where 0 leaves it off: a second picture would take Lite past its 150k-triangle budget); on screen it is screenFrac of the window wide, at most maxCss CSS pixels, marginCss in from the edges, and hides when the clear part is under minBandCss tall or the window under minWidthCss wide. grain, scan, wash (toward grey), vignette and tint grade it like a security camera; bezelPx is its dark frame; recColour the blinking recording dot.",
+    "at": [
+      -8.2,
+      6.1,
+      4.6
+    ],
+    "look": [
+      -10.6,
+      3.8,
+      7.0
+    ],
+    "fovDeg": 38,
+    "widthPx": 200,
+    "heightPx": 150,
+    "fps": 10,
+    "liteFps": 0,
+    "screenFrac": 0.3,
+    "maxCss": 150,
+    "marginCss": 8,
+    "minBandCss": 96,
+    "minWidthCss": 300,
+    "grain": 0.18,
+    "scan": 0.12,
+    "wash": 0.35,
+    "vignette": 0.6,
+    "tint": "#e4ece6",
+    "bezelPx": 3,
+    "bezelColour": "#121416",
+    "recColour": "#ff2a1a"
   }
 }
