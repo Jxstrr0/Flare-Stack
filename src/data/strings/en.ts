@@ -1047,6 +1047,7 @@ export const en = {
   'career.promotion.kicks': '{need} kick killed cleanly',
   'career.promotion.later': 'Rig manager is the top of the ladder. From here the fleet is yours to grow.',
   'career.change': 'Last well: {money}, reputation {reputation}.',
+  'career.change.repTop': 'A good name grows slowly near the top ({n} less than the report).',
   'career.change.interest': 'Bank line interest: {money}.',
   'career.change.promoted': 'You\u2019re promoted to {rank}.',
   'career.board': 'Job board',
