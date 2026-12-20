@@ -66,8 +66,11 @@
 //   v22.json       the first save with a practice run: v21's Thunderhead
 //                  Deep lost (open flow) and paid in, then tried again as a
 //                  practice run, back on the same rock, a connection in
+//   v23.json       the first save with the company: v22 with the training
+//                  yard built and two sponsorships (minor hockey, the bursary)
 
 import { readFileSync } from 'node:fs';
+import { newCompany } from '../../src/game/company';
 import { deflateSync, strToU8 } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checksum, decodeSaveCode, encodeSaveCode, SAVE_CODE_PREFIX, SaveCodeError, toBase64Url } from '../../src/game/save/code';
@@ -551,6 +554,19 @@ describe('the depth log (version 7)', () => {
     session.tour.seconds = 120 * 3600;
     expect(payCareerWell(session)).toBeNull();
     expect(JSON.stringify(session.career)).toBe(before);
+  });
+
+  it('loads v23.json with its company, and every older career with none', () => {
+    expect(migrate(JSON.parse(fixture('v23.json'))).career!.company).toEqual({ yard: true, sponsors: ['rink', 'bursary'] });
+    for (const name of ['v22.json', 'v21.json', 'v19.json', 'v13.json']) expect(migrate(JSON.parse(fixture(name))).career!.company, name).toEqual(newCompany());
+  });
+
+  it('refuses a bent company', () => {
+    for (const company of [null, { yard: 'yes', sponsors: [] }, { yard: true, sponsors: ['casino'] }, { yard: false, sponsors: ['rink', 'rink'] }]) {
+      const bent = JSON.parse(fixture('v23.json'));
+      bent.career.company = company;
+      expect(() => migrate(bent), JSON.stringify(company)).toThrow(SaveFormatError);
+    }
   });
 
   it('refuses a bent practice mark', () => {

@@ -14,6 +14,7 @@ import { hasKit } from '../sim/kit';
 import { workingTraits } from './hands';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
+import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -442,25 +443,36 @@ export function setRigLookFor(session: Session, uid: number, look: RigLook): voi
 
 /** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */
 export function sendOfferFor(session: Session, offer: Offer, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sendOffer(career, offer, uid));
+  return changeCareer(session, (career) => sendOffer(career, offer, uid));
 }
 
 /** Buys another rig into the fleet (Rig manager, a free slot). */
 export function buyFleetRigFor(session: Session, rig: RigId): FleetRefusal | null {
-  return applyFleet(session, (career) => buyFleetRig(career, rig));
+  return changeCareer(session, (career) => buyFleetRig(career, rig));
 }
 
 /** Sells a stacked fleet rig for its trade-in. */
 export function sellFleetRigFor(session: Session, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sellFleetRig(career, uid));
+  return changeCareer(session, (career) => sellFleetRig(career, uid));
 }
 
 /** Moves the player to a stacked fleet rig (from the next well). */
 export function sitInFor(session: Session, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sitIn(career, uid));
+  return changeCareer(session, (career) => sitIn(career, uid));
 }
 
-function applyFleet(session: Session, change: (career: Career) => Career | FleetRefusal): FleetRefusal | null {
+/** Rig manager: builds the training yard (src/game/company.ts). Null when it went through. */
+export function buildYardFor(session: Session): CompanyRefusal | 'none' | null {
+  return changeCareer(session, buildYard);
+}
+
+/** Rig manager: signs (keep) or stops a community sponsorship. Null when it went through. */
+export function sponsorFor(session: Session, id: SponsorId, keep: boolean): CompanyRefusal | 'none' | null {
+  return changeCareer(session, (career) => (keep ? sponsor(career, id) : dropSponsor(career, id)));
+}
+
+/** Applies a between-wells change to the career: a refusal leaves it as it was. */
+function changeCareer<R extends string>(session: Session, change: (career: Career) => Career | R): R | 'none' | null {
   if (!session.career) return 'none';
   const out = change(session.career);
   if (typeof out === 'string') return out;
