@@ -52,6 +52,13 @@ export interface BakedRig {
    * road's power poles go. A rig without it stays as it is.
    */
   setSite?(offshore: boolean): void;
+  /**
+   * The ground's season on the rig's own surfaces (rig v2, src/render/season.ts):
+   * `wet` breakup's mud and puddles (0 to 1), `driftM` how high snow drifts
+   * against things on the pad, the wind's way across the pad (a unit x, z),
+   * and `sky` the sky's colour a puddle mirrors. A rig without it ignores it.
+   */
+  setSeason?(look: { wet: number; driftM: number; windX: number; windZ: number; sky: THREE.Color }): void;
   dispose(): void;
 }
 

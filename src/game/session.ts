@@ -13,7 +13,7 @@ import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { workingTraits } from './hands';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
-import { buyFleetRig, chairWell, finishCallout, leaveCallout, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
+import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -407,17 +407,25 @@ export function quitPadFor(session: Session): void {
   if (session.career) session.career = quitPad(session.career);
 }
 
-/** Hires crew `index` off the Crew card: it works from the next well. */
-export function hireCrewFor(session: Session, index: number): void {
+/**
+ * Hires crew `index` off the Crew card: it works from the next well. For a
+ * Rig manager's stacked fleet rig (`uid`), that rig's own crews for hire.
+ */
+export function hireCrewFor(session: Session, index: number, uid: number): void {
   const career = session.career;
-  const hire = career ? crewHires(career)[index] : undefined;
-  if (career && hire) session.career = hireCrew(career, hire);
+  const hire = career ? crewHires(career, uid)[index] : undefined;
+  if (!career || !hire) return;
+  const out = uid === career.rigUid ? hireCrew(career, hire) : hireFleetCrew(career, uid, hire);
+  if (typeof out !== 'string') session.career = out;
 }
 
-/** Buys an upgrade for the career (it goes on the rig from the next well). */
-export function buyKitFor(session: Session, id: UpgradeId, secondHand: boolean): ShopRefusal | null {
+/**
+ * Buys an upgrade for the career (it goes on the rig from the next well):
+ * for the rig the player sits in, or a Rig manager's stacked fleet rig (`uid`).
+ */
+export function buyKitFor(session: Session, id: UpgradeId, secondHand: boolean, uid: number): ShopRefusal | 'none' | 'busy' | null {
   if (!session.career) return 'money';
-  const out = buyKit(session.career, id, secondHand);
+  const out = uid === session.career.rigUid ? buyKit(session.career, id, secondHand) : outfitFleetRig(session.career, uid, id, secondHand);
   if (typeof out === 'string') return out;
   session.career = out;
   return null;
@@ -575,10 +583,13 @@ export function loadSettings(): Settings {
   const weight: WeightControl = saved.weight === 'fader' ? 'fader' : 'brake';
   // On unless switched off (settings saved before the switch buzz too).
   const haptics = saved.haptics !== false;
+  // Fast comes back on load; Skip never does (it stops at the next sign, and
+  // a reload is the player's moment to look around).
+  const speed: Speed = saved.speed === 'fast' ? 'fast' : 'normal';
   // Own gauge colours unless switched to plain; the screen kept awake unless switched off.
   const plainGauges = saved.plainGauges === true;
   const awake = saved.awake !== false;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, plainGauges, awake };
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

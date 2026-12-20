@@ -32,6 +32,11 @@ export interface Shot {
    * `hour`): the start screen keeps the flare going; left out, the tour's own.
    */
   gasUnits?: number;
+  /**
+   * Photo mode's Sunrise or Sunset: the sky at the hour the sun stands a
+   * little above the horizon on the tour's own date and latitude (wins over `hour`).
+   */
+  golden?: 'sunrise' | 'sunset';
 }
 
 /** Narrowest and widest views a shot may ask for, degrees. */

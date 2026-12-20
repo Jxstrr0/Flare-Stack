@@ -77,6 +77,12 @@ export interface ShakerCam {
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, now: number, time: number, fps: number): boolean;
   /** Forget the last picture (the camera is hidden or the scene changed): the next draw takes a new one first. */
   reset(): void;
+  /**
+   * Points the camera somewhere else for a while (the cellar while the BOP
+   * closes, src/render/wellcontrol.ts); null turns it back to the shakers.
+   * A change takes a new picture at the next draw.
+   */
+  look(view: { at: THREE.Vector3; look: THREE.Vector3 } | null): void;
   dispose(): void;
 }
 
@@ -142,8 +148,13 @@ void main() {
 export function createShakerCam(floorHeight: number): ShakerCam {
   const ground = -floorHeight;
   const camera = new THREE.PerspectiveCamera(S.fovDeg, S.widthPx / S.heightPx, 0.2, 400);
-  camera.position.set(S.at[0]!, ground + S.at[1]!, S.at[2]!);
-  camera.lookAt(S.look[0]!, ground + S.look[1]!, S.look[2]!);
+  const home = {
+    at: new THREE.Vector3(S.at[0]!, ground + S.at[1]!, S.at[2]!),
+    look: new THREE.Vector3(S.look[0]!, ground + S.look[1]!, S.look[2]!),
+  };
+  let viewing: { at: THREE.Vector3; look: THREE.Vector3 } = home;
+  camera.position.copy(home.at);
+  camera.lookAt(home.look);
 
   const target = new THREE.WebGLRenderTarget(S.widthPx, S.heightPx, {
     type: THREE.HalfFloatType,
@@ -215,6 +226,14 @@ export function createShakerCam(floorHeight: number): ShakerCam {
       return fresh;
     },
     reset() {
+      last = null;
+    },
+    look(view) {
+      const next = view ?? home;
+      if (next === viewing) return;
+      viewing = next;
+      camera.position.copy(next.at);
+      camera.lookAt(next.look);
       last = null;
     },
     dispose() {

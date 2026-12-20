@@ -28,14 +28,14 @@ export interface CareerHooks {
   onStart: () => void;
   onTake: (offer: Offer) => void;
   onClose: () => void;
-  /** Buys an upgrade; null when it went through. */
-  onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
+  /** Buys an upgrade for rig `uid` (the player's, or a Rig manager's stacked fleet rig); null when it went through. */
+  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | 'none' | 'busy' | null;
   /** Moves Sundog to another rig; null when it went through. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walks away from the pad part-way. */
   onQuitPad: () => void;
-  /** Hires crew `index` off the Crew card. */
-  onHireCrew: (index: number) => void;
+  /** Hires crew `index` off the Crew card, for rig `uid` (the player's, or a stacked fleet rig). */
+  onHireCrew: (index: number, uid: number) => void;
   /** Rig manager: sends an offer to a stacked fleet rig; null when it went through. */
   onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
   /** Rig manager: buys a rig into the fleet; null when it went through. */
@@ -107,7 +107,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   // The Crew card (Toolpush and up): the crew, and crews for hire (two taps each).
   const crewTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.crew')]);
   const crewLine = el('p', { class: 'career__line', hidden: true });
-  const crewNote = el('p', { class: 'overlay__fine', hidden: true }, [t('career.crew.note')]);
+  const crewNote = el('p', { class: 'overlay__fine', hidden: true });
   const crewStatus = el('p', { class: 'career__status', role: 'status' });
   const crewList = el('ul', { class: 'career__board', hidden: true });
   const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
@@ -117,6 +117,9 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
   const shopStatus = el('p', { class: 'career__status', role: 'status' });
   const shop = el('ul', { class: 'career__board' });
+  // Rig manager: which rig the shop and the Crew card fit out (theirs or a stacked fleet rig).
+  const fittingLabel = el('p', { id: 'career-fitting', class: 'career__line', hidden: true });
+  const fitting = el('div', { class: 'career__buys', role: 'group', 'aria-labelledby': 'career-fitting', hidden: true });
   // The fleet (Rig manager): what each rig did during the last well, and every rig Sundog owns.
   const fleetReportTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.fleet.report')]);
   const fleetReport = el('ul', { class: 'overlay__kicks', hidden: true });
@@ -194,6 +197,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       jump,
       shopTitle,
       shopNote,
+      fittingLabel,
+      fitting,
       shopStatus,
       shop,
       rigsTitle,
@@ -239,6 +244,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
 
   let drawn = '';
   let offers: Offer[] = [];
+  /** The rig the shop and Crew card fit out (null: the one the player sits in). A screen choice, not career state. */
+  let fitUid: number | null = null;
+  /** What the screen was last shown with, to draw it again after a screen-only choice. */
+  let shown: Parameters<CareerScreen['show']> | null = null;
   let formatPrice: (b: ShopButton) => string = (b) => String(b.price);
   /** The buy button waiting for its second tap, and when it stops waiting. */
   let armed: { button: HTMLButtonElement; label: string; until: number } | null = null;
@@ -384,13 +393,35 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     empty.hidden = view.empty === null;
     setText(empty, view.empty ?? '');
     disarm();
+    // Fitting out (Rig manager): one pressed button per rig; the shop and Crew card follow it.
+    const fit = view.fitting;
+    fitting.hidden = fit === null;
+    fittingLabel.hidden = fit === null;
+    setText(fittingLabel, fit?.label ?? '');
+    const fitFor = fit?.rigs.find((r) => r.selected)?.uid ?? view.rig.uid;
+    fitting.replaceChildren(
+      ...(fit
+        ? [
+            ...fit.rigs.map((r) => {
+              const pick = el('button', { class: 'choice career__buy', type: 'button', 'aria-pressed': String(r.selected) }, [r.name]);
+              pick.addEventListener('click', () => {
+                // fitUid is in the screen's key, so showing it again draws it again.
+                fitUid = r.uid;
+                setText(shopStatus, '');
+                if (shown) screen.show(...shown);
+              });
+              return pick;
+            }),
+          ]
+        : []),
+    );
     shop.replaceChildren(
       ...view.shop.items.map((item) => {
         const buttons: HTMLElement[] = [];
         const done = t('career.shop.bought', { name: item.name });
-        if (item.buyNew) buttons.push(buyButton(item.buyNew, formatPrice(item.buyNew), () => hooks.onBuyKit(item.id, false), done));
+        if (item.buyNew) buttons.push(buyButton(item.buyNew, formatPrice(item.buyNew), () => hooks.onBuyKit(item.id, false, fitFor), done));
         if (item.buySecondHand) {
-          buttons.push(buyButton(item.buySecondHand, formatPrice(item.buySecondHand), () => hooks.onBuyKit(item.id, true), done));
+          buttons.push(buyButton(item.buySecondHand, formatPrice(item.buySecondHand), () => hooks.onBuyKit(item.id, true, fitFor), done));
         }
         return el('li', { class: 'career__offer' }, [
           el('span', { class: 'career__offer-title' }, [item.name]),
@@ -473,6 +504,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         return el('li', { class: 'career__offer' }, [
           el('span', { class: 'career__offer-title' }, [rig.title]),
           el('span', { class: 'career__offer-facts' }, [rig.status]),
+          el('span', { class: 'career__offer-facts' }, [rig.kit]),
           ...(buttons.length > 0 ? [el('div', { class: 'career__buys' }, buttons)] : []),
         ]);
       }),
@@ -492,6 +524,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     const crew = view.crew;
     for (const part of [crewTitle, crewLine, crewNote, crewList]) part.hidden = crew === null;
     setText(crewLine, crew?.line ?? '');
+    setText(crewNote, crew?.note ?? '');
     crewList.replaceChildren(
       ...(crew?.hires ?? []).map((hire) => {
         const label = t('career.crew.hire');
@@ -504,7 +537,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
             return;
           }
           armedUntil = 0;
-          hooks.onHireCrew(hire.index);
+          hooks.onHireCrew(hire.index, fitFor);
           setText(crewStatus, t('career.crew.hired'));
         });
         return el('li', { class: 'career__offer' }, [
@@ -520,9 +553,10 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     locked.replaceChildren(...view.locked.map((line) => el('li', {}, [line])));
   }
 
-  return {
+  const screen: CareerScreen = {
     root,
     show(session, open, last) {
+      shown = [session, open, last];
       const wasHidden = root.hidden;
       root.hidden = !open;
       if (!open) {
@@ -541,7 +575,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         tour.mode !== 'lost';
       // Redraw only when something the screen shows has changed.
       const key = career
-        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}`).join(',')}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
+        ? `${career.log.length}:${career.money}:${career.reputation}:${career.rank}:${career.rig}:${career.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join(',')}:${session.settings.units}:${last ? 'change' : ''}:${onWell}:${career.pad ? `${career.pad.done}/${career.pad.wells}` : ''}:${career.crew.stars}/${career.crew.cleanWells}/${career.day}:${career.rigUid}:${career.fleet.map((r) => `${r.uid}${r.rig}${r.job?.wellSeed ?? ''}/${r.crew.stars}/${r.crew.cleanWells}/${r.upgrades.map((u) => u.id + (u.secondHand ? '~' : '')).join('+')}`).join(',')}:${fitUid ?? ''}:${career.callout?.uid ?? ''}:${JSON.stringify(career.looks)}:${JSON.stringify(career.hands)}`
         : 'none';
       if (key !== drawn) {
         drawn = key;
@@ -549,10 +583,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         body.hidden = career === null;
         const f = formatter(session.settings.units);
         formatPrice = (b) => f.money(b.price);
-        if (career) draw(careerView(career, f, last), onWell);
+        if (career) draw(careerView(career, f, last, fitUid), onWell);
         else setText(title, t('career.start.title'));
       }
       if (wasHidden) title.focus({ preventScroll: true });
     },
   };
+  return screen;
 }

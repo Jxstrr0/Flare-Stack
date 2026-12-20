@@ -181,3 +181,51 @@ describe('assists', () => {
     expect(steadyFastDrops(s, 'normal')).toBe(false);
   });
 });
+
+describe('managed pressure drilling (late-career update)', () => {
+  /** The bottom-hole pressure drilling, then on the next connection. */
+  function connectionBhp(k: KitItem[]): { drilling: number; connection: number } {
+    const s = createTour('practice', 'mpd', undefined, k);
+    placeAt(s, 3000, 10);
+    run(s, GOOD, 60);
+    const drilling = s.live.bhpPsi;
+    s.nextConnectionFt = s.holeDepthFt + 1;
+    for (let i = 0; i < 600 && s.mode !== 'connection'; i++) step(s, GOOD, 1);
+    expect(s.mode).toBe('connection');
+    run(s, GOOD, 5);
+    return { drilling, connection: s.live.bhpPsi };
+  }
+
+  it('holds the bottom of the hole at its drilling pressure through a connection', () => {
+    const bare = connectionBhp([]);
+    const mpd = connectionBhp(kit('mpd'));
+    // Without it the hole loses its friction with the pumps off...
+    expect(bare.drilling - bare.connection).toBeGreaterThan(20);
+    // ...with it the choke holds it back.
+    expect(Math.abs(mpd.drilling - mpd.connection)).toBeLessThan(10);
+  });
+
+  it('reads the pit live and lights KICK amber at 2 bbl', () => {
+    const s = createTour('practice', 'mpdpit', undefined, kit('mpd'));
+    run(s, GOOD, 1);
+    s.pit.gainBbl = 2.5;
+    s.pit.nextReadAt = s.seconds;
+    run(s, GOOD, 1);
+    expect(s.pit.shownBbl).toBeCloseTo(2.5, 0);
+    expect(lamps(s).kick).toBe('warn');
+    const pvt = createTour('practice', 'mpdpit', undefined, kit('pvt'));
+    run(pvt, GOOD, 1);
+    pvt.pit.gainBbl = 2.5;
+    pvt.pit.nextReadAt = pvt.seconds;
+    run(pvt, GOOD, 1);
+    expect(lamps(pvt).kick).toBe('off');
+  });
+
+  it('charges its upkeep with the rig time', () => {
+    const bare = createTour('practice', 'up', undefined, []);
+    const mpd = createTour('practice', 'up', undefined, kit('mpd'));
+    run(bare, GOOD, 3600);
+    run(mpd, GOOD, 3600);
+    expect(mpd.money.rig - bare.money.rig).toBeCloseTo(12000 / 24, 0);
+  });
+});
