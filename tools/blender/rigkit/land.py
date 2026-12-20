@@ -267,14 +267,8 @@ def floor(r: Rig, lm: Builder, vl: Builder) -> None:
     for (x, z, rr) in ((1.3, -1.2, 0.17), (-1.5, 1.6, 0.2)):
         vl.pipe((x, -3.6, z), (x, 0.12, z), rr, "steelDark")
         vl.torus(rr + 0.04, 0.03, x, 0.12, z, "steel", n=14, m=4)
-    # Manual tongs on their hangers either side of the table, with the
-    # counterweight lines up into the mast.
-    for sx in (-1, 1):
-        tx, tz = sx * 1.45, 0.55
-        lm.box(1.05, 0.22, 0.3, tx, 0.95, tz, "steelDark", rot_y=sx * 0.5)
-        lm.box(0.3, 0.3, 0.3, tx + sx * 0.45, 0.95, tz - 0.15, "steel")
-        vl.pipe((tx, 1.06, tz), (tx * 0.9, r.board_y - 1.0, tz * 0.8), 0.012, "dark")
-        vl.tube((tx + sx * 0.4, 0.95, tz + 0.2), (tx + sx * 1.1, 0.95, tz + 0.4), 0.05, "steel")
+    # The manual tongs and their counterweight lines are the game's
+    # (createFloorTools in src/render/rotary.ts): they swing in to the pipe at each connection.
     # Tugger winches (air hoists) and their lines.
     for (x, z) in ((-3.6, -3.4), (3.4, -3.6)):
         lm.box(0.7, 0.55, 0.5, x, 0.28, z, "red")

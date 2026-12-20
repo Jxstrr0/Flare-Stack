@@ -1891,7 +1891,7 @@
       "licence": "ElevenLabs",
       "changes": "generation 65Lk8J5cQHutLDBwMgYB; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
-      "used_in": "tongs on the rig floor (next floor PR)"
+      "used_in": "hand tongs, src/render/pose.ts"
     },
     {
       "id": "sfx-flr-004",
@@ -1902,7 +1902,7 @@
       "licence": "ElevenLabs",
       "changes": "generation IXEM5MO0OsrBrBOnk20j; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
-      "used_in": "tongs on the rig floor (next floor PR)"
+      "used_in": "pipe spinner, src/render/pose.ts"
     },
     {
       "id": "sfx-flr-005",
@@ -1913,7 +1913,7 @@
       "licence": "ElevenLabs",
       "changes": "generation oAfzXrb8TEoExokhyG8i; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
-      "used_in": "iron roughneck on the rig floor (next floor PR)"
+      "used_in": "iron roughneck, src/render/pose.ts"
     },
     {
       "id": "sfx-flr-006",
@@ -1924,7 +1924,7 @@
       "licence": "ElevenLabs",
       "changes": "generation R8rZy77KZ7Cq9cURMJZB; silence trimmed, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
-      "used_in": "elevators on the rig floor (next floor PR)"
+      "used_in": "elevators, src/render/pose.ts"
     },
     {
       "id": "sfx-flr-007",
