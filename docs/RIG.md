@@ -282,3 +282,15 @@ While the handler works, the floorhands stay at their spots instead of
 working the table (`handsOff()`), which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
+
+## Well control on screen
+
+`src/render/wellcontrol.ts` (render.json `wellControl`) draws the signs of a
+kick you can see. When the well gives back more than the pumps put in (a
+flow check that keeps flowing, gas unloading), gas cut mud wells up into the
+master bushing's bore, boiling with gas, and spills across the bushing on a
+strong flow. A shut-in closes the top pipe ram (game-built tail rods slide
+back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
+squeezes the annular; the shaker camera turns to a cellar camera for
+`cellarSeconds` to show it (land rigs only; offshore the stack is out of
+sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
