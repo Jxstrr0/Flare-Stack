@@ -47,6 +47,17 @@ describe('the career calendar', () => {
     expect(seasonOf('c', 10)).toBe('autumn');
   });
 
+  it('never starts a new career in spring breakup (year 1 breakup is before 1 September)', () => {
+    // Clamped to day 0, year 1's window opened a breakup in the first
+    // September for about one career in four (Kelbo, 20 Dec 2026).
+    for (let i = 0; i < 200; i++) {
+      const seed = `start${i}`;
+      for (let d = 0; d < 120; d++) expect(breakupOn(seed, d)).toBeNull();
+      expect(breakupSoon(seed, 0)).toBeNull();
+      expect(seasonOf(seed, 0)).toBe('autumn');
+    }
+  });
+
   it('moves breakup a little from year to year and career to career', () => {
     const starts = new Set<number>();
     for (const seed of ['a', 'b', 'c', 'd', 'e']) for (const y of [2, 3]) starts.add(breakupWindow(seed, y).from - (y - 2) * 365);

@@ -589,6 +589,7 @@ export const en = {
   'pause.next.practice': 'Practice well',
   'pause.restartConfirm': 'Hold to start again',
   'pause.well': '{well} · {region}',
+  'pause.well.free': '{well} · {region} · free play, not your career',
   'pause.clock': '{clock}, {mode}',
   'well.practice': 'Practice well',
   'well.first': 'First tour',
