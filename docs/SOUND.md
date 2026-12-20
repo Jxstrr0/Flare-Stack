@@ -77,10 +77,10 @@ tune by ear.
 | --- | --- | --- |
 | DOG-SFX-FLR-0001 | `dog-sfx-flr-0001-slips-set.mp3` | the slips you see drop into the bowl |
 | DOG-SFX-FLR-0002 | `dog-sfx-flr-0002-slips-pull.mp3` | the slips come out of the bowl |
-| DOG-SFX-FLR-0003 | `dog-sfx-flr-0003-tong-break.mp3` | (next floor PR) the tongs break out a joint |
-| DOG-SFX-FLR-0004 | `dog-sfx-flr-0004-spinner.mp3` | (next floor PR) the pipe spinner |
-| DOG-SFX-FLR-0005 | `dog-sfx-flr-0005-iron-roughneck.mp3` | (next floor PR) the iron roughneck, where it's owned |
-| DOG-SFX-FLR-0006 | `dog-sfx-flr-0006-elevator-latch.mp3` | (next floor PR) the elevators latch |
+| DOG-SFX-FLR-0003 | `dog-sfx-flr-0003-tong-break.mp3` | the hand tongs bite and torque a joint (connections and trip stands) |
+| DOG-SFX-FLR-0004 | `dog-sfx-flr-0004-spinner.mp3` | the spinner spins a joint up before the tongs bite |
+| DOG-SFX-FLR-0005 | `dog-sfx-flr-0005-iron-roughneck.mp3` | the iron roughneck makes a joint up, where the rig has one |
+| DOG-SFX-FLR-0006 | `dog-sfx-flr-0006-elevator-latch.mp3` | the elevators latch the new stand at the top of a connection |
 | DOG-SFX-FLR-0007 | `dog-sfx-flr-0007-topdrive-groan.mp3` | the top drive's torque climbs past 85% of its limit, or it stalls (at most every 6 s) |
 | DOG-SFX-FLR-0008 | `dog-sfx-flr-0008-wind-mast.mp3` | loop: always a little wind, more with cloud and snow, most with the sea at the limit |
 | DOG-SFX-FLR-0009 | `dog-sfx-flr-0009-rain-roof.mp3` | loop: offshore, as the sea passes 70% of the drilling limit |

@@ -48,6 +48,7 @@ import {
   daysSinceLostTime,
   finishWell,
   jobBoard,
+  taperedGain,
   kitPrice,
   lockedTemplates,
   openTemplates,
@@ -92,6 +93,20 @@ function result(over: Partial<WellResult> = {}, s: Partial<Settlement> = {}): We
 }
 
 describe('a finished well', () => {
+  it('pays a reputation gain in full low down, less near the top, and a loss in full', () => {
+    expect(taperedGain(20, 6)).toBe(6);
+    expect(taperedGain(60, 6)).toBe(3);
+    expect(taperedGain(95, 6)).toBe(2);
+    expect(taperedGain(99, 1)).toBe(1);
+    expect(taperedGain(90, -15)).toBe(-15);
+    const known = { ...newCareer(), reputation: 80 };
+    const change = finishWell(known, result({}, { reputation: { change: 6, reasons: [{ id: 'cleanWell', change: 6 }] } }));
+    expect(change.reputationChange).toBe(2);
+    expect(change.reputationTapered).toBe(4);
+    expect(change.career.reputation).toBe(82);
+    expect(finishWell(newCareer(), result()).reputationTapered).toBeUndefined();
+  });
+
   it('pays its profit and reputation into the career and logs it', () => {
     const { career, reputationChange, promotedTo, interest } = finishWell(newCareer(), result());
     expect(career.money).toBe(15000 + 21000);

@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
-import { followQuill, rigPose, shownPose, tripCycleSeconds } from '../../src/render/pose';
+import {
+  createFloorWork,
+  ease,
+  followQuill,
+  makeUpPose,
+  makeUpTimes,
+  rigPose,
+  shownPose,
+  tripCycleSeconds,
+  tripSlipsShare,
+  type FloorWork,
+  type FloorWorkInput,
+} from '../../src/render/pose';
 import { RIGS } from '../../src/sim/data';
 import { createTour, getWell } from '../../src/sim/tour';
 
@@ -85,5 +97,117 @@ describe('rig floor pose', () => {
     }
     t.mode = tour.mode;
     expect(JSON.stringify(t)).toBe(before);
+  });
+});
+
+// The floor crew's steps at a connection and on a trip stand, as the 3D
+// window plays them: break out, up the derrick, latch, make up; the top
+// drive and slips held while the crew works; the right sounds at the right
+// moments; nothing moving with reduced motion.
+
+const F = tuning.floorTools;
+
+describe('the slips on a trip stand', () => {
+  it('stay set for the share of the cycle the eased top drive is in the bottom 8% of its travel', () => {
+    expect(ease(tripSlipsShare)).toBeCloseTo(0.08, 6);
+    expect(tripSlipsShare).toBeCloseTo(0.174, 3);
+  });
+});
+
+const base: FloorWorkInput = {
+  connection: false,
+  drilling: true,
+  tripping: false,
+  slips: false,
+  atTable: true,
+  caughtUp: true,
+  cycleS: 3 / tripSlipsShare,
+  roughneck: false,
+};
+
+/** Runs `seconds` of frames at 60 fps, collecting every sound and the last frame. */
+function run(w: ReturnType<typeof createFloorWork>, input: FloorWorkInput, seconds: number): { last: FloorWork; sounds: string[]; steps: Set<string> } {
+  const sounds: string[] = [];
+  const steps = new Set<string>();
+  let last = w.step(input, 0, false);
+  sounds.push(...last.sounds);
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    last = w.step(input, 1 / 60, false);
+    sounds.push(...last.sounds);
+    steps.add(last.step);
+  }
+  return { last, sounds, steps };
+}
+
+describe('the make-up at the table', () => {
+  it('swings in, spins, torques and swings back out', () => {
+    const m = makeUpTimes(false);
+    expect(m.total).toBeCloseTo(2 * F.swingS + F.spinS + F.torqueS);
+    expect(makeUpPose(0, false).reach).toBe(0);
+    expect(makeUpPose(m.swing + 0.1, false)).toMatchObject({ reach: 1, spinning: true });
+    expect(makeUpPose(m.swing + m.spin + m.torque - 0.01, false).torque).toBeGreaterThan(0.9);
+    expect(makeUpPose(m.total, false).reach).toBe(0);
+  });
+
+  it('squeezes into a shorter time on a trip stand', () => {
+    const m = makeUpTimes(false);
+    expect(makeUpPose(m.total * 0.5, false, 0.5).reach).toBe(0);
+  });
+});
+
+describe('a connection on screen', () => {
+  it('breaks out, climbs, latches and makes up, holding the top drive and slips', () => {
+    const w = createFloorWork();
+    // The slips go in with the top drive at the table.
+    let r = run(w, { ...base, connection: true, slips: true, caughtUp: false }, F.breakOutS / 2);
+    expect(r.last.step).toBe('breakOut');
+    expect(r.last).toMatchObject({ holdQuill: true, holdSlips: true, rpm: F.breakOutRpm });
+    // Then it climbs: nothing held but the slips.
+    r = run(w, { ...base, connection: true, slips: true, caughtUp: false, atTable: false }, F.breakOutS);
+    expect(r.last).toMatchObject({ step: 'up', holdQuill: false, holdSlips: true });
+    // At the top the elevators latch the stand, then the tongs make it up,
+    // while the sim is already drilling.
+    r = run(w, { ...base, slips: true, atTable: false }, F.latchS + 1);
+    expect(r.sounds).toEqual(['elevatorLatch', 'spinner']);
+    expect(r.last).toMatchObject({ step: 'makeUp', holdQuill: true, holdSlips: true });
+    expect(r.last.elevator).toBeGreaterThan(0.95);
+    r = run(w, { ...base, slips: true, atTable: false }, makeUpTimes(false).total);
+    expect(r.sounds).toEqual(['tongBreak']);
+    expect(r.last).toMatchObject({ step: 'idle', holdQuill: false, holdSlips: false });
+  });
+
+  it('sends the iron roughneck in with its own sound where the rig has one', () => {
+    const w = createFloorWork();
+    run(w, { ...base, connection: true, slips: true, caughtUp: false, roughneck: true }, F.breakOutS + 0.1);
+    const r = run(w, { ...base, slips: true, atTable: false, roughneck: true }, F.latchS + makeUpTimes(true).total + 0.2);
+    expect(r.sounds).toEqual(['elevatorLatch', 'roughneck']);
+  });
+
+  it('parks the tools if the well is shut in mid-connection', () => {
+    const w = createFloorWork();
+    run(w, { ...base, connection: true, slips: true, caughtUp: false }, 0.5);
+    const r = run(w, { ...base, drilling: false, slips: true }, 0.1);
+    expect(r.last).toMatchObject({ step: 'idle', holdQuill: false, holdSlips: false });
+  });
+});
+
+describe('a trip stand', () => {
+  it('brings the tongs in each time the slips set, inside the time they are set', () => {
+    const w = createFloorWork();
+    run(w, { ...base, drilling: false, tripping: true }, 0.2);
+    const r = run(w, { ...base, drilling: false, tripping: true, slips: true }, 3);
+    expect(r.sounds).toEqual(['spinner', 'tongBreak']);
+    expect(r.steps.has('trip')).toBe(true);
+    expect(r.last.step).toBe('idle');
+    // Never holds the trip up.
+    expect(r.last.holdQuill || r.last.holdSlips).toBe(false);
+  });
+});
+
+describe('reduced motion', () => {
+  it('keeps the tools parked and holds nothing', () => {
+    const w = createFloorWork();
+    const f = w.step({ ...base, connection: true, slips: true }, 1, true);
+    expect(f).toMatchObject({ step: 'idle', holdQuill: false, holdSlips: false, reach: 0, sounds: [] });
   });
 });
