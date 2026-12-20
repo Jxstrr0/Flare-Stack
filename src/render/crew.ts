@@ -38,6 +38,15 @@ export interface Crew {
    * escape, if the well is lost.
    */
   update(dt: number, clock: number, work: CrewWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
+  /**
+   * Rig v2 only (rigkit/kitCrew.ts): sends the derrickhand up to the monkey
+   * board (`aloft`) or back down. `share` is how far up its stand the top
+   * drive is (0 at the table, 1 at the top), so they take each stand off the
+   * elevators as it comes past the board.
+   */
+  board?(aloft: boolean, share: number): void;
+  /** Rig v2 only: the derrickhand's way off the rig while they're up the derrick or on the way (null when they aren't). */
+  aloft?(): CrewMember | null;
   /** Longlight-coloured hard hats for a Supporter (looks only), or the everyday ones. */
   setSupporter(yes: boolean): void;
   dispose(): void;
@@ -136,7 +145,9 @@ export function createCrew(): Crew {
       if (blowout) {
         const poses = crewAt(blowout.t, blowout.crew);
         poses.forEach((p, i) => {
-          const f = figures[i]!;
+          const f = figures[i];
+          if (!f) return; // the derrickhand (rig v2) draws themselves
+
           f.root.visible = !p.off;
           f.pos.set(...p.at);
           f.heading = p.heading;
