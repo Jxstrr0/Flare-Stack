@@ -39,7 +39,8 @@ import { incidentView } from './ui/incident';
 import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
 import type { RigId } from './sim/data';
-import { buildReport } from './game/report';
+import { buildReport, recordRun, runId, runOf, runsOn } from './game/report';
+import { runLines } from './ui/report';
 import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
@@ -293,16 +294,20 @@ async function boot(): Promise<void> {
   // "How it really works" (src/game/explainers.ts): which hazards the player
   // has met, for a card on the report the first time. Kept per player, not
   // in the save; private mode can block localStorage outright.
-  const explainers = createExplainers(() => {
+  // The player's own records (not the save): localStorage, or null where
+  // private mode blocks it outright.
+  const playerStorage = (): Storage | null => {
     try {
       return localStorage;
     } catch {
       return null;
     }
-  });
+  };
+  const explainers = createExplainers(playerStorage);
   const app = document.getElementById('app') as HTMLElement;
   const hooks = {
     explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
+    runs: (s: Session) => (s.scene ? [] : runLines(runsOn(playerStorage(), s.tour.wellId), runId(s.tour), formatter(s.settings.units))),
     onPause(p: boolean): void {
       if (p) return pause();
       paused = false;
@@ -914,6 +919,8 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let sinceSave = 0;
+  // The last finished tour written to the well history (src/game/report.ts).
+  let runNoted = '';
   // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
   // the career: the look of the rig being drilled (a call-out's fleet rig
   // while in its chair), or the stock look off the career.
@@ -996,6 +1003,11 @@ async function boot(): Promise<void> {
       }
     }
     const still = paused || !!session.planning;
+    // A finished or lost well goes in the player's well history once, before its report shows.
+    if (ended(session.tour) && !session.scene && runNoted !== runId(session.tour)) {
+      runNoted = runId(session.tour);
+      recordRun(playerStorage(), session.tour.wellId, runOf(session.tour, buildReport(session.tour, settle(session.tour)), new Date()));
+    }
     sound.update(session.tour, session.settings.sound, still);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
