@@ -24,6 +24,11 @@ import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
 import handlerTuning from '../data/tuning/handler.json';
+import floorTuning from '../data/tuning/floorsound.json';
+import { sceneAmbient, takeFloorSounds } from './floorsounds';
+import { createAmbience, type Ambience } from './ambience';
+import { FlareMeter } from '../render/flareburn';
+import { gasUnits } from '../sim/tour';
 
 export type Bus = 'alarms' | 'radio' | 'machinery' | 'music';
 
@@ -65,12 +70,16 @@ interface Engine {
   noise: AudioBuffer;
   hum: Hum;
   music: MusicPlayer;
+  /** The rig floor's recorded sounds and the weather, mud and flare loops (src/audio/ambience.ts). */
+  ambience: Ambience;
 }
 
 /** The machinery layers: long-running sources whose pitch and level follow the rig. */
 interface Hum {
   /** Everything on the machinery bus goes through this, so an incident can quiet it all. */
   duck: GainNode;
+  /** A low-pass after the duck: heavy snow muffles everything outside (floorsound.json muffle). */
+  muffle: BiquadFilterNode;
   /** The synth's running sources, stopped once the recordings take over. */
   synthSources: AudioScheduledSourceNode[];
   /** The recorded machinery, once it has loaded. */
@@ -103,6 +112,10 @@ export function createSound(): Sound {
   };
   const voices = createVoices();
   const handler = createHandlerSounds();
+  /** How hard the flare burns, for its roar (src/render/flareburn.ts). */
+  const flare = new FlareMeter();
+  /** The 3D window is drawing: it posts the slips' sounds itself, in step with what you see. */
+  let sceneDrawing = false;
 
   // The first touch or key press lets the browser start sound; later ones
   // wake it up again if the phone put it to sleep.
@@ -172,12 +185,15 @@ export function createSound(): Sound {
         break;
       }
       case 'slipsIn': {
+        // With the window drawing, the slips you see post their own sound.
+        if (sceneDrawing) break;
         const r = t.machinery.recorded;
         shot(e, e.hum.recorded?.slips, now, r.slipsLevel);
         shot(e, e.hum.recorded?.clank, now + r.clankDelaySeconds, r.clankLevel);
         break;
       }
       case 'slipsOut':
+        if (sceneDrawing) break;
         shot(e, e.hum.recorded?.slips, now, t.machinery.recorded.slipsLevel);
         break;
       case 'voice':
@@ -202,6 +218,8 @@ export function createSound(): Sound {
       // The pipe handler's sounds posted since last frame (src/audio/handlersounds.ts);
       // taken every frame so none pile up while paused or before sound starts.
       const handlerSounds = takeHandlerSounds();
+      // The same for the rig floor (the slips and, later, the tongs).
+      const floorSounds = takeFloorSounds();
       // The music plays on the menus and plan screen too, where the rest is still.
       if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
       if (paused) {
@@ -209,7 +227,10 @@ export function createSound(): Sound {
         // out. The snapshot isn't kept, so whatever changed shows up on
         // resume. The voice on air is cut as the pause starts; a line asked
         // for while paused (the dispatcher on the career screen) still plays.
-        if (engine && !wasPaused) voices.hush(engine);
+        if (engine && !wasPaused) {
+          voices.hush(engine);
+          engine.ambience.quiet();
+        }
         wasPaused = true;
         dropHeld();
         if (engine && engine.ctx.currentTime - lastHumAt >= 0.1) {
@@ -225,8 +246,12 @@ export function createSound(): Sound {
       const e = engine;
       if (e.ctx.state === 'suspended') void e.ctx.resume().catch(() => undefined);
       setVolumes(e, volumes);
+      const scene = sceneAmbient(performance.now() / 1000);
+      sceneDrawing = scene !== null;
       for (const cue of cues) play(e, cue);
       for (const sound of handlerSounds) handler.play(e, sound);
+      const burn = flare.read({ seconds: state.seconds, ventedBbl: state.pit.ventedBbl, gasUnits: gasUnits(state) });
+      e.ambience.frame(state, scene, burn, floorSounds);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
       // With only H2S red, the reminder is one rise and fall of the siren.
       if (dangerLit(snap) && state.mode !== 'lost' && e.ctx.currentTime - lastHornAt >= t.horn.repeatSeconds) {
@@ -303,7 +328,15 @@ function start(): Engine | null {
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-  const e: Engine = { ctx, buses, noise, hum: startHum(ctx, buses.machinery, noise), music: createMusicPlayer(ctx, buses.music) };
+  const hum = startHum(ctx, buses.machinery, noise);
+  const e: Engine = {
+    ctx,
+    buses,
+    noise,
+    hum,
+    music: createMusicPlayer(ctx, buses.music),
+    ambience: createAmbience(ctx, hum.duck, hum.muffle),
+  };
   loadMachinery(e);
   return e;
 }
@@ -311,7 +344,10 @@ function start(): Engine | null {
 function startHum(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Hum {
   const m = t.machinery;
   const out = ctx.createGain();
-  out.connect(bus);
+  const muffle = ctx.createBiquadFilter();
+  muffle.type = 'lowpass';
+  muffle.frequency.value = floorTuning.muffle.openHz;
+  out.connect(muffle).connect(bus);
   // Diesel: two saw waves an octave apart, slightly out of tune, darkened by
   // a low-pass filter, with a slow wobble in level like a big engine.
   const engineFilter = ctx.createBiquadFilter();
@@ -387,6 +423,7 @@ function startHum(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Hum {
 
   return {
     duck: out,
+    muffle,
     synthSources: [...engineOsc, wobble, pumpNoise, pumpPulse, rotaryOsc, waver],
     recorded: null,
     engineOsc,

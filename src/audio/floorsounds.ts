@@ -1,0 +1,130 @@
+// The rig floor's recorded sounds and the ambience (DOG-SFX-FLR-0001 to
+// 0013, ElevenLabs sound effects, 19 Dec 2026; credits in CREDITS.md).
+//
+// Two ways in, both from the 3D scene, because the sound has to land on
+// what you see:
+//   - one-shots (slips, tongs, spinner, iron roughneck, elevators): posted
+//     the moment the scene shows them, like the pipe handler's sounds;
+//   - the scene's weather and flare, set every frame it draws.
+// src/audio/ambience.ts plays them, with the shaker, flowline and the top
+// drive's groan worked out from the sim here (ambientLevels).
+//
+// Pure: no Web Audio, no fetch.
+
+import t from '../data/tuning/floorsound.json';
+import pathTuning from '../data/tuning/path.json';
+import { RIGS } from '../sim/data';
+import { getWell, type TourState } from '../sim/tour';
+
+export const FLOOR_SOUNDS = ['slipsSet', 'slipsPull', 'tongBreak', 'spinner', 'roughneck', 'elevatorLatch', 'groan'] as const;
+export type FloorSound = (typeof FLOOR_SOUNDS)[number];
+export const AMBIENT_LOOPS = ['wind', 'rain', 'sleet', 'shaker', 'flowline', 'flare'] as const;
+export type AmbientLoop = (typeof AMBIENT_LOOPS)[number];
+
+/** What the 3D scene shows of the weather and the flare this frame. */
+export interface SceneAmbient {
+  /** 0 clear to 1 overcast (render weather.ts). */
+  cloud: number;
+  /** 0 to 1: how hard it is snowing. */
+  snowfall: number;
+  /** Offshore: the sea's height over the rig's drilling weather limit (1 = at the limit); 0 on land. */
+  seaShare: number;
+}
+
+const queue: FloorSound[] = [];
+let scene: { at: number; ambient: SceneAmbient } | null = null;
+
+/** The 3D scene: a floor tool or the slips just moved. */
+export function postFloorSound(sound: FloorSound): void {
+  if (queue.length >= t.maxQueued) queue.shift();
+  queue.push(sound);
+}
+
+/** The sound engine, once a frame: everything posted since last time, oldest first. */
+export function takeFloorSounds(): FloorSound[] {
+  return queue.splice(0);
+}
+
+/** The 3D scene, each frame it draws: the weather and flare it shows. `at` is seconds on any steady clock. */
+export function setSceneAmbient(ambient: SceneAmbient, at: number): void {
+  scene = { at, ambient };
+}
+
+/** The scene's last ambient, or null when it stopped drawing (Flat, or the window shut) more than staleSeconds ago. */
+export function sceneAmbient(at: number): SceneAmbient | null {
+  return scene && at - scene.at <= t.staleSeconds ? scene.ambient : null;
+}
+
+/** Where a sound's file is, relative to the page (public/packs/floor/). */
+export function floorFile(sound: FloorSound | AmbientLoop): string {
+  return `${t.pack}${t.files[sound]}.mp3`;
+}
+
+/** How loud a one-shot plays on the machinery bus. */
+export function floorLevel(sound: FloorSound): number {
+  return t.levels[sound];
+}
+
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+
+export interface AmbientMix {
+  /** Gain of each loop on the machinery bus. */
+  loops: Record<AmbientLoop, number>;
+  /** The hiss over the flowline while a kick pushes extra flow. */
+  kickHiss: number;
+  /** The low-pass over the whole machinery bus, Hz (heavy snow muffles it). */
+  muffleHz: number;
+}
+
+/**
+ * How loud each loop plays: the weather from the scene (nothing when there
+ * is no 3D window), the shaker and flowline from the returns, the flare
+ * from `flare` (0 the pilot to 1 roaring; render flareburn.ts's FlareMeter).
+ */
+export function ambientLevels(state: TourState, ambient: SceneAmbient | null, flare: number): AmbientMix {
+  const L = t.levels;
+  const a = ambient ?? { cloud: 0, snowfall: 0, seaShare: 0 };
+  const on = ambient ? 1 : 0;
+  const overLimit = clamp01(a.seaShare - 0.7) / 0.3; // 0 below 70% of the limit, 1 at it
+  const wind = clamp01(t.wind.base + t.wind.cloud * a.cloud + t.wind.snow * a.snowfall + t.wind.seaOverLimit * overLimit);
+  const roar = t.flarePilot + (1 - t.flarePilot) * clamp01(flare);
+  // Returns over the shakers; a kick shows as returns over the pump rate.
+  const live = state.live;
+  // Lost: the crew is off the rig and nothing runs. Shut in: what comes out
+  // goes through the choke and gas buster to the shakers, but no kick shows
+  // as extra flow in the flowline.
+  const lost = state.mode === 'lost';
+  const returns = lost ? 0 : clamp01(live.flowOutBblMin / t.returns.fullBblMin);
+  const over = live.returnsPct - 100;
+  const kick = lost || state.mode === 'shutIn' || live.flowOutBblMin <= 0 ? 0 : clamp01((over - t.returns.kickPct) / (t.returns.kickFullPct - t.returns.kickPct));
+  const muffle = clamp01(a.snowfall);
+  return {
+    loops: {
+      wind: on * L.wind * wind,
+      rain: on * L.rain * overLimit,
+      sleet: on * L.sleet * clamp01(a.snowfall),
+      shaker: on * L.shaker * returns,
+      flowline: on * L.flowline * Math.max(returns, kick),
+      flare: on * L.flare * roar,
+    },
+    kickHiss: on * L.kickHiss * kick,
+    muffleHz: t.muffle.openHz * Math.pow(t.muffle.snowHz / t.muffle.openHz, muffle),
+  };
+}
+
+/** The top drive's torque as a share of its limit (1 = at the limit). */
+export function torqueShare(state: TourState): number {
+  const rig = RIGS[getWell(state.wellId).rig];
+  const limit = rig.torqueLimitKftLb ?? pathTuning.friction.defaultTorqueLimitKftLb;
+  return limit > 0 ? state.live.torqueKftLb / limit : 0;
+}
+
+/**
+ * Whether the top drive groans this frame: its torque has just climbed past
+ * groanShare of its limit, or it has just stalled, and the last groan was
+ * groanGapSeconds ago or more.
+ */
+export function groanNow(prevShare: number, share: number, wasStalled: boolean, stalled: boolean, sinceLastS: number): boolean {
+  if (sinceLastS < t.groanGapSeconds) return false;
+  return (prevShare < t.groanShare && share >= t.groanShare) || (!wasStalled && stalled);
+}
