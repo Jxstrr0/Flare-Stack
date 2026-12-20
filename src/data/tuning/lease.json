@@ -1,5 +1,5 @@
 {
-  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver) and the mud over the shakers (src/render/mudflow.ts). Presentation only: nothing here changes the well. Lengths in metres in the rig's frame (the well centre at x 0, z 0 on the rig floor, y up), heights above the pad where they say so. Starting values, tuned by eye.",
+  "about": "Life round the lease in the 3D window: the wind the smoke and steam drift on (src/render/plume.ts windOver) the mud over the shakers (src/render/mudflow.ts), and the exhaust, steam and heat shimmer (src/render/exhaust.ts). Presentation only: nothing here changes the well. Lengths in metres in the rig's frame (the well centre at x 0, z 0 on the rig floor, y up), heights above the pad where they say so. Starting values, tuned by eye.",
   "wind": {
     "dirDeg": -20,
     "calmMps": 1.2,
@@ -28,5 +28,84 @@
     "mud": "#6e5a46",
     "oilMud": "#3b3029",
     "cuttings": "#8a8172"
+  },
+  "exhaust": {
+    "about": "Diesel exhaust, steam and heat shimmer round the lease (src/render/exhaust.ts). Where they come from, on rig v2 (tools/blender/rigkit/land.py; heights above the pad): the gen sets' stacks (genSetX across, one per gen set as kit.json genSets says, stackDx either side, at stackZ and stackUpM), the boiler house stack (boiler: x, z, up), the shacks' heater vents (heaters) and the warm mud at the shaker (warmMud) and round the rotary table (rotaryUpM above the rig floor). Diesel haze always drifts off the gen sets, thicker under load (hoisting, or pumping toward fullGpm). Below steamF the cold makes steam: the gen sets' exhaust and the boiler and heaters turn into white plumes, full by fullF; warm mud steams while it comes back (fullBblMin is the most). Each plume is a src/render/plume.ts look; steam scatters light, so it is lit steamGain times brighter than a solid surface (like the snow). The mirage shows the sky overhead, bluer than the hazy horizon. Heat shimmer: above shimmerF (full by shimmerFullF) and by day, sky-coloured mirage pools wobble on the far ground (a ring mirageM out, mirageHighM tall).",
+    "genSetX": [
+      -22.5,
+      -17.0,
+      -28.0,
+      -33.5
+    ],
+    "stackDx": 0.8,
+    "stackZ": -21.0,
+    "stackUpM": 5.6,
+    "boiler": [
+      20.0,
+      -8.0,
+      9.2
+    ],
+    "heaters": [
+      [
+        17.0,
+        12.0,
+        3.9
+      ],
+      [
+        17.0,
+        26.0,
+        3.9
+      ],
+      [
+        -20.0,
+        17.0,
+        3.9
+      ]
+    ],
+    "warmMud": [
+      -10.6,
+      6.6,
+      4.1
+    ],
+    "steamF": 40,
+    "fullF": 0,
+    "fullGpm": 800,
+    "fullBblMin": 16,
+    "shimmerF": 85,
+    "shimmerFullF": 100,
+    "mirageM": 150,
+    "mirageHighM": 9,
+    "diesel": {
+      "puffs": 10,
+      "lifeS": 4,
+      "riseMps": 2.5,
+      "spreadM": 1.0,
+      "startM": 0.5,
+      "endM": 3.2,
+      "opacity": 0.12,
+      "colour": "#77736c"
+    },
+    "steam": {
+      "puffs": 14,
+      "lifeS": 5,
+      "riseMps": 2.2,
+      "spreadM": 1.4,
+      "startM": 0.6,
+      "endM": 4.5,
+      "opacity": 0.5,
+      "colour": "#e9edf1"
+    },
+    "mudSteam": {
+      "puffs": 16,
+      "lifeS": 3.2,
+      "riseMps": 1.0,
+      "spreadM": 0.9,
+      "startM": 0.7,
+      "endM": 2.6,
+      "opacity": 0.6,
+      "colour": "#f2f4f6"
+    },
+    "rotaryUpM": 0.4,
+    "steamGain": 1.8
   }
 }
