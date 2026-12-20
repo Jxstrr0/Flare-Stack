@@ -4400,3 +4400,59 @@ body {
     box-shadow: none;
   }
 }
+
+/* --- Menu flair: the rig in view ("Mix A and C", Kelbo, 20 Dec 2026) ---------
+   Behind the pause card, a well report and the career screen: the start
+   screen's drawing, then a still of the live rig at the tour's own hour and
+   weather (main.ts draws one frame, then stops). It shows whenever one of
+   those cards is up, straight from CSS, so the pause card never lets the
+   gauges show through, not even for a frame. On a tall phone the card sits
+   below the rig; on a wide screen the rig fills the space round the card. */
+.menu-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9; /* just under the cards (.overlay is 10), over the cab */
+  background: var(--title-sky);
+  pointer-events: none;
+}
+
+body:has(.overlay--backdrop:not([hidden])) .menu-backdrop {
+  display: block;
+}
+
+:root {
+  /* Over the rig: clear at the top, darkening to the floor of the screen. */
+  --backdrop-scrim: linear-gradient(180deg, rgba(10, 9, 8, 0.1) 0%, rgba(10, 9, 8, 0.55) 45%, rgba(10, 9, 8, 0.85) 100%);
+}
+
+.overlay--backdrop {
+  background: var(--backdrop-scrim);
+}
+
+/* A tall phone: the rig stands in a band across the top and the card drops
+   below it. (main.ts frames the 3D still for the band's own shape.) */
+@media (max-aspect-ratio: 3/4) {
+  .overlay--backdrop {
+    padding-top: max(16px, var(--backdrop-band));
+  }
+
+  .menu-backdrop .title__scene,
+  .menu-backdrop .title__live {
+    bottom: auto;
+    height: calc(var(--backdrop-band) + 2rem);
+  }
+}
+
+:root {
+  --backdrop-band: 26dvh; /* the rig's band on a tall phone */
+}
+
+/* A wide screen: the card stands to the right, as the start screen's menu
+   does, leaving the rig in view on the left. */
+@media (min-aspect-ratio: 4/3) {
+  .overlay--backdrop {
+    justify-items: end;
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}

@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.4.0 (lit menu cards, icons and region colours, after 1.2.3.0's menu motion), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.5.0 (the rig in view behind the menus, after 1.2.4.0's lit menu cards and icons), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -493,7 +493,7 @@ box that scrolls on its own also keeps a swipe that reaches its end to itself
 (`overscroll-behavior: contain` in `style.css`).
 
 
-## After 1.0: menu flair (in progress)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.5.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -505,7 +505,8 @@ wells (docs/LOOK.md, "Menu flair").
       count up, a promotion glows; all off with reduce motion
 - [x] Lit cards, row icons, region colours, a stamp on a well that went
       well (1.2.4.0)
-- [ ] The rig in view behind the pause card and between wells
+- [x] The rig in view behind the pause card, a well report and the career
+      screen (1.2.5.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.

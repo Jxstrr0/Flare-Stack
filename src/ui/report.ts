@@ -421,7 +421,7 @@ export function createReport(hooks: {
 
   const root = el(
     'div',
-    { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
+    { class: 'overlay overlay--backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
     [
       // Two columns on a wide screen (style.css, "Wide menus"): the well on
       // the left, the money, reputation and safety on the right.

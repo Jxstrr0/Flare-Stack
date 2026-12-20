@@ -681,7 +681,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   );
   const pauseOverlay = el(
     'div',
-    { class: 'overlay overlay--cover', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
+    { class: 'overlay overlay--cover overlay--backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pause-title', hidden: true },
     [menu.root],
   );
   // The end-of-well report covers the cab once the well is handed over or lost.

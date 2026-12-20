@@ -115,7 +115,7 @@ import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
-import { createTitleScreen, type TitleView } from './ui/title';
+import { createMenuBackdrop, createTitleScreen, type TitleView } from './ui/title';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
@@ -721,10 +721,17 @@ async function boot(): Promise<void> {
   /** The start screen's camera (src/render/titleShot.ts), loaded with the stage. */
   let titleShotOf: (typeof import('./render/titleShot'))['titleShot'] | null = null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  /** True while the 3D view is drawing behind the start screen instead of in the cab window. */
-  let stageOnTitle = false;
+  /**
+   * Where the 3D view is: drawing behind the start screen, a still behind a
+   * menu card (the menu backdrop), in the cab window, or held by photo mode.
+   */
+  let stagePlace: 'title' | 'backdrop' | 'cab' | 'photo' = 'cab';
+  /** Frames left to draw the menu backdrop's still before it stops (a resize draws it again). */
+  let backdropFrames = 0;
   /** Seconds the start screen has been showing, for its camera's slow drift. */
   let titleSeconds = 0;
+  /** Frames the menu backdrop's still is drawn for. */
+  const BACKDROP_FRAMES = 3;
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
@@ -733,8 +740,12 @@ async function boot(): Promise<void> {
     incidentsSeen = session.tour.crew.incidents.length;
     screen.setElsewhere(elsewhere);
     app.replaceChildren(screen.root);
-    // (While the start screen shows, the 3D view stays on it.)
-    if (!stageOnTitle) stage?.attach(cabOf());
+    // (While the start screen shows, the 3D view stays on it; a menu backdrop
+    // takes it back on the next frame.)
+    if (stagePlace !== 'title') {
+      stage?.attach(cabOf());
+      stagePlace = 'cab';
+    }
     void refreshSlots();
   }
   app.classList.remove('boot');
@@ -773,6 +784,12 @@ async function boot(): Promise<void> {
     },
   });
   document.body.append(title.root);
+  // The rig behind the pause card and between wells (menu flair, Mix A and C).
+  const backdrop = createMenuBackdrop();
+  document.body.append(backdrop.root);
+  window.addEventListener('resize', () => {
+    if (stagePlace === 'backdrop') backdropFrames = BACKDROP_FRAMES;
+  });
   /** What the start screen's menu says, from the tour and career as they are. */
   function titleView(): TitleView {
     const fresh = session.tour.seconds === 0 && session.career === null;
@@ -805,25 +822,49 @@ async function boot(): Promise<void> {
   }
   /**
    * Moves the 3D view between the start screen (a camera out on the lease at
-   * dusk) and the cab window (the driller's seat). On Flat graphics or a
-   * phone without 3D nothing draws and the start screen keeps its drawing.
+   * dusk), the menu backdrop (one still frame of the rig, at the tour's own
+   * hour and weather, behind the pause card, a well report or the career
+   * screen) and the cab window (the driller's seat). On Flat graphics or a
+   * phone without 3D nothing draws and both keep the drawing.
    */
   function placeStage(dt: number): void {
     if (!stage || !titleShotOf) return;
-    const onTitle = title.shown;
-    if (onTitle !== stageOnTitle) {
-      stageOnTitle = onTitle;
+    const want: typeof stagePlace = document.querySelector('.photo')
+      ? 'photo'
+      : title.shown
+        ? 'title'
+        : document.querySelector('.overlay--backdrop:not([hidden])')
+          ? 'backdrop'
+          : 'cab';
+    if (want !== stagePlace) {
+      // Photo mode moves the view itself, and hands it back to the cab.
+      const from = stagePlace;
+      stagePlace = want;
       titleSeconds = 0;
-      if (onTitle) stage.attach(title.sceneHost);
-      else {
+      if (want === 'title') stage.attach(title.sceneHost);
+      else if (want === 'backdrop') {
+        stage.attach(backdrop.sceneHost);
+        backdropFrames = BACKDROP_FRAMES;
+      } else if (want === 'cab') {
         stage.setShot(null);
-        stage.attach(cabOf());
+        if (from !== 'photo') stage.attach(cabOf());
       }
     }
-    if (!onTitle) return;
-    titleSeconds += dt;
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    stage.setShot(titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches));
+    if (want === 'title') {
+      titleSeconds += dt;
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      stage.setShot(titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches));
+    } else if (want === 'backdrop') {
+      // A few frames (the canvas takes its new size on the first), then no
+      // shot: with a menu up nothing draws, and the last frame stays showing.
+      if (backdropFrames > 0) {
+        backdropFrames--;
+        // Framed for the backdrop's own shape (a band across a tall phone).
+        const host = backdrop.sceneHost;
+        const { hour: _dusk, ...shot } = titleShotOf(session.tour, host.clientWidth / Math.max(1, host.clientHeight), 0, true);
+        stage.setShot(backdropFrames > 0 ? shot : null);
+      }
+    }
   }
   if (!scene) {
     paused = true;
