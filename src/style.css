@@ -4572,3 +4572,16 @@ figcaption.overlay__subtitle {
     padding: 0 14px;
   }
 }
+
+/* --- Start screen: waiting for 3D (Kelbo, 20 Dec 2026: "the old start screen
+   flashes on refresh") -----------------------------------------------------------
+   Where the live 3D rig will draw, the start screen opens on its plain night
+   sky and the rig fades in over it, instead of showing the drawing for a
+   moment first. main.ts takes data-art off again if 3D never draws. */
+.title__scene {
+  transition: opacity 0.6s ease;
+}
+
+.title[data-art='wait'] .title__scene {
+  opacity: 0;
+}
