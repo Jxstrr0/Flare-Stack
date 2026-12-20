@@ -204,6 +204,7 @@ function hero(report: WellReport, f: Formatter): ReportView['hero'] {
 function moneyView(s: Settlement, f: Formatter): ReportView['money'] {
   const rows: [string, string][] = [[tDynamic(`report.fee.${s.contract}`), f.money(s.fee)]];
   if (s.bonus !== 0) rows.push([t('report.bonus'), f.money(s.bonus)]);
+  if (s.standby !== 0) rows.push([t('report.standby'), f.money(s.standby)]);
   rows.push([t('report.cost.rig'), f.money(-s.costs.rig)]);
   if (s.costs.repairs !== 0) rows.push([t(s.outcome === 'suspended' ? 'report.cost.stranded' : 'report.cost.repairs'), f.money(-s.costs.repairs)]);
   if (s.consumablesPaidBy === 'operator') {

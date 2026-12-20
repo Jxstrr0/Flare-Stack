@@ -15,11 +15,12 @@ import fleetTuning from '../data/tuning/fleet.json';
 import safetyTuning from '../data/tuning/safety.json';
 import { incidentFactor, wageDollarsPerDay } from '../sim/crewskill';
 import { isArctic, isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
-import { KIT_DATA, type KitId, type KitItem } from '../sim/kit';
+import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit';
 import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
 import { crewAfterWell, fitKit, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { weatherStandby } from './economy';
 
 /** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
 export interface FleetJob {
@@ -256,11 +257,13 @@ export function hireFleetCrew(career: Career, uid: number, hire: Hire): Career |
  * kick write-up factors from fleet.json. Second-hand kit's incident factor
  * is cancelled out by safety.json's second-hand multiplier.
  */
-export function offScreenKit(kit: readonly KitItem[]): { hours: number; incidents: number; writeUps: number } {
+export function offScreenKit(kit: readonly KitItem[]): { hours: number; incidents: number; writeUps: number; blowouts: number } {
   const kitHours: Partial<Record<KitId, number>> = fleetTuning.kitHours;
   const kitIncidents: Partial<Record<KitId, number>> = fleetTuning.kitIncidents;
   const kitWriteUps: Partial<Record<KitId, number>> = fleetTuning.kitWriteUps;
+  const kitBlowouts: Partial<Record<KitId, number>> = fleetTuning.kitBlowouts;
   let hours = 1;
+  let blowouts = 1;
   let incidents = 1;
   let writeUps = 1;
   for (const k of kit) {
@@ -268,8 +271,9 @@ export function offScreenKit(kit: readonly KitItem[]): { hours: number; incident
     const safer = kitIncidents[k.id];
     if (safer !== undefined) incidents *= safer * (k.secondHand ? safetyTuning.multipliers.secondHand : 1);
     writeUps *= kitWriteUps[k.id] ?? 1;
+    blowouts *= kitBlowouts[k.id] ?? 1;
   }
-  return { hours, incidents, writeUps };
+  return { hours, incidents, writeUps, blowouts };
 }
 
 // --------------------------------------------------------- off screen
@@ -486,7 +490,7 @@ export function offScreenWell(
   const writeUps = kicks > 0 && rng.chance(f.kickWriteUp * kit.writeUps) ? 1 : 0;
   hours += kicks * f.kickHours;
   // The rest of a well handed back from the chair doesn't blow out on the kick already killed.
-  const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short)) && known.kick !== 'played';
+  const lost = rng.chance(f.blowoutChance * (1 + f.blowoutPerStar * short) * kit.blowouts) && known.kick !== 'played';
   if (lost) hours *= f.lostShare;
   // Offshore the sea takes its share too (paid as the played well's weather is).
   const weatherHours = hours * weatherShare(well);
@@ -539,7 +543,8 @@ function offScreenProfit(
   const c = economy.contracts;
   const m = markupScale(well);
   const spec = { ...RIGS[rig.rig], dayRate: RIGS[rig.rig].dayRate + wageDollarsPerDay(rig.crew.stars) };
-  const rigCost = p.hours * rigHourDollars(spec);
+  // Top-tier kit's upkeep runs with the rig's time (upgrades.json upkeepPerDay).
+  const rigCost = p.hours * (rigHourDollars(spec) + kitUpkeepPerDay(rig.upgrades) / 24);
   const parRig = plan.parHours * rigHourDollars(RIGS[well.rig]);
   const consumables = Math.max(0, plan.parCost - parRig);
   const repairs = p.lost ? RIGS[rig.rig].price * economy.blowout.repairShare : 0;
@@ -564,5 +569,5 @@ function offScreenProfit(
       break;
   }
   const paid = rigCost + repairs + (plan.contract === 'daywork' ? 0 : consumables);
-  return fee + bonus - paid;
+  return fee + bonus + weatherStandby(well, plan, p.weatherHours) - paid;
 }

@@ -459,6 +459,13 @@ function fittingPicker(career: Career, target: FitTarget): CareerView['fitting']
   };
 }
 
+/** Where the kit goes when the player moves, and what top-tier kit costs to run. */
+function kindLine(id: UpgradeId, fleet: boolean, f: Formatter): string {
+  const kind = KIT_DATA[id].kind === 'travels' ? t(fleet ? 'career.shop.travelsFleet' : 'career.shop.travels') : t('career.shop.rigKit');
+  const upkeep = KIT_DATA[id].upkeepPerDay;
+  return upkeep ? t('career.shop.upkeep', { kind, money: f.money(upkeep) }) : kind;
+}
+
 function shopItems(career: Career, f: Formatter, target: FitTarget): ShopItem[] {
   // Kit that only fits a bigger rig (the high-temperature MWD) isn't offered on a small one.
   return UPGRADES.filter((id) => kitFits(id, target.rig)).map((id) => {
@@ -475,7 +482,7 @@ function shopItems(career: Career, f: Formatter, target: FitTarget): ShopItem[] 
       id,
       name: tDynamic(`upgrade.${id}.name`),
       effect: tDynamic(`upgrade.${id}.effect`),
-      kind: KIT_DATA[id].kind === 'travels' ? t(target.fleet ? 'career.shop.travelsFleet' : 'career.shop.travels') : t('career.shop.rigKit'),
+      kind: kindLine(id, target.fleet, f),
       owned: owned ? t(owned.secondHand ? 'career.shop.ownedSecondHand' : 'career.shop.owned') : null,
       buyNew: owned && !owned.secondHand ? null : button(false),
       buySecondHand: owned ? null : button(true),

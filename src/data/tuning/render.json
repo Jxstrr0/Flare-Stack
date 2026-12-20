@@ -64,7 +64,21 @@
         "sunColour": "#fffaf0",
         "stars": 0
       }
-    ]
+    ],
+    "golden": {
+      "about": "Sunrise and sunset (src/render/rig.ts sky shader). Golden hour runs while the sun is between fromDeg and toDeg, strongest at peakDeg: the horizon on the sun's side warms toward glow, the sky opposite takes the pink belt (the Belt of Venus), and the clouds' undersides catch cloudLit. The sun's disc shows as discDeg across while it is up. Clouds: every day has some (a share between clearCloud[0] and clearCloud[1], drawn from the seed and the date), more as the weather clouds over; they drift at cloudDrift sky widths a real second and are lit by the sky (cloudDay by day). photoSunDeg is the sun's height for photo mode's Sunrise and Sunset (photo.json hours).",
+      "fromDeg": -6,
+      "peakDeg": 1.5,
+      "toDeg": 12,
+      "glow": "#ff8a4a",
+      "belt": "#c98aa0",
+      "cloudLit": "#ffb27a",
+      "cloudDay": "#f4f6f8",
+      "discDeg": 1.2,
+      "clearCloud": [0.1, 0.45],
+      "cloudDrift": 0.004,
+      "photoSunDeg": 3
+    }
   },
   "floods": {
     "about": "Floodlights on the derrick, as point lights: sodium orange (colour). intensity in three.js candela; range in m.",
@@ -120,6 +134,45 @@
     "liftM": 0.35,
     "moveSeconds": 0.8
   },
+  "wellControl": {
+    "about": "Well control in the 3D window (src/render/wellcontrol.ts). Gas cut mud at the table: when the well gives back more than the pumps put in (a flowing flow check, gas unloading), mud wells up the bell nipple into the master bushing's bore (boreRadius), from belowM under the bushing's top up to the top at fullBblMin over the pumps (bbl a minute), then spills across the bushing out to spillRadius by spillBblMin. It shows from startBblMin, eases at easePerSecond (real seconds) and boils with gas at the shakers, fully at foamUnits. The BOP closing: a shut-in closes the top pipe ram in ramSeconds (its tail rods slide travelM back into the bonnets, rods rodRadius thick and rodM long) and squeezes the annular in annularSeconds, real seconds; the bonnets' hydraulic hoses shudder shakeM while the fluid moves. The shaker camera turns to the cellar for cellarSeconds after a shut-in: the camera at cellarAt looking at cellarLook (x, height over the stack's foot, z), kept at least cellarCeiling under the rig floor.",
+    "boreRadius": 0.19,
+    "belowM": 0.14,
+    "spillRadius": 0.62,
+    "startBblMin": 0.15,
+    "fullBblMin": 3,
+    "spillBblMin": 10,
+    "easePerSecond": 1.2,
+    "foamUnits": 400,
+    "ramSeconds": 5,
+    "annularSeconds": 18,
+    "travelM": 0.26,
+    "rodRadius": 0.045,
+    "rodM": 0.42,
+    "shakeM": 0.012,
+    "cellarSeconds": 24,
+    "cellarAt": [2.7, 3.1, 2.9],
+    "cellarLook": [0, 1.7, 0],
+    "cellarCeiling": 0.8
+  },
+  "floorTools": {
+    "about": "The floor crew's work at a connection as the 3D window plays it (src/render/pose.ts createFloorWork, src/render/rotary.ts createFloorTools), in real seconds: the top drive breaks out of the pipe (breakOutS, turning breakOutRpm), climbs, and its elevators swing in and latch the new stand (latchS); then the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the tongs torque it (torqueS) and swing back out. A rig with the iron roughneck sends it in instead (roughneckTravelS, roughneckSpinS, roughneckTorqueS). On a trip the same make-up is squeezed into tripShare of the time the slips are set. The tongs park at tongPark (x either side of the table, z); the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
+    "breakOutS": 1.2,
+    "breakOutRpm": -30,
+    "latchS": 1.0,
+    "swingS": 1.0,
+    "spinS": 1.4,
+    "torqueS": 0.9,
+    "spinRpm": 90,
+    "roughneckTravelS": 1.4,
+    "roughneckSpinS": 1.2,
+    "roughneckTorqueS": 0.8,
+    "tripShare": 0.85,
+    "tongPark": [1.45, 0.55],
+    "tongLeadY": 1.15,
+    "tongBackupY": 0.7,
+    "roughneckPark": [-2.5, -1.1]
+  },
   "camera": {
     "about": "The driller's seat in the doghouse, looking out at the rotary table. The driller's eyes follow the top drive: with it at the table, the view tilts so the table sits tableAt of the way up the clear part of the window (between the chips and the tabs, 0 its bottom, 1 its top); with it at the top of its travel, so the travelling block sits blockAt up. The tilt eases at followPerSecond; with reduced motion it holds halfway. hfovDeg is kept as the window's shape changes; vfov stays between the two limits.",
     "x": 1.0,
@@ -134,7 +187,7 @@
     "vfovMaxDeg": 62
   },
   "colours": {
-    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing.",
+    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing; machine is the orange of the pipe handler and the iron roughneck.",
     "derrick": "#f2c230",
     "steel": "#59626c",
     "floor": "#3b4148",
@@ -142,14 +195,15 @@
     "pipe": "#8b9098",
     "toolJoint": "#c8ccd1",
     "drawworks": "#2f5d8a",
+    "machine": "#d9852b",
     "frame": "#0b121b",
     "flood": "#ffd9a8"
   },
   "crew": {
-    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work the table during a connection (workAt) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
+    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
     "members": [
-      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "workAt": [-0.75, 0, 0.45], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
-      {"id": "floorhand2", "at": [1.2, 0, -0.9], "workAt": [0.75, 0, 0.45], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
+      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "slipsAt": [-0.75, 0, 0.45], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
+      {"id": "floorhand2", "at": [1.2, 0, -0.9], "slipsAt": [0.75, 0, 0.45], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
       {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
     ],
     "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"}
@@ -166,6 +220,21 @@
     "sprayColour": "#6e5c46",
     "fireColour": "#ff8a2a",
     "smokeColour": "#2a2622"
+  },
+  "season": {
+    "about": "The ground through the year in the 3D window (src/render/season.ts). Each look eases in and out between four days of the year [start, full, fading, gone]: wet is spring breakup (the frost coming out: mud, puddles on the pad, mud up the legs), green the summer grass, autumn the cured gold grass. The prairie's colour moves from prairie (dormant grass) toward green, autumn and mud by those amounts; the sky's light still sets how bright it is. Ossara is desert: sand, no seasons and no snow. Snow on the ground drifts against everything standing on the pad, up to driftM at full cover, highest on faces into the wind (lease.json wind.dirDeg). mudColour is the mud splashed up the rig's feet, puddle the water's own colour (it mirrors puddleSky of the sky).",
+    "wet": [60, 85, 125, 158],
+    "green": [130, 165, 215, 248],
+    "autumn": [232, 262, 300, 322],
+    "prairie": "#76694f",
+    "greenColour": "#6c7748",
+    "autumnColour": "#a48b4d",
+    "mudGround": "#5a4530",
+    "sand": "#b89c6b",
+    "driftM": 0.7,
+    "mudColour": "#5b4027",
+    "puddle": "#2a2620",
+    "puddleSky": 0.45
   },
   "weather": {
     "about": "Presentation only: cloud, falling snow and snow on the ground, drawn from a hash of the tour seed and the date (src/render/weather.ts). months runs January to December: snowChance is the chance a day has a spell of snow, cloudChance the chance a dry day is cloudy, cover how white the ground already is that month. A spell lasts snowHours, eases in and out over snowEaseHours, falls at a strength in snowStrength, and whitens the ground by coverPerHour times that strength. ?weather=clear, cloud or snow in the address forces a look for testing.",

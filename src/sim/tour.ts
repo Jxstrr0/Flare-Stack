@@ -96,7 +96,7 @@ import {
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
-import { bounceFactor, casingRunFactor, hasKit, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
+import { bounceFactor, casingRunFactor, hasKit, kitUpkeepPerDay, livePit, mpdHoldPsi, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
 import { callFactor, connectionFactor, feelBitFactor, keenConnectionFactor, sharpReadFactor, steadyCallFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
@@ -792,7 +792,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     out = takeTop(col, r.outBbl);
     expandGas(col, geo, surfacePsi, friction + clf);
   } else {
-    expandGas(col, geo, 0, friction);
+    // Managed pressure drilling: on a connection or a trip the choke holds
+    // back the friction the pumps were giving at the fader's rate, so the
+    // bottom of the hole keeps its drilling pressure (upgrades.json mpd).
+    const holding = state.mode === 'connection' || state.mode === 'trip';
+    const fader = clamp(inputs.gpm, rig.gpm[0], rig.gpm[1]);
+    surfacePsi = holding ? mpdHoldPsi(state.kit, annularLossPsi(averagePpg(col.annulus), fader, depth)) : 0;
+    expandGas(col, geo, surfacePsi, friction);
     out = overflowTop(col, geo);
   }
   updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
@@ -941,8 +947,9 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   readGas(state);
   updateH2s(state, well, { gpm, dt });
 
-  // 12. Money: the rig's day rate runs every second.
-  state.money.rig += (rigHourDollars(rig) / 3600) * dt;
+  // 12. Money: the rig's day rate runs every second, and so does the
+  // upkeep of any top-tier kit on it (upgrades.json upkeepPerDay).
+  state.money.rig += ((rigHourDollars(rig) + kitUpkeepPerDay(state.kit) / 24) / 3600) * dt;
 
   // 13. The drillpipe gauge: pump pressure while pumping (friction in the
   // string and across the bit, plus whatever the annulus side holds), the
@@ -1943,7 +1950,7 @@ function coachTuning(state: TourState): { coachEverySeconds: number; coachTolera
  */
 function readPit(state: TourState): void {
   if (state.seconds < state.pit.nextReadAt) return;
-  if (hasKit(state.kit, 'pvt')) {
+  if (livePit(state.kit)) {
     state.pit.shownBbl = state.pit.gainBbl;
     state.pit.nextReadAt = state.seconds + drill.pit.readEverySeconds;
     return;

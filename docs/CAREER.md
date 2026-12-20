@@ -113,6 +113,26 @@ two taps on the career screen) costs `quitReputation` (5).
 | Better shakers | $80k | rig | mud creeps 0.03 ppg per 1,000 ft, not 0.08 |
 | Autodriller | $140k (Kelbo, 19 Dec 2026) | rig | bit bounce chips half as fast |
 | High-temperature MWD | $120k | rig (triple and heavy only) | the MWD keeps working to 350 °F instead of 300 °F |
+| Managed pressure drilling | $1.5M (plan v2.1) + $12k a day upkeep | rig (triple, heavy, jackup, semi) | holds bottom-hole pressure through connections and trips; live pit, KICK amber at 2 bbl |
+
+**Top-tier kit and upkeep** (late-career update, after 1.0). Kit with an
+`upkeepPerDay` in `upgrades.json` costs Sundog that much a day while its rig
+works: added to "Running the rig" on every well it drills, on any contract,
+played (`src/sim/tour.ts` step 12, `kitUpkeepPerDay`) or off screen
+(`offScreenProfit` in `src/game/fleet.ts`). A stacked rig pays none. The
+shop shows the upkeep on the item. The plan screen's par estimate doesn't
+include it.
+
+- **Managed pressure drilling** (`mpd`): a rotating control device seals
+  the annulus and an automatic choke holds surface back-pressure. On a
+  connection or a trip the choke holds back the annular friction the pumps
+  were giving at the pump fader's rate (`holdShare` 1), so a sand the mud
+  only holds while circulating doesn't flow when the pumps stop. Its
+  Coriolis flow meter makes the pit read live (as PVT does) and lights KICK
+  amber at 2 bbl (`warnGainBbl`) instead of 5. Off screen it shortens a
+  fleet well x0.98, halves kick write-ups and halves the blowout chance
+  (`fleet.json`). Price from the plan; upkeep, hold share and alarm are my
+  picks, not yet reviewed.
 
 ## In the session (`src/game/session.ts`)
 
