@@ -647,6 +647,7 @@ function changeLine(change: CareerChange, f: Formatter): string {
       reputation: change.reputationChange > 0 ? `+${num(change.reputationChange)}` : num(change.reputationChange),
     }),
   ];
+  if (change.reputationTapered) parts.push(t('career.change.repTop', { n: num(change.reputationTapered) }));
   if (change.interest > 0) parts.push(t('career.change.interest', { money: f.money(change.interest) }));
   if (change.padBonus > 0) parts.push(t('career.change.padBonus', { money: f.money(change.padBonus) }));
   if (change.walking) parts.push(t('career.change.walking', { hours: num(careerTuning.pads.walkHours) }));

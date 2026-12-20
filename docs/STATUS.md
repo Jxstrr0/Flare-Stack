@@ -400,8 +400,8 @@ milestone 11 come first.
       the career once the Legend wells board lands
 - [x] The Legend wells board, the legend fee and reputation, and the finale
       opening from the career (save version 21)
-- [ ] Storm Gate and Last Road, on milestone 11's semi-submersible and
-      Arctic rig
+- [x] Storm Gate and Last Road, on milestone 11's semi-submersible and
+      Arctic rig (PR 146): all six legends in
 - [x] Phone buzz on alarms (Kelbo, 19 Dec 2026; Android only)
 - [x] Career seasons and spring breakup (Kelbo, 19 Dec 2026). Rules page
       `docs/rules/SEASONS.md`
@@ -424,8 +424,9 @@ milestone 11 come first.
       (PR 156, what lost Long Reach for $5M a try). Rerun (19 Dec 2026, 3
       careers): Rig manager in 12 to 15 months, all six legends and the
       finale in every career at 3.2 to 3.5 years, 24 to 31 wells a year.
-      Open for Kelbo: reputation at 100 from the first year, the named
-      hands all trusting by day 40, money piling up late, a bare new semi
+      Reputation and the hands' trust now take longer to earn (a gain is
+      scaled down near the top; trust about a season of clean wells).
+      Open for Kelbo: money piling up late, a bare new semi
       on a turnkey well (one lost $8M), fleet rigs that cost more than they
       earn in one career
 - [x] Public listing (Kelbo, 19 Dec 2026): on the longlight.games Games page for everyone, third in the order, taking Bump Stop's place. `noindex` is off and `robots.txt` lets search engines in.
