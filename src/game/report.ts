@@ -53,6 +53,8 @@ export interface WellReport {
   shutIns: number;
   /** Drilled with an assist on (milestone 6): a small mark on the report. */
   assisted: boolean;
+  /** A practice run of a lost career well: nothing was paid (left out on other reports). */
+  practice?: boolean;
   /** A horizontal well: the share of its lateral drilled in the target zone, % (null otherwise; left out on reports made before it). */
   inZonePct?: number | null;
   /** The crew's incidents this tour, in order (milestone 6, src/sim/crew.ts). */
@@ -104,6 +106,7 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
     maxCasingPsi: tour.stats.maxCasingPsi,
     shutIns: tour.stats.shutIns,
     assisted: tour.assistedEver,
+    ...(tour.practice ? { practice: true } : {}),
     inZonePct: inZonePct(tour),
     incidents: tour.crew.incidents.map((i) => ({ ...i })),
     log,

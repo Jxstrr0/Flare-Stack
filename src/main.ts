@@ -38,6 +38,7 @@ import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
 import { finaleDue, seeFinale, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './game/career';
 import type { FleetRefusal } from './game/fleet';
+import type { CompanyRefusal, SponsorId } from './game/company';
 import type { RigId } from './sim/data';
 import { buildReport, recordRun, runId, runOf, runsOn } from './game/report';
 import { runLines } from './ui/report';
@@ -51,6 +52,8 @@ import {
   sellFleetRigFor,
   sendOfferFor,
   sitInFor,
+  buildYardFor,
+  sponsorFor,
   quitPadFor,
   hireCrewFor,
   setRigLookFor,
@@ -71,6 +74,8 @@ import {
   takeOffer,
   toSave,
   WELL_CHOICES,
+  canRetry,
+  retryWell,
   type WellChoice,
   TOUR_KEY,
   type Session,
@@ -210,7 +215,7 @@ async function boot(): Promise<void> {
 
   /** Writes the tour into its save slot (in the background). */
   /** After a fleet change that went through: save it and redraw the career screen. Passes the refusal on. */
-  function fleetChange(refusal: FleetRefusal | null): FleetRefusal | null {
+  function fleetChange<R extends string>(refusal: R | null): R | null {
     if (!refusal) {
       saveSession(session);
       storeSlot();
@@ -321,8 +326,9 @@ async function boot(): Promise<void> {
         leaveDaily();
         return;
       }
-      // A finished career well goes back to the job board, not to free play.
-      if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) {
+      // A finished career well goes back to the job board, not to free play,
+      // and so does a practice run of one.
+      if ((careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) || (session.tour.practice && session.career)) {
         payCareer();
         openCareer(true);
         return;
@@ -338,6 +344,21 @@ async function boot(): Promise<void> {
       saveSession(session);
       storeSlot();
       // Rebuild the screen so the faders take the new well's starting positions.
+      mount();
+    },
+    onRetry(): void {
+      if (!canRetry(session)) return;
+      // A lost career well is paid in first (it already is, as it ended), then
+      // comes back as a practice run on the same rock.
+      if (careerWell()) payCareer();
+      retryWell(session);
+      sound.reset();
+      haptics.reset();
+      paused = false;
+      finishNoted = false;
+      if (!session.planning) noteStarted('again');
+      saveSession(session);
+      storeSlot();
       mount();
     },
     onSettings(): void {
@@ -519,6 +540,12 @@ async function boot(): Promise<void> {
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
     },
+    onBuildYard(): CompanyRefusal | 'none' | null {
+      return fleetChange(buildYardFor(session));
+    },
+    onSponsor(id: SponsorId, keep: boolean): CompanyRefusal | 'none' | null {
+      return fleetChange(sponsorFor(session, id, keep));
+    },
     onRigLook(uid: number, look: RigLook): void {
       setRigLookFor(session, uid, look);
       saveSession(session);
@@ -561,7 +588,8 @@ async function boot(): Promise<void> {
   /** The well that earned a promotion, for the report's stinger. */
   let promotedOn: TourState | null = null;
   function careerWell(): boolean {
-    return session.career !== null && !session.scene && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
+    // A practice run (retryWell) is on the career's rig but pays nothing into it.
+    return session.career !== null && !session.scene && !session.tour.practice && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
   }
   function openCareer(open: boolean): void {
     careerOpen = open;

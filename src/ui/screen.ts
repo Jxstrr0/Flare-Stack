@@ -34,6 +34,7 @@ import {
   positionsFor,
   sheetState,
   WELL_CHOICES,
+  canRetry,
   type FaderId,
   type Session,
   type WeightControl,
@@ -64,6 +65,7 @@ import type { RigLook } from '../game/rigLook';
 import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
+import type { CompanyRefusal, SponsorId } from '../game/company';
 import { createReport, type RunLine } from './report';
 import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
@@ -93,6 +95,8 @@ export interface ScreenHooks {
   onPause: (paused: boolean) => void;
   /** The player wants a fresh well. */
   onRestart: () => void;
+  /** Try the lost well again, on the same rock (a practice run on the career). */
+  onRetry?: () => void;
   /** Your runs on the finished well, for the report (src/ui/report.ts runLines). */
   runs?: (session: Session) => RunLine[];
   /** Settings changed (save them). */
@@ -143,6 +147,9 @@ export interface ScreenHooks {
   onWaitBreakup: () => void;
   /** Saves a rig's name and paint from the career screen (looks only). */
   onRigLook: (uid: number, look: RigLook) => void;
+  /** Rig manager's company: build the training yard, sign or stop a sponsorship. Null when it went through. */
+  onBuildYard: () => CompanyRefusal | 'none' | null;
+  onSponsor: (id: SponsorId, keep: boolean) => CompanyRefusal | 'none' | null;
   /** The "How it really works" cards for the finished well on the report (src/game/explainers.ts). */
   explainers?: (session: Session) => ExplainerId[];
   /** The pause card's Main menu row: back to the start screen. */
@@ -678,7 +685,13 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     [menu.root],
   );
   // The end-of-well report covers the cab once the well is handed over or lost.
-  const report = createReport({ onAgain: () => hooks.onRestart(), runs: () => hooks.runs?.(getSession()) ?? [], explainers: () => hooks.explainers?.(getSession()) ?? [] });
+  const report = createReport({
+    onAgain: () => hooks.onRestart(),
+    onRetry: () => hooks.onRetry?.(),
+    canRetry: () => canRetry(getSession()),
+    runs: () => hooks.runs?.(getSession()) ?? [],
+    explainers: () => hooks.explainers?.(getSession()) ?? [],
+  });
 
   // The plan screen covers the cab before spud; the pause card opens over it from Menu.
   const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true) });
@@ -721,6 +734,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onFinale: () => hooks.onFinale(),
     onWaitBreakup: () => hooks.onWaitBreakup(),
     onRigLook: (uid, look) => hooks.onRigLook(uid, look),
+    onBuildYard: () => hooks.onBuildYard(),
+    onSponsor: (id, keep) => hooks.onSponsor(id, keep),
   });
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
@@ -1108,6 +1123,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           session.career !== null &&
           !session.scene &&
           !WELL_CHOICES.includes(tour.wellId as WellChoice) &&
+          !tour.practice &&
           tour.mode !== 'done' &&
           tour.mode !== 'lost';
         restartNote.hidden = restart.hidden;

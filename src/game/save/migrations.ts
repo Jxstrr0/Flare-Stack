@@ -24,6 +24,7 @@ import drillingTuning from '../../data/tuning/drilling.json';
 import type { Career } from '../career';
 import { isRigLooks } from '../rigLook';
 import { cleanHands, firstHands } from '../hands';
+import { newCompany, SPONSORS, type SponsorId } from '../company';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
 import { CREW_TRAITS, drawWeather, newCrew, newFreeze, type CrewTrait } from '../../sim/crew';
@@ -382,6 +383,30 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 21, crew } };
     },
   },
+  {
+    // 1.1.0.0: a lost career well can be tried again as a practice run
+    // (tour.practice). Every tour from before was a real one.
+    from: 21,
+    to: 22,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v21 tour');
+      return { ...raw, tour: { ...tour, version: 22, practice: false } };
+    },
+  },
+  {
+    // 1.3.0.0 (late-career update): the company, the training yard and the
+    // community sponsorships (career.company). An older career has built
+    // nothing and sponsors nothing. The tour doesn't change.
+    from: 22,
+    to: 23,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v22 tour');
+      const moved = isRecord(career) ? { ...career, company: newCompany() } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 23 } };
+    },
+  },
 ];
 
 /**
@@ -441,6 +466,7 @@ function check(raw: Raw): SaveData {
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
   const traits = tour.crew.traits;
   if (!Array.isArray(traits) || traits.some((x) => !CREW_TRAITS.includes(x as CrewTrait))) throw new SaveFormatError('tour crew traits');
+  if (typeof tour.practice !== 'boolean') throw new SaveFormatError('tour practice');
   const { salt, heat } = tour;
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
@@ -562,6 +588,17 @@ function check(raw: Raw): SaveData {
     }
     if (typeof career.finaleSeen !== 'boolean') throw new SaveFormatError('career finale');
     if (career.waitedBreakup !== null && !isNumber(career.waitedBreakup)) throw new SaveFormatError('career breakup');
+    // The company (save version 23): the yard built or not, and only known sponsorships, each once.
+    const company = career.company;
+    if (
+      !isRecord(company) ||
+      typeof company.yard !== 'boolean' ||
+      !Array.isArray(company.sponsors) ||
+      !company.sponsors.every((id) => SPONSORS.includes(id as SponsorId)) ||
+      new Set(company.sponsors).size !== company.sponsors.length
+    ) {
+      throw new SaveFormatError('career company');
+    }
     // The hands are only flavour: anything unreadable starts over with the four named hands.
     career.hands = cleanHands(career.hands);
   }

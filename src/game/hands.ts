@@ -101,9 +101,10 @@ export interface HandsChange {
 /**
  * The crew after a well: trust moves, and after a lost-time incident or a
  * lost well a hand under quitUnder may quit (never the toolpush). The roll
- * comes from the career's seed and well count.
+ * comes from the career's seed and well count. A hand who joins starts at
+ * newStart trust (more with the training yard, src/game/company.ts).
  */
-export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCount: number, day: number): HandsChange {
+export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCount: number, day: number, newStart = tuning.newStart): HandsChange {
   const crew = hands.crew.map((h) => ({ ...h, trust: clamp(h.trust + trustChange(h, well)) }));
   const quit: HandsChange['quit'] = [];
   const movedOn = [...hands.movedOn];
@@ -118,7 +119,7 @@ export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCo
       const next = NEW_HANDS[h.role][gone % NEW_HANDS[h.role].length] ?? h.name;
       movedOn.push({ role: h.role, name: h.name, day });
       quit.push({ role: h.role, name: h.name, replacedBy: next });
-      crew[i] = { role: h.role, name: next, trait: null, trust: tuning.newStart, joined: day };
+      crew[i] = { role: h.role, name: next, trait: null, trust: newStart, joined: day };
     });
   }
   return { hands: { crew, movedOn }, quit };

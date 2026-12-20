@@ -62,7 +62,7 @@ export function careerReport(runs: CareerRun[], maxSteps: number): string {
     '',
     'Written by `BALANCE_REGION=career npm run balance` (tests/balance/career-run.ts). Do not edit by hand.',
     '',
-    `${runs.length} careers, each a careful player from a new Sundog (relief driller, the single, $15k) for up to ${maxSteps} steps or three wells past the finale. The player takes the hardest well its own rig can drill, on whichever contract pays best at par; buys kit in the careful order and the next land rig while keeping a reserve; as Rig manager sends idle fleet rigs board wells, buys the rig the next legend needs into the fleet and sits in it, and takes every legend its rig can drill; waits out spring breakup; leaves call-outs to the crew. Every well is played by the balance bot's careful driver.`,
+    `${runs.length} careers, each a careful player from a new Sundog (relief driller, the single, $15k) for up to ${maxSteps} steps or three wells past the finale. The player takes the hardest well its own rig can drill, on whichever contract pays best at par; buys kit in the careful order and the next land rig while keeping a reserve; as Rig manager sends idle fleet rigs board wells, buys the rig the next legend needs into the fleet and sits in it, and takes every legend its rig can drill; then, keeping three reserves back, fits out its stacked fleet rigs, builds the training yard and signs the sponsorships; waits out spring breakup; leaves call-outs to the crew. Every well is played by the balance bot's careful driver.`,
     '',
     '## The careers',
     '',
@@ -81,6 +81,22 @@ export function careerReport(runs: CareerRun[], maxSteps: number): string {
   push('| Career | Rig | At well | Net cost | Profit a well before | After | Payback, wells |', '| --- | --- | --- | --- | --- | --- | --- |');
   for (const run of runs) {
     for (const r of rigPaybacks(run)) push(`| ${run.seed} | ${r.rig} | ${r.well} | ${k(r.cost)} | ${k(r.before)} | ${k(r.after)} | ${r.payback === null ? 'never' : r.payback.toFixed(1)} |`);
+  }
+  push(
+    '',
+    '## Late money',
+    '',
+    'Where a Rig manager\u2019s money went (late-career update): rigs bought into the fleet, kit fitted to fleet rigs, top-tier kit (managed pressure drilling) on any rig, the training yard, and the yard\u2019s and sponsorships\u2019 day rates. The fleet\u2019s net is what its rigs earned less their stacked days, from Rig manager on.',
+    '',
+    '| Career | Money at Manager | Fleet rigs | Fleet kit | Top-tier kit | Yard | Company upkeep | Fleet net | Sponsorships at end | Money at end |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  );
+  for (const run of runs) {
+    const x = run.spent;
+    const fleetNet = run.steps.filter((st) => st.rank === 'manager').reduce((sum, st) => sum + st.fleetProfit, 0);
+    push(
+      `| ${run.seed} | ${x.atManager === null ? 'not reached' : k(x.atManager)} | ${k(x.fleetRigs)} | ${k(x.fleetKit)} | ${k(x.topKit)} | ${k(x.yard)} | ${k(x.upkeep)} | ${k(fleetNet)} | ${run.end.company.sponsors.length} | ${k(run.end.money)} |`,
+    );
   }
   push('', '## Legends', '', '| Career | Legend | Handed over on day | Tries |', '| --- | --- | --- | --- |');
   for (const run of runs) {

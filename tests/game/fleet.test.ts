@@ -6,7 +6,7 @@ import { lullDays } from '../../src/game/calendar';
 import { stockPaint, withLook } from '../../src/game/rigLook';
 import { describe, expect, it } from 'vitest';
 import { buyRig, finishWell, jobBoard, newCareer, playerCanDrill, promotionProgress, type Career, type WellResult } from '../../src/game/career';
-import { buyFleetRig, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
+import { buyFleetRig, stackedShare, fleetSlots, hireFleetCrew, idleRigsFor, offScreenKit, offScreenWell, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRig } from '../../src/game/fleet';
 import { RIGS } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import { defaultChoices, makePlan, rigHourDollars } from '../../src/sim/plan';
@@ -17,6 +17,7 @@ import crewTuning from '../../src/data/tuning/crew.json';
 import upgrades from '../../src/data/upgrades.json';
 import { formatter } from '../../src/ui/format';
 import fleetTuning from '../../src/data/tuning/fleet.json';
+import { newCompany } from '../../src/game/company';
 
 /** A Rig manager with money, sitting in the jackup. */
 function manager(over: Partial<Career> = {}): Career {
@@ -223,6 +224,19 @@ describe('the fleet', () => {
   });
 });
 
+describe('cold stacking (late-career update)', () => {
+  it('lays a rig up at coldStackedShare while no work it could drill is open', () => {
+    const c = buyFleetRig(manager({ rig: 'heavy', rigSpent: RIGS.heavy.price, reputation: 95 }), 'arctic') as Career;
+    // Through a year, the Arctic rig has ice-road work open some days and none on others.
+    const shares = new Set(Array.from({ length: 365 }, (_, day) => stackedShare({ ...c, day }, 'arctic')));
+    expect([...shares].sort()).toEqual([fleetTuning.coldStackedShare, fleetTuning.stackedShare]);
+    const cold = Array.from({ length: 365 }, (_, day) => day).find((day) => stackedShare({ ...c, day }, 'arctic') === fleetTuning.coldStackedShare)!;
+    const after = finishWell({ ...c, day: cold }, played({ ...c, day: cold }, 24));
+    const stacked = after.fleet[0]!;
+    expect(stacked.stackedDollars).toBe(Math.round(fleetTuning.coldStackedShare * RIGS.arctic.dayRate * (after.career.day - cold)));
+  });
+});
+
 describe('off-screen wells', () => {
   const rig = (stars: number): FleetRig => ({ uid: 2, rig: 'heavy', rigSpent: 0, upgrades: [], crew: { stars, cleanWells: 0 }, job: null });
   const job = { templateId: 'ossara-02', wellSeed: 'os', contract: 'daywork' as const };
@@ -327,10 +341,10 @@ describe('fitting out a fleet rig (late-career update)', () => {
 describe('fleet crews learn (late-career update)', () => {
   it('earn a star after clean wells together and lose one at a lost-time incident, as the player\u2019s crew does', () => {
     const need = crewTuning.starAfterWells;
-    expect(crewAfterWell({ stars: 3, cleanWells: need - 1 }, { handedOver: true, recordables: 0, lostTime: 0 })).toEqual({ crew: { stars: 4, cleanWells: 0 }, star: 1 });
-    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 1, lostTime: 0 })).toEqual({ crew: { stars: 3, cleanWells: 0 }, star: 0 });
-    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 0, lostTime: 1 })).toEqual({ crew: { stars: 2, cleanWells: 0 }, star: -1 });
-    expect(crewAfterWell({ stars: 5, cleanWells: need }, { handedOver: true, recordables: 0, lostTime: 0 }).star).toBe(0);
+    expect(crewAfterWell({ stars: 3, cleanWells: need - 1 }, { handedOver: true, recordables: 0, lostTime: 0 }, newCompany())).toEqual({ crew: { stars: 4, cleanWells: 0 }, star: 1 });
+    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 1, lostTime: 0 }, newCompany())).toEqual({ crew: { stars: 3, cleanWells: 0 }, star: 0 });
+    expect(crewAfterWell({ stars: 3, cleanWells: 2 }, { handedOver: true, recordables: 0, lostTime: 1 }, newCompany())).toEqual({ crew: { stars: 2, cleanWells: 0 }, star: -1 });
+    expect(crewAfterWell({ stars: 5, cleanWells: need }, { handedOver: true, recordables: 0, lostTime: 0 }, newCompany()).star).toBe(0);
   });
 
   it('count each off-screen well toward the fleet crew\u2019s next star', () => {

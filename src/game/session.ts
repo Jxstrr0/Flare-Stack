@@ -14,6 +14,7 @@ import { hasKit } from '../sim/kit';
 import { workingTraits } from './hands';
 import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
+import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
@@ -25,7 +26,7 @@ import type { GaugeId } from '../ui/view';
 import { createGuide, type GuideState } from './guide';
 import { createTips, lessonFaders, type TipState } from './tips';
 import { isSlotNo, type SlotNo } from './save/slots';
-import { dailySeed, dailyTemplate, type DailyDate } from './daily';
+import { dailyDateOf, dailySeed, dailyTemplate, type DailyDate } from './daily';
 import { generateWell } from '../sim/templates';
 
 export type FaderId = 'wob' | 'rotary' | 'pumps' | 'mud' | 'choke';
@@ -442,25 +443,36 @@ export function setRigLookFor(session: Session, uid: number, look: RigLook): voi
 
 /** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */
 export function sendOfferFor(session: Session, offer: Offer, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sendOffer(career, offer, uid));
+  return changeCareer(session, (career) => sendOffer(career, offer, uid));
 }
 
 /** Buys another rig into the fleet (Rig manager, a free slot). */
 export function buyFleetRigFor(session: Session, rig: RigId): FleetRefusal | null {
-  return applyFleet(session, (career) => buyFleetRig(career, rig));
+  return changeCareer(session, (career) => buyFleetRig(career, rig));
 }
 
 /** Sells a stacked fleet rig for its trade-in. */
 export function sellFleetRigFor(session: Session, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sellFleetRig(career, uid));
+  return changeCareer(session, (career) => sellFleetRig(career, uid));
 }
 
 /** Moves the player to a stacked fleet rig (from the next well). */
 export function sitInFor(session: Session, uid: number): FleetRefusal | null {
-  return applyFleet(session, (career) => sitIn(career, uid));
+  return changeCareer(session, (career) => sitIn(career, uid));
 }
 
-function applyFleet(session: Session, change: (career: Career) => Career | FleetRefusal): FleetRefusal | null {
+/** Rig manager: builds the training yard (src/game/company.ts). Null when it went through. */
+export function buildYardFor(session: Session): CompanyRefusal | 'none' | null {
+  return changeCareer(session, buildYard);
+}
+
+/** Rig manager: signs (keep) or stops a community sponsorship. Null when it went through. */
+export function sponsorFor(session: Session, id: SponsorId, keep: boolean): CompanyRefusal | 'none' | null {
+  return changeCareer(session, (career) => (keep ? sponsor(career, id) : dropSponsor(career, id)));
+}
+
+/** Applies a between-wells change to the career: a refusal leaves it as it was. */
+function changeCareer<R extends string>(session: Session, change: (career: Career) => Career | R): R | 'none' | null {
   if (!session.career) return 'none';
   const out = change(session.career);
   if (typeof out === 'string') return out;
@@ -483,13 +495,44 @@ function needsPlan(tour: TourState, guide: GuideState | null): boolean {
  * the rock is the same rock the plan screen was showing the forecast for.
  */
 export function spud(session: Session, choices: PlanChoices): void {
-  const { wellId, seed, kit, assists, assistedEver, crew } = session.tour;
+  const { wellId, seed, kit, assists, assistedEver, crew, practice } = session.tour;
   session.tour = createTour(wellId, seed, makePlan(getWell(wellId), choices), kit, crew.stars, crew.traits);
   session.tour.assistedEver = assistedEver;
+  session.tour.practice = practice;
   setAssists(session.tour, assists);
   session.faders = startingFaders(session.tour);
   session.tips = createTips(session.tour);
   session.planning = false;
+}
+
+/**
+ * A lost well can be tried again (Kelbo, 20 Dec 2026: quality of life): not
+ * a daily tour (that waits, it can't be started over), a call-out's kill or
+ * a test scene.
+ */
+export function canRetry(session: Session): boolean {
+  const tour = session.tour;
+  return tour.mode === 'lost' && !session.scene && !tour.chair && dailyDateOf(tour.wellId) === null;
+}
+
+/**
+ * Try a lost well again: the same well on the same seed, so the same rock,
+ * from the plan screen with the plan it was drilled on, the same kit and
+ * crew. A career well comes back as a practice run: nothing is paid into
+ * the career and nothing counts towards it (no rewinding, Kelbo, 17 Dec 2026).
+ */
+export function retryWell(session: Session): void {
+  const { wellId, seed, plan, kit, assists, crew, practice } = session.tour;
+  const careerWell = practice || (session.career !== null && !WELL_CHOICES.includes(wellId as WellChoice));
+  const tour = createTour(wellId, seed, plan, kit, crew.stars, crew.traits);
+  if (careerWell) tour.practice = true;
+  setAssists(tour, assists);
+  const guide = createGuide(tour);
+  session.tour = tour;
+  session.guide = guide;
+  session.faders = startingFaders(tour);
+  session.tips = createTips(tour);
+  session.planning = needsPlan(tour, guide);
 }
 
 /** The saved session if there is one that still fits this version, or a new one. */
