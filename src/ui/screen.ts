@@ -120,13 +120,13 @@ export interface ScreenHooks {
   /** Take a well off the job board. */
   onTakeOffer: (offer: Offer) => void;
   /** Buy an upgrade in the rig shop; null when it went through, else why not. */
-  onBuyKit: (id: UpgradeId, secondHand: boolean) => ShopRefusal | null;
+  onBuyKit: (id: UpgradeId, secondHand: boolean, uid: number) => ShopRefusal | 'none' | 'busy' | null;
   /** Move Sundog to another rig; null when it went through, else why not. */
   onBuyRig: (rig: RigId) => ShopRefusal | null;
   /** Walk away from the pad, between its wells. */
   onQuitPad: () => void;
   /** Hire a crew off the Crew card (Toolpush and up), between wells. */
-  onHireCrew: (index: number) => void;
+  onHireCrew: (index: number, uid: number) => void;
   /** Rig manager's fleet: send an offer to a stacked rig, buy or sell a fleet rig, move to one. Null when it went through. */
   onSendOffer: (offer: Offer, uid: number) => FleetRefusal | null;
   onBuyFleetRig: (rig: RigId) => FleetRefusal | null;
@@ -705,10 +705,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onStart: () => hooks.onCareerStart(),
     onTake: (offer) => hooks.onTakeOffer(offer),
     onClose: () => hooks.onCareer(false),
-    onBuyKit: (id, secondHand) => hooks.onBuyKit(id, secondHand),
+    onBuyKit: (id, secondHand, uid) => hooks.onBuyKit(id, secondHand, uid),
     onBuyRig: (rig) => hooks.onBuyRig(rig),
     onQuitPad: () => hooks.onQuitPad(),
-    onHireCrew: (index) => hooks.onHireCrew(index),
+    onHireCrew: (index, uid) => hooks.onHireCrew(index, uid),
     onSendOffer: (offer, uid) => hooks.onSendOffer(offer, uid),
     onBuyFleetRig: (rig) => hooks.onBuyFleetRig(rig),
     onSellFleetRig: (uid) => hooks.onSellFleetRig(uid),
