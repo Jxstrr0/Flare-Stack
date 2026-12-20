@@ -23,11 +23,13 @@ import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tou
 /**
  * The speed button: played time, Fast (x4), or Skip, which runs quiet
  * drilling much faster still and turns itself off at the first sign of
- * anything (skipEnds). Skip is Fast everywhere else, crew risk included.
+ * anything (skipEnds). Skip is Fast everywhere else. Both only skip time:
+ * the crew works at its own pace (safety.json pace), never faster or
+ * riskier for the button (Kelbo, 20 Dec 2026).
  */
 export type Speed = 'normal' | 'fast' | 'skip';
 
-/** True for Fast and Skip: the crew hurries and the clock runs fast when quiet. */
+/** True for Fast and Skip: the clock runs fast when quiet (time only, no added risk). */
 export const hurried = (speed: Speed): boolean => speed !== 'normal';
 
 /**
@@ -96,11 +98,11 @@ export function skipEnds(state: TourState, mark: SkipMark): boolean {
 }
 
 /**
- * The crew's pace for routine work, sped up by the Fast button: fastCrew
+ * The clock over the crew's routine work, sped up by the Fast button: fastCrew
  * times (4x, as drilling), but never past fastCrewMax, the most sim steps a
  * phone can run (a casing run would otherwise ask for 5,760 a second).
  */
-function crewPace(base: number, speed: Speed): number {
+function crewClockScale(base: number, speed: Speed): number {
   return hurried(speed) ? Math.min(base * time.fastCrew, Math.max(base, time.fastCrewMax)) : base;
 }
 
@@ -129,11 +131,11 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (state.flowCheck.thenConnection && !warningSign(state)) return time.crew.connection;
       return time.flowCheck;
     case 'connection':
-      return warningSign(state) ? time.playedConnection : crewPace(time.crew.connection, speed);
+      return warningSign(state) ? time.playedConnection : crewClockScale(time.crew.connection, speed);
     case 'trip':
-      return warningSign(state) ? time.played : crewPace(time.crew.trip, speed);
+      return warningSign(state) ? time.played : crewClockScale(time.crew.trip, speed);
     case 'casing':
-      return warningSign(state) ? time.played : crewPace(time.crew.casing, speed);
+      return warningSign(state) ? time.played : crewClockScale(time.crew.casing, speed);
     case 'casingPoint':
       // Offshore, waiting on weather to bring the casing aboard: a day in a minute.
       // DRAG doesn't count here: waiting on weather to run casing, nobody
@@ -144,7 +146,7 @@ export function timeScale(state: TourState, speed: Speed): number {
       if (hurried(speed) && !warningSign(state) && !recentCrewCall(state)) return time.fast;
       return time.played;
     case 'leakOff':
-      return warningSign(state) ? time.played : crewPace(time.crew.leakOff, speed);
+      return warningSign(state) ? time.played : crewClockScale(time.crew.leakOff, speed);
     default: {
       // The semi waiting on weather with the bit off bottom: a day in a minute.
       if (state.sea?.waitingFor === 'drill' && !warningSign(state)) return time.crew.waitOnWeather;
@@ -196,8 +198,6 @@ export function crewClock(state: TourState): boolean {
 export function advance(state: TourState, inputs: Inputs, realSeconds: number, speed: Speed): number {
   let realLeft = Math.max(0, realSeconds);
   let ran = 0;
-  // Crew tasks run riskier with the fast button on (safety.json).
-  state.crew.fast = hurried(speed);
   while (realLeft > 1e-9 && state.mode !== 'done') {
     // Asked every step, because the speed can change mid-way (a lamp lights,
     // the well is shut in).

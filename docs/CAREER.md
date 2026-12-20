@@ -25,6 +25,18 @@ single rig (valued at $300k).
   a quarter of it or under 1 (`reputation.topTaper`, `topTaperFloor`), and
   the career screen says how much the top held back. Losses count in full
   (19 Dec 2026; before this a careful career hit 100 by well 19).
+- Records heal (Kelbo, 20 Dec 2026; `career.json` `safetyHeal`,
+  `healRecord()`): every 3 wells in a row handed over with no recordable or
+  lost-time incident win back half the reputation incidents have cost and not
+  yet won back (at least 1, untapered, as it was the career's already) and
+  clear the near misses off the safety record. A recordable or worse starts
+  the streak again; a lost well with no incident neither counts nor breaks
+  it. The career screen names the heal; the plan screen's safety line shows
+  the streak. Near misses never cost reputation.
+- Crew pace (Kelbo, 20 Dec 2026; `safety.json` `pace`, pause card): Careful
+  makes connections, trips and casing runs ×1.25 as long at ×0.5 the
+  incident risk; Push ×0.75 as long at ×2. Steady changes nothing. The speed
+  button (Fast, Skip) only skips time and never changes the risk.
 - Promotion: wells handed over at TD count toward the next rank; a lost-time
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8

@@ -102,6 +102,7 @@ like.
 | 22 | 1.1.0.0 | Practice runs: `tour.practice`, true when a lost career well is tried again from its report (the same well, seed, plan, kit and crew; `retryWell` in `src/game/session.ts`). A practice run pays nothing into the career and its report says so. Every older tour was a real one (false). |
 | 23 | 1.3.0.0 | The company (late-career update): `career.company`, the training yard (`yard`, built or not) and the community sponsorships Sundog keeps (`sponsors`, ids from `career.json` `company.sponsors`, each once; `src/game/company.ts`). An older career has built nothing and sponsors nothing. The tour doesn't change. |
 | 24 | 1.2.10.0 | The player's own mud weights: `plan.mudPpg`, one per section (null: the plan's own), the first being the mud in the hole at spud. An older plan has none, so it keeps the plan's own mud and the well's starting mud, exactly as before. |
+| 25 | 1.2.11.0 | The crew's pace and records heal: `tour.crew.pace` (`careful`, `steady` or `push`, replacing `crew.fast`, now that Fast only skips time) and, in the career, `safety.cleanStreak` (clean wells in a row toward the next heal) and `safety.repToWin` (reputation incidents cost that a clean streak can still win back). An older tour's crew works Steady; an older career starts with no streak and nothing to win back. |
 
 ## Save safety
 

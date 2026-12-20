@@ -2474,6 +2474,11 @@ button {
   grid-column: 1 / -1;
 }
 
+/* Three short choices side by side (the crew's pace), stacking under big text. */
+.choices--grid.choices--short {
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+}
+
 .graphics {
   display: grid;
   gap: 6px;

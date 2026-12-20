@@ -71,6 +71,10 @@
 //   v24.json       the first save with the player's own mud weights: the
 //                  practice well spudded on 9.8 ppg (starting mud) and
 //                  10.6 ppg below the casing, five minutes in
+//   v25.json       the first save with the crew's pace and records heal:
+//                  v23's Thunderhead Deep practice run on Push pace, the
+//                  career two clean wells into a streak with 12 reputation
+//                  to win back
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -569,6 +573,29 @@ describe('the depth log (version 7)', () => {
     expect(save.tour.plan.mudPpg).toEqual([9.8, 10.6]);
     expect(save.tour.mud.ppg).toBeCloseTo(9.8, 6);
     for (const name of ['v23.json', 'v22.json', 'v13.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.plan.mudPpg, name).toBeUndefined();
+  });
+
+  it('loads v25.json with its pace and clean streak, and every older save on Steady with none', () => {
+    const save = migrate(JSON.parse(fixture('v25.json')));
+    expect(save.tour.crew.pace).toBe('push');
+    expect(save.career!.safety).toMatchObject({ cleanStreak: 2, repToWin: 12 });
+    for (const name of ['v24.json', 'v23.json', 'v13.json', 'v9.json']) {
+      const old = migrate(JSON.parse(fixture(name)));
+      expect(old.tour.crew.pace, name).toBe('steady');
+      expect('fast' in old.tour.crew, name).toBe(false);
+      if (old.career) expect(old.career.safety, name).toMatchObject({ cleanStreak: 0, repToWin: 0 });
+    }
+  });
+
+  it('refuses a bent pace or clean streak', () => {
+    const pace = JSON.parse(fixture('v25.json'));
+    pace.tour.crew.pace = 'reckless';
+    expect(() => migrate(pace)).toThrow(SaveFormatError);
+    for (const safety of [{ cleanStreak: -1, repToWin: 0 }, { cleanStreak: 1, repToWin: 'lots' }]) {
+      const bent = JSON.parse(fixture('v25.json'));
+      bent.career.safety = { ...bent.career.safety, ...safety };
+      expect(() => migrate(bent), JSON.stringify(safety)).toThrow(SaveFormatError);
+    }
   });
 
   it('refuses bent mud weights', () => {

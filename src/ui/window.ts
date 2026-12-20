@@ -20,6 +20,7 @@ export interface CabWindowLabels {
   clock: string;
   mode: string;
   crewClock: boolean;
+  crewLabel: string;
   hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
   killSheet: KillSheetView;
 }
@@ -294,6 +295,7 @@ export function createCabWindow(
       setText(clockChip, labels.clock);
       setText(modeChip, labels.mode);
       crewChip.hidden = !labels.crewClock;
+      setText(crewChip, labels.crewLabel);
       setData(root, 'view', view);
       setAttr(tabRig, 'aria-pressed', view === 'rig' ? 'true' : 'false');
       setAttr(tabHole, 'aria-pressed', view === 'hole' ? 'true' : 'false');

@@ -51,6 +51,10 @@ export interface SafetyRecord {
   lostTime: number;
   /** Career day of the last lost-time incident, or null if there has never been one. */
   lastLostTimeDay: number | null;
+  /** Wells in a row handed over with no recordable or worse, toward the next heal (save version 25). */
+  cleanStreak: number;
+  /** Reputation lost to incidents that a clean streak can still win back (save version 25). */
+  repToWin: number;
 }
 
 /** One finished well in the career log. */
@@ -169,7 +173,7 @@ export function newCareer(seed = 'career'): Career {
     rig: 'single',
     rigSpent: RIGS.single.price,
     upgrades: [],
-    safety: { nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null },
+    safety: { nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null, cleanStreak: 0, repToWin: 0 },
     log: [],
     pad: null,
     crew: { stars: careerTuning.crew.startStars, cleanWells: 0 },
@@ -302,6 +306,37 @@ export interface CareerChange {
   reputationCushioned?: number;
   /** The named hands who quit after this well, and who took their places (docs/rules/CREW.md, section 3). */
   quit?: HandsChange['quit'];
+  /** Records heal: a clean streak won back this much reputation and cleared this many near misses. */
+  healed?: { reputation: number; nearMisses: number };
+}
+
+/** The reputation a well's incidents cost (recordables, H2S exposures, lost-time), as a positive number. */
+function incidentReputation(s: Settlement): number {
+  return -s.reputation.reasons.filter((x) => x.id === 'recordable' || x.id === 'lostTime' || x.id === 'h2sExposure').reduce((sum, x) => sum + x.change, 0);
+}
+
+/** The reputation the next clean streak wins back (career.json safetyHeal share, at least 1, at most what is owed). */
+export function healBack(safety: SafetyRecord): number {
+  return safety.repToWin > 0 ? Math.min(safety.repToWin, Math.max(1, Math.round(safety.repToWin * careerTuning.safetyHeal.share))) : 0;
+}
+
+/**
+ * Records heal (career.json safetyHeal): the safety record after a well. A
+ * recordable or worse starts the clean streak again and adds what it cost to
+ * the reputation that can be won back; every `wells` clean wells handed over
+ * in a row win back `share` of it and clear the near misses.
+ */
+export function healRecord(safety: SafetyRecord, well: { handedOver: boolean; recordables: number; lostTime: number; incidentRep: number }): { safety: SafetyRecord; healed: { reputation: number; nearMisses: number } | null } {
+  const h = careerTuning.safetyHeal;
+  if (well.recordables > 0 || well.lostTime > 0) {
+    return { safety: { ...safety, cleanStreak: 0, repToWin: safety.repToWin + Math.max(0, well.incidentRep) }, healed: null };
+  }
+  if (!well.handedOver) return { safety, healed: null };
+  const streak = safety.cleanStreak + 1;
+  if (streak < h.wells) return { safety: { ...safety, cleanStreak: streak }, healed: null };
+  const back = healBack(safety);
+  const healed = { reputation: back, nearMisses: safety.nearMisses };
+  return { safety: { ...safety, cleanStreak: 0, repToWin: safety.repToWin - back, nearMisses: 0 }, healed: back > 0 || healed.nearMisses > 0 ? healed : null };
 }
 
 /**
@@ -365,6 +400,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     kicksKilledCleanly: career.kicksKilledCleanly + result.kicksKilledCleanly,
     day,
     safety: {
+      ...career.safety,
       nearMisses: career.safety.nearMisses + result.nearMisses,
       recordables: career.safety.recordables + result.recordables,
       lostTime: career.safety.lostTime + result.lostTime,
@@ -387,6 +423,11 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     ],
     pad: nextPad,
   };
+  // Records heal: clean wells in a row win back some of what incidents cost
+  // (not tapered: it is reputation the career already had) and clear the near misses.
+  const heal = healRecord(next.safety, { handedOver, recordables: result.recordables, lostTime: result.lostTime, incidentRep: incidentReputation(s) });
+  next.safety = heal.safety;
+  if (heal.healed) next.reputation = Math.min(r.max, next.reputation + heal.healed.reputation);
   // A legend well handed over for the first time goes on the legend board's ticks.
   const legend = handedOver ? newLegend(career, result.wellId) : null;
   if (legend) next.legends = [...career.legends, { id: legend, day: finished }];
@@ -423,6 +464,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     legend,
     quit: hands.quit,
     lull,
+    ...(heal.healed ? { healed: heal.healed } : {}),
     ...(reputationTapered > 0 ? { reputationTapered } : {}),
     ...(reputationCushioned > 0 ? { reputationCushioned } : {}),
   };

@@ -87,6 +87,8 @@ export interface CabView {
   clock: string;
   mode: string;
   crewClock: boolean;
+  /** The crew clock chip's words: "Crew clock", with the pace when it isn't Steady. */
+  crewLabel: string;
   lamps: Record<LampId, { level: LampLevel; spoken: string }>;
   /** The marker for the second lamp page: the worst lamp lit over there. */
   moreLamps: { level: LampLevel; spoken: string };
@@ -230,6 +232,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     clock,
     mode: t(modeKey(state)),
     crewClock: crewClock(state),
+    crewLabel: state.crew.pace === 'steady' ? t('clock.crew') : t('clock.crewPace', { pace: tDynamic(`pause.pace.${state.crew.pace}`) }),
     lamps: lampViews,
     moreLamps,
     radio: radioLog[0] ?? null,

@@ -100,7 +100,7 @@ incidents.
 | `steamLines` | each time the crew steams the lines | the floor |
 
 ```
-p_kind = base_kind × fast × freeze × tired × secondHand × kit
+p_kind = base_kind × pace × freeze × tired × secondHand × kit
 one roll u per task:  u < p_lostTime                        → lost-time incident
                       u < p_lostTime + p_recordable          → recordable
                       u < p_lostTime + p_recordable + p_near → near miss
@@ -108,7 +108,7 @@ one roll u per task:  u < p_lostTime                        → lost-time incide
 
 | Multiplier | Value | When |
 | --- | --- | --- |
-| `fast` | ×2 | the task runs while fast mode is on |
+| `pace` | ×0.5, ×1 or ×2 | the crew's pace, picked on the pause card: Careful, Steady or Push (`safety.json` `pace`; from 1.2.11.0). Careful jobs take ×1.25 as long, Push ×0.75. Fast and Skip only skip time and never change the risk (before 1.2.11.0, fast mode was ×2) |
 | `freeze` | ×3 | a freeze-up warning is up and not dealt with |
 | `tired` | ×1 to ×1.5 | rising from hour 8 to hour 12 of the crew's tour (tours change at 06:00 and 18:00) |
 | `secondHand` | ×1.25 | second-hand kit that the task touches |
@@ -127,11 +127,20 @@ controlled" when none did.
 
 | Kind | In the sim | Career |
 | --- | --- | --- |
-| Near miss | floorhand on the radio, a line in the log | counted |
+| Near miss | floorhand on the radio, a line in the log | counted, no reputation; a clean streak clears them (records heal, below) |
 | Recordable | the crew member is out for the rest of the tour: connections take `recordableSlowdown` (×1.25) as long until the next crew change | reputation −3 |
 | Lost-time | radio goes quiet, CREW lamp red, the stop-work call; the tour stops: the clock jumps to the next crew change (rig time charged), then a fresh crew carries on | reputation −15, no daywork bonus, the promotion count starts again |
 
 No assist changes the rolls: the safety record means the same for everyone.
+
+**Records heal** (Kelbo, 20 Dec 2026; `career.json` `safetyHeal`): every 3
+wells in a row handed over with no recordable or lost-time incident win back
+half of the reputation incidents have cost and not yet won back (at least 1,
+never more than is owed) and clear the near misses off the record. A
+recordable or worse starts the streak again; a well lost with no incident
+neither counts nor breaks it. Recordables, lost-time incidents and the days
+since the last one stay on the record for good. The plan screen's safety line
+shows the streak.
 
 ## 5. The CREW lamp
 
@@ -145,7 +154,7 @@ Red: a lost-time incident, until the stop-work is over.
 | --- | --- |
 | Careful driver, recordables | under 1 in 5 wells |
 | Careful driver, lost-time incidents | under 1 in 20 wells |
-| Greedy driver (fast mode everywhere) | at least 3× the careful driver's incidents |
+| Greedy driver (fast mode everywhere, Push pace; the careful driver is on Careful) | at least 3× the careful driver's incidents |
 | Careful driver | finishes every Esker template over 50 seeds with no blowout |
 | Beginner driver | meets at least one warning sign on every well |
 | Kicks | from the first sign, 10 bbl in 30 to 90 real seconds |

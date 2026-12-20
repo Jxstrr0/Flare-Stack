@@ -91,7 +91,8 @@ const TEXT_SIZES = [
  * tour loaded and does the taps that bring the screen up. `root` limits the
  * check to the part of the page that is on top (an open card covers the rest).
  * `layer` names a pop-up that is meant to sit over the screen: its text is not
- * compared with the text it covers. `units` picks the units switch first;
+ * compared with the text it covers. `units` picks the units switch first
+ * (`pace`, the crew's pace, the same way);
  * `well` starts the tour on that well (any but the guided one opens the plan screen).
  * `query` adds to the address: `?scene=` opens a set moment of the guided
  * tour (src/game/scenes.ts), for screens that take minutes of play to reach.
@@ -211,6 +212,8 @@ const SCENES = [
   { name: 'offshore plan', query: '?scene=seaPlan', root: '.plan', open: async () => {} },
   { name: 'offshore plan, metric', query: '?scene=seaPlan', units: 'metric', root: '.plan', open: async () => {} },
   { name: 'weather wait', query: '?scene=weather', open: async () => {} },
+  // The crew clock chip with the crew's pace on it (the longest pace word).
+  { name: 'weather wait, careful crew', query: '?scene=weather', pace: 'careful', open: async () => {} },
   // The semi-submersible: its plan (sea lines with the drilling limit, riser margin) and the cab waiting on weather while drilling.
   { name: 'semi plan', query: '?scene=semiPlan', root: '.plan', open: async () => {} },
   { name: 'semi in a storm', query: '?scene=semiStorm', open: async () => {} },
@@ -434,7 +437,7 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
   await page.addInitScript((settings) => {
     localStorage.setItem('flarestack.analytics', 'off');
     if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
+  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}), ...(scene.pace ? { pace: scene.pace } : {}) });
   // Flat graphics: this check is about the page's words and boxes, and a
   // software-drawn 3D view (the start screen's is full-screen) only slows
   // it down. The 3D window check (render-check.mjs) covers the 3D view.

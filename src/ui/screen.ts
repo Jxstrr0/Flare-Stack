@@ -20,6 +20,8 @@
 
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
+import { PACES } from '../sim/crew';
+import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
 import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
@@ -549,6 +551,25 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     });
     return button;
   });
+  // The crew's pace (Kelbo, 20 Dec 2026): how hard the crew works its routine
+  // jobs, on the pause card's front page so it's a tap away mid-well.
+  const paceChoices = PACES.map((id) => {
+    const button = el('button', { class: 'choice', type: 'button', 'data-pace': id }, [tDynamic(`pause.pace.${id}`)]);
+    button.addEventListener('click', () => {
+      getSession().settings.pace = id;
+      hooks.onSettings();
+    });
+    return button;
+  });
+  const pct = (x: number): string => String(Math.round(Math.abs(x - 1) * 100));
+  const paceNote = el('p', { class: 'overlay__fine' }, [
+    t('pause.paceNote', {
+      careful: pct(safety.pace.careful.time),
+      carefulRisk: String(Math.round(safety.pace.careful.risk * 100)),
+      push: pct(safety.pace.push.time),
+      pushRisk: String(safety.pace.push.risk),
+    }),
+  ]);
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const assists = createAssistControls(getSession, hooks.onSettings);
@@ -624,6 +645,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         saveCode.reminder,
         elsewhere,
         resume,
+        el('div', { class: 'choices choices--grid choices--short', role: 'group', 'aria-label': t('pause.pace') }, [
+          el('span', { class: 'choices__label' }, [t('pause.pace')]),
+          ...paceChoices,
+        ]),
+        paceNote,
         el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
           careerItem.button,
           photoItem.button,
@@ -1119,6 +1145,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
       newTourItem.detail(tDynamic(`pause.next.${settings.well}`));
       for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
+      for (const b of paceChoices) setAttr(b, 'aria-pressed', b.dataset.pace === settings.pace ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
       if (paused) {

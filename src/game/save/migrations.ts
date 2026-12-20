@@ -27,7 +27,7 @@ import { cleanHands, firstHands } from '../hands';
 import { newCompany, SPONSORS, type SponsorId } from '../company';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
-import { CREW_TRAITS, drawWeather, newCrew, newFreeze, type CrewTrait } from '../../sim/crew';
+import { CREW_TRAITS, drawWeather, newCrew, newFreeze, PACES, type CrewTrait, type Pace } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
@@ -419,6 +419,22 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 24 } };
     },
   },
+  {
+    // 1.2.11.0 (Kelbo, 20 Dec 2026): the crew's pace (tour.crew.pace) takes
+    // over from crew.fast, now that the fast button only skips time; an older
+    // tour's crew works Steady. Records heal: the career's safety record
+    // gains a clean streak and the reputation it can win back, both nothing
+    // yet (incidents before this update stay as they were).
+    from: 24,
+    to: 25,
+    up(raw) {
+      const { tour, career } = raw;
+      if (!isRecord(tour) || !isRecord(tour.crew)) throw new SaveFormatError('v24 tour');
+      const { fast: _fast, ...crew } = tour.crew;
+      const moved = isRecord(career) && isRecord(career.safety) ? { ...career, safety: { ...career.safety, cleanStreak: 0, repToWin: 0 } } : career;
+      return { ...raw, career: moved, tour: { ...tour, version: 25, crew: { ...crew, pace: 'steady' } } };
+    },
+  },
 ];
 
 /**
@@ -478,6 +494,7 @@ function check(raw: Raw): SaveData {
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
   const traits = tour.crew.traits;
   if (!Array.isArray(traits) || traits.some((x) => !CREW_TRAITS.includes(x as CrewTrait))) throw new SaveFormatError('tour crew traits');
+  if (!PACES.includes(tour.crew.pace as Pace)) throw new SaveFormatError('tour crew pace');
   if (typeof tour.practice !== 'boolean') throw new SaveFormatError('tour practice');
   const { salt, heat } = tour;
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
@@ -565,6 +582,11 @@ function check(raw: Raw): SaveData {
       (!isRecord(pad) || typeof pad.templateId !== 'string' || typeof pad.seed !== 'string' || !isNumber(pad.wells) || !isNumber(pad.done) || pad.done < 0 || pad.done >= pad.wells)
     ) {
       throw new SaveFormatError('career pad');
+    }
+    // Records heal (save version 25): the clean streak and the reputation it can win back.
+    const safety = career.safety;
+    if (!isRecord(safety) || !isNumber(safety.cleanStreak) || safety.cleanStreak < 0 || !isNumber(safety.repToWin) || safety.repToWin < 0) {
+      throw new SaveFormatError('career safety');
     }
     const crew = career.crew;
     if (!isRecord(crew) || !isNumber(crew.stars) || crew.stars < 1 || crew.stars > 5 || !isNumber(crew.cleanWells)) throw new SaveFormatError('career crew');

@@ -10,7 +10,7 @@ describe('a new career', () => {
   it('starts with $15k, reputation 20, a relief driller on the single (Kelbo, 18 Dec 2026)', () => {
     const c = newCareer();
     expect(c).toMatchObject({ money: 15000, reputation: 20, rank: 'relief', rig: 'single', wellsDrilled: 0 });
-    expect(c.safety).toEqual({ nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null });
+    expect(c.safety).toEqual({ nearMisses: 0, recordables: 0, lostTime: 0, lastLostTimeDay: null, cleanStreak: 0, repToWin: 0 });
     expect(newCareer()).not.toBe(c);
   });
 
@@ -47,6 +47,7 @@ import {
   buyRig,
   daysSinceLostTime,
   finishWell,
+  healBack,
   jobBoard,
   taperedGain,
   kitPrice,
@@ -134,6 +135,30 @@ describe('a finished well', () => {
     expect(daysSinceLostTime(c)).toBe(Math.floor(lullDays('career', 0)));
     expect(finishWell({ ...newCareer(), reputation: 5 }, result({}, { reputation: { change: -30, reasons: [] } })).career.reputation).toBe(0);
     expect(finishWell({ ...newCareer(), reputation: 99 }, result()).career.reputation).toBe(100);
+  });
+
+  it('records heal: three clean wells in a row win back half of what incidents cost and clear the near misses', () => {
+    const hurt = { change: -15 - 3, reasons: [{ id: 'lostTime' as const, change: -15 }, { id: 'recordable' as const, change: -3 }] };
+    let c: Career = { ...newCareer(), reputation: 50 };
+    c = finishWell(c, result({ recordables: 1, lostTime: 1, nearMisses: 2 }, { reputation: hurt })).career;
+    expect(c.safety).toMatchObject({ cleanStreak: 0, repToWin: 18, nearMisses: 2 });
+    expect(c.reputation).toBe(32);
+    // A lost well with no incident neither counts nor breaks the streak.
+    const lost = { outcome: 'lost' as const, reputation: { change: 0, reasons: [] } };
+    c = finishWell(c, result()).career;
+    c = finishWell(c, result({}, lost)).career;
+    const two = finishWell(c, result({ nearMisses: 1 }));
+    expect(two.healed).toBeUndefined();
+    expect(two.career.safety).toMatchObject({ cleanStreak: 2, nearMisses: 3 });
+    const three = finishWell(two.career, result());
+    expect(three.healed).toEqual({ reputation: 9, nearMisses: 3 });
+    expect(three.career.safety).toMatchObject({ cleanStreak: 0, repToWin: 9, nearMisses: 0, recordables: 1, lostTime: 1 });
+    // The well's own +4 (tapered at 40) and the 9 won back.
+    expect(three.career.reputation).toBe(two.career.reputation + three.reputationChange + 9);
+    // A recordable starts the streak again.
+    const again = finishWell(finishWell(three.career, result()).career, result({ recordables: 1 }, { reputation: { change: -3, reasons: [{ id: 'recordable', change: -3 }] } }));
+    expect(again.career.safety).toMatchObject({ cleanStreak: 0, repToWin: 12 });
+    expect(healBack(again.career.safety)).toBe(6);
   });
 
   it('promotes a relief driller to driller after 3 wells to TD; a lost-time incident starts the count again', () => {

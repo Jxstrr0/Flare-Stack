@@ -16,14 +16,19 @@
     "lostTime": 0.00008
   },
   "multipliers": {
-    "about": "fast: the fast button is on. freeze: a freeze-up warning is up. tired: rises from 1 at tiredFromHour to tiredMax at tiredFullHour of the crew's tour. secondHand: second-hand kit the task touches. kit: the kit that makes the task safer (iron roughneck on connections and trip stands, pipe handler on trip stands and casing joints, heated floor on slips and steaming), each by its upgrades.json incidentFactor (this kit value when it has none). A task's kit is one id or a list.",
-    "fast": 2,
+    "about": "freeze: a freeze-up warning is up. tired: rises from 1 at tiredFromHour to tiredMax at tiredFullHour of the crew's tour. secondHand: second-hand kit the task touches. kit: the kit that makes the task safer (iron roughneck on connections and trip stands, pipe handler on trip stands and casing joints, heated floor on slips and steaming), each by its upgrades.json incidentFactor (this kit value when it has none). A task's kit is one id or a list.",
     "freeze": 3,
     "tiredFromHour": 8,
     "tiredFullHour": 12,
     "tiredMax": 1.5,
     "secondHand": 1.25,
     "kit": 0.5
+  },
+  "pace": {
+    "about": "The crew's pace (Kelbo, 20 Dec 2026): how hard the crew works its routine jobs, picked on the pause card. time multiplies how long each connection, trip and casing run takes in game time; risk multiplies every crew task's incident chance (with the multipliers above). Steady changes nothing. The speed button (Fast, Skip) only skips time and never changes the risk. My picks, not yet reviewed by Kelbo.",
+    "careful": { "time": 1.25, "risk": 0.5 },
+    "steady": { "time": 1, "risk": 1 },
+    "push": { "time": 0.75, "risk": 2 }
   },
   "tasks": {
     "about": "Each crew task: what can happen (drawn from the incident stream) and the kit it touches. casingJointFt is one joint of casing. sourGas never rolls: an H2S exposure comes from the reading (src/sim/h2s.ts). craneLift (offshore, docs/rules/GREYBANKS.md section 4) is a load swung aboard from the supply boat: every casing job and every craneLiftBbl of new mud; its chance goes up with the sea (× 1 + Hs / sea.json craneSeaFt). riserUnload (the semi, section 6) is gas past the stack throwing the riser\u2019s mud up through the rotary table with the diverter not lined up, at offshore.json riserUnloadFactor times the chance.",

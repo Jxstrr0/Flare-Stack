@@ -9,7 +9,8 @@ import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
 import { REGIONS, RIGS, type BitType, type WellSpec } from '../sim/data';
-import { daysSinceLostTime, type Career } from '../game/career';
+import careerTuning from '../data/tuning/career.json';
+import { daysSinceLostTime, healBack, type Career } from '../game/career';
 import { lineFor } from '../game/hands';
 import seaTuning from '../data/tuning/sea.json';
 import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
@@ -301,7 +302,14 @@ export function safetyLine(career: Career | null): string | null {
   const days = daysSinceLostTime(career);
   const lead =
     days === null ? t('plan.safety.noLostTime') : days === 1 ? t('plan.safety.oneDay') : t('plan.safety.days', { days: num(days) });
-  return t('plan.safety.line', { lead, recordables: num(recordables), nearMisses: num(nearMisses) });
+  const line = t('plan.safety.line', { lead, recordables: num(recordables), nearMisses: num(nearMisses) });
+  // Records heal: how far the clean streak has come, when it has something to win back.
+  const back = healBack(career.safety);
+  const wells = num(careerTuning.safetyHeal.wells);
+  const n = num(career.safety.cleanStreak);
+  if (back > 0) return `${line} ${t('plan.safety.streak', { n, wells, back: num(back) })}`;
+  if (nearMisses > 0) return `${line} ${t('plan.safety.streakMisses', { n, wells })}`;
+  return line;
 }
 
 /**

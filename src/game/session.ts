@@ -19,6 +19,7 @@ import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
 import type { Speed } from '../sim/clock';
+import { PACES, type Pace } from '../sim/crew';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
 import { DEFAULT_GRAPHICS, cleanGraphics, type Graphics } from '../render/tiers';
@@ -70,6 +71,8 @@ export interface Settings {
   plainGauges: boolean;
   /** Keep the phone's screen awake while a well is being drilled (where the browser can). */
   awake: boolean;
+  /** The crew's pace on routine jobs (pause card; safety.json pace). The speed button never changes it. */
+  pace: Pace;
 }
 
 export interface Session {
@@ -128,6 +131,7 @@ const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   plainGauges: false,
   awake: true,
+  pace: 'steady',
 };
 
 /** Kick's usual drilling settings, as fader positions on the starter rig. */
@@ -213,6 +217,7 @@ export function inputsFrom(session: Session): Inputs {
     // Half-percent steps: near shut, a 1% change swings casing pressure by
     // tens of psi, so the kill needs a finer hand than the other faders.
     chokeOpen: Math.round(p.choke * 200) / 200,
+    pace: session.settings.pace,
   };
 }
 
@@ -632,7 +637,9 @@ export function loadSettings(): Settings {
   // Own gauge colours unless switched to plain; the screen kept awake unless switched off.
   const plainGauges = saved.plainGauges === true;
   const awake = saved.awake !== false;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake };
+  // Steady unless the player picked another pace (junk is Steady too).
+  const pace: Pace = PACES.includes(saved.pace as Pace) ? (saved.pace as Pace) : 'steady';
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

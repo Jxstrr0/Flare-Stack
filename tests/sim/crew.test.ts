@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { lamps, slowsClock } from '../../src/sim/alarms';
 import { timeScale } from '../../src/sim/clock';
-import { airTempF, crewHour, nextCrewChange, rollTask } from '../../src/sim/crew';
+import { airTempF, crewHour, crewWork, nextCrewChange, rollTask } from '../../src/sim/crew';
+import { advance } from '../../src/sim/clock';
 import { forgetSavedWells, REGIONS, useSavedWell, WELLS, type WellSpec } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import type { CrewTask } from '../../src/sim/incidents';
@@ -112,15 +113,45 @@ describe('crew incidents', () => {
     return out;
   }
 
-  it('roll at the base chances, twice as often in fast mode, half with an iron roughneck', () => {
+  it('roll at the base chances, by the pace (push x2, careful x0.5), half with an iron roughneck', () => {
     const n = 200000;
     const base = rolls(createTour('practice', 'r'), n);
     expect(base.nearMiss! / n).toBeCloseTo(safety.base.nearMiss, 3);
-    const fast = createTour('practice', 'r');
-    fast.crew.fast = true;
-    expect(rolls(fast, n).nearMiss! / base.nearMiss!).toBeCloseTo(2, 0);
+    const push = createTour('practice', 'r');
+    push.crew.pace = 'push';
+    expect(rolls(push, n).nearMiss! / base.nearMiss!).toBeCloseTo(safety.pace.push.risk, 0);
+    const careful = createTour('practice', 'r');
+    careful.crew.pace = 'careful';
+    expect(rolls(careful, n).nearMiss! / base.nearMiss!).toBeCloseTo(safety.pace.careful.risk, 1);
     const rn = createTour('practice', 'r', undefined, [{ id: 'ironRoughneck', secondHand: false }]);
     expect(rolls(rn, n).nearMiss! / base.nearMiss!).toBeCloseTo(0.5, 1);
+  });
+
+  it('the pace sets how long a crew job takes: careful x1.25, push x0.75', () => {
+    for (const pace of ['careful', 'steady', 'push'] as const) {
+      for (const mode of ['connection', 'trip', 'casing'] as const) {
+        const s = createTour('practice', 'pace');
+        s.crew.pace = pace;
+        s.mode = mode;
+        s.modeSecondsLeft = 1000;
+        crewWork(s, getWell(s.wellId), Rng.fromSeed('pace'), s.mud.ppg, 31);
+        expect(s.modeSecondsLeft, `${pace} ${mode}`).toBeCloseTo(1000 * safety.pace[pace].time, 6);
+        // Only once a job: the next step leaves it alone.
+        crewWork(s, getWell(s.wellId), Rng.fromSeed('pace'), s.mud.ppg, 31);
+        expect(s.modeSecondsLeft).toBeCloseTo(1000 * safety.pace[pace].time, 6);
+      }
+    }
+  });
+
+  it('the speed button only skips time: the same crew pace at Fast and Skip', () => {
+    const s = createTour('practice', 'speed');
+    s.crew.pace = 'careful';
+    const inputs = { wobKlb: 20, rpm: 120, gpm: 400, mudTargetPpg: s.mud.ppg, chokeOpen: 1 };
+    advance(s, inputs, 2, 'fast');
+    advance(s, inputs, 2, 'skip');
+    expect(s.crew.pace).toBe('careful');
+    advance(s, { ...inputs, pace: 'push' }, 1, 'normal');
+    expect(s.crew.pace).toBe('push');
   });
 
   it('the pipe handler cuts trip and casing incidents to 0.4, not connections', () => {
@@ -136,7 +167,7 @@ describe('crew incidents', () => {
 
   it('name the biggest multiplier as the cause', () => {
     const s = createTour('practice', 'cause');
-    s.crew.fast = true;
+    s.crew.pace = 'push';
     s.freeze.ice = safety.freeze.warnAt;
     const well = getWell(s.wellId);
     const rng = Rng.fromSeed('cause');
