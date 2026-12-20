@@ -317,3 +317,17 @@ when the sea gets past `maxHsM`), riding the same waves the water draws
 helicopter, which flies in half an hour before each crew change, sits on the
 helideck with its rotor idling and leaves after (in `flyS` real seconds,
 whatever the game speed); and gulls wheeling round the derrick by day.
+
+## The derrickhand
+
+On rig v2 the crew pack has a fourth hand (`rigkit/kitCrew.ts`, render.json
+`crew.derrickhand`): when the crew trips pipe by hand, the derrickhand walks
+on up the catwalk, climbs the ladder on the V-door leg to the racking board
+and stands out over the V-door, turning to take each stand off the elevators
+as the top drive comes past the board and stepping it back into the fingers.
+When the trip ends they climb down and walk off. With the pipe handler the
+racker does the board's work, so they stay down. They're a copy of one of the
+crew (same meshes, their own skeleton), drawn only while they're on the rig.
+In a blowout they ride the escape line (the geronimo) from the board to its
+foot, or go back down the way they came, and the fire waits for them like the
+rest of the crew (`crew.aloft()` joins the escape list in `rig.ts`).
