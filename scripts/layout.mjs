@@ -178,6 +178,17 @@ const SCENES = [
       await page.click('.overlay--cover button:has-text("Career")');
     },
   },
+  // The career screen's other tabs (src/ui/career.ts), for a Rig manager.
+  ...['Shop', 'Rigs', 'Crew', 'Jobs'].map((tab) => ({
+    name: `career screen, fleet, ${tab.toLowerCase()}`,
+    query: '?scene=fleet',
+    root: '.career',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
+      await page.click(`.career .menu-tab:has-text("${tab}")`);
+    },
+  })),
   {
     // The Name and paint card (src/ui/rigLook.ts), from a Rig manager's Fleet card.
     name: 'career screen, name and paint',
@@ -186,6 +197,7 @@ const SCENES = [
     open: async (page) => {
       await page.click('.icon-button');
       await page.click('.overlay--cover button:has-text("Career")');
+      await page.click('.career .menu-tab:has-text("Rigs")');
       await page.click('.career button:has-text("Name and paint") >> nth=1');
     },
   },
@@ -227,7 +239,7 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
       await pausePage(page, 'Settings');
-      await page.click(`.menu-tab >> nth=${i}`);
+      await page.click(`.overlay--cover .menu-tab >> nth=${i}`);
     },
   })),
   // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.

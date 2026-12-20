@@ -91,7 +91,6 @@ const TABS: readonly SettingsTabId[] = ['game', 'sound', 'display', 'about'];
 
 export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
   let page: MenuPageId | null = null;
-  let tab: SettingsTabId = 'game';
   /** The menu row that opened the page showing, to hand focus back to on Back. */
   let opener: HTMLElement | null = null;
   /** Set while a page was opened from outside the card (openFrom). */
@@ -103,46 +102,11 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
   ]);
 
   // --- The Settings tabs ----------------------------------------------------
-  // A row of tabs (role="tablist"): arrow keys move between them, as a
-  // screen reader expects. On a wide screen they stand down the left side.
-  const tabButtons = new Map<SettingsTabId, HTMLButtonElement>();
-  const tabPanels = new Map<SettingsTabId, HTMLElement>();
-  const tabList = el('div', { class: 'menu-tabs', role: 'tablist', 'aria-label': t('menu.settings') });
-  for (const id of TABS) {
-    const button = el(
-      'button',
-      { class: 'menu-tab', type: 'button', role: 'tab', id: `settings-tab-${id}`, 'aria-controls': `settings-panel-${id}` },
-      [t(TAB_LABEL[id])],
-    );
-    button.addEventListener('click', () => selectTab(id, false));
-    button.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (!step) return;
-      e.preventDefault();
-      const next = TABS[(TABS.indexOf(id) + step + TABS.length) % TABS.length] as SettingsTabId;
-      selectTab(next, true);
-    });
-    tabButtons.set(id, button);
-    tabList.append(button);
-    const panel = el(
-      'div',
-      { class: `menu-panel menu-panel--${id}`, role: 'tabpanel', id: `settings-panel-${id}`, 'aria-labelledby': `settings-tab-${id}` },
-      parts.tabs[id],
-    );
-    tabPanels.set(id, panel);
-  }
-  function selectTab(id: SettingsTabId, focus: boolean): void {
-    tab = id;
-    for (const [other, button] of tabButtons) {
-      const on = other === id;
-      setAttr(button, 'aria-selected', on ? 'true' : 'false');
-      // Only the chosen tab is in the Tab order; the arrows reach the rest.
-      setAttr(button, 'tabindex', on ? '0' : '-1');
-      (tabPanels.get(other) as HTMLElement).hidden = !on;
-    }
-    if (focus) tabButtons.get(id)?.focus();
-  }
-  selectTab(tab, false);
+  const settingsTabs = createTabs(
+    'settings',
+    t('menu.settings'),
+    TABS.map((id) => ({ id, label: t(TAB_LABEL[id]), content: parts.tabs[id], panelClass: `menu-panel--${id}` })),
+  );
 
   // --- The other pages: a Back button and a title over their groups ----------
   const pageTitles = new Map<MenuPageId, HTMLElement>();
@@ -158,7 +122,7 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
     pageTitles.set(id, title);
     const body =
       id === 'settings'
-        ? [tabList, el('div', { class: 'menu-panels' }, [...tabPanels.values()])]
+        ? [settingsTabs.list, el('div', { class: 'menu-panels' }, [...settingsTabs.panels.values()])]
         : [el('div', { class: 'menu-page__body' }, parts.pages[id as Exclude<MenuPageId, 'settings'>])];
     const section = el(
       'section',
@@ -204,7 +168,7 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
     current: () => page,
     showTab(id) {
       show('settings');
-      selectTab(id, false);
+      settingsTabs.select(id, false);
     },
     openFrom(id, back) {
       show(id);
@@ -214,3 +178,75 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
     back: goBack,
   };
 }
+
+/** A row of tabs and their panels, one panel showing at a time. */
+export interface Tabs<T extends string> {
+  /** The row of tab buttons (role="tablist"). */
+  list: HTMLElement;
+  /** Each tab's panel, in order. */
+  panels: Map<T, HTMLElement>;
+  /** Shows a tab's panel; `focus` moves focus to its tab button. */
+  select(id: T, focus: boolean): void;
+  /** The tab showing. */
+  current(): T;
+}
+
+/**
+ * Tabs as a screen reader expects them (the Settings page's, and the career
+ * screen's): arrow keys move between tabs, only the chosen tab is in the Tab
+ * order, and each panel is labelled by its tab. `prefix` keeps ids apart.
+ * The first tab starts chosen; `onSelect` hears every choice after that.
+ */
+export function createTabs<T extends string>(
+  prefix: string,
+  label: string,
+  tabs: readonly { id: T; label: string; content: HTMLElement[]; panelClass?: string }[],
+  onSelect?: (id: T) => void,
+): Tabs<T> {
+  const ids = tabs.map((tab) => tab.id);
+  const buttons = new Map<T, HTMLButtonElement>();
+  const panels = new Map<T, HTMLElement>();
+  const list = el('div', { class: 'menu-tabs', role: 'tablist', 'aria-label': label });
+  let chosen = ids[0] as T;
+  for (const tab of tabs) {
+    const button = el(
+      'button',
+      { class: 'menu-tab', type: 'button', role: 'tab', id: `${prefix}-tab-${tab.id}`, 'aria-controls': `${prefix}-panel-${tab.id}` },
+      [tab.label],
+    );
+    button.addEventListener('click', () => select(tab.id, false));
+    button.addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      select(ids[(ids.indexOf(tab.id) + step + ids.length) % ids.length] as T, true);
+    });
+    buttons.set(tab.id, button);
+    list.append(button);
+    panels.set(
+      tab.id,
+      el(
+        'div',
+        { class: `menu-panel ${tab.panelClass ?? ''}`.trim(), role: 'tabpanel', id: `${prefix}-panel-${tab.id}`, 'aria-labelledby': `${prefix}-tab-${tab.id}` },
+        tab.content,
+      ),
+    );
+  }
+  function select(id: T, focus: boolean): void {
+    chosen = id;
+    for (const [other, button] of buttons) {
+      const on = other === id;
+      setAttr(button, 'aria-selected', on ? 'true' : 'false');
+      // Only the chosen tab is in the Tab order; the arrows reach the rest.
+      setAttr(button, 'tabindex', on ? '0' : '-1');
+      (panels.get(other) as HTMLElement).hidden = !on;
+    }
+    if (focus) buttons.get(id)?.focus();
+    if (ready) onSelect?.(id);
+  }
+  let ready = false;
+  select(chosen, false);
+  ready = true;
+  return { list, panels, select, current: () => chosen };
+}
+

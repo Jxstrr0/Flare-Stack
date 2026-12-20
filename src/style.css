@@ -1796,7 +1796,7 @@ button {
 }
 
 /* The rig shop: two buy buttons side by side, wrapping at big text. */
-/* Between wells: the kicker over the record and the row of jump buttons. */
+/* Between wells: the kicker over the record. */
 .career__kicker {
   margin: 0;
   font-size: 0.8rem;
@@ -1804,17 +1804,6 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-dim);
-}
-
-.career__jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.career__jump-to {
-  flex: 1 1 6em;
-  min-height: var(--tap);
 }
 
 .career__buys {
@@ -4454,5 +4443,132 @@ body:has(.overlay--backdrop:not([hidden])) .menu-backdrop {
   .overlay--backdrop {
     justify-items: end;
     padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+/* --- Menu sections and type (Kelbo, 20 Dec 2026: "make sections in the menu so
+   it's not all the same font and scrolling long pages") ------------------------
+   The career screen comes in tabs, like Settings (src/ui/career.ts), and every
+   menu gets a clearer ladder of type: big card titles, section headings with a
+   rule over them and a tick in the region's colour, card names in semibold,
+   helper text a step smaller and dimmer, and status lines ("Sundog 11
+   repainted.") small, on a darker strip, so they read as news, not content. */
+.career__head {
+  display: grid;
+  gap: 10px;
+}
+
+/* Five tabs on one row of a phone at normal text (they wrap at big text). */
+.career__body > .menu-tabs .menu-tab {
+  padding: 0 6px;
+}
+
+/* The tabs stay at the top of the card while a long tab scrolls. */
+.career__body > .menu-tabs {
+  position: sticky;
+  top: -20px; /* the card's own padding */
+  z-index: 1;
+  box-shadow: 0 6px 12px var(--card-drop);
+}
+
+/* The career screen is a working screen: on a tall phone the card takes the
+   whole height (the rig's band stays for the pause card and the report). */
+@media (max-aspect-ratio: 3/4) {
+  .overlay--backdrop.career {
+    padding-top: 16px;
+  }
+}
+
+/* Over the money and reputation, the record's big number reads as the headline. */
+.career__money {
+  font-size: 1.25rem;
+}
+
+/* Section headings: a hairline over them and a short tick in the region's colour. */
+.overlay__subtitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cab-line);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.overlay__subtitle::before {
+  content: '';
+  flex: none;
+  width: 0.9em;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--region);
+}
+
+/* The first heading in a tab or page needs no rule over it; nor do headings
+   inside their own boxed card (the call-out, the report's explainers). */
+.menu-panel > .overlay__subtitle:first-child,
+.menu-panel > [hidden]:first-child + .overlay__subtitle,
+.menu-page__body > .overlay__subtitle:first-child,
+.career__callout .overlay__subtitle,
+figcaption.overlay__subtitle {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.career__callout .overlay__subtitle::before {
+  display: none;
+}
+
+/* Helper text a step smaller than body text; card names a step heavier. */
+.overlay__note {
+  font-size: 0.95rem;
+}
+
+.career__offer-title {
+  font-size: 1.05rem;
+}
+
+/* Buttons inside a card read as actions, not as more text. */
+.career__buy,
+.career__take {
+  font-weight: 600;
+}
+
+/* Status lines: small news on a darker strip, edged in the region's colour. */
+.career__status {
+  font-size: 0.85rem;
+  border-left-color: var(--region);
+  background: var(--cab-0);
+}
+
+/* A wide screen: the tabs stand down the left, as on the Settings page. */
+@media (min-width: 60em) {
+  .career__card {
+    width: min(100%, 860px);
+  }
+
+  .career__body {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .career__head {
+    grid-column: 1 / -1;
+  }
+
+  .career__body > .menu-tabs {
+    position: static;
+    box-shadow: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .career__body > .menu-tabs .menu-tab {
+    flex: none;
+    text-align: left;
+    padding: 0 14px;
   }
 }
