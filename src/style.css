@@ -4028,3 +4028,14 @@ body {
     filter: none;
   }
 }
+
+/* --- Plain gauges (Settings, Display) -----------------------------------------
+   The player can turn the gauges' own colours off: every tint becomes the
+   panel's plain ink. Amber and red trouble zones and states are untouched. */
+:root[data-gauges='plain'] {
+  --tint-blue: var(--text);
+  --tint-teal: var(--text);
+  --tint-violet: var(--text);
+  --tint-lime: var(--text);
+  --tint-pink: var(--text);
+}

@@ -87,6 +87,18 @@ describe('the next well', () => {
     expect(newTour().tour.wellId).toBe('first');
   });
 
+  it('keeps the Display switches: plain gauges off and the screen awake unless set', () => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    expect(loadSettings().plainGauges).toBe(false);
+    expect(loadSettings().awake).toBe(true);
+    vi.stubGlobal('localStorage', fakeStorage({ 'flarestack.settings.v1': JSON.stringify({ plainGauges: true, awake: false }) }));
+    expect(loadSettings().plainGauges).toBe(true);
+    expect(loadSettings().awake).toBe(false);
+    vi.stubGlobal('localStorage', fakeStorage({ 'flarestack.settings.v1': JSON.stringify({ plainGauges: 'yes', awake: 0 }) }));
+    expect(loadSettings().plainGauges).toBe(false);
+    expect(loadSettings().awake).toBe(true);
+  });
+
   it('saves the guide with the tour', () => {
     vi.stubGlobal('localStorage', fakeStorage());
     const session = newTour();
