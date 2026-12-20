@@ -64,7 +64,21 @@
         "sunColour": "#fffaf0",
         "stars": 0
       }
-    ]
+    ],
+    "golden": {
+      "about": "Sunrise and sunset (src/render/rig.ts sky shader). Golden hour runs while the sun is between fromDeg and toDeg, strongest at peakDeg: the horizon on the sun's side warms toward glow, the sky opposite takes the pink belt (the Belt of Venus), and the clouds' undersides catch cloudLit. The sun's disc shows as discDeg across while it is up. Clouds: every day has some (a share between clearCloud[0] and clearCloud[1], drawn from the seed and the date), more as the weather clouds over; they drift at cloudDrift sky widths a real second and are lit by the sky (cloudDay by day). photoSunDeg is the sun's height for photo mode's Sunrise and Sunset (photo.json hours).",
+      "fromDeg": -6,
+      "peakDeg": 1.5,
+      "toDeg": 12,
+      "glow": "#ff8a4a",
+      "belt": "#c98aa0",
+      "cloudLit": "#ffb27a",
+      "cloudDay": "#f4f6f8",
+      "discDeg": 1.2,
+      "clearCloud": [0.1, 0.45],
+      "cloudDrift": 0.004,
+      "photoSunDeg": 3
+    }
   },
   "floods": {
     "about": "Floodlights on the derrick, as point lights: sodium orange (colour). intensity in three.js candela; range in m.",
