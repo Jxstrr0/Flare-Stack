@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
+import { postFloorSound } from '../audio/floorsounds';
 
 const T = tuning.rotary;
 
@@ -113,6 +114,7 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
 
   let set = 0; // 0 standing on the table, 1 seated in the bowl
   let known = false;
+  let wanted = false; // what the slips were last asked for
 
   function place(): void {
     const p = slipsPlace(set);
@@ -124,6 +126,11 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
     group,
     update(slipsSet, dt, still) {
       const want = slipsSet ? 1 : 0;
+      // The hands just set or pulled the slips: the sound lands as they move
+      // (src/audio/floorsounds.ts). Not on the first frame, which only
+      // shows where they already are.
+      if (known && slipsSet !== wanted) postFloorSound(slipsSet ? 'slipsSet' : 'slipsPull');
+      wanted = slipsSet;
       if (!known || still) set = want;
       else {
         const step = dt / T.moveSeconds;

@@ -39,6 +39,8 @@ import { createSea, type SeaView } from './sea';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
+import { limitFt } from '../sim/sea';
+import { setSceneAmbient } from '../audio/floorsounds';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -770,6 +772,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // Flakes catch the light brightly (they are lit from every side).
     (snow.uniforms.uColour!.value as THREE.Color).copy(snowColour).multiply(lit).multiplyScalar(1.8);
     if (pennant.visible) flagMaterial.color.copy(lit).multiplyScalar(S.litGain);
+    // What the sound hears of the weather you see: wind and sleet with the
+    // cloud and snow, and offshore the sea against the rig's drilling limit
+    // (src/audio/floorsounds.ts).
+    const drillLimitFt = siteWell ? limitFt(siteWell.rig, 'drill') : null;
+    const seaShare = sea && siteWell && siteRegion && drillLimitFt ? seaNowFt(state, siteWell, siteRegion) / drillLimitFt : 0;
+    setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare }, performance.now() / 1000);
   }
 
   function update(state: TourState, dt: number, still: boolean, sceneClock: number | null): void {
