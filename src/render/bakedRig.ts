@@ -58,6 +58,8 @@ export interface BakedRig {
    * against things on the pad, the wind's way across the pad (a unit x, z),
    * and `sky` the sky's colour a puddle mirrors. A rig without it ignores it.
    */
+  /** Rig v2: how worn the rig looks, 0 (clean) to 1 (rust and grime). */
+  setWear?(share: number): void;
   setSeason?(look: { wet: number; driftM: number; windX: number; windZ: number; sky: THREE.Color }): void;
   dispose(): void;
 }

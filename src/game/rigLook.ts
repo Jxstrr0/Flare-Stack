@@ -28,6 +28,12 @@ export interface RigLook {
   name: string;
   /** The swatch each part is painted. */
   paint: Record<PaintPart, SwatchId>;
+  /**
+   * Wells drilled since the rig was bought or last had kit fitted: the 3D
+   * window shows it as grime and rust (render.json `wear`). Left out when
+   * clean; looks only, like the rest.
+   */
+  wells?: number;
 }
 
 /** A career's looks, by rig number (rigUid). Rigs with none show the stock look. */
@@ -53,7 +59,7 @@ export function defaultRigName(uid: number): string {
 /** The look saved for rig `uid`, or the stock look. */
 export function lookOf(looks: RigLooks | undefined, uid: number): RigLook {
   const saved = looks?.[String(uid)];
-  return saved ? { name: saved.name, paint: { ...stockPaint(), ...saved.paint } } : stockLook();
+  return saved ? { name: saved.name, paint: { ...stockPaint(), ...saved.paint }, ...(saved.wells ? { wells: saved.wells } : {}) } : stockLook();
 }
 
 /** The name the player sees for rig `uid`. */
@@ -82,10 +88,22 @@ export function withLook(looks: RigLooks | undefined, uid: number, look: RigLook
   const out: RigLooks = { ...(looks ?? {}) };
   const name = cleanName(look.name);
   const stock = stockPaint();
-  const isStock = !name && PAINT_PARTS.every((p) => look.paint[p] === stock[p]);
+  const isStock = !name && !look.wells && PAINT_PARTS.every((p) => look.paint[p] === stock[p]);
   if (isStock) delete out[String(uid)];
-  else out[String(uid)] = { name, paint: { ...look.paint } };
+  else out[String(uid)] = { name, paint: { ...look.paint }, ...(look.wells ? { wells: look.wells } : {}) };
   return out;
+}
+
+/** Rig `uid` after one more well: a little dirtier (the count stops at 999). */
+export function wornAfterWell(looks: RigLooks | undefined, uid: number): RigLooks {
+  const look = lookOf(looks, uid);
+  return withLook(looks, uid, { ...look, wells: Math.min(999, (look.wells ?? 0) + 1) });
+}
+
+/** Rig `uid` with new kit fitted: cleaned up and painted out again. */
+export function cleanedUp(looks: RigLooks | undefined, uid: number): RigLooks {
+  const { wells: _, ...look } = lookOf(looks, uid);
+  return withLook(looks, uid, look);
 }
 
 /** True for a colour only Longlight Supporters can pick (paint.json supporterOnly). */
@@ -116,6 +134,7 @@ export function isRigLook(x: unknown): x is RigLook {
   if (typeof x !== 'object' || x === null) return false;
   const look = x as Record<string, unknown>;
   if (typeof look.name !== 'string' || Array.from(look.name).length > NAME_MAX) return false;
+  if (look.wells !== undefined && !(Number.isInteger(look.wells) && (look.wells as number) >= 0 && (look.wells as number) <= 999)) return false;
   const p = look.paint;
   if (typeof p !== 'object' || p === null) return false;
   return Object.entries(p).every(([part, swatch]) => (PAINT_PARTS as string[]).includes(part) && (SWATCHES as string[]).includes(swatch as string));
@@ -143,7 +162,7 @@ const listeners = new Set<Listener>();
 
 /** Shows rig `uid`'s look in the 3D window (null: the stock look). */
 export function showLook(look: RigLook | null, uid = 1): void {
-  shown = look ? { name: look.name, paint: { ...look.paint } } : null;
+  shown = look ? { ...look, paint: { ...look.paint } } : null;
   shownUid = uid;
   for (const fn of listeners) fn(shown, shownUid);
 }

@@ -63,6 +63,9 @@
 //                  day 388.5, Thunderhead Deep ten minutes in on turnkey,
 //                  Noor at trust 62, a breakup waited out in year 1,
 //                  Gord's and Mitch's traits working on the tour
+//   v22.json       the first save with a practice run: v21's Thunderhead
+//                  Deep lost (open flow) and paid in, then tried again as a
+//                  practice run, back on the same rock, a connection in
 
 import { readFileSync } from 'node:fs';
 import { deflateSync, strToU8 } from 'fflate';
@@ -532,6 +535,28 @@ describe('the depth log (version 7)', () => {
     const change = payCareerWell(session)!;
     expect(change.legend).toBe('legend-coldspring');
     expect(session.career!.legends.map((l) => l.id)).toEqual(['legend-esker', 'legend-coldspring']);
+  });
+
+  it('loads v22.json as a practice run, and every older tour as a real one', () => {
+    const save = migrate(JSON.parse(fixture('v22.json')));
+    expect(save.tour.practice).toBe(true);
+    expect(save.career!.log.map((w) => w.wellId)).toEqual([save.tour.wellId]);
+    for (const name of ['v21.json', 'v20.json', 'v13.json', 'v8.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.practice, name).toBe(false);
+  });
+
+  it('pays nothing into the career when the practice run ends', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v22.json'))), settings());
+    const before = JSON.stringify(session.career);
+    session.tour.mode = 'done';
+    session.tour.seconds = 120 * 3600;
+    expect(payCareerWell(session)).toBeNull();
+    expect(JSON.stringify(session.career)).toBe(before);
+  });
+
+  it('refuses a bent practice mark', () => {
+    const bent = JSON.parse(fixture('v22.json'));
+    bent.tour.practice = 'yes';
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
   });
 
   it('refuses bent legend fields, and starts bent hands over', () => {

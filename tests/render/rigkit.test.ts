@@ -11,7 +11,9 @@ import kit from '../../src/data/rig/kit.json';
 import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
 import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
-import { moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
+import { blowoutTimes, CREW, offAt, pathLength } from '../../src/render/blowout';
+import { derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
+import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
 const root = join(import.meta.dirname, '..', '..');
@@ -90,5 +92,47 @@ describe('rig kit (rig v2)', () => {
     expect(moveFor(0, true)).toBe('work');
     expect(moveFor(1.4, true)).toBe('walk');
     expect(moveFor(4, false)).toBe('run');
+  });
+});
+
+describe('the derrickhand (rig v2)', () => {
+  const styles = Object.keys(kit.rigs) as KitStyle[];
+
+  it('climbs the ladder straight up to the monkey board and stands out over the V-door', () => {
+    for (const style of styles) {
+      const path = derrickPath(style);
+      const foot = path.points[path.ladder]!;
+      const top = path.points[path.ladder + 1]!;
+      expect(foot[1]).toBe(0);
+      expect(top[1]).toBe(kit.rigs[style].rackingBoardY);
+      expect([top[0], top[2]]).toEqual([foot[0], foot[2]]);
+      const stand = path.points[path.points.length - 1]!;
+      expect(stand[0]).toBe(0);
+      expect(stand[2]).toBeLessThan(-path.half); // out past the V-door face
+      // They walk on from off the rig, on the ground.
+      expect(path.points[0]![1]).toBe(-kit.rigs[style].floorHeight);
+    }
+  });
+
+  it('has no way off when they are down, rides the escape line from the board, and goes back down the ladder otherwise', () => {
+    const path = derrickPath('triple');
+    const total = pathLength(path.points);
+    expect(derrickEscape(path, 0)).toBeNull();
+    const board = derrickEscape(path, total)!;
+    expect(board.at[1]).toBe(path.boardY);
+    expect(board.route[board.route.length - 1]![1]).toBe(path.ground);
+    // Halfway up the ladder: back down the way they came, ending off the rig.
+    const climbing = derrickEscape(path, total - 8 - path.boardY / 2)!;
+    expect(climbing.at[1]).toBeGreaterThan(0);
+    expect(climbing.route[climbing.route.length - 1]).toEqual(path.points[0]);
+  });
+
+  it('holds the fire until the derrickhand is down too', () => {
+    for (const style of styles) {
+      const path = derrickPath(style);
+      const aloft = derrickEscape(path, pathLength(path.points))!;
+      const times = blowoutTimes('openFlow', [...CREW, aloft]);
+      expect(times.fireAt!).toBeGreaterThan(offAt(aloft));
+    }
   });
 });

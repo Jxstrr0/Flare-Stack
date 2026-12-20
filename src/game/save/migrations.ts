@@ -382,6 +382,17 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 21, crew } };
     },
   },
+  {
+    // 1.1.0.0: a lost career well can be tried again as a practice run
+    // (tour.practice). Every tour from before was a real one.
+    from: 21,
+    to: 22,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v21 tour');
+      return { ...raw, tour: { ...tour, version: 22, practice: false } };
+    },
+  },
 ];
 
 /**
@@ -441,6 +452,7 @@ function check(raw: Raw): SaveData {
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
   const traits = tour.crew.traits;
   if (!Array.isArray(traits) || traits.some((x) => !CREW_TRAITS.includes(x as CrewTrait))) throw new SaveFormatError('tour crew traits');
+  if (typeof tour.practice !== 'boolean') throw new SaveFormatError('tour practice');
   const { salt, heat } = tour;
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
