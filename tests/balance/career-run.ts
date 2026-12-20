@@ -42,7 +42,7 @@ import {
   type UpgradeId,
 } from '../../src/game/career';
 import { buyFleetRig, fleetContract, fleetSlots, idleRigsFor, leaveCallout, sellFleetRig, sendOffer, sitIn } from '../../src/game/fleet';
-import { workingTraits } from '../../src/game/hands';
+import { trustWord, workingTraits } from '../../src/game/hands';
 import { careerDate } from '../../src/game/calendar';
 import { playWell, type WellRun } from './bot';
 
@@ -86,7 +86,7 @@ export interface CareerRun {
   finaleDay: number | null;
   /** The last career, for the report's end-of-run lines. */
   end: Career;
-  /** Day each named hand first reached "trusts" (60+), by name. */
+  /** Day each named hand first read "Trusts you" (hands.json trusts), by name. */
   trustedDay: Record<string, number>;
 }
 
@@ -303,7 +303,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     if (change.promotedTo) notes.push(`promoted to ${change.promotedTo}`);
     if (change.legend) legends[change.legend] = career.day;
     if (finaleDay === null && Object.keys(legends).length === 6) finaleDay = career.day;
-    for (const h of career.hands.crew) if (h.trust >= 60 && trustedDay[h.name] === undefined) trustedDay[h.name] = career.day;
+    for (const h of career.hands.crew) if (trustWord(h.trust) === 'trusts' && trustedDay[h.name] === undefined) trustedDay[h.name] = career.day;
     steps.push({
       n,
       day,
