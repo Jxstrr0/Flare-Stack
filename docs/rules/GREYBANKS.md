@@ -147,8 +147,8 @@ Who pays for a weather day (`economy.json` `weather`):
 | Contract | Weather hours |
 | --- | --- |
 | Daywork | the operator pays the rig cost with no markup (`standbyShare` 1.0) and the hours don't count against par or the budget |
-| Footage | Sundog pays; the footage price allows for the month's expected weather (below) |
-| Turnkey | Sundog pays; the price allows for it the same way |
+| Footage | Sundog pays up to the weather clause (below); the footage price allows for the month's expected weather |
+| Turnkey | Sundog pays up to the weather clause; the price allows for it the same way |
 
 ```
 expected weather share  = the share of the month's blocks over the drilling limit, from the month's mean and spread
@@ -157,6 +157,22 @@ footage and turnkey price × (1 + expected weather share)
 
 So a summer footage well is cheaper and riskier than it looks, and a winter
 one pays more for the time the sea will take.
+
+**The weather clause** (late-career update, 20 Dec 2026). On footage and
+turnkey, Sundog carries the weather the price allowed for (par hours × the
+expected share) plus `carryHours` (24) more. Past that, the operator pays
+the standby at the rig's cost × `standbyShare`, the same as daywork
+(`src/game/economy.ts` `weatherStandby`, for played and off-screen wells
+alike; the report shows it as "Weather standby, operator paid").
+
+```
+standby = max(0, weather hours − (par hours × expected share + carryHours)) × rig cost an hour × standbyShare
+```
+
+*Why:* a December semi's price allows about 4% weather, but one long storm
+can hold a well for half its time. Without the clause the whole-career run
+lost $8.1M on one turnkey well (a $24M price), and a test well lost $11M.
+Kicks, slow drilling and trips stay Sundog's risk on turnkey.
 
 **Casing points wait for the sea.** Casing can't come aboard over the crane
 limit or be run over the casing limit, so reaching a casing point in a
@@ -447,6 +463,13 @@ call-out leaves it to the roll, with the crew's stars.
   each stacked rig that can drill it gets a **Send rig N** button, usable
   mid-well. The toolpush takes it on whichever offered contract pays best
   at par. Pads aren't sent (they're drilled from the chair).
+- Every free rig (the player's and each stacked fleet rig) sees at least
+  one well it can drill, when one is open (late-career update, 20 Dec
+  2026): if the drawn board has none for it, one more is drawn for it
+  from its own stream (`<seed>:<board>:board:<rig number>`). An offshore
+  or Arctic rig drills only its own few templates, so a random board left
+  a semi stacked about two wells in three, at $70k a day, and the
+  whole-career run's fleet lost up to $1.6M a well.
 - Off-screen wells: as the formula above, with a kick a well at 30%
   (written up one time in four), 8 hours for a kick, a blowout losing the
   well at half its hours, recordable 10% and lost-time 2% a well (times the

@@ -315,6 +315,7 @@ export function seaLines(tour: TourState, well: WellSpec, units: Units): string[
         : t('plan.jackCalm'),
     );
   }
+  lines.push(t('plan.weatherClause', { hours: num(economy.weather.carryHours) }));
   return lines;
 }
 
