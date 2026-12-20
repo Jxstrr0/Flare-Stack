@@ -26,7 +26,7 @@ describe('fader inputs', () => {
   it("start at Kick's usual drilling settings, rounded to sensible steps", () => {
     const session = newTour();
     // A new player starts on the guided first tour, with its 9.5 ppg mud.
-    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 });
+    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0, pace: 'steady' });
     session.faders.pumps = 0.5004;
     session.faders.rotary = 1.2; // past the top: clamped
     const inputs = inputsFrom(session);

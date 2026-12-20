@@ -38,8 +38,12 @@ export interface CrewWork {
 /** The crew's state on the tour. */
 export interface CrewState {
   incidents: Incident[];
-  /** The fast button was on for the last stretch of play (set by the clock). */
-  fast: boolean;
+  /**
+   * The crew's pace (save version 25; Kelbo, 20 Dec 2026): careful jobs take
+   * longer and are safer, push jobs are quicker and riskier (safety.json
+   * pace). The player picks it; the speed button never changes it.
+   */
+  pace: Pace;
   /** A crew member is out after a recordable: connections run slower until this time (the crew change). */
   downUntil: number | null;
   /** A lost-time incident stopped the tour: the next crew carries on at this time. */
@@ -55,6 +59,15 @@ export interface CrewState {
    * and a call-out. Save version 21.
    */
   traits: CrewTrait[];
+}
+
+/** How hard the crew works its routine jobs (safety.json pace). */
+export type Pace = 'careful' | 'steady' | 'push';
+export const PACES: readonly Pace[] = ['careful', 'steady', 'push'];
+
+/** The crew's pace: its time factor on connections, trips and casing, and its risk factor on every crew task. */
+export function paceFactors(pace: Pace): { time: number; risk: number } {
+  return safety.pace[pace] ?? safety.pace.steady;
 }
 
 /** A named hand's trait, as the sim sees it (src/game/hands.ts decides which are working). */
@@ -77,7 +90,7 @@ export interface WeatherState {
 }
 
 export function newCrew(stars = 3, traits: readonly CrewTrait[] = []): CrewState {
-  return { incidents: [], fast: false, downUntil: null, stopUntil: null, work: null, mixing: false, stars, traits: [...traits] };
+  return { incidents: [], pace: 'steady', downUntil: null, stopUntil: null, work: null, mixing: false, stars, traits: [...traits] };
 }
 
 export function newFreeze(): FreezeState {
@@ -231,8 +244,9 @@ export function rollTask(state: TourState, well: WellSpec, task: CrewTask, rng: 
   // On the heat rule the crew tires sooner (docs/rules/OSSARA.md, section 4).
   const fromHour = state.heat.crewHot ? heatTuning.crewTiredFromHour : m.tiredFromHour;
   const tired = 1 + (m.tiredMax - 1) * Math.min(1, Math.max(0, (hour - fromHour) / (m.tiredFullHour - fromHour)));
-  const factors: Record<Exclude<IncidentCause, 'none'>, number> = {
-    fastMode: state.crew.fast ? m.fast : 1,
+  const factors: Record<Exclude<IncidentCause, 'none' | 'fastMode'>, number> = {
+    // The crew's pace: Push hurries every job, Careful takes its time (under 1, never named as the cause).
+    pushPace: paceFactors(state.crew.pace).risk,
     ignoredFreezeUp: freezeWarning(state) ? m.freeze : 1,
     tiredCrew: tired,
     secondHandKit: 1,
@@ -325,10 +339,12 @@ export function crewWork(state: TourState, well: WellSpec, rng: Rng, targetPpg: 
   const mode = state.mode;
   if (mode === 'connection' || mode === 'trip' || mode === 'casing') {
     if (!crew.work || crew.work.mode !== mode) {
-      const seconds = Math.max(1, state.modeSecondsLeft);
       let rolls = 1;
       if (mode === 'trip') rolls = Math.max(1, Math.round((2 * state.holeDepthFt) / standFt));
       if (mode === 'casing') rolls = Math.max(1, Math.round(state.holeDepthFt / safety.tasks.casingJointFt));
+      // The crew's pace: a careful crew takes longer over the job, a pushed one less.
+      state.modeSecondsLeft *= paceFactors(crew.pace).time;
+      const seconds = Math.max(1, state.modeSecondsLeft);
       crew.work = { mode, rolls, done: 0, seconds };
       // A crew member short: connections take longer until the crew change.
       if (mode === 'connection' && crew.downUntil !== null) state.modeSecondsLeft *= safety.recordableSlowdown;

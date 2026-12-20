@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.10.0 (set each section's mud weight on the plan screen, the first being the starting mud; after 1.2.9.0's hidden dev mode), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.11.0 (crew pace and records heal: Fast and Skip only skip time; after 1.2.10.0's mud weights on the plan screen), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -504,6 +504,19 @@ a few days either side of it. It now keeps them in the past
 (`src/game/calendar.ts`, test in `tests/game/calendar.test.ts`). The pause
 card also says "free play, not your career" on a free-play well while a
 career waits.
+
+## After 1.0: crew pace and records heal (done, 1.2.11.0)
+
+Kelbo (20 Dec 2026): "can we work safety and the 4x speed to be less
+punishing?" and "maybe equipment and safety are tied, but there's a base
+level effort that controls speed or smth and the 4x is separate?", then
+"5 too" (records heal). Fast and Skip now only skip time. The crew's pace
+(Careful, Steady, Push) on the pause card's front page sets how long
+connections, trips and casing take and the incident risk (`safety.json`
+`pace`). Kit still lowers the risk and second-hand kit raises it. Every 3
+clean wells in a row win back half the reputation incidents cost and clear
+the near misses (`career.json` `safetyHeal`). Save version 25. Details in
+docs/CAREER.md and docs/rules/ESKER.md section 4.
 
 ## After 1.0: the player's own mud weights (done, 1.2.10.0)
 

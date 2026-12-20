@@ -62,8 +62,8 @@ export function report(runs: WellRun[], careers: Record<Driver, CareerStep[][]>,
     `Written by \`npm run balance\` for version ${version}: four drivers play every Esker Plains template on many seeds (${runs.length} wells), then ${sizes.careers} careers each of ${sizes.careerWells} wells. The drivers are in \`tests/balance/bot.ts\`; the targets come from docs/rules/ESKER.md section 6. Every run is seeded, so the same code always writes the same report.`,
   );
   out.push('');
-  out.push('- **careful**: the plan\'s mud, a flow check on every drilling break, shuts in on the first gain or the KICK lamp, steams the lines at the first freeze warning, normal speed.');
-  out.push('- **greedy**: fast mode everywhere, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, steams only once the lines freeze.');
+  out.push('- **careful**: the plan\'s mud, a flow check on every drilling break, shuts in on the first gain or the KICK lamp, steams the lines at the first freeze warning, normal speed, Careful crew pace.');
+  out.push('- **greedy**: fast mode everywhere on Push crew pace, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, steams only once the lines freeze.');
   out.push('- **beginner**: never touches the mud fader, reacts 15 real seconds after a sign, shuts in at 8 bbl, a rough hand on the choke.');
   out.push('- **killer**: the careful driver on mud 0.4 ppg light, so it takes kicks and kills each one by the book (weight up and wait).');
   out.push('');

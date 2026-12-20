@@ -60,7 +60,7 @@ describe('the safety record line', () => {
     expect(safetyLine(null)).toBeNull();
     const c = newCareer();
     expect(safetyLine(c)).toContain('no lost-time incidents');
-    const hurt = { ...c, day: 12.6, safety: { nearMisses: 3, recordables: 1, lostTime: 1, lastLostTimeDay: 2 } };
+    const hurt = { ...c, day: 12.6, safety: { ...c.safety, nearMisses: 3, recordables: 1, lostTime: 1, lastLostTimeDay: 2 } };
     expect(safetyLine(hurt)).toContain('10 days since the last lost-time incident');
     expect(safetyLine(hurt)).toContain('Recordable injuries: 1. Near misses: 3.');
   });

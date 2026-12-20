@@ -36,13 +36,13 @@ describe('the incident report card', () => {
   });
 
   it('sends a recordable back to work, and stops work after a lost-time incident', () => {
-    const rec = incidentView(incident({ cause: 'fastMode' }))!;
+    const rec = incidentView(incident({ cause: 'pushPace' }))!;
     expect(rec.what).toBe('A pinched hand in the tongs during a connection. First aid on the rig; they\u2019re off the floor until the next crew change.');
     expect(rec.title).toBe('Recordable incident');
     expect(rec.level).toBe('warn');
     expect(rec.when).toBe('1.0 h into the tour');
-    expect(rec.why).toMatch(/fast mode/);
-    expect(rec.prevent).toMatch(/fast mode/);
+    expect(rec.why).toMatch(/Push pace/);
+    expect(rec.prevent).toMatch(/Steady or Careful/);
     expect(rec.cost).toMatch(/^Reputation -3 on this well\./);
     expect(rec.action).toBe('Back to work');
     const lti = incidentView(incident({ kind: 'lostTime', cause: 'ignoredFreezeUp', task: 'tripStand', what: 'struckByPipe' }))!;

@@ -43,6 +43,11 @@
     "about": "Sundog's crew (docs/rules/OSSARA.md, section 7): its skill in stars, 1 to 5. A career starts with startStars; the stars change nothing until Toolpush. What the stars do, experience and hiring: crew.json.",
     "startStars": 3
   },
+  "safetyHeal": {
+    "about": "Records heal (Kelbo, 20 Dec 2026; src/game/career.ts finishWell): every `wells` wells in a row handed over with no recordable or lost-time incident win back `share` of the reputation incidents have cost and not yet won back (at least 1 point, never more than is owed), and clear the near misses off the safety record. A recordable or lost-time incident starts the streak again; a well lost with no incident neither counts nor breaks it. Recordables, lost-time incidents and the days since the last one stay on the record for good. My picks, not yet reviewed by Kelbo.",
+    "wells": 3,
+    "share": 0.5
+  },
   "company": {
     "about": "Sundog's company legacy (late-career update, docs/CAREER.md), read by src/game/company.ts. A Rig manager (rank) can build the training yard once for yard.price; it then costs yard.perDay every career day. New crews for hire and new fleet rigs' crews come starBonus stars better (up to 5), crews earn a star after starAfterWells clean wells together (crew.json has the usual count), and a hand who joins starts trustBonus more trust. Each community sponsorship costs perDay while Sundog keeps it (it needs a month of that on hand to sign), adds perWell reputation to every well handed over (before the taper near the top, so it fades there), and takes cushion off every reputation loss while it runs (two take 2 x cushion off). Dropping one is free and gives nothing back. All my picks, not yet reviewed by Kelbo.",
     "rank": "manager",

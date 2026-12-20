@@ -4,16 +4,17 @@
 // quarter of a real second, sets the faders and presses buttons. A kill is
 // run by the book with the same methods as tests/sim/kill.test.ts.
 //
-//   careful   the plan's mud, a flow check on every sign, shuts in on the
+//   careful   Careful crew pace, the plan's mud, a flow check on every sign, shuts in on the
 //             first gain, steams the lines at the first freeze warning;
 //             on the semi, disconnects as soon as a storm is called; on
 //             Frostbank, chills the mud while the permafrost is open
 //   (every driver presses Glycol when the choke plugs, and opens up once
 //   the semi's riser is latched again after a storm)
-//   greedy    fast mode everywhere, thin mud, heavy weight, shuts in late,
+//   greedy    fast mode everywhere on Push crew pace, thin mud, heavy weight, shuts in late,
 //             ignores freeze warnings until the lines freeze
 //   beginner  never changes the mud from the start, reacts late, a rough
 //             hand on the choke
+//   (beginner and killer leave the crew on Steady)
 //   killer    the careful driver on light mud: takes kicks on purpose and
 //             kills every one by the book
 
@@ -22,7 +23,7 @@ import wellTuning from '../../src/data/tuning/well.json';
 import { lamps } from '../../src/sim/alarms';
 import { setAssists } from '../../src/sim/assists';
 import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
-import { freezeWarning, linesFrozen, type CrewTrait } from '../../src/sim/crew';
+import { freezeWarning, linesFrozen, type CrewTrait, type Pace } from '../../src/sim/crew';
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
 import { chillUseful, glycolOffered } from '../../src/sim/arctictour';
 import { disconnected, disconnectOffered } from '../../src/sim/riser';
@@ -41,6 +42,8 @@ export type Driver = (typeof DRIVERS)[number];
 
 interface Style {
   speed: Speed;
+  /** The crew's pace (safety.json pace): Fast only skips time, the pace sets the risk. */
+  pace: Pace;
   wobKlb: number;
   rpm: number;
   /** Mud: the plan's section mud, plus this much (negative is light). */
@@ -73,10 +76,10 @@ interface Style {
 }
 
 const STYLES: Record<Driver, Style> = {
-  careful: { heedsCalls: true, speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
-  greedy: { heedsCalls: false, speed: 'fast', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 8, cleanBeforeTrip: false },
-  beginner: { heedsCalls: false, speed: 'normal', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 2, cleanBeforeTrip: false },
-  killer: { heedsCalls: true, speed: 'normal', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
+  careful: { heedsCalls: true, speed: 'normal', pace: 'careful', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
+  greedy: { heedsCalls: false, speed: 'fast', pace: 'push', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 8, cleanBeforeTrip: false },
+  beginner: { heedsCalls: false, speed: 'normal', pace: 'steady', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 2, cleanBeforeTrip: false },
+  killer: { heedsCalls: true, speed: 'normal', pace: 'steady', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
 };
 
 /** What one well came to, for the report. */
@@ -238,6 +241,7 @@ export function playWell(
   const choices = defaultChoices(well);
   // The crew's stars and the named hands' working traits (the whole-career run passes them; 3 stars and none otherwise).
   const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit, crew.stars, crew.traits);
+  tour.crew.pace = style.pace;
   // A horizontal well (Fireweed): every driver lets the crew take the DD's
   // slides, so the bot tests the well rather than its own steering.
   if (well.path) setAssists(tour, { ...tour.assists, ddSlides: true });
