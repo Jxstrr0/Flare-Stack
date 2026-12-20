@@ -306,3 +306,14 @@ that mirror the sky and mud splashes up everything standing on it, and snow
 on the ground drifts up to `driftM` against the rig, highest on the faces
 into the wind (lease.json `wind`). The branches are on uniforms, so a dry
 summer day costs nothing extra.
+
+## Life round an offshore rig
+
+`src/render/sealife.ts` (render.json `seaLife`) adds, on the jackup and the
+semi: spray bursting up the legs or columns on the swell's side, more with a
+bigger sea; the supply boat standing off through the working day (it leaves
+when the sea gets past `maxHsM`), riding the same waves the water draws
+(`sea.ts` `waveHeight`), nav lights on after dark; the crew change
+helicopter, which flies in half an hour before each crew change, sits on the
+helideck with its rotor idling and leaves after (in `flyS` real seconds,
+whatever the game speed); and gulls wheeling round the derrick by day.
