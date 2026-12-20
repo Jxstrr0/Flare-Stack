@@ -49,6 +49,9 @@ import { preview } from 'vite';
  */
 const VIEWPORTS = [
   { name: 'phone', width: 360, height: 560 },
+  // A tall phone, where the gauge pages stack so every gauge shows at once
+  // (style.css, "A tall phone in portrait"; Kelbo, 20 Dec 2026).
+  { name: 'tall phone', width: 390, height: 844, only: ['cab, rig view', 'cab, rig view, metric', 'mid-kill', 'section gauges, sliding', 'section gauges, metric'] },
   { name: 'phone on its side', width: 740, height: 300, landscape: true, skip: ['lamps, page 2'] },
   { name: 'computer', width: 1280, height: 720, landscape: true, skip: ['lamps, page 2'] },
   // The computer cab with a mouse, so the key hints show (src/ui/layout.ts
