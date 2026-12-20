@@ -16,6 +16,7 @@ import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
 import { careerView, type CareerView, type RigPaintButton, type ShopButton } from './careerview';
 import { createRigLookCard } from './rigLook';
 import { defaultRigName, type RigLook } from '../game/rigLook';
+import { countTo } from './motion';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
 
@@ -331,7 +332,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     setText(change, view.change ?? '');
     setData(change, 'promoted', view.promoted ? 'true' : 'false');
     setText(moneyLabel, view.money.label);
-    setText(moneyValue, view.money.value);
+    // Money counts to its new value (a buy, a well's pay) rather than jumping.
+    countTo(moneyValue, view.money.value);
     setData(moneyValue, 'level', view.money.level);
     setText(reputation, view.reputation);
     setText(promotion, view.promotion);
