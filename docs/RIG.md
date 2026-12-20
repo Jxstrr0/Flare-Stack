@@ -294,3 +294,17 @@ back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
 squeezes the annular; the shaker camera turns to a cellar camera for
 `cellarSeconds` to show it (land rigs only; offshore the stack is out of
 sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
+
+## The derrickhand
+
+On rig v2 the crew pack has a fourth hand (`rigkit/kitCrew.ts`, render.json
+`crew.derrickhand`): when the crew trips pipe by hand, the derrickhand walks
+on up the catwalk, climbs the ladder on the V-door leg to the racking board
+and stands out over the V-door, turning to take each stand off the elevators
+as the top drive comes past the board and stepping it back into the fingers.
+When the trip ends they climb down and walk off. With the pipe handler the
+racker does the board's work, so they stay down. They're a copy of one of the
+crew (same meshes, their own skeleton), drawn only while they're on the rig.
+In a blowout they ride the escape line (the geronimo) from the board to its
+foot, or go back down the way they came, and the fire waits for them like the
+rest of the crew (`crew.aloft()` joins the escape list in `rig.ts`).
