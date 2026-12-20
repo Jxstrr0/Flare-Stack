@@ -18,10 +18,8 @@ import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
 import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { followQuill, rigPose, shownPose } from './pose';
-import { createRotary } from './rotary';
-import { createFloorWork } from './floorwork';
-import { createFloorTools } from './floortools';
+import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from './pose';
+import { createFloorTools, createRotary } from './rotary';
 import { postFloorSound } from '../audio/floorsounds';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
@@ -559,12 +557,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // Rotary table, master bushing and slips (rotary.ts).
   const rotary = own(createRotary(C));
   scene.add(rotary.group);
-  // Tongs, iron roughneck and elevators (floortools.ts), worked by floorwork.ts.
+  // Tongs, iron roughneck and elevators (rotary.ts), worked by the floor crew (pose.ts).
   const tools = own(createFloorTools(C, R.mastHeight * 0.35));
   scene.add(tools.group);
   hoist.add(tools.elevators);
   const floorWork = createFloorWork();
-  let lastSlips = false;
 
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
@@ -865,21 +862,19 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    // The floor crew's steps at a connection or on a trip stand (floorwork.ts):
+    // The floor crew's steps at a connection or on a trip stand (pose.ts):
     // they may hold the top drive and the slips while the joint is made up.
     const roughneck = hasKit(state.kit, 'ironRoughneck');
-    const behind = shownQuill !== null && shownQuill < simPose.quillM - 0.3;
+    const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
     const work = floorWork.step(
       {
         connection: state.mode === 'connection' || behind,
         drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
         tripping: state.mode === 'trip' || state.mode === 'casing',
-        slips: lastSlips,
+        slips: simPose.slips || behind,
         atTable: shownQuill !== null && shownQuill <= tuning.rig.stickUp + 0.3,
         caughtUp: !behind,
-        // The trip pose sets the slips while the top drive is in the bottom 8%
-        // of its travel: with its easing, about 17% of each stand's cycle.
-        tripSlipsSeconds: simPose.cycleS * 0.17,
+        cycleS: simPose.cycleS,
         roughneck,
       },
       dt,
@@ -888,11 +883,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     for (const sound of work.sounds) postFloorSound(sound);
     if (shownQuill === null || still) shownQuill = simPose.quillM;
     else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt);
-    const caught = shownPose(simPose, shownQuill);
-    const pose = work.holdSlips
-      ? { ...caught, slips: true, newJoint: work.step === 'latch' || work.step === 'makeUp', rpm: work.rpm ?? caught.rpm }
-      : { ...caught, rpm: work.rpm ?? caught.rpm };
-    lastSlips = pose.slips;
+    const pose = shownPose(simPose, shownQuill);
+    pose.rpm = work.rpm ?? pose.rpm;
+    if (work.holdSlips) {
+      pose.slips = true;
+      pose.newJoint = work.step === 'latch' || work.step === 'makeUp';
+    }
     const q = pose.quillM;
     hoist.position.y = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
@@ -917,7 +913,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The floorhands: at the table for the slips, at the tong handles while
     // the hand tongs make the joint up; with the pipe handler working, clear.
     const handsOn = pose.slips && !handler.handsOff();
-    const crewWork = !handsOn ? 'none' : (work.step === 'makeUp' || work.step === 'trip') && !roughneck ? 'tongs' : 'slips';
+    const crewWork = !handsOn ? 'none' : work.tongs ? 'tongs' : 'slips';
     crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;

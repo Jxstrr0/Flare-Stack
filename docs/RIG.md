@@ -90,9 +90,9 @@ stump of pipe stands in them (Kelbo, 19 Dec 2026).
 ## Tongs, iron roughneck and elevators
 
 The tools the floor crew makes a connection with are built by the game so
-they can move (`src/render/floortools.ts`); the rig kit's bake no longer has
-fixed tongs. What they do each frame comes from `src/render/floorwork.ts`
-(pure, tested), which plays a connection at a believable pace while the sim
+they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
+bake no longer has fixed tongs. What they do each frame comes from
+`createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a connection at a believable pace while the sim
 runs ahead:
 
 1. **Break out:** with the slips set and the top drive at the table, the top
@@ -106,7 +106,7 @@ runs ahead:
    pedestal instead, with its own sound.
 5. The slips come out and the top drive follows the sim back down.
 
-The floorhands move with the work (`spotFor` in `src/render/crew.ts`): at
+The floorhands move with the work (`workSpot` in `src/render/crew.ts`): at
 the table for the slips (`slipsAt` in render.json `crew`), standing by there
 while the top drive climbs or the roughneck works, and out at the tong
 handles (`workAt`) while the hand tongs swing in. With the pipe handler

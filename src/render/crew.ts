@@ -21,11 +21,11 @@ const K = tuning.crew;
  */
 export type CrewWork = 'none' | 'slips' | 'tongs';
 
-/** Where a hand stands for a piece of work (their own spot when it isn't theirs). */
-export function spotFor(m: CrewMember, work: CrewWork): Vec3 {
+/** Where a hand stands for a piece of work, or null when it isn't theirs (they stay at their own spot). */
+export function workSpot(m: CrewMember, work: CrewWork): Vec3 | null {
   if (work === 'tongs' && m.workAt) return m.workAt;
   if (work !== 'none' && m.slipsAt) return m.slipsAt;
-  return m.at;
+  return null;
 }
 
 export interface Crew {
@@ -148,9 +148,9 @@ export function createCrew(): Crew {
       figures.forEach((f, i) => {
         const m = CREW[i]!;
         f.root.visible = true;
-        const spot = spotFor(m, work);
-        const busy = spot !== m.at;
-        target.set(...spot);
+        const spot = workSpot(m, work);
+        const busy = spot !== null;
+        target.set(...(spot ?? m.at));
         const away = target.distanceTo(f.pos);
         if (still || away < 0.02) {
           f.pos.copy(target);

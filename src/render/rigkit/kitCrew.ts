@@ -18,7 +18,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
 import { CREW } from '../blowout';
-import { createCrew, spotFor, type Crew } from '../crew';
+import { createCrew, workSpot, type Crew } from '../crew';
 
 const K = tuning.crew;
 
@@ -162,7 +162,7 @@ export function createKitCrew(): Crew {
         p.root.position.copy(box.position);
         p.root.rotation.y = box.rotation.y;
         const member = CREW[i];
-        const atTable = !!member && spotFor(member, work) !== member.at;
+        const atTable = !!member && workSpot(member, work) !== null;
         let move = blowout ? (speed > 0.15 ? 'run' : 'idle') : moveFor(speed, atTable);
         // Idle hands look about now and then.
         if (move === 'idle') {

@@ -268,7 +268,7 @@ def floor(r: Rig, lm: Builder, vl: Builder) -> None:
         vl.pipe((x, -3.6, z), (x, 0.12, z), rr, "steelDark")
         vl.torus(rr + 0.04, 0.03, x, 0.12, z, "steel", n=14, m=4)
     # The manual tongs and their counterweight lines are the game's
-    # (src/render/floortools.ts): they swing in to the pipe at each connection.
+    # (createFloorTools in src/render/rotary.ts): they swing in to the pipe at each connection.
     # Tugger winches (air hoists) and their lines.
     for (x, z) in ((-3.6, -3.4), (3.4, -3.6)):
         lm.box(0.7, 0.55, 0.5, x, 0.28, z, "red")

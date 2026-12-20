@@ -121,7 +121,7 @@
     "moveSeconds": 0.8
   },
   "floorTools": {
-    "about": "The floor crew's work at a connection as the 3D window plays it (src/render/floorwork.ts, src/render/floortools.ts), in real seconds: the top drive breaks out of the pipe (breakOutS, turning breakOutRpm), climbs, and its elevators swing in and latch the new stand (latchS); then the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the tongs torque it (torqueS) and swing back out. A rig with the iron roughneck sends it in instead (roughneckTravelS, roughneckSpinS, roughneckTorqueS). On a trip the same make-up is squeezed into tripShare of the time the slips are set. The tongs park at tongPark (x either side of the table, z); the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
+    "about": "The floor crew's work at a connection as the 3D window plays it (src/render/pose.ts createFloorWork, src/render/rotary.ts createFloorTools), in real seconds: the top drive breaks out of the pipe (breakOutS, turning breakOutRpm), climbs, and its elevators swing in and latch the new stand (latchS); then the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the tongs torque it (torqueS) and swing back out. A rig with the iron roughneck sends it in instead (roughneckTravelS, roughneckSpinS, roughneckTorqueS). On a trip the same make-up is squeezed into tripShare of the time the slips are set. The tongs park at tongPark (x either side of the table, z); the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
     "breakOutS": 1.2,
     "breakOutRpm": -30,
     "latchS": 1.0,
@@ -152,7 +152,7 @@
     "vfovMaxDeg": 62
   },
   "colours": {
-    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing.",
+    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing; machine is the orange of the pipe handler and the iron roughneck.",
     "derrick": "#f2c230",
     "steel": "#59626c",
     "floor": "#3b4148",
@@ -160,6 +160,7 @@
     "pipe": "#8b9098",
     "toolJoint": "#c8ccd1",
     "drawworks": "#2f5d8a",
+    "machine": "#d9852b",
     "frame": "#0b121b",
     "flood": "#ffd9a8"
   },

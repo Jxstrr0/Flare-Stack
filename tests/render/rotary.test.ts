@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
-import { createRotary, slipsPlace } from '../../src/render/rotary';
+import { armAngle, createRotary, slipsPlace } from '../../src/render/rotary';
 
 const T = tuning.rotary;
 
@@ -41,5 +41,38 @@ describe('rotary table and slips', () => {
     r.update(false, 0.016, true);
     expect(slips.position.x).toBeCloseTo(T.parkX, 6);
     r.dispose();
+  });
+});
+
+describe('the tools face away from the pipe', () => {
+  it('points an arm toward its park spot', () => {
+    expect(armAngle(1, 0)).toBeCloseTo(0);
+    expect(armAngle(0, -1)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe('the floorhands', () => {
+  it('work the slips at the table, the tongs at the handles, and stay put otherwise', async () => {
+    const { workSpot } = await import('../../src/render/crew');
+    const { CREW } = await import('../../src/render/blowout');
+    const hand = CREW.find((m) => m.id === 'floorhand1')!;
+    const motorhand = CREW.find((m) => m.id === 'motorhand')!;
+    expect(workSpot(hand, 'none')).toBeNull();
+    expect(workSpot(hand, 'slips')).toBe(hand.slipsAt);
+    expect(workSpot(hand, 'tongs')).toBe(hand.workAt);
+    expect(workSpot(motorhand, 'tongs')).toBeNull();
+  });
+
+  it('stand at the tong handles clear of the tongs as they swing in', () => {
+    // Each tong's arm runs 1.4 m from the pipe toward its park spot; the
+    // hand on that side stands past the arm's end.
+    const [px, pz] = tuning.floorTools.tongPark as [number, number];
+    for (const id of ['floorhand1', 'floorhand2']) {
+      const m = tuning.crew.members.find((c) => c.id === id)!;
+      const [x, , z] = m.workAt as [number, number, number];
+      expect(Math.sign(x)).toBe(Math.sign(id === 'floorhand1' ? -px : px));
+      expect(Math.hypot(x, z)).toBeGreaterThan(1.4);
+      expect(Math.hypot(x, z)).toBeLessThan(Math.hypot(px, pz) + 0.6);
+    }
   });
 });
