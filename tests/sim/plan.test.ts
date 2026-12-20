@@ -201,3 +201,42 @@ describe('the weather in an offshore price', () => {
     expect(weatherShare(WELLS.practice!)).toBe(0);
   });
 });
+
+describe('the mud weights the player sets (Kelbo, 20 Dec 2026)', () => {
+  const well = WELLS.practice as WellSpec;
+  const rig = RIGS[well.rig]!;
+
+  it('leaves the default plan exactly as it was: no picks, the plan\'s own mud', () => {
+    const plan = makePlan(well, defaultChoices(well));
+    expect('mudPpg' in plan).toBe(false);
+    expect(sectionsOf(well, plan.casingPoints, plan.mudPpg).every((s) => !s.set && s.mudPpg === s.autoMudPpg)).toBe(true);
+    // Picks that are all Auto tidy away to nothing.
+    expect('mudPpg' in makePlan(well, { ...defaultChoices(well), mudPpg: [null, null] })).toBe(false);
+  });
+
+  it('carries a picked mud into its section, its kick tolerance and its warnings', () => {
+    const casing = defaultChoices(well).casingPoints;
+    const [auto] = sectionsOf(well, casing);
+    const [heavy] = sectionsOf(well, casing, [auto!.mudPpg + 0.5]);
+    expect(heavy!.set).toBe(true);
+    expect(heavy!.mudPpg).toBeCloseTo(auto!.mudPpg + 0.5, 6);
+    expect(heavy!.kickBbl).not.toBeCloseTo(auto!.kickBbl, 3);
+    const light = sectionsOf(well, casing, [null, rig.mudPpg[0]])[1];
+    expect(light!.underPore).toBe(true);
+    expect(sectionsOf(well, casing).some((s) => s.underPore)).toBe(false);
+  });
+
+  it('keeps picks inside the rig\'s mud range, in tenths, and only for sections that exist', () => {
+    const plan = makePlan(well, { ...defaultChoices(well), casingPoints: [], mudPpg: [99, 10.04] });
+    expect(plan.mudPpg).toEqual([rig.mudPpg[1]]);
+    const low = makePlan(well, { ...defaultChoices(well), mudPpg: [1, 10.04] });
+    expect(low.mudPpg).toEqual([rig.mudPpg[0], 10]);
+  });
+
+  it('costs the weight-up in par, but footage and turnkey stay priced on the operator\'s own mud', () => {
+    const base = { ...defaultChoices(well), contract: 'turnkey' as const };
+    const heavy = { ...base, mudPpg: [12, 12.5] };
+    expect(parFor(well, heavy).mudDollars).toBeGreaterThan(parFor(well, base).mudDollars);
+    expect(makePlan(well, heavy).rate).toBeCloseTo(makePlan(well, base).rate, 6);
+  });
+});

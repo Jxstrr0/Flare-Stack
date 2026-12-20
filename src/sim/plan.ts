@@ -32,6 +32,13 @@ export interface PlanChoices {
   casingPoints: number[];
   /** Oil-based or water-based mud (absent: water-based, as every plan before save version 14). */
   mud?: MudSystem;
+  /**
+   * The mud weight the player set for each section, ppg, in section order
+   * (null or left out: the plan's own pick, plannedMudPpg). The first is the
+   * mud in the hole at spud (Kelbo, 20 Dec 2026). Left out of every plan
+   * before save version 24.
+   */
+  mudPpg?: (number | null)[];
 }
 
 /** A plan as the tour carries it: the choices and what they were priced at. */
@@ -75,8 +82,14 @@ export interface Par {
 export interface Section {
   shoeFt: number;
   baseFt: number;
-  /** The mud the plan carries here: the section's highest forecast pore plus the margin, ppg. */
+  /** The mud the plan carries here: the player's pick, or else autoMudPpg, ppg. */
   mudPpg: number;
+  /** The plan's own pick here: the section's highest forecast pore plus the margin, ppg. */
+  autoMudPpg: number;
+  /** True when the player set this section's mud themselves. */
+  set: boolean;
+  /** The mud is lighter than the highest forecast pore of rock that can flow here: kicks are likely. */
+  underPore: boolean;
   /** The forecast fracture pressure at the shoe, ppg (what MAASP is worked from). */
   shoeFracPpg: number;
   /** Kick tolerance, bbl (0: can't take a kick at all; Infinity: no permeable rock here). */
@@ -94,6 +107,32 @@ export function rigHourDollars(rig: RigSpec): number {
 /** The mud systems the plan screen offers on a well: oil-based only where its region has it. */
 export function mudChoices(well: WellSpec): MudSystem[] {
   return REGIONS[well.region]?.oilMud ? ['water', 'oil'] : ['water'];
+}
+
+/** The mud weights the plan screen's stepper may pick, ppg: the rig's mud range, in tenths. */
+export function mudRange(well: WellSpec): { minPpg: number; maxPpg: number; stepPpg: number } {
+  const [minPpg, maxPpg] = RIGS[well.rig].mudPpg;
+  return { minPpg, maxPpg, stepPpg: 0.1 };
+}
+
+/**
+ * The player's mud picks tidied: inside the rig's range, in tenths, no picks
+ * past the last section, trailing autos dropped; undefined when none is left
+ * (so a plan with no picks keeps the shape it always had).
+ */
+export function tidyMudPicks(well: WellSpec, picks: readonly (number | null)[] | undefined, sections: number): (number | null)[] | undefined {
+  if (!picks) return undefined;
+  const { minPpg, maxPpg } = mudRange(well);
+  const tidy = picks
+    .slice(0, sections)
+    .map((p) => (typeof p === 'number' && Number.isFinite(p) ? Math.round(Math.min(maxPpg, Math.max(minPpg, p)) * 10) / 10 : null));
+  while (tidy.length > 0 && tidy[tidy.length - 1] === null) tidy.pop();
+  return tidy.length > 0 ? tidy : undefined;
+}
+
+/** The mud in the hole at spud, ppg: the player's pick for the first section, or the well's own starting mud. */
+export function startMudOf(well: WellSpec, plan: PlanChoices): number {
+  return tidyMudPicks(well, plan.mudPpg, 1)?.[0] ?? well.startMudPpg;
 }
 
 /** The plan the well file suggests: its first contract, its bit and its casing points. */
@@ -159,23 +198,42 @@ export function holeInFor(rig: RigSpec, casingSet: number, casingPoints: readonl
   return rig.intermediateHoleIn !== undefined && casingSet === 0 && casingPoints.length > 0 ? rig.intermediateHoleIn : rig.holeIn;
 }
 
-/** The open-hole sections for a set of casing points: surface shoe to the first point, and so on to TD. */
-export function sectionsOf(well: WellSpec, casingPoints: readonly number[]): Section[] {
+/**
+ * The open-hole sections for a set of casing points: surface shoe to the
+ * first point, and so on to TD. The mud picks (PlanChoices.mudPpg) replace
+ * the plan's own mud section by section.
+ */
+export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudPicks?: readonly (number | null)[]): Section[] {
   const points = tidyCasingPoints(well, casingPoints);
   const shoes = [well.shoeFt, ...points];
   const rig = RIGS[well.rig];
+  const picks = tidyMudPicks(well, mudPicks, shoes.length) ?? [];
   return shoes.map((shoeFt, i) => {
     const baseFt = shoes[i + 1] ?? well.tdFt;
     // The rock and the pressures go by TVD (the section's base is MD: on a
     // directional well the last section ends at TD along the lateral).
     const baseTvd = tvdOfMd(well, baseFt);
-    const mudPpg = plannedMudPpg(well, shoeFt, baseTvd);
+    const autoMudPpg = plannedMudPpg(well, shoeFt, baseTvd);
+    const pick = picks[i];
+    const mudPpg = typeof pick === 'number' ? pick : autoMudPpg;
+    const pores = layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
     const holeIn = holeInFor(rig, i, points);
     const kickBbl = kickToleranceBbl(well, rig, { shoeFt, baseFt: baseTvd, mudPpg, shoeFracPpg, holeIn });
     const level = kickBbl <= 0 ? 'danger' : kickBbl < economy.kickTolerance.warnBbl ? 'warn' : 'ok';
-    return { shoeFt, baseFt, mudPpg, shoeFracPpg, kickBbl, level, mudOverFrac: mudPpg >= weakest };
+    return {
+      shoeFt,
+      baseFt,
+      mudPpg,
+      autoMudPpg,
+      set: typeof pick === 'number',
+      underPore: pores.length > 0 && mudPpg < Math.max(...pores),
+      shoeFracPpg,
+      kickBbl,
+      level,
+      mudOverFrac: mudPpg >= weakest,
+    };
   });
 }
 
@@ -237,7 +295,7 @@ export function kickToleranceBbl(
 export function parFor(well: WellSpec, choices: PlanChoices): Par {
   const p = economy.par;
   const rig = RIGS[well.rig];
-  const sections = sectionsOf(well, choices.casingPoints);
+  const sections = sectionsOf(well, choices.casingPoints, choices.mudPpg);
   let hours = 0;
   let depth = well.startDepthFt;
   let life = 100;
@@ -264,6 +322,9 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
     }
     if (s.mudPpg > mud) {
       mudDollars += (s.mudPpg - mud) * drill.mud.activeSystemBbl * drill.mud.weightUpDollarsPerPpgBbl * (oil ? oilMud.weightUpFactor : 1);
+      mud = s.mudPpg;
+    } else if (s.set) {
+      // A lighter mud the player picked: drilled at that weight (diluting costs nothing here).
       mud = s.mudPpg;
     }
     while (depth < s.baseFt - 1e-6) {
@@ -328,15 +389,20 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const c = economy.contracts;
   const m = markupScale(well);
   const mud: MudSystem = choices.mud === 'oil' && mudChoices(well).includes('oil') ? 'oil' : 'water';
-  const tidy: PlanChoices = { ...choices, casingPoints: tidyCasingPoints(well, choices.casingPoints), mud };
+  const casingPoints = tidyCasingPoints(well, choices.casingPoints);
+  const { mudPpg: picks, ...rest } = choices;
+  const mudPpg = tidyMudPicks(well, picks, casingPoints.length + 1);
+  const tidy: PlanChoices = { ...rest, casingPoints, mud, ...(mudPpg ? { mudPpg } : {}) };
   const par = parFor(well, tidy);
   const cost = parCost(par);
-  // The operator prices footage and turnkey on a water-based plan: oil-based
-  // mud is Sundog's choice and Sundog's cost there (on daywork the operator
-  // pays the mud, so the daywork budget follows the plan as picked).
+  // The operator prices footage and turnkey on a water-based plan at its own
+  // mud weights: oil-based mud and the player's own mud picks are Sundog's
+  // choice and Sundog's cost there (on daywork the operator pays the mud, so
+  // the daywork budget follows the plan as picked).
   // Offshore, the operator's footage and turnkey prices also allow for the
   // weather the month should bring (docs/rules/GREYBANKS.md, section 4).
-  const priced = (tidy.mud === 'oil' ? parCost(parFor(well, { ...tidy, mud: 'water' })) : cost) * (1 + weatherShare(well));
+  const operators: PlanChoices = { ...rest, casingPoints, mud: 'water' };
+  const priced = (tidy.mud === 'oil' || mudPpg ? parCost(parFor(well, operators)) : cost) * (1 + weatherShare(well));
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
   let rate: number;
   let budget: number;

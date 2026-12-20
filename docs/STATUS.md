@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.9.0 (a hidden dev mode for playtesting: cash and reputation boosts and Unlock all, after 1.2.8.0's start screen flash fix), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.10.0 (set each section's mud weight on the plan screen, the first being the starting mud; after 1.2.9.0's hidden dev mode), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -504,6 +504,13 @@ a few days either side of it. It now keeps them in the past
 (`src/game/calendar.ts`, test in `tests/game/calendar.test.ts`). The pause
 card also says "free play, not your career" on a free-play well while a
 career waits.
+
+## After 1.0: the player's own mud weights (done, 1.2.10.0)
+
+Kelbo (20 Dec 2026): "can i also be able to customize the start weight for
+the mud?" Each section on the plan screen has a mud stepper (0.1 ppg, the
+rig's range, Auto to go back); the first is the mud in the hole at spud.
+Details in docs/ECONOMY.md; save version 24 (`plan.mudPpg`).
 
 ## After 1.0: dev mode for playtesting (done, 1.2.9.0)
 

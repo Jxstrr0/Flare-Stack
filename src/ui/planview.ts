@@ -27,6 +27,7 @@ import {
   offeredContracts,
   parFor,
   parProfit,
+  mudRange,
   sectionsOf,
   tidyCasingPoints,
   type PlanChoices,
@@ -50,6 +51,20 @@ export interface PlanSectionView {
   level: 'ok' | 'warn' | 'danger';
   /** A warning under the line, if the planned mud breaks the rock. */
   note: string | null;
+  /** The section's mud stepper: the weight now, and whether it can go a step lighter or heavier. */
+  mud: {
+    ppg: number;
+    /** The weight, in the player's units. */
+    text: string;
+    /** Said by a screen reader: which section, and the weight. */
+    label: string;
+    /** True when the player set it; false while it's the plan's own pick. */
+    set: boolean;
+    /** What the plan's own pick is, for the Auto button. */
+    autoText: string;
+    lighter: boolean;
+    heavier: boolean;
+  };
 }
 
 export interface PlanView {
@@ -113,22 +128,34 @@ function noRiserMargin(well: WellSpec, shoeFt: number, baseFt: number, mudPpg: n
 }
 
 function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSectionView[] {
-  return sectionsOf(well, choices.casingPoints).map((s) => {
+  const range = mudRange(well);
+  return sectionsOf(well, choices.casingPoints, choices.mudPpg).map((s, i) => {
+    const from = f.full(f.depth, s.shoeFt);
+    const to = f.full(f.depth, s.baseFt);
+    const mud = f.full(f.density, s.mudPpg);
     const kick = Number.isFinite(s.kickBbl)
       ? `${f.full(f.volume, s.kickBbl)}${s.level === 'ok' ? '' : `, ${tDynamic(`plan.section.${s.level}`)}`}`
       : t('plan.section.anyKick');
     return {
-      text: t('plan.section', {
-        from: f.full(f.depth, s.shoeFt),
-        to: f.full(f.depth, s.baseFt),
-        mud: f.full(f.density, s.mudPpg),
-        kick,
-      }),
+      text: t('plan.section', { from, to, mud, kick }),
       level: Number.isFinite(s.kickBbl) ? s.level : 'ok',
       note:
-        [s.mudOverFrac ? t('plan.section.overFrac') : null, noRiserMargin(well, s.shoeFt, s.baseFt, s.mudPpg) ? t('plan.section.noRiserMargin') : null]
+        [
+          s.mudOverFrac ? t('plan.section.overFrac') : null,
+          s.underPore ? t('plan.section.underPore') : null,
+          noRiserMargin(well, s.shoeFt, s.baseFt, s.mudPpg) ? t('plan.section.noRiserMargin') : null,
+        ]
           .filter((x): x is string => x !== null)
           .join(' ') || null,
+      mud: {
+        ppg: s.mudPpg,
+        text: mud,
+        label: t(i === 0 ? 'plan.mudSet.startLabel' : 'plan.mudSet.label', { from, to }),
+        set: s.set,
+        autoText: t('plan.mudSet.auto', { mud: f.full(f.density, s.autoMudPpg) }),
+        lighter: s.mudPpg > range.minPpg + 1e-9,
+        heavier: s.mudPpg < range.maxPpg - 1e-9,
+      },
     };
   });
 }
@@ -212,6 +239,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       default:
         plan.contract === defaults.contract &&
         plan.bit === defaults.bit &&
+        plan.mudPpg === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
       noCasing: plan.casingPoints.length === 0,
     },

@@ -140,7 +140,7 @@ function startingFaders(tour: TourState): FaderPositions {
     wob: toPosition(lesson.wobKlb ?? 35, rig.wobKlb),
     rotary: toPosition(170, rig.rpm),
     pumps: toPosition(lesson.gpm ?? 850, rig.gpm),
-    mud: toPosition(well.startMudPpg, rig.mudPpg),
+    mud: toPosition(tour.mud.targetPpg, rig.mudPpg),
     choke: 0,
   };
 }
