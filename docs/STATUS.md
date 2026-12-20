@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.0.0 (quality of life and the company legacy, after 1.1.0.0's six visuals), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.1.0 (smoother crew and shaker camera steam, after 1.2.0.0's quality of life and company legacy), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -482,6 +482,13 @@ Kelbo (20 Dec 2026): "add all QOL you think is ideal".
       while drilling (Screen Wake Lock; PR 170)
 - [x] Your runs on this well on the report (`flarestack.history.v1`, not the
       save; PR 175)
+
+## After 1.0: crew and steam clean-up (done, 1.2.1.0)
+
+Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
+
+- [x] Shaker camera steam: fades with the pumps instead of switching off and on at each connection, thins out close to the lens, and rises as smaller wisps off the screens
+- [x] Crew: the walk and run clips no longer carry the body a metre forward and snap it back each loop (the floorhands' jumping; `stripDrift`), hands turn to face a new way instead of snapping, walk and run in step with how fast they go (slow steps on the ladder), no flash of the rest pose after a look about, and they keep up with the floor work on Fast and Skip
 
 ## Next milestones (plan v2)
 

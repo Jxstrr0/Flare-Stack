@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import lease from '../data/tuning/lease.json';
+import { approach } from './pose';
 
 /**
  * The wind over the lease, m/s along x and z, for the sky's cloud (0 to 1)
@@ -62,6 +63,8 @@ export interface PlumeFrame {
 
 export interface Plume {
   mesh: THREE.Mesh;
+  /** How much is coming out now, eased toward the frame's strength over lease.json plume.easeS. */
+  readonly strength: number;
   update(frame: PlumeFrame): void;
   dispose(): void;
 }
@@ -80,6 +83,7 @@ const VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying float vAge;
   varying float vSeed;
+  varying float vNear;
   // Cheap repeatable randoms from the puff's seed.
   float hash(float n) { return fract(sin(n) * 43758.5453); }
   void main() {
@@ -96,6 +100,10 @@ const VERTEX = /* glsl */ `
     float turn = hash(aSeed * 17.1) * 6.2832 + age * (hash(aSeed * 7.3) - 0.5) * 2.0;
     vec2 corner = vec2(cos(turn) * position.x - sin(turn) * position.y, sin(turn) * position.x + cos(turn) * position.y);
     vec4 mv = modelViewMatrix * vec4(centre, 1.0);
+    // A puff thins out as the camera comes within its own width of it, so a
+    // camera close to the source (the shaker camera) looks through the steam
+    // instead of into a white wall: clear at half a width, full at 1.5.
+    vNear = smoothstep(0.5 * size, 1.5 * size, -mv.z);
     mv.xy += corner * size;
     gl_Position = projectionMatrix * mv;
     vUv = position.xy + 0.5;
@@ -113,6 +121,7 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   varying float vAge;
   varying float vSeed;
+  varying float vNear;
   void main() {
     vec2 p = vUv - 0.5;
     float a = atan(p.y, p.x);
@@ -120,7 +129,7 @@ const FRAGMENT = /* glsl */ `
     float d = length(p) * 2.0 - lump;
     float body = 1.0 - smoothstep(0.35, 1.0, d);
     float life = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));
-    float alpha = body * life * uOpacity;
+    float alpha = body * life * vNear * uOpacity;
     vec3 c = uColour + uGlow * (1.0 - smoothstep(0.0, 0.35, vAge));
     gl_FragColor = vec4(c, alpha);
     #include <tonemapping_fragment>
@@ -190,18 +199,28 @@ export function createPlume(sources: readonly { x: number; y: number; z: number 
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
   mesh.visible = false;
+  let strength = 0;
+  let lastTime: number | null = null;
 
   return {
     mesh,
+    get strength() {
+      return strength;
+    },
     update(f) {
-      mesh.visible = f.strength > 0.01;
+      // Thins out and builds up over easeS rather than switching; with the
+      // clock standing still (paused, reduced motion) it goes straight there.
+      const dt = lastTime === null ? 0 : Math.min(0.25, Math.max(0, f.time - lastTime));
+      lastTime = f.time;
+      strength = dt > 0 ? approach(strength, f.strength, dt / lease.plume.easeS) : f.strength;
+      mesh.visible = strength > 0.01;
       if (!mesh.visible) return;
       uniforms.uTime.value = f.time;
       uniforms.uWind.value.set(f.wind.x, f.wind.z);
       if (f.origin) uniforms.uOrigin.value.set(f.origin.x, f.origin.y, f.origin.z);
       uniforms.uColour.value.copy(day).multiply(f.lit);
       if (f.glow) uniforms.uGlow.value.copy(f.glow);
-      uniforms.uOpacity.value = look.opacity * Math.min(1, f.strength);
+      uniforms.uOpacity.value = look.opacity * Math.min(1, strength);
     },
     dispose() {
       geometry.dispose();

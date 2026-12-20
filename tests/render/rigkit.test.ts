@@ -6,13 +6,15 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import kitMaterials from '../../src/data/rig/kit-materials.json';
 import kit from '../../src/data/rig/kit.json';
 import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
 import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
 import { blowoutTimes, CREW, offAt, pathLength } from '../../src/render/blowout';
-import { derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl } from '../../src/render/rigkit/kitCrew';
+import { clipRate, derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl, stripDrift } from '../../src/render/rigkit/kitCrew';
+import { turnToward } from '../../src/render/crew';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
@@ -92,6 +94,34 @@ describe('rig kit (rig v2)', () => {
     expect(moveFor(0, true)).toBe('work');
     expect(moveFor(1.4, true)).toBe('walk');
     expect(moveFor(4, false)).toBe('run');
+  });
+
+  it('takes the forward travel out of a walk clip but keeps the hips bobbing', () => {
+    // A one-second walk loop that carries the hips 1.2 m forward along z and bobs them 5 cm.
+    const times = [0, 0.25, 0.5, 0.75, 1];
+    const values = times.flatMap((t) => [0, 0.05 * Math.sin(t * Math.PI * 2), 1.2 * t]);
+    const clip = new THREE.AnimationClip('walk', 1, [new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', times, values)]);
+    expect(stripDrift(clip)).toBeCloseTo(1.2);
+    const v = clip.tracks[0]!.values;
+    for (let k = 0; k < times.length; k++) {
+      expect(v[k * 3 + 2]).toBeCloseTo(0); // no travel left
+      expect(v[k * 3 + 1]).toBeCloseTo(0.05 * Math.sin(times[k]! * Math.PI * 2)); // the bob stays
+    }
+    // A clip with no hips track (or one that stands still) reports no travel.
+    expect(stripDrift(new THREE.AnimationClip('idle', 1, []))).toBe(0);
+  });
+
+  it('plays the walk and run in step with the ground, and turns the short way round', () => {
+    expect(clipRate('walk', 1.4, 1.4)).toBeCloseTo(1);
+    expect(clipRate('walk', 0.45, 0.99)).toBeCloseTo(0.45 / 0.99); // the ladder: slow steps
+    expect(clipRate('walk', 2.1, 1.4)).toBeCloseTo(1.5);
+    expect(clipRate('idle', 3, 1)).toBe(1);
+    expect(clipRate('run', 99, 2.7)).toBe(2.5);
+    expect(clipRate('walk', 1.4, undefined)).toBe(1);
+    // From just left of north to just right: a small turn through north, not round the back.
+    expect(turnToward(Math.PI - 0.1, -Math.PI + 0.1, 1)).toBeCloseTo(Math.PI + 0.1);
+    expect(turnToward(0, 2, 0.5)).toBeCloseTo(0.5);
+    expect(turnToward(0, 0.2, 0.5)).toBeCloseTo(0.2);
   });
 });
 

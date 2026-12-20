@@ -200,7 +200,8 @@
     "flood": "#ffd9a8"
   },
   "crew": {
-    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours.",
+    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours. With Fast or Skip on, the floor work hurries, and so do the hands between their spots, up to hurryMax times a walk (still a walk: a run on a rig floor is only for the blowout), so they keep up with the work instead of turning round halfway.",
+    "hurryMax": 1.5,
     "members": [
       {"id": "floorhand1", "at": [-1.4, 0, 0.9], "slipsAt": [-0.75, 0, 0.45], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
       {"id": "floorhand2", "at": [1.2, 0, -0.9], "slipsAt": [0.75, 0, 0.45], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
