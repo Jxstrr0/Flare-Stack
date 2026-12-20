@@ -2099,7 +2099,8 @@ button {
   gap: 8px;
 }
 
-.report__share {
+.report__share,
+.report__retry {
   text-align: center;
   font-weight: 600;
 }

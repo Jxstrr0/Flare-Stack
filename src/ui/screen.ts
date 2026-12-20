@@ -34,6 +34,7 @@ import {
   positionsFor,
   sheetState,
   WELL_CHOICES,
+  canRetry,
   type FaderId,
   type Session,
   type WeightControl,
@@ -93,6 +94,8 @@ export interface ScreenHooks {
   onPause: (paused: boolean) => void;
   /** The player wants a fresh well. */
   onRestart: () => void;
+  /** Try the lost well again, on the same rock (a practice run on the career). */
+  onRetry?: () => void;
   /** Settings changed (save them). */
   onSettings: () => void;
   /** A sound slider was let go: play a sample at its new level. */
@@ -675,7 +678,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     [menu.root],
   );
   // The end-of-well report covers the cab once the well is handed over or lost.
-  const report = createReport({ onAgain: () => hooks.onRestart(), explainers: () => hooks.explainers?.(getSession()) ?? [] });
+  const report = createReport({ onAgain: () => hooks.onRestart(), onRetry: () => hooks.onRetry?.(), canRetry: () => canRetry(getSession()), explainers: () => hooks.explainers?.(getSession()) ?? [] });
 
   // The plan screen covers the cab before spud; the pause card opens over it from Menu.
   const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true) });
@@ -1103,6 +1106,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           session.career !== null &&
           !session.scene &&
           !WELL_CHOICES.includes(tour.wellId as WellChoice) &&
+          !tour.practice &&
           tour.mode !== 'done' &&
           tour.mode !== 'lost';
         restartNote.hidden = restart.hidden;
