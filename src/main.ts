@@ -116,6 +116,7 @@ import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createMenuBackdrop, createTitleScreen, type TitleView } from './ui/title';
+import { startTier } from './render/tiers';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
@@ -730,6 +731,8 @@ async function boot(): Promise<void> {
   let backdropFrames = 0;
   /** Seconds the start screen has been showing, for its camera's slow drift. */
   let titleSeconds = 0;
+  /** How long the start screen waits for the 3D rig before showing its drawing, ms. */
+  const ART_WAIT_MS = 5000;
   /** Frames the menu backdrop's still is drawn for. */
   const BACKDROP_FRAMES = 3;
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
@@ -870,6 +873,18 @@ async function boot(): Promise<void> {
     paused = true;
     app.inert = true;
     title.show(titleView());
+  }
+  // On a phone that will draw the live 3D rig, the start screen opens on its
+  // plain night sky rather than the drawing, so the drawing doesn't flash up
+  // for a second or two and then swap for the 3D rig on every refresh
+  // (Kelbo, 20 Dec 2026). If the 3D view hasn't drawn after a few seconds
+  // (no WebGL, graphics lost), the drawing comes back (style.css, "Start
+  // screen: waiting for 3D").
+  if (startTier(session.settings.graphics, new URLSearchParams(location.search).get('gfx')).tier !== 'flat' && 'WebGL2RenderingContext' in window) {
+    title.root.dataset.art = 'wait';
+    window.setTimeout(() => {
+      if (title.sceneHost.dataset.gfx !== '3d') delete title.root.dataset.art;
+    }, ART_WAIT_MS);
   }
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
   // Offline play and the New version bar (src/pwa/), on the built game only.

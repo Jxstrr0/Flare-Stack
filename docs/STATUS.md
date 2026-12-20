@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.8.0 (a hidden dev mode for playtesting: cash and reputation boosts and Unlock all), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.9.0 (a hidden dev mode for playtesting: cash and reputation boosts and Unlock all, after 1.2.8.0's start screen flash fix), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -505,7 +505,7 @@ a few days either side of it. It now keeps them in the past
 card also says "free play, not your career" on a free-play well while a
 career waits.
 
-## After 1.0: dev mode for playtesting (done, 1.2.8.0)
+## After 1.0: dev mode for playtesting (done, 1.2.9.0)
 
 Kelbo (20 Dec 2026): "a dev mode in the settings for a cash or rep bonus",
 and "an unlock all toggle on/off". It sits at the foot of Settings > About,
@@ -521,7 +521,7 @@ has ?dev=1); "Hide dev mode" puts it away again (src/ui/dev.ts).
       new save version). The career title and every career well's report and
       share card say "Dev mode", and the Passport gets no stamp.
 
-## After 1.0: menu flair (done, 1.2.3.0 to 1.2.7.0)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.8.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -539,6 +539,10 @@ wells (docs/LOOK.md, "Menu flair").
       font and scrolling long pages"): the career screen in tabs (Overview,
       Shop, Rigs, Crew, Jobs) and a clearer ladder of type in every menu
       (1.2.7.0)
+- [x] No flash of the drawn start screen on refresh (Kelbo: "the old main
+      menu / start screen flashes on refresh"): where the 3D rig will draw,
+      the start screen opens on its night sky and the rig fades in; the
+      drawing comes back after 5 s if 3D never draws (1.2.8.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
