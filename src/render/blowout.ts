@@ -19,7 +19,9 @@ export interface CrewMember {
   id: string;
   /** Where they stand while drilling. */
   at: Vec3;
-  /** Where they work during a connection, at the rotary table (none: they stay put). */
+  /** Where they work the slips at the rotary table during a connection (none: they stay put). */
+  slipsAt?: Vec3;
+  /** Where they work the hand tongs (at the handles). */
   workAt?: Vec3;
   /** Seconds after the alarm before they move (looking, shouting, dropping tools). */
   reactS: number;
@@ -31,6 +33,7 @@ const B = tuning.blowout;
 export const CREW: CrewMember[] = tuning.crew.members.map((m) => ({
   id: m.id,
   at: m.at as Vec3,
+  ...('slipsAt' in m ? { slipsAt: m.slipsAt as Vec3 } : {}),
   ...('workAt' in m ? { workAt: m.workAt as Vec3 } : {}),
   reactS: m.reactS,
   route: m.route as Vec3[],

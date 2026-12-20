@@ -380,7 +380,9 @@ night lighting, a photo mode and rig names and paint. Rig v2 is in
 - [x] The rotary table: master bushing and three-piece slips set in the bowl
 - [x] Rig floor and weather sounds: slips, top drive groan, wind, rain, sleet,
       snow muffling, shaker, flowline, kick hiss and flare roar (`docs/SOUND.md`)
-- [ ] Floor tools: manual tongs, iron roughneck, elevators; crew hands-on work
+- [x] Floor tools: hand tongs, iron roughneck and elevators at each connection
+      and trip stand, with their sounds (`docs/RIG.md`)
+- [x] Crew hands-on work: floorhands at the slips, then at the tong handles
 - [x] Rig v2 for everyone (Kelbo's phone test, 19 Dec 2026; `?rig=v1` for
       the first rig; packs kept offline once fetched)
 

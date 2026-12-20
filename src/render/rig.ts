@@ -18,8 +18,9 @@ import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
 import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { followQuill, rigPose, shownPose } from './pose';
-import { createRotary } from './rotary';
+import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from './pose';
+import { createFloorTools, createRotary } from './rotary';
+import { postFloorSound } from '../audio/floorsounds';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
@@ -556,6 +557,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // Rotary table, master bushing and slips (rotary.ts).
   const rotary = own(createRotary(C));
   scene.add(rotary.group);
+  // Tongs, iron roughneck and elevators (rotary.ts), worked by the floor crew (pose.ts).
+  const tools = own(createFloorTools(C, R.mastHeight * 0.35));
+  scene.add(tools.group);
+  hoist.add(tools.elevators);
+  const floorWork = createFloorWork();
 
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew() : createCrew();
@@ -856,9 +862,34 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const simPose = rigPose(state, realClock);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    // With Fast or Skip on it hurries as much as the crew does (stage.ts speedUp).
-    shownQuill = shownQuill === null || still ? simPose.quillM : followQuill(shownQuill, simPose.quillM, dt, tuning.rig.topDriveMps * speedUp);
+    // The floor crew's steps at a connection or on a trip stand (pose.ts):
+    // they may hold the top drive and the slips while the joint is made up.
+    const roughneck = hasKit(state.kit, 'ironRoughneck');
+    const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
+    const work = floorWork.step(
+      {
+        connection: state.mode === 'connection' || behind,
+        drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
+        tripping: state.mode === 'trip' || state.mode === 'casing',
+        slips: simPose.slips || behind,
+        atTable: shownQuill !== null && shownQuill <= tuning.rig.stickUp + 0.3,
+        caughtUp: !behind,
+        cycleS: simPose.cycleS,
+        roughneck,
+      },
+      // With Fast or Skip on the crew hurries too (stage.ts speedUp).
+      dt * speedUp,
+      still,
+    );
+    for (const sound of work.sounds) postFloorSound(sound);
+    if (shownQuill === null || still) shownQuill = simPose.quillM;
+    else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt, tuning.rig.topDriveMps * speedUp);
     const pose = shownPose(simPose, shownQuill);
+    pose.rpm = work.rpm ?? pose.rpm;
+    if (work.holdSlips) {
+      pose.slips = true;
+      pose.newJoint = work.step === 'latch' || work.step === 'makeUp';
+    }
     const q = pose.quillM;
     hoist.position.y = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
@@ -875,12 +906,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
     rotary.update(pose.slips, dt, still);
+    tools.update(work, roughneck);
 
     // The crew works the connection, or clears the rig.
     // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
+    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
     // With the pipe handler working, the floorhands stay clear of the table.
-    crew.update(dt, realClock, pose.slips && !handler.handsOff(), lost ? { crew: lost.crew, t: sceneT } : null, still);
+    // The floorhands: at the table for the slips, at the tong handles while
+    // the hand tongs make the joint up; with the pipe handler working, clear.
+    const handsOn = pose.slips && !handler.handsOff();
+    const crewWork = !handsOn ? 'none' : work.tongs ? 'tongs' : 'slips';
+    crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.
