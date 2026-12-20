@@ -59,6 +59,7 @@ import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
+import { createDevControls } from './dev';
 import { createIncidentCard, type IncidentView } from './incident';
 import { createCareerScreen } from './career';
 import type { RigLook } from '../game/rigLook';
@@ -66,7 +67,7 @@ import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
 import type { CompanyRefusal, SponsorId } from '../game/company';
-import { createReport, type RunLine } from './report';
+import { createReport, type ReportView, type RunLine } from './report';
 import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -551,6 +552,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const assists = createAssistControls(getSession, hooks.onSettings);
+  const dev = createDevControls(getSession, hooks.onSettings);
   const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   // The career screen: Sundog's numbers and the job board (src/ui/career.ts).
@@ -606,6 +608,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
   const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
+  // The About tab's version line: seven taps on it open dev mode (src/ui/dev.ts).
+  const aboutVersion = el('p', { class: 'overlay__fine' }, [
+    `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
+    t('game.copyright', { year: 2026 }),
+  ]);
+  dev.secret(aboutVersion);
   const menu = createMenuPages(
     {
       main: [
@@ -670,10 +678,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.countsNote')]),
           el('p', { class: 'overlay__fine' }, [t('game.made'), mapleLeaf()]),
-          el('p', { class: 'overlay__fine' }, [
-            `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
-            t('game.copyright', { year: 2026 }),
-          ]),
+          aboutVersion,
+          dev.root,
         ],
       },
     },
@@ -1122,6 +1128,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         sound.sync(session);
         graphics.sync(session);
         assists.sync(session);
+        dev.sync(session);
         // No starting again part-way through a career well (no rewinding, Kelbo, 17 Dec 2026).
         const tour = session.tour;
         restart.hidden =
@@ -1137,8 +1144,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // Once the card is up it stays up, even if the 3D window starts the scene late.
       const done = holdDone && !doneShown ? null : view.done;
       report.root.hidden = !done;
-      if (done && !doneShown) report.show(done);
+      if (done && !doneShown) report.show(devMarked(done, session));
       doneShown = !!done;
     },
   };
+}
+
+/**
+ * A career well on a career that used dev mode carries the "Dev mode" mark
+ * beside Assisted, on the report and its share card (src/ui/dev.ts).
+ */
+function devMarked(view: ReportView, session: Session): ReportView {
+  const devCareer = session.career?.dev && !session.scene && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
+  return devCareer ? { ...view, assisted: [view.assisted, t('report.dev')].filter(Boolean).join(' · ') } : view;
 }

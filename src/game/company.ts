@@ -7,7 +7,7 @@
 // Pure: it reads the career and src/data/tuning/career.json `company`.
 
 import careerTuning from '../data/tuning/career.json';
-import { RANKS, type Career } from './career';
+import { rankOf, RANKS, type Career } from './career';
 
 const tuning = careerTuning.company;
 
@@ -30,7 +30,7 @@ export function newCompany(): Company {
 export type CompanyRefusal = 'rank' | 'money' | 'owned';
 
 function refusal(career: Career, price: number): CompanyRefusal | null {
-  if (RANKS.indexOf(career.rank) < RANKS.indexOf(tuning.rank as Career['rank'])) return 'rank';
+  if (RANKS.indexOf(rankOf(career)) < RANKS.indexOf(tuning.rank as Career['rank'])) return 'rank';
   return career.money < price ? 'money' : null;
 }
 
