@@ -156,12 +156,12 @@ describe('reputation', () => {
 
 describe('weather days offshore (docs/rules/GREYBANKS.md, section 4)', () => {
   /** A par well plus a day waiting on weather (a fake sea: settle only reads the wait). */
-  function withWeather(contract: ContractType): TourState {
+  function withWeather(contract: ContractType, hours = 24): TourState {
     const tour = atPar(contract);
     const rigHour = rigHourDollars(RIGS.single);
-    tour.seconds += 24 * 3600;
-    tour.money.rig += 24 * rigHour;
-    tour.sea = { sea: { block: 0, prevX: 0, x: [0], fc: [0] }, waitingFor: null, waitSeconds: 24 * 3600, craneBbl: 0 };
+    tour.seconds += hours * 3600;
+    tour.money.rig += hours * rigHour;
+    tour.sea = { sea: { block: 0, prevX: 0, x: [0], fc: [0] }, waitingFor: null, waitSeconds: hours * 3600, craneBbl: 0 };
     return tour;
   }
 
@@ -181,5 +181,21 @@ describe('weather days offshore (docs/rules/GREYBANKS.md, section 4)', () => {
     const wet = settle(withWeather('footage'));
     expect(wet.fee).toBe(clean.fee);
     expect(wet.profit).toBeCloseTo(clean.profit - 24 * rigHourDollars(RIGS.single), 0);
+    expect(wet.standby).toBe(0);
+  });
+
+  it('has the operator pay the standby past the allowance and a day (the weather clause, late-career update)', () => {
+    const rigHour = rigHourDollars(RIGS.single);
+    const carry = economy.weather.carryHours;
+    for (const contract of ['footage', 'turnkey'] as const) {
+      const clean = settle(atPar(contract));
+      // Three days of storm on a well whose price allowed none (the fake sea's well is on land: share 0).
+      const wet = settle(withWeather(contract, 72));
+      expect(wet.fee).toBe(clean.fee);
+      expect(wet.standby).toBeCloseTo((72 - carry) * rigHour * economy.weather.standbyShare, 0);
+      expect(wet.profit).toBeCloseTo(clean.profit - carry * rigHour, 0);
+    }
+    // Daywork already pays every weather hour, so no clause there.
+    expect(settle(withWeather('daywork', 72)).standby).toBe(0);
   });
 });

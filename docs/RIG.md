@@ -295,6 +295,18 @@ squeezes the annular; the shaker camera turns to a cellar camera for
 `cellarSeconds` to show it (land rigs only; offshore the stack is out of
 sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
 
+## The ground through the year
+
+`src/render/season.ts` (render.json `season`) works out the ground's season
+from the tour's date. The prairie's colour moves from dormant grass to spring
+breakup's mud (March to May), summer green and autumn gold; Ossara is sand
+all year and never sees snow. On rig v2 the same numbers reach the bake's
+shader (`kitRig.ts` `setSeason`): in breakup the pad goes muddy with puddles
+that mirror the sky and mud splashes up everything standing on it, and snow
+on the ground drifts up to `driftM` against the rig, highest on the faces
+into the wind (lease.json `wind`). The branches are on uniforms, so a dry
+summer day costs nothing extra.
+
 ## Life round an offshore rig
 
 `src/render/sealife.ts` (render.json `seaLife`) adds, on the jackup and the

@@ -221,6 +221,21 @@
     "fireColour": "#ff8a2a",
     "smokeColour": "#2a2622"
   },
+  "season": {
+    "about": "The ground through the year in the 3D window (src/render/season.ts). Each look eases in and out between four days of the year [start, full, fading, gone]: wet is spring breakup (the frost coming out: mud, puddles on the pad, mud up the legs), green the summer grass, autumn the cured gold grass. The prairie's colour moves from prairie (dormant grass) toward green, autumn and mud by those amounts; the sky's light still sets how bright it is. Ossara is desert: sand, no seasons and no snow. Snow on the ground drifts against everything standing on the pad, up to driftM at full cover, highest on faces into the wind (lease.json wind.dirDeg). mudColour is the mud splashed up the rig's feet, puddle the water's own colour (it mirrors puddleSky of the sky).",
+    "wet": [60, 85, 125, 158],
+    "green": [130, 165, 215, 248],
+    "autumn": [232, 262, 300, 322],
+    "prairie": "#76694f",
+    "greenColour": "#6c7748",
+    "autumnColour": "#a48b4d",
+    "mudGround": "#5a4530",
+    "sand": "#b89c6b",
+    "driftM": 0.7,
+    "mudColour": "#5b4027",
+    "puddle": "#2a2620",
+    "puddleSky": 0.45
+  },
   "weather": {
     "about": "Presentation only: cloud, falling snow and snow on the ground, drawn from a hash of the tour seed and the date (src/render/weather.ts). months runs January to December: snowChance is the chance a day has a spell of snow, cloudChance the chance a dry day is cloudy, cover how white the ground already is that month. A spell lasts snowHours, eases in and out over snowEaseHours, falls at a strength in snowStrength, and whitens the ground by coverPerHour times that strength. ?weather=clear, cloud or snow in the address forces a look for testing.",
     "months": [

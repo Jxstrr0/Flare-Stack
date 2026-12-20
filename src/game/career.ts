@@ -535,7 +535,8 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(career.rank);
   // On a pad, the board is the pad's next well and nothing else.
   if (career.pad) return [padOffer(career.pad, allowed)];
-  const open = seasonPool(career, openTemplates(career, region).filter((t) => workable(career, t)), careerTuning.board.offers + career.fleet.length);
+  const everyOpen = openTemplates(career, region).filter((t) => workable(career, t));
+  const open = seasonPool(career, everyOpen, careerTuning.board.offers + career.fleet.length);
   const board = career.log.length;
   const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
   const pool = [...open];
@@ -543,18 +544,28 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   const pads = careerTuning.pads;
   // A fleet sees one more offer for each of its other rigs.
   const wanted = careerTuning.board.offers + career.fleet.length;
+  const contractsOf = (t: WellTemplate) => (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
+  const offer = (t: WellTemplate, seed: string): Offer =>
+    // A pad's well count comes from its own stream, so boards without pads come out as they always did.
+    pads.regions.includes(t.region)
+      ? { templateId: t.id, wellSeed: `${seed}-1`, contracts: contractsOf(t), pad: { seed, wells: Rng.fromSeed(`${seed}:pad`).int(pads.wells[0] ?? 2, pads.wells[1] ?? 4), well: 1 } }
+      : { templateId: t.id, wellSeed: seed, contracts: contractsOf(t) };
   while (offers.length < wanted && pool.length > 0) {
     const t = pool.splice(rng.int(0, pool.length - 1), 1)[0] as WellTemplate;
-    const contracts = (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
-    if (contracts.length === 0) continue;
-    const seed = `${career.seed}-${board}-${offers.length}`;
-    if (pads.regions.includes(t.region)) {
-      // Drawn from its own stream, so boards without pads come out as they always did.
-      const wells = Rng.fromSeed(`${seed}:pad`).int(pads.wells[0] ?? 2, pads.wells[1] ?? 4);
-      offers.push({ templateId: t.id, wellSeed: `${seed}-1`, contracts, pad: { seed, wells, well: 1 } });
-    } else {
-      offers.push({ templateId: t.id, wellSeed: seed, contracts });
-    }
+    if (contractsOf(t).length > 0) offers.push(offer(t, `${career.seed}-${board}-${offers.length}`));
+  }
+  // Each rig Sundog has free (the player's and every stacked fleet rig) sees at
+  // least one well it can drill, when one is open: an offshore or Arctic rig
+  // drills only its own few templates, so a random board often had nothing for
+  // it, and a stacked semi cost about $70k a day waiting. The extra well comes
+  // from the rig's own stream and seed, so sending another offer never changes it.
+  const free = [{ uid: career.rigUid, rig: career.rig }, ...career.fleet.filter((r) => r.job === null)];
+  for (const { uid, rig } of free) {
+    if (offers.some((o) => rigCanDrill(rig, templateById(o.templateId)!))) continue;
+    const fits = everyOpen.filter((t) => rigCanDrill(rig, t) && contractsOf(t).length > 0);
+    if (fits.length === 0) continue;
+    const t = fits[Rng.fromSeed(`${career.seed}:${board}:board:${uid}`).int(0, fits.length - 1)] as WellTemplate;
+    offers.push(offer(t, `${career.seed}-${board}-rig${uid}`));
   }
   // An offer already sent to a fleet rig is off the board.
   return offers.filter((o) => !offerSent(career, o));

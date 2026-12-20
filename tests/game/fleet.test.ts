@@ -46,6 +46,7 @@ function played(career: Career, hours = 60): WellResult {
       hours,
       fee: 1_000_000,
       bonus: 0,
+      standby: 0,
       costs: { rig: 800_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
       consumablesPaidBy: 'operator',
       profit: 200_000,
@@ -78,6 +79,23 @@ describe('the fleet', () => {
     const toolpush = { ...newCareer(), rank: 'toolpush' as const };
     expect(promotionProgress(toolpush)?.rank).toBe('manager');
     expect(promotionProgress(manager())).toBeNull();
+  });
+
+  it('gives every free rig at least one well it can drill (late-career update)', () => {
+    // A semi drills only its own few Grey Banks wells, so a random board often
+    // had none for it and it sat stacked at a fifth of $350k a day.
+    let c = buyFleetRig(manager({ rig: 'heavy', rigSpent: RIGS.heavy.price, reputation: 95, money: 60_000_000 }), 'semi') as Career;
+    for (let n = 0; n < 12; n++) {
+      const board = jobBoard(c);
+      expect(board.some((o) => idleRigsFor(c, o).some((r) => r.rig === 'semi'))).toBe(true);
+      expect(board.some((o) => playerCanDrill(c, o))).toBe(true);
+      c = finishWell(c, played(c)).career;
+    }
+    // Sending an offer never changes the others.
+    const board = jobBoard(c);
+    const semiWell = board.find((o) => idleRigsFor(c, o).length > 0)!;
+    const sent = sendOffer(c, semiWell, c.fleet[0]!.uid) as Career;
+    expect(jobBoard(sent)).toEqual(board.filter((o) => o !== semiWell));
   });
 
   it('buys a rig into the fleet outright, with its own kit and a new crew and number', () => {
