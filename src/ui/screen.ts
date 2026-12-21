@@ -991,6 +991,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
 
       cab.update(tour, settings.view, view);
+      // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
+      setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
 
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
