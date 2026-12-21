@@ -570,7 +570,7 @@ wells (docs/LOOK.md, "Menu flair").
       an offshore rig with too little reputation for any offshore well)
       (1.2.12.0)
 - [x] Every gauge on one screen (Kelbo: "can we make better use of this
-      space / have more gauges on one page?"; layout C of three mockups):
+      space / have more gauges on one page?"; he picked C of three mockups):
       on a tall phone the gauge pages stack, the core four big and the rest
       as small tiles four to a row, so there's nothing to swipe. The status
       line sits right under them and the faders are a little shorter. Short
