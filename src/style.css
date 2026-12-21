@@ -2012,6 +2012,38 @@ button {
   padding: 0 12px;
 }
 
+/* Kill school's kicks: the name and your best on a line, what it is under them. */
+.school__kick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 8px 12px;
+}
+
+.school__title {
+  margin: 0;
+}
+
+.school__name {
+  font-weight: 600;
+}
+
+.school__best,
+.school__about {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+/* A medal reads in full ink; no medal yet, the gold time stays dim. */
+.school__best:not([data-medal='none']) {
+  color: var(--text);
+}
+
+.school__about {
+  flex: 1 0 100%;
+}
+
 .choice[aria-pressed='true'] {
   border-color: var(--text);
   background: var(--cab-3);
@@ -4419,6 +4451,11 @@ a.studio__link {
 .title__grid--shared .title__button {
   gap: 8px;
   padding: 8px 10px;
+}
+
+/* Kill school takes a row of its own under Career and Daily tour. */
+.title__button--school {
+  grid-column: 1 / -1;
 }
 
 .title__button {

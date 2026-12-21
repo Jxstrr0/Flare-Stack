@@ -23,6 +23,7 @@ export interface TitleHooks {
   onContinue(): void;
   onCareer(): void;
   onDaily(): void;
+  onSchool(): void;
   onSaves(): void;
   onSettings(): void;
   onHelp(): void;
@@ -40,7 +41,7 @@ export interface TitleView {
   continueDetail: string;
   /** The line under Career ('' for none). */
   careerDetail: string;
-  /** Whether the daily tour can be played here (not on a test scene). */
+  /** Whether the daily tour and Kill school can be played here (not on a test scene). */
   daily: boolean;
   /** The line under Saves: the slot being played. */
   savesDetail: string;
@@ -107,12 +108,15 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   go.button.append(el('span', { class: 'title__chevron', 'aria-hidden': 'true' }));
   const career = titleButton('career', () => hooks.onCareer(), 'career');
   const daily = titleButton('daily', () => hooks.onDaily(), 'daily');
+  const school = titleButton('school', () => hooks.onSchool(), 'school');
   const saves = titleButton('saves', () => hooks.onSaves(), 'saves');
   const settings = titleButton('settings', () => hooks.onSettings(), 'settings');
   const help = titleButton('help', () => hooks.onHelp(), 'help');
   setText(career.name, t('career.button'));
   setText(daily.name, t('daily.title'));
   setText(daily.detail, t('title.dailyDetail'));
+  setText(school.name, t('school.title'));
+  setText(school.detail, t('title.schoolDetail'));
   setText(saves.name, t('menu.saves'));
   setText(settings.name, t('menu.settings'));
   setText(help.name, t('menu.help'));
@@ -154,7 +158,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
     el('nav', { class: 'title__menu', 'aria-label': t('title.menu') }, [
       go.button,
       // This game's own extras, then the row every Longlight game shares: Saves, Settings, Help.
-      el('div', { class: 'title__grid' }, [career.button, daily.button]),
+      el('div', { class: 'title__grid' }, [career.button, daily.button, school.button]),
       el('div', { class: 'title__grid title__grid--shared' }, [saves.button, settings.button, help.button]),
       el('p', { class: 'title__fine' }, [
         el('span', {}, [t('game.version', { version: __APP_VERSION__ })]),
@@ -187,7 +191,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
       setText(go.detail, view.continueDetail);
       setText(career.detail, view.careerDetail);
       career.detail.hidden = view.careerDetail === '';
-      daily.button.hidden = !view.daily;
+      daily.button.hidden = school.button.hidden = !view.daily;
       setText(saves.detail, view.savesDetail);
       if (view.news && !shown) {
         setText(newsTitle, t('news.title', { version: view.news.version }));

@@ -1,0 +1,287 @@
+{
+  "about": "Kill school (src/game/school.ts): short kicks to practise on, easiest first. opens: the moment the player gets the well: 'flow' (a flow check just saw flow), 'sheet' (shut in, the kill sheet up) or 'drilling' (above the sand, the kick still to spot). intoSandFt: feet into the sand the rig drills before that flow check. goldSeconds: played seconds from there to a dead well for gold, about half as long again as a steady test driller takes with Fast on while the drillpipe is on schedule. The wells are the size they are so a careful kill stays under the shoe's limit and a rough one doesn't.",
+  "intoSandFt": 12,
+  "scenarios": [
+    {
+      "id": "easy",
+      "opens": "flow",
+      "goldSeconds": 120,
+      "well": {
+        "id": "school-easy",
+        "region": "esker",
+        "rig": "single",
+        "bit": "pdc",
+        "tdFt": 2100,
+        "shoeFt": 1400,
+        "casingPoints": [],
+        "contracts": [
+          "daywork"
+        ],
+        "budgetSlack": 1,
+        "truthIsForecast": true,
+        "startDepthFt": 1750,
+        "startMudPpg": 9.5,
+        "start": {
+          "month": 11,
+          "day": 1,
+          "minute": 360
+        },
+        "layers": [
+          {
+            "rock": "shale",
+            "topFt": 0,
+            "baseFt": 1800,
+            "porePpg": 8.8,
+            "fracPpg": 13.4,
+            "cPerm": 0
+          },
+          {
+            "rock": "sandstone",
+            "topFt": 1800,
+            "baseFt": 1880,
+            "porePpg": 10.0,
+            "fracPpg": 13.6,
+            "cPerm": 0.05,
+            "fluid": "oil"
+          },
+          {
+            "rock": "shale",
+            "topFt": 1880,
+            "baseFt": 2300,
+            "porePpg": 9.4,
+            "fracPpg": 14,
+            "cPerm": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "gas",
+      "opens": "flow",
+      "goldSeconds": 170,
+      "well": {
+        "id": "school-gas",
+        "region": "esker",
+        "rig": "single",
+        "bit": "pdc",
+        "tdFt": 3900,
+        "shoeFt": 1600,
+        "casingPoints": [],
+        "contracts": [
+          "daywork"
+        ],
+        "budgetSlack": 1,
+        "truthIsForecast": true,
+        "startDepthFt": 3450,
+        "startMudPpg": 9.6,
+        "start": {
+          "month": 11,
+          "day": 1,
+          "minute": 360
+        },
+        "layers": [
+          {
+            "rock": "shale",
+            "topFt": 0,
+            "baseFt": 3500,
+            "porePpg": 9.0,
+            "fracPpg": 13.6,
+            "cPerm": 0
+          },
+          {
+            "rock": "sandstone",
+            "topFt": 3500,
+            "baseFt": 3620,
+            "porePpg": 10.1,
+            "fracPpg": 13.8,
+            "cPerm": 0.05,
+            "fluid": "gas"
+          },
+          {
+            "rock": "shale",
+            "topFt": 3620,
+            "baseFt": 4100,
+            "porePpg": 9.5,
+            "fracPpg": 14.2,
+            "cPerm": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tight",
+      "opens": "sheet",
+      "goldSeconds": 120,
+      "well": {
+        "id": "school-tight",
+        "region": "esker",
+        "rig": "single",
+        "bit": "pdc",
+        "tdFt": 3000,
+        "shoeFt": 1800,
+        "casingPoints": [],
+        "contracts": [
+          "daywork"
+        ],
+        "budgetSlack": 1,
+        "truthIsForecast": true,
+        "startDepthFt": 2550,
+        "startMudPpg": 9.8,
+        "start": {
+          "month": 11,
+          "day": 1,
+          "minute": 360
+        },
+        "layers": [
+          {
+            "rock": "shale",
+            "topFt": 0,
+            "baseFt": 1900,
+            "porePpg": 9.0,
+            "fracPpg": 12.4,
+            "cPerm": 0
+          },
+          {
+            "rock": "shale",
+            "topFt": 1900,
+            "baseFt": 2600,
+            "porePpg": 9.2,
+            "fracPpg": 13.4,
+            "cPerm": 0
+          },
+          {
+            "rock": "sandstone",
+            "topFt": 2600,
+            "baseFt": 2700,
+            "porePpg": 10.4,
+            "fracPpg": 13.6,
+            "cPerm": 0.05,
+            "fluid": "gas"
+          },
+          {
+            "rock": "shale",
+            "topFt": 2700,
+            "baseFt": 3200,
+            "porePpg": 9.5,
+            "fracPpg": 14,
+            "cPerm": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "spot",
+      "opens": "drilling",
+      "goldSeconds": 210,
+      "well": {
+        "id": "school-spot",
+        "region": "esker",
+        "rig": "single",
+        "bit": "pdc",
+        "tdFt": 3300,
+        "shoeFt": 2200,
+        "casingPoints": [],
+        "contracts": [
+          "daywork"
+        ],
+        "budgetSlack": 1,
+        "truthIsForecast": true,
+        "startDepthFt": 2900,
+        "startMudPpg": 9.8,
+        "start": {
+          "month": 11,
+          "day": 1,
+          "minute": 360
+        },
+        "layers": [
+          {
+            "rock": "shale",
+            "topFt": 0,
+            "baseFt": 3000,
+            "porePpg": 9.1,
+            "fracPpg": 13.6,
+            "cPerm": 0
+          },
+          {
+            "rock": "sandstone",
+            "topFt": 3000,
+            "baseFt": 3120,
+            "porePpg": 10.5,
+            "fracPpg": 13.8,
+            "cPerm": 0.05,
+            "fluid": "gas"
+          },
+          {
+            "rock": "shale",
+            "topFt": 3120,
+            "baseFt": 3500,
+            "porePpg": 9.5,
+            "fracPpg": 14.2,
+            "cPerm": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "deep",
+      "opens": "flow",
+      "goldSeconds": 300,
+      "well": {
+        "id": "school-deep",
+        "region": "coldspring",
+        "rig": "triple",
+        "bit": "pdc",
+        "tdFt": 10200,
+        "shoeFt": 6500,
+        "casingPoints": [],
+        "contracts": [
+          "daywork"
+        ],
+        "budgetSlack": 1,
+        "truthIsForecast": true,
+        "startDepthFt": 9450,
+        "startMudPpg": 11.4,
+        "start": {
+          "month": 7,
+          "day": 1,
+          "minute": 360
+        },
+        "layers": [
+          {
+            "rock": "shale",
+            "topFt": 0,
+            "baseFt": 6000,
+            "porePpg": 9.6,
+            "fracPpg": 15.2,
+            "cPerm": 0
+          },
+          {
+            "rock": "shale",
+            "topFt": 6000,
+            "baseFt": 9500,
+            "porePpg": 10.9,
+            "fracPpg": 16.4,
+            "cPerm": 0
+          },
+          {
+            "rock": "sandstone",
+            "topFt": 9500,
+            "baseFt": 9640,
+            "porePpg": 12.0,
+            "fracPpg": 16.4,
+            "cPerm": 0.06,
+            "fluid": "gas"
+          },
+          {
+            "rock": "shale",
+            "topFt": 9640,
+            "baseFt": 10400,
+            "porePpg": 11.0,
+            "fracPpg": 16.8,
+            "cPerm": 0
+          }
+        ]
+      }
+    }
+  ]
+}

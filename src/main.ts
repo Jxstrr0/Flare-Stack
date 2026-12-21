@@ -79,6 +79,7 @@ import {
   type WellChoice,
   TOUR_KEY,
   type Session,
+  type Settings,
   brakeInCharge,
   crewVoicesFor,
   dailyTour,
@@ -103,6 +104,8 @@ import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { createDailyControls } from './ui/daily';
+import { addRun, loadSchoolRecord, saveSchoolRecord, schoolResult, schoolSession, type SchoolId, type SchoolResult } from './game/school';
+import { createSchoolCard } from './ui/school';
 import { finaleSample, sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
@@ -334,6 +337,8 @@ async function boot(): Promise<void> {
         leaveDaily();
         return;
       }
+      // At Kill school it goes back to the list of kicks.
+      if (school) return openSchool();
       // A finished career well goes back to the job board, not to free play,
       // and so does a practice run of one.
       if ((careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) || (session.tour.practice && session.career)) {
@@ -403,6 +408,7 @@ async function boot(): Promise<void> {
       saveSession(session);
     },
     onLoadSave(save: SaveData): void {
+      leaveSchool();
       // A code loaded during a daily tour replaces the player's own tour:
       // the daily waits (if unfinished) and the left tour is let go.
       if (isDaily() && !session.scene) {
@@ -480,6 +486,7 @@ async function boot(): Promise<void> {
     },
     onCareer(open: boolean): void {
       // The career belongs to the player's own tour: leave the daily first.
+      if (open) leaveSchool();
       if (open && isDaily() && !session.scene) leaveDaily();
       openCareer(open);
     },
@@ -721,6 +728,49 @@ async function boot(): Promise<void> {
     count('daily_finished', { verdict: report.verdict, score });
   }
 
+  // --- Kill school (src/game/school.ts) ----------------------------------------
+  // A school run is never saved. The player's own tour waits here (and in its
+  // slot and the working save, as it was) and comes back when they leave.
+  let school: { id: SchoolId; seconds: number; home: SaveData; screen: Pick<Settings, 'view' | 'speed'> } | null = null;
+  let schoolOpen = false;
+  function openSchool(result: SchoolResult | null = null): void {
+    pause();
+    schoolOpen = true;
+    app.inert = true;
+    schoolCard.show(loadSchoolRecord(), result, session.settings.units);
+  }
+  function playSchool(id: SchoolId): void {
+    const { view, speed } = session.settings;
+    school = { id, seconds: 0, home: school?.home ?? snapshot(session), screen: school?.screen ?? { view, speed } };
+    closeSchool();
+    replaceTour(schoolSession(id, session.settings));
+    paused = false;
+  }
+  function closeSchool(): void {
+    if (!schoolOpen) return;
+    schoolOpen = false;
+    app.inert = false;
+    schoolCard.hide();
+  }
+  /** Back to the player's own tour, paused. */
+  function leaveSchool(): void {
+    closeSchool();
+    if (!school) return;
+    const { home, screen: was } = school;
+    school = null;
+    replaceTour(sessionFromSave(home, { ...session.settings, ...was }));
+  }
+  /** Dead, lost or drilled past: the medal, once any blowout has played out. */
+  function noteSchool(): void {
+    if (!school || schoolOpen || stage?.holdingDone(session.tour)) return;
+    const result = schoolResult(school.id, session.tour, school.seconds);
+    if (!result) return;
+    saveSchoolRecord(addRun(loadSchoolRecord(), result));
+    openSchool(result);
+  }
+  const schoolCard = createSchoolCard({ onPlay: playSchool, onClose: () => showTitle() });
+  document.body.append(schoolCard.root);
+
   let screen = createScreen(() => session, hooks);
   // The incident card (milestone 6) stops the clock while it shows. Only
   // incidents that happen while playing get a card, not ones in a loaded save.
@@ -817,6 +867,10 @@ async function boot(): Promise<void> {
       if (isDaily()) paused = false;
       else playDaily();
     },
+    onSchool() {
+      hideTitle();
+      openSchool();
+    },
     onSaves() {
       hideTitle();
       screen.openPage('saves', showTitle);
@@ -884,6 +938,7 @@ async function boot(): Promise<void> {
     };
   }
   function showTitle(): void {
+    leaveSchool();
     pause();
     careerOpen = false;
     screen.showCareer(false, careerChange);
@@ -1152,6 +1207,7 @@ async function boot(): Promise<void> {
       // What the driller has acknowledged (src/game/alarmack.ts) stops slowing the clock.
       const acked = ackFor(session.tour);
       advance(session.tour, inputsFrom(session), dt, session.settings.speed, acked);
+      if (school) school.seconds += dt;
       syncAck(acked, lamps(session.tour), session.tour);
       // Auto-slow (Settings, Game): back to played speed as the crew starts a connection, trip or casing run.
       if (session.settings.autoSlow && autoSlowDrops(modeBefore, session.tour, session.settings.speed)) session.settings.speed = 'normal';
@@ -1219,6 +1275,7 @@ async function boot(): Promise<void> {
         saveSession(session);
       }
     }
+    noteSchool();
     const still = paused || !!session.planning;
     // A finished or lost well goes in the player's well history once, before its report shows.
     if (ended(session.tour) && !session.scene && runNoted !== runId(session.tour)) {

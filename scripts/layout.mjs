@@ -117,6 +117,8 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => page.click('.title__button--settings'),
   },
+  { name: 'kill school', title: true, root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.title__button--school') },
+  { name: 'kill school, metric', title: true, units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.title__button--school') },
   { name: 'cab, rig view', open: async () => {} },
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
   // Gloves mode (Settings, Display): faders three to a row with − / + buttons;
