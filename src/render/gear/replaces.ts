@@ -16,7 +16,7 @@ interface Replaced {
   within?: number;
 }
 
-const ALL: Replaced[] = [...tuning.shaker.replaces, ...tuning.pumps.replaces, ...tuning.bop.replaces];
+const ALL: Replaced[] = [...tuning.shaker.replaces, ...tuning.pumps.replaces, ...tuning.bop.replaces, ...tuning.pits.replaces];
 
 /** Says whether a baked triangle of `paint`, its middle at (x, y, z) in the rig's frame, is one the gear replaces. */
 export function replacedIn(style: KitStyle): (paint: string, x: number, y: number, z: number) => boolean {

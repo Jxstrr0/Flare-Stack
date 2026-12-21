@@ -18,7 +18,7 @@ import tuning from '../data/tuning/render.json';
 import { t } from '../data/strings';
 import { wallClock } from '../sim/clock';
 import { lamps } from '../sim/alarms';
-import { burnsGas, gasUnits, oilMud, type TourState } from '../sim/tour';
+import { burnsGas, gasUnits, oilMud, pitGain, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createCabShake, createFloorWork, followQuill, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
@@ -44,6 +44,7 @@ import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createMudHose } from './gear/mudhose';
+import { createPits } from './gear/pits';
 import { createPumps } from './gear/pumps';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
@@ -756,6 +757,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const mudPumps = createPumps(machines, style);
   mudPumps.mesh.visible = false;
   scene.add(mudPumps.mesh);
+  // The pits: their level is the first sign of a kick.
+  const pits = own(createPits(machines, R.floorHeight));
+  pits.group.visible = false;
+  scene.add(pits.group);
   // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
   const hoseOnDrive = tuning.rig.mudHoseAt as [number, number, number];
   const hoseEnd = new THREE.Vector3();
@@ -1075,9 +1080,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
     // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
     mudFlow.group.visible = useKit() && rigKind === 'baked';
-    mudPumps.mesh.visible = mudFlow.group.visible;
+    mudPumps.mesh.visible = pits.group.visible = mudFlow.group.visible;
+    mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud);
     if (mudFlow.group.visible) {
       mudPumps.update(state.live.spm, dt, stillNow);
+      pits.update({ gainBbl: pitGain(state), gasUnits: shot?.gasUnits ?? gasUnits(state), mud: mudNow, lit, floods: leaseFloods, dt, still: stillNow });
       mudFlow.update({
         flowOutBblMin: state.live.flowOutBblMin,
         returnsPct: state.live.returnsPct,
@@ -1148,7 +1155,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       sun: machineSun.copy(sun.color).multiplyScalar(Math.min(1, look.sun * 0.5)),
       snow: siteKind === 'jackup' || siteKind === 'semi' ? w.cover * 0.5 : w.cover,
       floods: leaseFloods,
-      mud: mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud),
+      mud: mudNow,
     });
     // Snow falling, and blown off the ground on a windy day (driven hard along the wind).
     const flakes = Math.max(w.snowfall, w.blow * 0.9);
