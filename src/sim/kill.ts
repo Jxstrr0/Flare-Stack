@@ -337,17 +337,25 @@ export interface KickRecord {
   openedAt: number | null;
   /** Opened up with pressure still on it. */
   openedLive: boolean;
+  /**
+   * The KICK lamp went red and nobody shut the well in (src/sim/tour.ts
+   * trackOpenKick): sizeBbl is the biggest pit gain it reached, there are no
+   * pressures, and openedAt is when the gain went away. Shutting in while it
+   * is still open puts the shut-in's own record in its place.
+   */
+  ignored?: boolean;
 }
 
 export type KickGrade = 'good' | 'fair' | 'writeUp';
 
 /**
  * Plan v2's scoring: a kick under 10 bbl at shut-in, held under MAASP and
- * killed is good; over 25 bbl, past MAASP, or opened up live is a write-up.
+ * killed is good; over 25 bbl, past MAASP, opened up live, or never shut in
+ * (Kelbo, 21 Dec 2026: ignoring a kick scored better than killing it) is a write-up.
  */
 export function kickGrade(kick: KickRecord): KickGrade {
   const k = tuning.kill;
-  if (kick.sizeBbl > k.writeUpGainBbl || kick.maxCasingPsi > kick.maaspPsi || kick.openedLive) return 'writeUp';
+  if (kick.ignored || kick.sizeBbl > k.writeUpGainBbl || kick.maxCasingPsi > kick.maaspPsi || kick.openedLive) return 'writeUp';
   if (kick.sizeBbl < k.goodGainBbl && kick.deadAt !== null) return 'good';
   return 'fair';
 }
