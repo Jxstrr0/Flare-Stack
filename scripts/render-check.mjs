@@ -12,7 +12,7 @@
 //   - a phone on its side draws the inside of the doghouse, within budget,
 //     with the shaker camera's monitor in the corner (whole frames, its
 //     picture included, stay in budget too; it stays off on Lite);
-//   - in a blowout (?scene=blowout) the end-of-tour card waits for the
+//   - in a blowout (?scene=blowout) the window fills the screen and the end-of-tour card waits for the
 //     scene (the spray, the crew clearing the floor, the fire), then shows;
 //   - rig v2 (the default since 19 Dec 2026) loads its pack from the
 //     studio's assets host, and the first rig still loads with ?rig=v1.
@@ -253,13 +253,16 @@ async function main() {
       const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&scene=blowout');
       const card = page.locator('.overlay[aria-labelledby="done-title"]');
       if (!(await waitForGfx(page, '3d', 20_000))) fail('blowout: the 3D window never drew');
-      const lostChip = page.getByText('Well lost').first();
-      await lostChip.waitFor({ timeout: 20_000 }).catch(() => fail('blowout: the well never blew out'));
+      // The window fills the screen while the scene plays, with a Skip to the report.
+      await page.locator('.screen[data-blowout="on"]').waitFor({ timeout: 20_000 }).catch(() => fail('blowout: the well never blew out'));
       await page.waitForTimeout(3000);
-      if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-blowout.png' });
+      if (SHOTS) await page.screenshot({ path: 'layout-shots/3d-blowout.png' });
       if (await card.isVisible()) fail('blowout: the end card showed before the scene played');
-      await card.waitFor({ timeout: 45_000 }).catch(() => fail('blowout: the end card never showed after the scene'));
-      if (await card.isVisible()) console.log('blowout: the card waited for the scene, then showed');
+      const [box, screen] = [await page.locator('.cab').boundingBox(), page.viewportSize()];
+      if (box?.width !== screen.width || box?.height !== screen.height) fail(`blowout: the window is ${box?.width} x ${box?.height}, not the whole screen`);
+      await page.locator('.blowout-skip').click({ timeout: 5000 }).catch(() => fail('blowout: Skip could not be tapped'));
+      await card.waitFor({ timeout: 5000 }).catch(() => fail('blowout: the end card never showed after Skip'));
+      if (await card.isVisible()) console.log('blowout: the scene filled the screen, and Skip brought the card');
       for (const e of errors) fail(`blowout: page error: ${e}`);
       await context.close();
     }

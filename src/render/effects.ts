@@ -131,39 +131,21 @@ const KINDS = {
       ${PLACE}
     }
   `,
-  // Flames: rising, swirling, yellow to orange to red as they cool.
-  fire: /* glsl */ `
+  // Embers: sparks carried up past the crown on the fire's own draught, going out as they climb.
+  embers: /* glsl */ `
     uniform vec3 uOrigin;
     void main() {
-      float life = 1.3;
+      float life = 3.4;
       float t = fract(uTime / life + aSeed.w) * life;
-      float a = aSeed.x * 6.2832;
-      float r = sqrt(aSeed.y) * 3.2;
-      vec3 p = uOrigin + vec3(cos(a) * r, 0.0, sin(a) * r);
-      p.y += t * (4.0 + aSeed.z * 5.0);
-      p.x += sin(t * 5.0 + aSeed.z * 9.0) * 0.4 * t + 1.2 * t * t;
-      p.xz *= 1.0 - t * 0.25;
-      float show = step(aSeed.w, uAmount);
       float k = t / life;
-      float size = uSize * (1.0 + 1.5 * sin(k * 3.1416));
-      vAlpha = 1.0 - k;
-      vTint = mix(vec3(1.0, 0.8, 0.4), vec3(0.9, 0.18, 0.03), k);
-      ${PLACE}
-    }
-  `,
-  // Smoke above the fire, rising, spreading and drifting downwind.
-  smoke: /* glsl */ `
-    uniform vec3 uOrigin;
-    void main() {
-      float life = 7.0;
-      float t = fract(uTime / life + aSeed.w) * life;
-      vec3 p = uOrigin + vec3((aSeed.x - 0.5) * 4.0, 0.0, (aSeed.z - 0.5) * 4.0);
-      p += vec3(1.8 * t, (3.0 + aSeed.y * 1.5) * t, 0.3 * t) + vec3((aSeed.x - 0.5), 0.0, (aSeed.z - 0.5)) * t * 1.5;
+      vec3 p = uOrigin + vec3((aSeed.x - 0.5) * 5.0, 0.0, (aSeed.z - 0.5) * 5.0);
+      p.y += t * (13.0 + aSeed.y * 13.0);
+      p.x += sin(t * 2.3 + aSeed.z * 9.0) * 1.8 * t + 1.1 * t * t;
+      p.z += cos(t * 1.9 + aSeed.x * 9.0) * 1.8 * t;
       float show = step(aSeed.w, uAmount);
-      float k = t / life;
-      float size = uSize * (1.0 + k * 3.0);
-      vAlpha = 0.55 * sin(k * 3.1416);
-      vTint = vec3(1.0);
+      float size = uSize * (0.6 + aSeed.y);
+      vAlpha = (1.0 - k) * smoothstep(0.0, 0.1, k);
+      vTint = mix(vec3(1.0, 0.75, 0.35), vec3(1.0, 0.25, 0.05), k);
       ${PLACE}
     }
   `,
@@ -242,6 +224,127 @@ export function moveParticles(p: Particles, windX: number, windZ: number, fall: 
   d.set(wrap(d.x + windX * dt, 2 * r), wrap(d.y + fall * dt, 1.2 * r), wrap(d.z + windZ * dt, 2 * r));
 }
 
+// The blowout's tall shapes: the gas roaring up the mast, the fire that
+// catches it and the smoke over both. Each is one upright sheet that turns to
+// face the camera, painted by rolling noise, so the whole thing is three draw
+// calls and six triangles. `position.y` is 0 at the bottom and 1 at the top.
+const PLUME_VERTEX = /* glsl */ `
+  uniform vec3 uFoot;
+  uniform float uTall;
+  uniform float uWide;
+  uniform float uLean; // metres downwind (+x) at the top
+  varying vec2 vUv;
+  void main() {
+    vUv = vec2(position.x * 2.0, position.y);
+    vec3 root = uFoot + vec3(uLean * position.y * position.y, uTall * position.y, 0.0);
+    vec2 to = normalize(cameraPosition.xz - uFoot.xz);
+    root += vec3(to.y, 0.0, -to.x) * position.x * uWide;
+    gl_Position = projectionMatrix * viewMatrix * vec4(root, 1.0);
+  }
+`;
+
+const PLUME_NOISE = /* glsl */ `
+  uniform float uTime;
+  uniform float uAmount;
+  uniform float uTall;
+  uniform float uWide;
+  uniform vec3 uLit;
+  uniform vec3 uFire;
+  varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float billow(vec2 p) {
+    return noise(p) * 0.5 + noise(p * 2.1 + 3.7) * 0.28 + noise(p * 4.3 + 9.1) * 0.15 + noise(p * 8.9) * 0.07;
+  }
+  // Metres on the sheet, rolling up at 'up' m/s, 'grain' lumps a metre.
+  vec2 roll(float up, float grain) { return vec2(vUv.x * uWide * 0.5, vUv.y * uTall - uTime * up) * grain; }
+`;
+
+const PLUME_FRAGMENTS = {
+  // Gas and mud: a hard jet at the table that opens into a ragged cloud.
+  gas: /* glsl */ `
+    void main() {
+      float h = vUv.y / max(0.05, uAmount);
+      float half_ = mix(0.07, 0.8, pow(clamp(h, 0.0, 1.0), 0.8));
+      float n = billow(roll(26.0, 0.42) * vec2(1.4, 0.6));
+      float n2 = billow(roll(15.0, 0.17) + 7.0);
+      float edge = abs(vUv.x) / half_ + (n - 0.5) * 1.1 * h + (n2 - 0.5) * 1.2 * h;
+      float a = (1.0 - smoothstep(0.55, 1.0, edge)) * (1.0 - smoothstep(0.55, 1.0, h + (n2 - 0.5) * 0.5));
+      // The fire eats most of the gas once it burns (uFire).
+      a *= mix(1.0, 0.5, clamp(h, 0.0, 1.0)) * smoothstep(0.0, 0.15, uAmount) * (1.0 - 0.75 * min(1.0, uFire.r));
+      vec3 c = uLit * mix(vec3(0.16, 0.115, 0.07), vec3(0.5, 0.48, 0.44), clamp(h * 1.1 + (n - 0.5) * 0.9, 0.0, 1.0)) * (0.45 + 0.9 * n);
+      c += uFire * 0.3 * n * (1.0 - 0.6 * h);
+      gl_FragColor = vec4(c, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  // Fire: white-hot at the table, orange tongues tearing off toward the crown.
+  fire: /* glsl */ `
+    void main() {
+      float h = vUv.y / max(0.05, uAmount);
+      float n = billow(roll(17.0, 0.34) * vec2(1.3, 0.55));
+      float n2 = billow(roll(10.0, 0.13) + 4.0);
+      float sway = (n2 - 0.5) * 0.7 * h;
+      float half_ = mix(0.1, 0.62, smoothstep(0.0, 0.42, h)) * (1.0 - 0.55 * smoothstep(0.5, 1.0, h));
+      float d = 1.0 - abs(vUv.x + sway) / half_;
+      float heat = d * 1.25 + (n - 0.55) * 2.1 * (0.35 + h) - pow(max(h, 0.0), 2.2) * 1.1;
+      float body = smoothstep(0.0, 0.45, heat);
+      vec3 c = mix(vec3(0.75, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.08, 0.5, heat));
+      c = mix(c, vec3(1.0, 0.76, 0.32), smoothstep(0.5, 1.05, heat));
+      c = mix(c, vec3(1.0, 0.95, 0.8), smoothstep(1.0, 1.5, heat));
+      gl_FragColor = vec4(c * 1.7, body * smoothstep(0.0, 0.1, uAmount));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  // Smoke: black and rolling, lit from underneath by the fire.
+  smoke: /* glsl */ `
+    void main() {
+      float h = vUv.y;
+      float n = billow(roll(8.0, 0.11));
+      float n2 = billow(roll(5.0, 0.045) + 2.0);
+      float half_ = mix(0.16, 0.85, pow(h, 0.7));
+      float edge = abs(vUv.x + (n2 - 0.5) * 0.5 * h) / half_ + (n - 0.5) * 0.9;
+      float a = (1.0 - smoothstep(0.5, 1.0, edge)) * smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.55 , 1.0, h / max(0.05, uAmount) + (n2 - 0.5) * 0.3));
+      vec3 c = uLit * 0.035 * (0.3 + 1.4 * n) + uFire * vec3(0.9, 0.36, 0.14) * pow(1.0 - h, 4.0) * smoothstep(0.4, 0.8, n) * 0.4;
+      gl_FragColor = vec4(c, a * 0.96);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+};
+
+/** One of the blowout's tall sheets, `tallM` by `wideM`, standing at the well. */
+function plumeSheet(kind: keyof typeof PLUME_FRAGMENTS, S: { footM: number; tallM: number; wideM: number; leanM: number }): { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform>; dispose(): void } {
+  // A few bands up its height, for the lean.
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, 8).translate(0, 0.5, 0);
+  const uniforms: Record<string, THREE.IUniform> = {
+    uFoot: { value: new THREE.Vector3(0, S.footM, 0) },
+    uTall: { value: S.tallM },
+    uWide: { value: S.wideM },
+    uLean: { value: S.leanM },
+    uTime: { value: 0 },
+    uAmount: { value: 0 },
+    uLit: { value: new THREE.Color() },
+    uFire: { value: new THREE.Color() },
+  };
+  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: PLUME_VERTEX, fragmentShader: PLUME_NOISE + PLUME_FRAGMENTS[kind], transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = `blowout-${kind}`;
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    uniforms,
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
 export interface BlowoutFx {
   group: THREE.Group;
   /** The fire's own light on the code-built parts. */
@@ -258,48 +361,56 @@ export interface BlowoutFx {
 export function createBlowoutFx(small: boolean): BlowoutFx {
   const group = new THREE.Group();
   group.name = 'blowout';
-  const spray = particles('spray', small ? 260 : 480, B.sprayColour, { size: 0.8, seed: 11, maxPx: 72 });
-  const fire = particles('fire', small ? 140 : 260, B.fireColour, { additive: true, size: 1.0, seed: 13, maxPx: 110 });
-  // Additive flames pile up fast: keep each one faint so the fire has shape.
-  fire.uniforms.uOpacity!.value = 0.32;
-  const smoke = particles('smoke', small ? 36 : 60, B.smokeColour, { size: 2.0, seed: 17, maxPx: 160 });
-  fire.uniforms.uOrigin!.value.set(0, 0.2, 0);
-  smoke.uniforms.uOrigin!.value.set(0, 7, 0);
-  // Fire over the smoke, spray in front: order them so the blending reads.
-  smoke.points.renderOrder = 1;
-  spray.points.renderOrder = 2;
-  fire.points.renderOrder = 3;
-  group.add(smoke.points, spray.points, fire.points);
-  const light = new THREE.PointLight(B.fireColour, 0, 60, 1.6);
-  light.position.set(0, 4, 0);
+  // Clods of mud thrown out of the hole, and embers over the fire: small and
+  // sharp against the tall sheets, which carry the shape.
+  const spray = particles('spray', small ? 160 : 320, B.sprayColour, { size: 0.22, seed: 11, maxPx: 24 });
+  const embers = particles('embers', small ? 70 : 160, B.fireColour, { additive: true, size: 0.35, seed: 13, maxPx: 14 });
+  embers.uniforms.uOrigin!.value.set(0, 6, 0);
+  const sheets = { smoke: plumeSheet('smoke', B.smoke), gas: plumeSheet('gas', B.gas), fire: plumeSheet('fire', B.fire) };
+  // Back to front, so the blending reads: smoke, gas, mud, fire, embers.
+  [sheets.smoke.mesh, sheets.gas.mesh, spray.points, sheets.fire.mesh, embers.points].forEach((o, i) => {
+    o.renderOrder = 1 + i * 0.2;
+    group.add(o);
+  });
+  const light = new THREE.PointLight(B.fireColour, 0, B.lightM, 1.6);
+  light.position.set(0, 12, 0);
   group.add(light);
   const sprayBase = new THREE.Color(B.sprayColour);
   return {
     group,
     light,
     update(time, s, f, k, lit, fromBop) {
-      for (const p of [spray, fire, smoke]) p.uniforms.uTime!.value = time;
+      for (const p of [spray, embers]) p.uniforms.uTime!.value = time;
       spray.points.visible = s > 0;
       spray.uniforms.uAmount!.value = s;
       // The BOP gives way below the floor; an open well blows out of the table.
-      spray.uniforms.uOrigin!.value.set(0, fromBop ? -1.6 : 0.4, 0);
+      const from = fromBop ? -1.6 : 0.4;
+      spray.uniforms.uOrigin!.value.y = from;
+      sheets.gas.uniforms.uFoot!.value.y = from;
       // The spray is lit by the sky and floods, and by the fire once it burns.
       (spray.uniforms.uColour!.value as THREE.Color).copy(sprayBase).multiply(lit).lerp(new THREE.Color(B.fireColour), f * 0.4);
-      fire.points.visible = f > 0;
-      fire.uniforms.uAmount!.value = f;
-      smoke.points.visible = k > 0;
-      smoke.uniforms.uAmount!.value = k;
-      // A flicker from two out-of-step waves.
-      light.intensity = f * (90 + 25 * Math.sin(time * 13) + 15 * Math.sin(time * 31.7));
+      embers.points.visible = f > 0;
+      embers.uniforms.uAmount!.value = f;
+      // A flicker from two out-of-step waves, gentle: never a strobe.
+      const flicker = 1 + 0.12 * Math.sin(time * 7.3) + 0.07 * Math.sin(time * 17.7);
+      light.intensity = f * B.lightPower * flicker;
+      for (const [kind, amount] of [['gas', s], ['smoke', k], ['fire', f]] as const) {
+        const sheet = sheets[kind];
+        sheet.mesh.visible = amount > 0.01;
+        sheet.uniforms.uTime!.value = time;
+        sheet.uniforms.uAmount!.value = amount;
+        (sheet.uniforms.uLit!.value as THREE.Color).copy(lit);
+        (sheet.uniforms.uFire!.value as THREE.Color).set(B.fireColour).multiplyScalar(f * flicker);
+      }
     },
     setScale(px) {
-      for (const p of [spray, fire, smoke]) p.uniforms.uScale!.value = px;
+      for (const p of [spray, embers]) p.uniforms.uScale!.value = px;
     },
     dispose() {
       group.removeFromParent();
       spray.dispose();
-      fire.dispose();
-      smoke.dispose();
+      embers.dispose();
+      for (const sheet of Object.values(sheets)) sheet.dispose();
     },
   };
 }

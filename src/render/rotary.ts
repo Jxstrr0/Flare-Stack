@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
+import type { AddShadow } from './shadows';
 import { postFloorSound } from '../audio/floorsounds';
 import { approach, ease, type FloorWork } from './pose';
 
@@ -167,6 +168,8 @@ export interface FloorTools {
   readonly elevators: THREE.Group;
   /** Each frame: what the crew is doing, and whether this rig has the iron roughneck. */
   update(work: FloorWork, roughneck: boolean): void;
+  /** Adds their shadows on the floor (shadows.ts). */
+  shadows(add: AddShadow): void;
   dispose(): void;
 }
 
@@ -320,6 +323,13 @@ export function createFloorTools(
       // straight with the elevators latched round the stand.
       elevators.rotation.x = -LINK_LEAN * (1 - ease(work.elevator));
       latch.position.z = 0.2 - 0.1 * work.elevator;
+    },
+    shadows(add) {
+      const dark = tuning.shadows.contactDark;
+      for (const t of tongs) add(t.tong.position.x, 0, t.tong.position.z, 0.35, 0.05, 0.1, t.tong.rotation.y, dark * 0.5);
+      if (!roughneck.visible) return;
+      add(rnX, 0, rnZ, 0.25, 0.25, 0.15, 0, dark);
+      add(rnHead.position.x, 0, rnHead.position.z, 0.2, 0.25, 0.15, rnAngle, dark * 0.7);
     },
     dispose,
   };
