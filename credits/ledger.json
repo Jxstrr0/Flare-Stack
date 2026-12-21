@@ -1,5 +1,5 @@
 {
-  "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), a path from the repo's top starting tools/ for a source file a build script turns into game files (the Blender rig's textures, copied into public/packs/), npm:<package> for a font or library bundled from npm, or the full address of a file served from the studio's assets host (https://assets.longlight.games/flarestack/..., kept in Jxstrr0/longlight-assets files/flarestack/, never in this repo). ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
+  "note": "One row for every outside file in the game (models, textures, skies, sounds, fonts, voices, music). Add the row BEFORE the file enters the repo. `file` is the path under public/ (for example assets/sky/night_snow.ktx2), a path from the repo's top starting tools/ for a source file a build script turns into game files (the Blender rig's textures, copied into public/packs/), a path from the repo's top starting src/ for a finished picture bundled into the game (the career card portraits in src/ui/pictures/), npm:<package> for a font or library bundled from npm, or the full address of a file served from the studio's assets host (https://assets.longlight.games/flarestack/..., kept in Jxstrr0/longlight-assets files/flarestack/, never in this repo). ElevenLabs files carry their generation id in `changes`. Run `npm run credits` after editing to rewrite CREDITS.md; the tests fail if a file has no row or CREDITS.md is out of date.",
   "rows": [
     {
       "id": "font-001",
@@ -235,7 +235,7 @@
     {
       "id": "voice-014",
       "file": "packs/voice-esker/dog_floorhand_dog-floor-0014.mp3",
-      "title": "DOG-FLOOR-0014, the floorhand Mitch Kowalczyk: “Watch your hands! Okay. Nobody's hurt.”",
+      "title": "DOG-FLOOR-0014, the floorhand Mitch Kowalczyk: “Watch your hands! [short pause] Okay. Nobody's hurt.”",
       "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
       "source_url": "https://elevenlabs.io",
       "licence": "ElevenLabs",
@@ -2002,6 +2002,149 @@
       "changes": "generation gAFiW3Yr6Pwv2yLlmiE7; made seamless with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
       "fetched": "2026-12-19",
       "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
+    },
+    {
+      "id": "hand-001",
+      "file": "src/ui/pictures/hand-gord.webp",
+      "title": "Rocketbox Construction_Male_02",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Gord"
+    },
+    {
+      "id": "hand-002",
+      "file": "src/ui/pictures/hand-mitch.webp",
+      "title": "Rocketbox Construction_Male_03",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Mitch"
+    },
+    {
+      "id": "hand-003",
+      "file": "src/ui/pictures/hand-kurt.webp",
+      "title": "Rocketbox Construction_Male_06",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Kurt"
+    },
+    {
+      "id": "hand-004",
+      "file": "src/ui/pictures/hand-amos.webp",
+      "title": "Rocketbox Construction_Male_08",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Amos"
+    },
+    {
+      "id": "hand-005",
+      "file": "src/ui/pictures/hand-tomas.webp",
+      "title": "Rocketbox Construction_Male_04",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Tomas"
+    },
+    {
+      "id": "hand-006",
+      "file": "src/ui/pictures/hand-wade.webp",
+      "title": "Rocketbox Construction_Male_05",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Wade"
+    },
+    {
+      "id": "hand-007",
+      "file": "src/ui/pictures/hand-shay.webp",
+      "title": "Rocketbox Construction_Female_01",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Shay"
+    },
+    {
+      "id": "hand-008",
+      "file": "src/ui/pictures/hand-lena.webp",
+      "title": "Rocketbox Construction_Female_01, with the head of Rocketbox Female_Adult_12",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Lena"
+    },
+    {
+      "id": "hand-009",
+      "file": "src/ui/pictures/hand-jess.webp",
+      "title": "Rocketbox Construction_Female_01, with the head of Rocketbox Female_Adult_14",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Jess"
+    },
+    {
+      "id": "hand-010",
+      "file": "src/ui/pictures/hand-noor.webp",
+      "title": "Rocketbox Female_Adult_08",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Noor"
+    },
+    {
+      "id": "hand-011",
+      "file": "src/ui/pictures/hand-priya.webp",
+      "title": "Rocketbox Female_Adult_05",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Priya"
+    },
+    {
+      "id": "hand-012",
+      "file": "src/ui/pictures/hand-farah.webp",
+      "title": "Rocketbox Female_Adult_07",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Farah"
+    },
+    {
+      "id": "hand-013",
+      "file": "src/ui/pictures/hand-rowan.webp",
+      "title": "Rocketbox Male_Adult_05",
+      "author": "Microsoft (Microsoft Rocketbox avatar library)",
+      "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "changes": "posed (arms down, head turned) and rendered as a 192 px WebP portrait in Blender Cycles by tools/blender/pictures/hands.py; colour maps only",
+      "fetched": "2026-12-21",
+      "used_in": "Crew tab portrait of Rowan"
     },
     {
       "id": "voice-128",

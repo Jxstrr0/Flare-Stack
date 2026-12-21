@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.23.0 (each crew has its own voices, and the radio's click and voice stay together; after 1.2.21.0's music that downloads once), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.25.0 (each crew has its own voices, and the radio's click and voice stay together; after 1.2.24.0's pictures on the career cards), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -594,7 +594,13 @@ wells (docs/LOOK.md, "Menu flair").
       with a grid, scanlines and a slow scan sweep, and the gauges, readouts
       and window buttons switch to dark faces with digital readings and tick
       marks. Back on Rig it all turns warm again (docs/LOOK.md) (1.2.19.0)
-
+- [x] Card pictures (Kelbo, 21 Dec: "can we add some imagery here? and
+      maybe to the shop items too like the pipe handler"; then "pics to the
+      crew too"): a dusk picture across the top of each rig card (drawn by
+      the game's own 3D stage) and each Shop item (our own Blender models),
+      and a portrait for each of the 13 named hands, each with a face of
+      their own from Rocketbox people (MIT; Kelbo's pick). Lazy WebP, about
+      275 kB for all 31 (docs/LOOK.md, "Card pictures") (1.2.24.0)
 ## After 1.0: weather, cab shake and QOL extras (from 1.2.15.0)
 
 Kelbo, 21 Dec 2026: "add the 3 environment parts, and 3 for QOL too", plus
@@ -628,12 +634,12 @@ Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the 
 - [x] Shaker camera steam: fades with the pumps instead of switching off and on at each connection, thins out close to the lens, and rises as smaller wisps off the screens
 - [x] Crew: the walk and run clips no longer carry the body a metre forward and snap it back each loop (the floorhands' jumping; `stripDrift`), hands turn to face a new way instead of snapping, walk and run in step with how fast they go (slow steps on the ladder), no flash of the rest pose after a look about, and they keep up with the floor work on Fast and Skip
 
-## After 1.0: crew voices and radio timing (1.2.23.0)
+## After 1.0: crew voices and radio timing (1.2.25.0)
 
 Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch the pit" felt unnatural at times; give different crews some variety in their voices.
 
-- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.23.0)
-- [x] Two more crews' voices: crews B and C say the same 117 crew lines in other voices. Sundog's own crew keeps the first voices; fleet crews (call-outs, sitting in) and newly hired crews speak as B or C, and a hand who replaces one who quit brings a new voice. Files on the studio's assets host (docs/VOICES.md) (1.2.23.0)
+- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.25.0)
+- [x] Two more crews' voices: crews B and C say the same 117 crew lines in other voices. Sundog's own crew keeps the first voices; fleet crews (call-outs, sitting in) and newly hired crews speak as B or C, and a hand who replaces one who quit brings a new voice. Files on the studio's assets host (docs/VOICES.md) (1.2.25.0)
 
 ## Next milestones (plan v2)
 
