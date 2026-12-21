@@ -386,6 +386,7 @@ async function boot(): Promise<void> {
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
+    onSkipBlowout: () => stage?.skipBlowout(),
     onAck(): void {
       // Acknowledge the alarms: a soft click and a tick of the phone say it took.
       const tour = session.tour;

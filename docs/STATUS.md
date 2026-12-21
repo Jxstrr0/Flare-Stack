@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.38.0 (no casing on a flowing well, and the calendar turns the month; release notes in files of their own; shutting in never skips a job, and kicks show on time after lost mud; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.39.0 (the rig floor stays in view, and offshore rigs lose the prairie; half the first download, and full graphics comes back; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -817,3 +817,25 @@ From the sim audit of 21 Dec 2026 (Kelbo picked every finding), second batch.
       sensors hears about a big kick before the next pit reading
 - [x] The hook load and the 3D cab follow a connection or trip over the time
       it really takes (pipe handler, crew pace, a hand down, breathing air)
+
+## The rig floor stays in view, and offshore rigs lose the prairie (1.2.39.0)
+
+Kelbo, 21 Dec 2026, from the audit's list: take the prairie off the offshore
+rigs, keep the rig floor in view, a smart cab camera, small 3D flaws, shadows,
+a landscape for each region, the blowout as a set piece, real offshore decks.
+
+- [x] Offshore, the baked rig's lease (berm, road, poles, guy wires) is
+      hidden and the pad is painted as steel deck with a handrail round the
+      hull (`setSite` in `rigkit/kitRig.ts`, `site.ts`)
+- [x] The seat's view never tilts so far that the floor leaves the window;
+      it leans in at connections (not at Fast or Skip, or with reduced motion)
+- [x] The shaker camera's picture is about half size until a KICK, GAS, H2S
+      or LOSS lamp lights or the BOP closes, never sooner than the lamps
+- [x] A thinner beam over the cab's glass, the name sign clear of the window
+      post, fog that reaches the rig and the horizon, a softer desert mirage
+
+## Half the first download, and full graphics comes back (1.2.39.0)
+
+- [x] Rig models ship stepped and gzipped (`.glbz`), and the rigs share one textures folder: a first visit is about 4.0 MB, down from 8.4 MB
+- [x] The start screen shows a still of a single rig (November to March) until the live one is ready; `node scripts/title-still.mjs` redraws it
+- [x] Auto graphics treats a steady 30 fps as a limit, not a slow phone, and tries full quality again a day after dropping to Lite

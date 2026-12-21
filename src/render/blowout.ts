@@ -103,6 +103,15 @@ export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW, burn
   return { sprayAt: B.sprayAtS, allOff, fireAt: burns ? fireAt : null, cardAt: fireAt + B.cardAfterS };
 }
 
+/**
+ * Seconds after the alarm when the view cuts from the driller's seat to the
+ * edge of the lease (null: it stays in the seat). Only once everyone is off,
+ * and only when there is something to see at the surface.
+ */
+export function wideAt(times: BlowoutTimes): number | null {
+  return times.sprayAt === null ? null : times.allOff - B.wide.beforeOffS;
+}
+
 export interface CrewPose {
   id: string;
   /** Where they are; meaningless once `off`. */

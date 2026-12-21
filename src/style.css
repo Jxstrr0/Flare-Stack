@@ -2860,6 +2860,52 @@ button {
   display: none;
 }
 
+/* The blowout scene (src/render/blowout.ts): the window takes over the whole
+   screen, with the radio across the top like a subtitle, until the report. */
+.screen[data-blowout='on'] .cab {
+  position: fixed;
+  inset: 0;
+  z-index: 8; /* over the panel, under the cards (.overlay is 10) */
+  border: 0;
+  border-radius: 0;
+}
+
+/* Still laid out, so the view keeps the crew clear of the radio and Skip. */
+.screen[data-blowout='on'] :is(.cab__top, .cab__bottom) {
+  visibility: hidden;
+}
+
+.screen[data-blowout='on'] .radio-box {
+  position: fixed;
+  z-index: 8;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  width: min(36rem, 100% - 16px);
+  transform: translateX(-50%);
+}
+
+.blowout-skip {
+  position: absolute;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 1;
+  min-height: var(--tap);
+  padding: 6px 16px;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--glass);
+  font-weight: 600;
+  /* A moment's wait, so a last tap on the controls can't skip the scene. */
+  animation: blowout-skip-in 0.3s 2s both;
+}
+
+@keyframes blowout-skip-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 /* ?perf=1: tier, frame rate, draw calls and triangles over the window. */
 .perf-readout {
   position: absolute;

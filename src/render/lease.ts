@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import tuning from '../data/tuning/lease.json';
 import render from '../data/tuning/render.json';
+import type { AddShadow } from './shadows';
 import safety from '../data/tuning/safety.json';
 
 const L = tuning.lights;
@@ -143,6 +144,18 @@ const GLOW_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** Paint for a cloud of soft lights (THREE.Points with aColour and aSize in metres); uPixels is device pixels per metre at 1 m. */
+export function glowMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uPixels: { value: 600 } },
+    vertexShader: GLOW_VERTEX,
+    fragmentShader: GLOW_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
 const POOL_FRAGMENT = /* glsl */ `
   uniform vec3 uColour;
   varying vec2 vUv;
@@ -194,6 +207,8 @@ export interface Lease {
   /** Land rigs have crew trucks; offshore crews fly. */
   setTrucks(yes: boolean): void;
   update(input: LeaseInput): void;
+  /** Adds the trucks' shadows on the pad (shadows.ts), with `sun` 0 to 1 getting through. */
+  shadows(add: AddShadow, sun: number): void;
   /** For the tests: each light's level now, and each truck's state. */
   readonly state: { lights: number[]; trucks: ('away' | 'parked' | 'moving')[] };
   dispose(): void;
@@ -234,20 +249,12 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
   glowGeometry.setAttribute('aColour', new THREE.BufferAttribute(glowColour, 3));
   glowGeometry.setAttribute('aSize', new THREE.BufferAttribute(glowSize, 1));
   glowGeometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400);
-  const glowUniforms = { uPixels: { value: 600 } };
-  const glowMaterial = new THREE.ShaderMaterial({
-    uniforms: glowUniforms,
-    vertexShader: GLOW_VERTEX,
-    fragmentShader: GLOW_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const glows = new THREE.Points(glowGeometry, glowMaterial);
+  const glowPaint = glowMaterial();
+  const glows = new THREE.Points(glowGeometry, glowPaint);
   glows.frustumCulled = false;
   glows.renderOrder = 2;
   group.add(glows);
-  owned.push(glowGeometry, glowMaterial);
+  owned.push(glowGeometry, glowPaint);
   lamps.forEach((l, i) => glowPos.set([l.x, l.y, l.z], i * 3));
   porches.forEach((p, i) => glowPos.set([p.x, p.y, p.z], (lamps.length + i) * 3));
   const towerColour = new THREE.Color(L.towerColour);
@@ -363,7 +370,7 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
       return { lights: [...lightLevel], trucks: [...shown] };
     },
     resize(pixelHeight, fovDeg) {
-      glowUniforms.uPixels.value = pixelHeight / (2 * Math.tan(((fovDeg / 2) * Math.PI) / 180));
+      glowPaint.uniforms.uPixels!.value = pixelHeight / (2 * Math.tan(((fovDeg / 2) * Math.PI) / 180));
     },
     setTrucks(yes) {
       trucksOn = yes;
@@ -466,6 +473,22 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
       glowGeometry.getAttribute('aColour').needsUpdate = true;
       glowGeometry.getAttribute('aSize').needsUpdate = true;
       first = false;
+    },
+    shadows(add, sun) {
+      const S = render.shadows;
+      const [across, along] = S.truckHalf as [number, number];
+      const long = Math.hypot(S.sunFrom[0]!, S.sunFrom[2]!) / S.sunFrom[1]!;
+      for (let i = 0; i < truckCount; i++) {
+        if (shown[i] === 'away') continue;
+        trucks.getMatrixAt(i, m);
+        p.setFromMatrixPosition(m);
+        nose.set(0, 0, 1).applyQuaternion(q.setFromRotationMatrix(m));
+        const yaw = Math.atan2(nose.x, nose.z);
+        add(p.x, p.y, p.z, across, along, 0.25, yaw, S.contactDark);
+        // Away from the sun, as far as half its height throws it.
+        const off = (S.truckHighM * long) / 2 / Math.hypot(S.sunFrom[0]!, S.sunFrom[2]!);
+        add(p.x - S.sunFrom[0]! * off, p.y, p.z - S.sunFrom[2]! * off, across, along, 0.35, yaw, S.sunDark * sun);
+      }
     },
     dispose() {
       for (const o of owned) o.dispose();
