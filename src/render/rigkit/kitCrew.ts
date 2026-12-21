@@ -147,8 +147,8 @@ export function derrickPath(style: KitStyle): DerrickPath {
     [lx, 0, leg + 1],
     [lx, 0, lz], // the ladder's foot
     [lx, y, lz], // off the ladder onto the board
-    [-half - 0.3, y, -half + 0.1], // along the belly board
-    [0, y, -half + 0.1],
+    [-half - 0.3, y, -half - 0.6], // along the plank outside the mast (kitRig.ts openBoard)
+    [-0.38, y, -half - 0.6], // through the gap in the handrail
     [0, y, -half - D.standOut], // the derrickhand's stand
   ];
   return { points, ladder: 7, boardY: y, half, ground };
@@ -170,8 +170,8 @@ export function derrickEscape(path: DerrickPath, s: number): CrewMember | null {
   let route: Vec3[];
   if (s >= total - 0.01 || seg >= path.ladder + 1) {
     route = [
-      [-half - 0.3, y, -half + 0.1],
-      [-half - 0.6, y, -half - 0.3], // clip on under the line
+      [-half - 0.3, y, -half - 0.6],
+      [-half - 0.6, y, -half - 0.5], // clip on under the line
       [D.geronimoFoot[0]!, ground, D.geronimoFoot[1]!],
       [D.runOff[0]!, ground, D.runOff[1]!],
     ];
@@ -297,7 +297,8 @@ function createDerrickhand(path: DerrickPath): {
       f.x = mix(g.x, rung + 0.15);
       f.z = mix(g.z, at[2] + f.side * 0.11);
       f.y = mix(g.y, rungs[i]!);
-      f.floor = mix(g.floor, rungs[i]!);
+      // The hips go up evenly, low enough for both feet's rungs.
+      f.floor = mix(g.floor, c - D.kneesM);
       f.yaw = g.yaw + angleTo(g.yaw, h) * k;
     });
     // Opposite hand and foot go up together.

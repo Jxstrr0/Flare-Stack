@@ -363,7 +363,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
         const a = pitch > 0 ? ankleAt(pitch) : { up: ballUp, ahead: 0 };
         end.set(f.x + fs * a.ahead, f.y + P.toeThickM + a.up, f.z + fc * a.ahead);
         // Knees go the way between the hips and the toes.
-        const kneeYaw = h + angleTo(h, f.yaw) * 0.6 + f.side * (P.kneesOutRad + 0.25 * (p.snug ?? 0));
+        const kneeYaw = h + angleTo(h, f.yaw) * 0.6 + f.side * (P.kneesOutRad + 0.55 * (p.snug ?? 0));
         reach(l, end, pole.set(Math.sin(kneeYaw), 0, Math.cos(kneeYaw)));
         // The sole: x down through the ankle, z across.
         hinge.set(-fc, 0, fs);
