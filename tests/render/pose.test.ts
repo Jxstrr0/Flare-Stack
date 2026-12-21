@@ -258,3 +258,12 @@ describe('cab shake', () => {
     expect(v).toEqual({ pitchDeg: 0, yawDeg: 0, jolt: 'stall' });
   });
 });
+
+describe('cab shake torque spikes', () => {
+  it('jolts once while the torque hovers near the limit, again after it eases off', () => {
+    const shake = createCabShake();
+    const jolts = [0.5, 0.95, 0.88, 0.93, 0.89, 0.95, 0.6, 0.95].map((share) => shake.step({ share, stalled: false, slipsSet: false }, 1 / 60, true).jolt);
+    expect(jolts.filter((j) => j === 'torque')).toHaveLength(2);
+    expect(jolts[7]).toBe('torque');
+  });
+});

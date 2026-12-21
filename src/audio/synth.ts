@@ -108,6 +108,12 @@ export function createSound(): Sound {
   let lastHumAt = -Infinity;
   /** Paused last frame: the voice on air is cut once, as the pause starts. */
   let wasPaused = false;
+  /**
+   * Thunder waiting for its delay after the flash, by performance.now
+   * seconds. Held here rather than scheduled ahead in Web Audio, so a pause
+   * drops it instead of letting it roll under the pause cover.
+   */
+  const rolling: { clap: Thunder; due: number }[] = [];
   /** After an incident the radio waits until this time (the quiet beat). */
   let quietUntil = -Infinity;
   /** Radio calls held back for the quiet beat; dropped on pause or a new tour. */
@@ -237,7 +243,8 @@ export function createSound(): Sound {
       // The same for the rig floor (the slips and, later, the tongs).
       const floorSounds = takeFloorSounds();
       // Thunder after the scene's lightning (render weather.ts lightningAt).
-      const claps = takeThunder();
+      const nowS = performance.now() / 1000;
+      for (const clap of takeThunder()) rolling.push({ clap, due: nowS + clap.delayS });
       // The music plays on the menus and plan screen too, where the rest is still.
       if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
       if (paused) {
@@ -251,6 +258,7 @@ export function createSound(): Sound {
         }
         wasPaused = true;
         dropHeld();
+        rolling.length = 0;
         if (engine && engine.ctx.currentTime - lastHumAt >= 0.1) {
           lastHumAt = engine.ctx.currentTime;
           setHum(engine, null, 0);
@@ -260,7 +268,10 @@ export function createSound(): Sound {
       wasPaused = false;
       const cues = cuesBetween(prev, snap);
       prev = snap;
-      if (!engine) return;
+      if (!engine) {
+        rolling.length = 0;
+        return;
+      }
       const e = engine;
       if (e.ctx.state === 'suspended') void e.ctx.resume().catch(() => undefined);
       setVolumes(e, volumes);
@@ -268,7 +279,11 @@ export function createSound(): Sound {
       sceneDrawing = scene !== null;
       for (const cue of cues) play(e, cue);
       for (const sound of handlerSounds) handler.play(e, sound);
-      for (const clap of claps) thunderClap(e, clap);
+      for (let i = rolling.length - 1; i >= 0; i--) {
+        if (rolling[i]!.due > nowS) continue;
+        thunderClap(e, rolling[i]!.clap);
+        rolling.splice(i, 1);
+      }
       const burn = flare.read({ seconds: state.seconds, ventedBbl: state.pit.ventedBbl, gasUnits: gasUnits(state) });
       e.ambience.frame(state, scene, burn, floorSounds);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
@@ -720,7 +735,8 @@ function hiss(
  */
 function thunderClap(e: Engine, clap: Thunder): void {
   const T = t.thunder;
-  const at = e.ctx.currentTime + clap.delayS;
+  // Called once the flash's delay has passed (the sound engine holds it till then).
+  const at = e.ctx.currentTime;
   // Far strikes are quieter, longer and deeper.
   const near = Math.max(0, 1 - clap.delayS / T.farS);
   const level = T.level * (0.4 + 0.6 * near) * (0.5 + 0.5 * clap.strength);

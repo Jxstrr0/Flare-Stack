@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.26.0 (rain, fog, blowing snow, lightning and cab shake; after 1.2.25.0's crew voices and 1.2.24.0's pictures on the career cards), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.28.0 (weather and cab-shake sounds kept in step; after 1.2.26.0's rain, fog, blowing snow, lightning and cab shake), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -633,6 +633,11 @@ detents, precision drag and − / + buttons).
       motion): a rattle near the torque limit, a jolt on a stall or spike,
       a thump when the slips set, with a panel rattle and a short buzz
       (1.2.26.0)
+- [x] Sound sync check (Kelbo: "make sure all the sound syncs correctly"):
+      thunder waits in the sound engine for its delay, so a pause drops it
+      instead of it rolling under the pause card; a torque spike jolts and
+      buzzes once until the torque eases off, instead of on every wobble
+      past the line (1.2.28.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

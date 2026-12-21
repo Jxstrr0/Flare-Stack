@@ -99,7 +99,9 @@ tune by ear.
   storm push the wind up. Thunder is synthesised (no file): the scene posts
   it as lightning flashes (`postThunder`), and `thunderClap` in `synth.ts`
   rolls filtered noise after the flash's delay, with a crack first when the
-  strike is close (`audio.json` `thunder`).
+  strike is close (`audio.json` `thunder`). The engine holds each clap until
+  its delay is up, so a pause drops it rather than letting it roll under
+  the pause cover.
 - **The doghouse rattles** (cab shake, 21 Dec 2026): a stall or a torque
   spike plays a few quick taps of band-passed noise on the machinery bus
   (`audio.json` `rattle`), with the Cab shake switch.

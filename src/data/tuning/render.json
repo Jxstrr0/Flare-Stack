@@ -129,7 +129,7 @@
     "tripSecondsPerMetre": 2
   },
   "shake": {
-    "about": "Cab shake (src/render/pose.ts createCabShake). The view rattles by up to rattleDeg while the top drive's torque runs from rattleFrom of its limit up to the limit, and jolts by kick x kickDeg when it stalls or the torque climbs past spikeShare, fading over decayS. The slips going in dip it by thumpDeg over thumpS. hz: the shake's tones (pitch uses the first two, yaw the last two, at yawShare of the size). Off with reduced motion or the Settings switch.",
+    "about": "Cab shake (src/render/pose.ts createCabShake). The view rattles by up to rattleDeg while the top drive's torque runs from rattleFrom of its limit up to the limit, and jolts by kick x kickDeg when it stalls or the torque climbs past spikeShare (once, until it eases below rattleFrom), fading over decayS. The slips going in dip it by thumpDeg over thumpS. hz: the shake's tones (pitch uses the first two, yaw the last two, at yawShare of the size). Off with reduced motion or the Settings switch.",
     "rattleFrom": 0.75,
     "rattleDeg": 0.12,
     "spikeShare": 0.9,
