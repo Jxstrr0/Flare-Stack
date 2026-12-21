@@ -62,6 +62,20 @@ export function steadyFastDrops(state: TourState, speed: Speed): boolean {
   return speed === 'fast' && state.assists.steadyFast && (warningSign(state) || recentCrewCall(state));
 }
 
+/** The crew's jobs that Auto-slow drops the speed button for (Settings, Game). */
+const CREW_JOBS: readonly TourState['mode'][] = ['connection', 'trip', 'casing'];
+
+/**
+ * Auto-slow (a setting, off unless the player turns it on; Kelbo, 21 Dec
+ * 2026): true when the rig has just moved on to a connection, a trip or a
+ * casing run while Fast or Skip is on, so the player can watch the crew
+ * work at played speed. Fast and Skip only skip time, so this is for the
+ * view, not for safety. `before` is the rig's mode on the last step.
+ */
+export function autoSlowDrops(before: TourState['mode'], state: TourState, speed: Speed): boolean {
+  return hurried(speed) && state.mode !== before && CREW_JOBS.includes(state.mode);
+}
+
 /**
  * How many times faster than played speed a speed setting runs the rig, for
  * the 3D view to hurry its top drive and pipe handler by as much: Fast is

@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.16.0 (the radio's click and voice stay together; after 1.2.15.0's gloves mode and tactile faders), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.17.0 (the radio's click and voice stay together; after 1.2.16.0's What's new note and auto-slow), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -595,8 +595,15 @@ detents, precision drag and − / + buttons).
 - [x] Gloves mode (Settings, Display, off by default): faders three to a
       row with − and + buttons, one step a tap, repeating while held; the
       page scrolls if the panel no longer fits (1.2.15.0)
-- [ ] "What's new" note after an update
-- [ ] Auto-slow to normal speed before crew work (setting, off by default)
+- [x] What's new: after an update the start screen shows a short note of
+      what changed since the player's last visit (`src/data/news.json`, at
+      most three lines, newest first) until they tap Got it or Continue.
+      A brand-new player sees none. Each release that players will notice
+      adds its lines there (1.2.16.0)
+- [x] Auto-slow (Settings, Game, off by default): Fast and Skip drop back
+      to normal speed when the crew starts a connection, a trip or a casing
+      run, so the player can watch the work. Fast only skips time, so this
+      is for the view, not safety (1.2.16.0)
 - [ ] Rain and sleet on the cab glass, with wipers
 - [ ] Blowing snow, fog and summer lightning
 - [ ] Cab shake on torque spikes and stalls, a thump when the slips set
@@ -608,11 +615,11 @@ Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the 
 - [x] Shaker camera steam: fades with the pumps instead of switching off and on at each connection, thins out close to the lens, and rises as smaller wisps off the screens
 - [x] Crew: the walk and run clips no longer carry the body a metre forward and snap it back each loop (the floorhands' jumping; `stripDrift`), hands turn to face a new way instead of snapping, walk and run in step with how fast they go (slow steps on the ladder), no flash of the rest pose after a look about, and they keep up with the floor work on Fast and Skip
 
-## After 1.0: crew voices and radio timing (1.2.16.0)
+## After 1.0: crew voices and radio timing (1.2.17.0)
 
 Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch the pit" felt unnatural at times; give different crews some variety in their voices.
 
-- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.16.0)
+- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.17.0)
 - [ ] Two more crews' voices (crews B and C, the same 117 lines)
 
 ## Next milestones (plan v2)
