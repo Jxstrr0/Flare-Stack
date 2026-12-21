@@ -451,8 +451,10 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   // On daywork the operator pays the mud too, so the budget follows the mud
   // as picked, but not casing past the operator's plan: an extra string uses
   // up the slack, and with it the bonus.
-  const budgeted = Math.min(cost, parCost(parFor(well, { ...tidy, bit: well.bit, bits: [], casingPoints: ownCasing })));
-  const slack = casingPoints.length > ownCasing.length ? 0 : (well.budgetSlack ?? c.dayworkBudgetSlack);
+  // Nor does a slower bit than the operator's.
+  const operators = operatorsPar(well, tidy);
+  const budgeted = Math.min(cost, parCost(operators));
+  const slack = par.hours > operators.hours + 1e-9 ? 0 : (well.budgetSlack ?? c.dayworkBudgetSlack);
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
   let rate: number;
   let budget: number;
@@ -474,23 +476,25 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   return { ...tidy, parHours: par.hours, parCost: cost, rate, budget: Math.round(budget) };
 }
 
+/** Par on the operator's own casing and bit, with the mud as the player planned it. */
+function operatorsPar(well: WellSpec, plan: PlanChoices): Par {
+  return parFor(well, { ...plan, bit: well.bit, bits: [], casingPoints: tidyCasingPoints(well, well.casingPoints) });
+}
+
 const budgetHoursOf = new WeakMap<TourPlan, number>();
 
 /**
  * The daywork hours paid with the markup, at most: par hours plus the budget
- * slack. With more casing strings than the operator's plan, par hours on the
- * operator's plan and no slack, so an extra string never earns marked-up
- * hours. Kept per plan, as the settlement asks for it often.
+ * slack. A plan slower than the operator's own (more casing strings, a slower
+ * bit) gets the operator's par hours and no slack, so it never earns
+ * marked-up hours. Kept per plan, as the settlement asks for it often.
  */
 export function dayworkBudgetHours(well: WellSpec, plan: TourPlan): number {
   let hours = budgetHoursOf.get(plan);
   if (hours === undefined) {
-    const own = tidyCasingPoints(well, well.casingPoints);
-    const extra = plan.casingPoints.length > own.length;
-    // A slower bit than the operator's never earns marked-up hours either.
-    const ownBit = plan.bit === well.bit && !plan.bits;
-    const par = !extra && ownBit ? plan.parHours : Math.min(plan.parHours, parFor(well, { ...plan, bit: well.bit, bits: [], casingPoints: extra ? own : plan.casingPoints }).hours);
-    hours = extra ? par : par * (1 + economy.contracts.dayworkBudgetSlack);
+    const operators = operatorsPar(well, plan).hours;
+    // Par worked out afresh: a well under way may have been planned on an older version's par.
+    hours = parFor(well, plan).hours > operators + 1e-9 ? operators : plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
     budgetHoursOf.set(plan, hours);
   }
   return hours;

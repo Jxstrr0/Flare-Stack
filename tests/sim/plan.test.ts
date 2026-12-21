@@ -150,6 +150,34 @@ describe('casing past the operator\u2019s plan (sim audit, 21 Dec 2026)', () => 
   });
 });
 
+describe('a bit for each section (sim audit, 21 Dec 2026)', () => {
+  it('pays for a new bit after every casing job, of the kind picked for the section', () => {
+    const well = generateWell(TEMPLATES.coldspring![2]!, 'bits');
+    const one = parFor(well, { ...defaultChoices(well), bit: 'pdc', casingPoints: [] });
+    expect(one.bits).toBeGreaterThanOrEqual(1);
+    const two = makePlan(well, { ...defaultChoices(well), bit: 'pdc', bits: [null, 'tricone'] });
+    expect(two.bits).toEqual(['pdc', 'tricone']);
+    expect(parFor(well, two).bits).toBeGreaterThanOrEqual(2);
+    // Picks that change nothing are left out of the plan.
+    expect(makePlan(well, { ...defaultChoices(well), bit: 'pdc', bits: [null, 'pdc'] }).bits).toBeUndefined();
+  });
+
+  it('never pays more for bits that cost more: the price is on the operator\u2019s own bit', () => {
+    for (const t of Object.values(TEMPLATES).flat()) {
+      const well = generateWell(t, 'bits');
+      for (const contract of ['daywork', 'footage', 'turnkey'] as const) {
+        const own = makePlan(well, { ...defaultChoices(well), contract });
+        for (const bit of ['pdc', 'tricone'] as const) {
+          const picked = makePlan(well, { ...defaultChoices(well), contract, bits: well.casingPoints.concat(0).map(() => bit) });
+          if (picked.parCost > own.parCost && picked.parHours >= own.parHours) {
+            expect(parProfit(well, picked), `${t.id} ${contract} ${bit}`).toBeLessThanOrEqual(parProfit(well, own) + 1);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('the crew\u2019s pace on par', () => {
   it('counts the crew\u2019s hours, and charges slower hours to Sundog on turnkey only', () => {
     const p = parFor(practice, defaultChoices(practice));

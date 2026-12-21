@@ -533,6 +533,8 @@ function check(raw: Raw): SaveData {
   if (isRecord(tour.plan) && tour.plan.mud !== undefined && tour.plan.mud !== 'water' && tour.plan.mud !== 'oil') throw new SaveFormatError('tour plan mud');
   const picks = isRecord(tour.plan) ? tour.plan.mudPpg : undefined;
   if (picks !== undefined && (!Array.isArray(picks) || picks.some((p) => p !== null && !(isNumber(p) && p > 0)))) throw new SaveFormatError('tour plan mud weights');
+  const bits = isRecord(tour.plan) ? tour.plan.bits : undefined;
+  if (bits !== undefined && (!Array.isArray(bits) || bits.some((b) => b !== null && b !== 'pdc' && b !== 'tricone'))) throw new SaveFormatError('tour plan bits');
   if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
     throw new SaveFormatError('tour path');
   }
