@@ -291,7 +291,11 @@ export function playWell(
   while (!ended(tour) && tour.seconds < limitHours * 3600) {
     // Buttons first, as a player reads the cab.
     if (tour.mode === 'casingPoint' || tour.mode === 'td') {
-      act(tour, 'runCasing');
+      // Refused with the KICK lamp lit (a gain nobody shut in on): shut in and kill it, as the toolpush says.
+      if (!act(tour, 'runCasing') && lamps(tour).kick !== 'off' && act(tour, 'shutIn')) {
+        killMud = kill(tour, style, mudFor(tour, well, style, killMud), clock, floor);
+        continue;
+      }
       killMud = null;
     }
     const warned = freezeWarning(tour);
