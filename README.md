@@ -49,7 +49,9 @@ build stands.
   same checks as the PR check, builds the game and puts it on GitHub Pages.
   If a check fails, the live game keeps the last version that worked.
 - **Publish release** (`.github/workflows/publish-release.yml`): when `main`
-  has a `VERSION` with no release yet, it makes release `v<VERSION>`. Bump
-  `VERSION` in a PR to ship a new version.
+  has a `VERSION` with no release yet, it makes release `v<VERSION>`.
+- A feature PR doesn't touch `VERSION`: it adds a note in `docs/next/`, and a
+  release PR made with `npm run release` collects the notes and raises the
+  version (`docs/next/README.md`).
 
 © 2026 Kelbo / Longlight Interactive

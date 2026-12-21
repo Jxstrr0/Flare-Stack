@@ -29,7 +29,7 @@ import { createKitCrew } from './rigkit/kitCrew';
 import { createHandler } from './rigkit/handler';
 import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
-import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
+import { CREW, blowoutLook, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew, type FloorJob } from './crew';
 import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
 import { createRainGlass } from './rainglass';
@@ -804,6 +804,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // first saw the well lost, and the scene's times from that.
   let lost: { crew: CrewMember[]; times: BlowoutTimes; burns: boolean } | null = null;
   let fire = 0;
+  /** The blowout as this frame draws it, for the light and the sound; null with no lost well. */
+  let blowNow: BlowoutLook | null = null;
   /** The clock flames flicker by; it stands still with reduced motion. */
   let flickerClock = 0;
   /** Reduced motion this frame: no lightning flashes, the glass holds still. */
@@ -1034,10 +1036,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (pennant.visible) flagMaterial.color.copy(lit).multiplyScalar(S.litGain);
     // What the sound hears of the weather you see: wind and sleet with the
     // cloud and snow, and offshore the sea against the rig's drilling limit
-    // (src/audio/floorsounds.ts).
+    // (src/audio/floorsounds.ts). A lost well only from the seat: behind the
+    // report card its roar dies away.
     const drillLimitFt = siteWell ? limitFt(siteWell.rig, 'drill') : null;
     const seaShare = sea && siteWell && siteRegion && drillLimitFt ? seaNowFt(state, siteWell, siteRegion) / drillLimitFt : 0;
-    setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare, rain: w.rain * (1 - frozen), sleet: w.rain * frozen, blow: w.blow, storm: w.storm }, performance.now() / 1000);
+    setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare, rain: w.rain * (1 - frozen), sleet: w.rain * frozen, blow: w.blow, storm: w.storm, ...(blowNow && !shot ? { blowout: blowNow } : {}) }, performance.now() / 1000);
   }
 
   const cabShake = createCabShake();
@@ -1066,6 +1069,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const sceneT = sceneClock ?? 0;
     const blow = lost && state.lost ? blowoutLook(state.lost.reason, sceneT, lost.crew, lost.burns) : null;
     fire = blow?.fire ?? 0;
+    blowNow = blow;
     flickerClock = still ? 1.7 : realClock;
     stillNow = still;
 
@@ -1131,14 +1135,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // on a stall or spike, a thump as the slips go in (not on the first frame).
     const felt = cabShake.step(
       {
-        share: torqueShare(state),
-        stalled: state.stalled,
+        // A lost well: the sim has stopped, and only the blowout shakes the cab.
+        share: blow ? 0 : torqueShare(state),
+        stalled: state.stalled && !blow,
         slipsSet: slipsShown !== null && pose.slips && !slipsShown,
         kick: kickFeel(state),
+        blowout: blow ? Math.max((state.lost?.reason === 'underground' ? 1 : blow.spray) * tuning.shake.sprayShare, blow.fire) : 0,
         shutIn: modeShown !== null && state.mode === 'shutIn' && modeShown !== 'shutIn',
       },
       dt,
-      shakeOn && !still && !shot && !blow,
+      shakeOn && !still && !shot,
     );
     slipsShown = pose.slips;
     modeShown = state.mode;

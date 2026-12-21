@@ -13,7 +13,7 @@
 import safety from '../data/tuning/safety.json';
 import h2sTuning from '../data/tuning/h2s.json';
 import arcticTuning from '../data/tuning/arctic.json';
-import { coldFactor } from './arctic';
+import { coldFactor, dateAfter } from './arctic';
 import { REGIONS, RIGS, type RegionSpec, type WellSpec } from './data';
 import type { Incident, CrewTask, IncidentCause, IncidentKind, IncidentWhat } from './incidents';
 import { hasKit, freezeFactor, KIT_DATA, secondHandKit, type KitId } from './kit';
@@ -125,7 +125,8 @@ export function updateWeather(state: TourState, well: WellSpec, region: RegionSp
 export function airTempF(state: TourState, well: WellSpec, region: RegionSpec): number {
   const c = region.climate;
   if (!c) return 50;
-  const mean = c.monthMeanF[(well.start.month - 1 + 12) % 12] ?? 50;
+  const { month } = dateAfter(well.start, calendarDay(well, state.seconds));
+  const mean = c.monthMeanF[month - 1] ?? 50;
   const hour = (clockMinutes(well, state.seconds) / 60) % 24;
   return mean + state.weather.offsetF + c.swingF * Math.cos((2 * Math.PI * (hour - c.warmestHour)) / 24);
 }

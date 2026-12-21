@@ -14,6 +14,7 @@
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { lampAcked, lamps, slowingLamp, slowsClock, type Acked, type LampId } from './alarms';
+import { dateAfter } from './arctic';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
@@ -277,8 +278,7 @@ export function wallClock(state: TourState): { month: number; day: number; hour:
   const days = Math.floor(total / 1440);
   const inDay = total - days * 1440;
   return {
-    month: start.month,
-    day: start.day + days, // milestone 1 tours stay inside one month
+    ...dateAfter(start, days),
     hour: Math.floor(inDay / 60),
     minute: inDay % 60,
   };
