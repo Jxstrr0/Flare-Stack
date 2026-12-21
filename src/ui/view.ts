@@ -5,7 +5,8 @@
 import { shownRigName } from '../game/rigLook';
 import { t, tDynamic, type StringKey } from '../data/strings';
 import alarmTuning from '../data/tuning/alarms.json';
-import { LAMPS, MORE_LAMPS, lamps, type LampId, type LampLevel } from '../sim/alarms';
+import { LAMPS, MORE_LAMPS, lampAcked, lamps, type LampId, type LampLevel } from '../sim/alarms';
+import { ackFor, quietCall } from '../game/alarmack';
 import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
@@ -87,9 +88,10 @@ export interface CabView {
   clock: string;
   mode: string;
   crewClock: boolean;
-  lamps: Record<LampId, { level: LampLevel; spoken: string }>;
+  /** `acked`: lit, and acknowledged by the driller (src/game/alarmack.ts): steady, no reminders. */
+  lamps: Record<LampId, { level: LampLevel; spoken: string; acked: boolean }>;
   /** The marker for the second lamp page: the worst lamp lit over there. */
-  moreLamps: { level: LampLevel; spoken: string };
+  moreLamps: { level: LampLevel; spoken: string; acked: boolean };
   radio: RadioView | null;
   radioLog: RadioView[];
   gauges: Record<GaugeId, GaugeView>;
@@ -194,10 +196,13 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   });
 
   // Lamps.
+  const ack = ackFor(state);
   const lampViews = {} as CabView['lamps'];
   for (const id of LAMPS) {
     const level = lampLevels[id];
-    lampViews[id] = { level, spoken: t('lamp.state', { lamp: t(`lamp.${id}`), level: t(`lamp.${level}`) }) };
+    const acked = lampAcked(ack, id, level);
+    const spoken = t('lamp.state', { lamp: t(`lamp.${id}`), level: t(`lamp.${level}`) });
+    lampViews[id] = { level, acked, spoken: acked ? t('lamp.ackedState', { lamp: spoken }) : spoken };
   }
 
   // The second lamp page's marker. BOP's white status shows as white.
@@ -205,6 +210,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   const moreLevel = litMore.reduce<LampLevel>((w, id) => (rank(lampLevels[id]) > rank(w) || w === 'off' ? lampLevels[id] : w), 'off');
   const moreLamps = {
     level: moreLevel,
+    acked: litMore.length > 0 && litMore.every((id) => lampLevels[id] === 'on' || lampViews[id].acked),
     spoken: litMore.length
       ? t('lamp.moreLit', { lamps: litMore.map((id) => lampViews[id].spoken).join(', ') })
       : t('lamp.state', { lamp: t('lamp.more'), level: t('lamp.off') }),
@@ -221,6 +227,9 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   // Radio.
   const calls = state.radio.calls;
   const radioLog = calls.slice(-8).reverse().map((c) => radioView(c, f));
+  // The strip shows the newest call, passing over repeats of a warning the
+  // driller has acknowledged (they go in the log quietly).
+  const stripCall = [...calls].reverse().find((c) => !quietCall(ack, c)) ?? null;
 
   return {
     depth: f.full(f.depth, state.holeDepthFt),
@@ -229,10 +238,10 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     budgetLow: left < 0,
     clock,
     mode: t(modeKey(state)),
-    crewClock: crewClock(state),
+    crewClock: crewClock(state, ack),
     lamps: lampViews,
     moreLamps,
-    radio: radioLog[0] ?? null,
+    radio: stripCall ? radioView(stripCall, f) : null,
     radioLog,
     gauges,
     ecdBand: { pore, frac },

@@ -13,7 +13,7 @@
 
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
-import { lamps, slowsClock } from './alarms';
+import { lampAcked, lamps, slowsClock, type Acked } from './alarms';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
@@ -34,32 +34,43 @@ export const hurried = (speed: Speed): boolean => speed !== 'normal';
 
 /**
  * A warning sign the crew would stop for: a lamp that slows the clock, a pit
- * gain, gas coming up, or the well flowing with the pumps off.
+ * gain, gas coming up, or the well flowing with the pumps off. `acked` is
+ * what the driller has acknowledged (src/game/alarmack.ts): those lamps stop
+ * counting, but the pit, gas and flow signs of a kick always count.
  */
-export function warningSign(state: TourState, withDrag = true): boolean {
+export function warningSign(state: TourState, withDrag = true, acked?: Acked): boolean {
   const gas = shownGasUnits(state);
   const at = callThresholds(state.assists);
   const pumpsOff = state.live.gpm <= 0;
   return (
-    slowsClock(state, withDrag) ||
+    slowsClock(state, withDrag, acked) ||
     state.pit.shownBbl >= at.pitGainBbl ||
     gas >= at.gasUnits ||
     (pumpsOff && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin)
   );
 }
 
-/** True if the crew called a warning or danger on the radio in the last few game minutes. */
-export function recentCrewCall(state: TourState): boolean {
+/**
+ * True if the crew called a warning or danger on the radio in the last few
+ * game minutes. A warning the driller has acknowledged doesn't count (a
+ * danger call always does).
+ */
+export function recentCrewCall(state: TourState, acked?: Acked): boolean {
   const since = state.seconds - time.fastCallSeconds;
-  return state.radio.calls.some((c) => c.urgency !== 'info' && c.atSeconds >= since);
+  return state.radio.calls.some((c) => c.urgency !== 'info' && c.atSeconds >= since && !callAcked(acked, c));
+}
+
+/** True for a warning call whose key the driller has acknowledged. */
+export function callAcked(acked: Acked | undefined, call: { key: string; urgency: string }): boolean {
+  return !!acked && call.urgency === 'warn' && acked.calls[call.key] !== undefined;
 }
 
 /**
  * Steady fast mode (an assist): true when a warning sign should turn the
  * fast button off for good, so it stays off until the player turns it on.
  */
-export function steadyFastDrops(state: TourState, speed: Speed): boolean {
-  return speed === 'fast' && state.assists.steadyFast && (warningSign(state) || recentCrewCall(state));
+export function steadyFastDrops(state: TourState, speed: Speed, acked?: Acked): boolean {
+  return speed === 'fast' && state.assists.steadyFast && (warningSign(state, true, acked) || recentCrewCall(state, acked));
 }
 
 /** The crew's jobs that Auto-slow drops the speed button for (Settings, Game). */
@@ -102,9 +113,9 @@ export function skipMark(state: TourState): SkipMark {
  * the rig moving on to anything but drilling and connections (a trip, a
  * casing point, TD), unless it was already doing that when Skip went on.
  */
-export function skipEnds(state: TourState, mark: SkipMark): boolean {
-  if (warningSign(state)) return true;
-  const called = state.radio.calls.some((c) => c.id >= mark.callId && (c.urgency !== 'info' || c.speaker === 'directional'));
+export function skipEnds(state: TourState, mark: SkipMark, acked?: Acked): boolean {
+  if (warningSign(state, true, acked)) return true;
+  const called = state.radio.calls.some((c) => c.id >= mark.callId && ((c.urgency !== 'info' && !callAcked(acked, c)) || c.speaker === 'directional'));
   if (called) return true;
   // The Auto flow check assist's check before a connection is routine too.
   const routine = state.mode === 'drilling' || state.mode === 'connection' || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
@@ -121,50 +132,53 @@ function crewClockScale(base: number, speed: Speed): number {
 }
 
 /** Game seconds per real second right now. */
-export function timeScale(state: TourState, speed: Speed): number {
+export function timeScale(state: TourState, speed: Speed, acked?: Acked): number {
   // A lost-time stop: the clock runs on to the next crew change at the
   // crew's casing pace, unless the well shows a sign.
-  if (stoppedWork(state) && !warningSign(state)) return time.crew.casing;
+  if (stoppedWork(state) && !warningSign(state, true, acked)) return time.crew.casing;
   // Fishing for stuck pipe, or sidetracking round it: the crew's job, at
   // the casing pace, unless the well shows a sign.
-  if (fishing(state.stuck) && !warningSign(state)) return time.crew.casing;
+  if (fishing(state.stuck) && !warningSign(state, true, acked)) return time.crew.casing;
   switch (state.mode) {
     case 'shutIn':
       // The semi with its riser off in a storm: a day in a minute, as any weather wait.
-      if (state.riser?.eds && !warningSign(state)) return time.crew.waitOnWeather;
+      if (state.riser?.eds && !warningSign(state, true, acked)) return time.crew.waitOnWeather;
       // Gas past the stack on its way up the riser: slow, so there's time to divert.
       if (state.riser?.gas && !state.riser.diverting) return time.shutIn;
       // Circulating a kill at 30x; waiting on kill mud at 60x once the
       // pressures are read (back to 10x if the shoe is getting close).
       if (state.live.gpm > 0) return killCirculationScale(state);
-      if (state.live.shutInSettled && lamps(state).shoe === 'off') return time.shutInWaiting;
+      if (state.live.shutInSettled) {
+        const shoe = lamps(state).shoe;
+        if (shoe === 'off' || lampAcked(acked, 'shoe', shoe)) return time.shutInWaiting;
+      }
       return time.shutIn;
     case 'flowCheck':
       // The Auto flow check assist's check before a connection runs at the
       // crew's pace unless it finds something.
-      if (state.flowCheck.thenConnection && !warningSign(state)) return time.crew.connection;
+      if (state.flowCheck.thenConnection && !warningSign(state, true, acked)) return time.crew.connection;
       return time.flowCheck;
     case 'connection':
-      return warningSign(state) ? time.playedConnection : crewClockScale(time.crew.connection, speed);
+      return warningSign(state, true, acked) ? time.playedConnection : crewClockScale(time.crew.connection, speed);
     case 'trip':
-      return warningSign(state) ? time.played : crewClockScale(time.crew.trip, speed);
+      return warningSign(state, true, acked) ? time.played : crewClockScale(time.crew.trip, speed);
     case 'casing':
-      return warningSign(state) ? time.played : crewClockScale(time.crew.casing, speed);
+      return warningSign(state, true, acked) ? time.played : crewClockScale(time.crew.casing, speed);
     case 'casingPoint':
       // Offshore, waiting on weather to bring the casing aboard: a day in a minute.
       // DRAG doesn't count here: waiting on weather to run casing, nobody
       // can work the pipe, so a drag reading would only hold the clock at
       // played speed for days of weather with nothing to do (the
       // Storm Gate balance run found 15 real minutes of it).
-      if (state.sea?.waitingFor && !warningSign(state, false)) return time.crew.waitOnWeather;
-      if (hurried(speed) && !warningSign(state) && !recentCrewCall(state)) return time.fast;
+      if (state.sea?.waitingFor && !warningSign(state, false, acked)) return time.crew.waitOnWeather;
+      if (hurried(speed) && !warningSign(state, true, acked) && !recentCrewCall(state, acked)) return time.fast;
       return time.played;
     case 'leakOff':
-      return warningSign(state) ? time.played : crewClockScale(time.crew.leakOff, speed);
+      return warningSign(state, true, acked) ? time.played : crewClockScale(time.crew.leakOff, speed);
     default: {
       // The semi waiting on weather with the bit off bottom: a day in a minute.
-      if (state.sea?.waitingFor === 'drill' && !warningSign(state)) return time.crew.waitOnWeather;
-      const quiet = !warningSign(state) && !recentCrewCall(state);
+      if (state.sea?.waitingFor === 'drill' && !warningSign(state, true, acked)) return time.crew.waitOnWeather;
+      const quiet = !warningSign(state, true, acked) && !recentCrewCall(state, acked);
       // Skip: routine hole at skip speed (a stand in a second or two).
       if (speed === 'skip' && quiet && state.mode === 'drilling' && !state.stuck.pipe) return time.skip;
       if (hurried(speed) && quiet) return time.fast;
@@ -200,22 +214,22 @@ export function killCirculationScale(state: TourState): number {
 }
 
 /** True while the crew is running the clock fast (for the screen to say so). */
-export function crewClock(state: TourState): boolean {
+export function crewClock(state: TourState, acked?: Acked): boolean {
   const crewWork = fishing(state.stuck) || state.mode === 'connection' || state.mode === 'trip' || state.mode === 'casing' || state.mode === 'leakOff' || !!state.sea?.waitingFor || !!state.riser?.eds;
-  return crewWork && !warningSign(state);
+  return crewWork && !warningSign(state, true, acked);
 }
 
 /**
  * Runs the tour forward for `realSeconds` of real time, in steps of at most
  * one game second. Returns the game seconds it ran.
  */
-export function advance(state: TourState, inputs: Inputs, realSeconds: number, speed: Speed): number {
+export function advance(state: TourState, inputs: Inputs, realSeconds: number, speed: Speed, acked?: Acked): number {
   let realLeft = Math.max(0, realSeconds);
   let ran = 0;
   while (realLeft > 1e-9 && state.mode !== 'done') {
     // Asked every step, because the speed can change mid-way (a lamp lights,
     // the well is shut in).
-    const scale = timeScale(state, speed);
+    const scale = timeScale(state, speed, acked);
     const dt = Math.min(time.maxStepSeconds, realLeft * scale);
     step(state, inputs, dt);
     realLeft -= dt / scale;

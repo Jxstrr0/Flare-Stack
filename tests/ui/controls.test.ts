@@ -36,7 +36,9 @@ describe('the keyboard', () => {
     expect(keyCommand('Digit3', true, false)).toEqual({ kind: 'view', view: 'kill' });
     expect(keyCommand('Escape', true, false)).toEqual({ kind: 'pause' });
     expect(keyCommand('KeyH', true, false)).toEqual({ kind: 'toolface' });
-    expect(keyCommand('KeyZ', true, false)).toBeNull();
+    expect(keyCommand('KeyZ', true, false)).toEqual({ kind: 'ack' });
+    expect(keyCommand('KeyZ', true, true)).toBeNull();
+    expect(keyCommand('KeyY', true, false)).toBeNull();
   });
 });
 

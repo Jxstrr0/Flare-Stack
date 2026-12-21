@@ -31,6 +31,8 @@ export interface CabinInput {
   rotary: number;
   /** The twelve lamps, in the panel's order. */
   lamps: readonly CabinLamp[];
+  /** Per lamp: acknowledged by the driller, so it burns steady instead of flashing. */
+  steady?: readonly boolean[];
   /** True while a call is on the radio. */
   talking: boolean;
 }
@@ -195,6 +197,7 @@ export function createCabin(): Cabin {
   };
   const radioOn = new THREE.Color(T.colours.radio);
   const shown: CabinLamp[] = [];
+  const shownSteady: boolean[] = [];
   let shownFlash = false;
 
   return {
@@ -216,14 +219,16 @@ export function createCabin(): Cabin {
       let changed = flash !== shownFlash;
       for (let i = 0; i < lampCount; i++) {
         const level = input.lamps[i] ?? 'off';
-        if (shown[i] !== level) changed = true;
+        const still = input.steady?.[i] ?? false;
+        if (shown[i] !== level || shownSteady[i] !== still) changed = true;
         shown[i] = level;
+        shownSteady[i] = still;
       }
       if (changed) {
         shownFlash = flash;
         for (let i = 0; i < lampCount; i++) {
           const level = shown[i] ?? 'off';
-          const dark = (level === 'warn' || level === 'danger') && !flash;
+          const dark = (level === 'warn' || level === 'danger') && !flash && !shownSteady[i];
           lamps.setColorAt(i, dark ? colours.off : colours[level]);
         }
         if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
