@@ -23,6 +23,8 @@ export interface CrewMember {
   slipsAt?: Vec3;
   /** Where they work the hand tongs (at the handles). */
   workAt?: Vec3;
+  /** The iron roughneck travels in on their side: where the rig has one, they stay at their own spot. */
+  clearOfRoughneck?: boolean;
   /** Seconds after the alarm before they move (looking, shouting, dropping tools). */
   reactS: number;
   /** The way off the rig, from where they stand. */
@@ -35,6 +37,7 @@ export const CREW: CrewMember[] = tuning.crew.members.map((m) => ({
   at: m.at as Vec3,
   ...('slipsAt' in m ? { slipsAt: m.slipsAt as Vec3 } : {}),
   ...('workAt' in m ? { workAt: m.workAt as Vec3 } : {}),
+  ...('clearOfRoughneck' in m ? { clearOfRoughneck: m.clearOfRoughneck } : {}),
   reactS: m.reactS,
   route: m.route as Vec3[],
 }));

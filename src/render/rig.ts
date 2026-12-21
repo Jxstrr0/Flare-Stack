@@ -30,7 +30,7 @@ import { createHandler } from './rigkit/handler';
 import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
-import { createCrew } from './crew';
+import { createCrew, type FloorJob } from './crew';
 import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
 import { createRainGlass } from './rainglass';
 import { NO_FLASH, frozenShare, hash01, lightningAt, weatherAt } from './weather';
@@ -1077,12 +1077,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The floor crew's steps at a connection or on a trip stand (pose.ts):
     // they may hold the top drive and the slips while the joint is made up.
     const roughneck = hasKit(state.kit, 'ironRoughneck');
+    const pipeHandler = useKit() && hasKit(state.kit, 'pipeHandler');
+    const tripping = state.mode === 'trip' || state.mode === 'casing';
     const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
     const work = floorWork.step(
       {
         connection: state.mode === 'connection' || behind,
         drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
-        tripping: state.mode === 'trip' || state.mode === 'casing',
+        tripping,
         slips: simPose.slips || behind,
         atTable: shownQuill !== null && shownQuill <= tuning.rig.stickUp + 0.3,
         caughtUp: !behind,
@@ -1144,18 +1146,20 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
     // The crew works the connection, or clears the rig.
     // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
-    handler.update({ fitted: useKit() && hasKit(state.kit, 'pipeHandler'), mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
-    // With the pipe handler working, the floorhands stay clear of the table.
-    // The floorhands: at the table for the slips, at the tong handles while
-    // the hand tongs make the joint up; with the pipe handler working, clear.
-    const handsOn = pose.slips && !handler.handsOff();
-    const crewWork = !handsOn ? 'none' : work.tongs ? 'tongs' : 'slips';
+    handler.update({ fitted: pipeHandler, mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
+    // The floorhands (crew.ts): up to the table as the stand is nearly
+    // drilled down, there through the connection or the trip, at the tong
+    // handles while the hand tongs make the joint up. With the pipe handler
+    // fitted the machines do the floor's work and everyone stays clear.
+    const readying = state.mode === 'drilling' && q <= R.stickUp + tuning.crew.move.readyM;
+    const onFloor = pose.slips || work.step !== 'idle' || tripping || readying;
+    const job: FloorJob = { table: onFloor && !pipeHandler && !state.lost, slips: pose.slips, tongs: work.tongs, roughneck };
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.
-    const handTrip = (state.mode === 'trip' || state.mode === 'casing') && !hasKit(state.kit, 'pipeHandler');
+    const handTrip = tripping && !pipeHandler;
     crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
     // With Fast or Skip the hands hurry between spots too (crew.ts caps it).
-    crew.update(dt, realClock, crewWork, lost ? { crew: lost.crew, t: sceneT } : null, still, speedUp);
+    crew.update(dt, realClock, job, lost ? { crew: lost.crew, t: sceneT } : null, still, speedUp);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.

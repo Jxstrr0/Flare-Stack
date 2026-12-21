@@ -96,6 +96,16 @@ describe('rig kit (rig v2)', () => {
     expect(moveFor(4, false)).toBe('run');
   });
 
+  it("doesn't flicker between walk and stand at the ends of a walk, and steps round to turn", () => {
+    // Slowing to a stop keeps walking a little lower than it takes to start.
+    expect(moveFor(0.09, false, false)).toBe('idle');
+    expect(moveFor(0.09, false, true)).toBe('walk');
+    expect(moveFor(0.02, false, true)).toBe('idle');
+    // Turning on the spot steps round rather than swivelling on the heels.
+    expect(moveFor(0, true, false, 3)).toBe('walk');
+    expect(moveFor(0, true, false, 0.5)).toBe('work');
+  });
+
   it('takes the forward travel out of a walk clip but keeps the hips bobbing', () => {
     // A one-second walk loop that carries the hips 1.2 m forward along z and bobs them 5 cm.
     const times = [0, 0.25, 0.5, 0.75, 1];
