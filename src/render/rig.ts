@@ -684,10 +684,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(pipeGroup);
 
   // Rotary table, master bushing and slips (rotary.ts).
-  const rotary = own(createRotary(C));
+  const rotary = own(createRotary(machines));
   scene.add(rotary.group);
   // Tongs, iron roughneck and elevators (rotary.ts), worked by the floor crew (pose.ts).
-  const tools = own(createFloorTools(C, R.mastHeight * 0.35));
+  const tools = own(createFloorTools(C, R.mastHeight * 0.35, machines));
   scene.add(tools.group);
   hoist.add(tools.elevators);
   const floorWork = createFloorWork();

@@ -108,15 +108,18 @@ These are built in code, not baked, because they change while you watch.
 ## The rotary table and slips
 
 `src/render/rotary.ts` builds the rotary table at the well centre on top
-of the rig kit's housing: the turntable with its yellow lock lever, the
-master bushing with its bowl, and three-piece slips with handles (numbers
-in `render.json` `rotary`). Every rig in the game has a top drive, so, as
+of the rig kit's housing: the turntable with its cleats and yellow lock lever,
+the split master bushing with its bowl, and three-piece slips with handles
+(numbers in `render.json` `rotary`). Every rig in the game has a top drive, so, as
 on a real top-drive rig, the table never turns while drilling: the top
 drive turns the pipe, and the pipe's stripe shows it turning in the
 table. While drilling the slips stand on the table beside the pipe; for a
 connection or a trip stand the slips' hand lifts them in an arc by two of
 their handles (`slipsGrips` says where those are) and sets them in the bowl,
-and the stump of pipe stands in them (Kelbo, 19 Dec 2026).
+and the stump of pipe stands in them (Kelbo, 19 Dec 2026). The third segment
+stays folded back on its hinge until the pipe is inside, then swings shut, so
+nothing passes through the pipe; its handle lies low, under the iron
+roughneck's jaws.
 
 ## Tongs, iron roughneck and elevators
 
@@ -135,8 +138,8 @@ connection at a believable pace while the sim runs ahead:
    stand (`latchS`, with its clank).
 5. **Make up:** the hand tongs swing in from their lines either side of the
    table, the spinner spins the joint up, the lead tong bites and torques it,
-   lets off, and both swing back out. A rig with the iron roughneck sends it
-   in from its pedestal instead, with its own sound.
+   lets off, and both swing back out. A rig with the iron roughneck has its
+   hand tongs put away and sends the machine in instead (below).
 6. **Pull the slips,** and the top drive follows the sim back down.
 
 A trip or casing run does steps 1, 5 and 6 with each stand, and its clock
@@ -191,6 +194,27 @@ the page's security policy blocks (it would need `unsafe-eval`). Quantized
 glb and JPEG load with nothing extra and keep the policy strict. The pack
 is about 1 to 3 MB and streams after the first frame, outside the 6 MB
 first-load budget (`npm run size` checks it against its own 8 MB budget).
+
+## The iron roughneck
+
+Modelled on the pedestal machines land rigs use (NOV's ST-80 and ST-120), in
+three files (Kelbo, 21 Dec 2026):
+
+- `src/render/roughneckwork.ts` (pure, tested) is what it does, step by step:
+  drive in, creep the last bit to line up, shut the lower jaw on the box, roll
+  the pin in with the spinner, bite with the upper jaw, turn it `strokeDeg` in
+  one hard pull, open, back away and fold. `'break'` undoes a joint in the
+  real order: pull first, then spin. Every part is a `Glide`, so it can be
+  sent home from any point, and it looks the same at any frame rate.
+- `src/render/roughneck.ts` draws it: pedestal, folding arm with levelling
+  rods and cylinder, head, jaws, wrench and its two cylinders, spinner,
+  panel and hoses. About 7,000 triangles in one draw call.
+- `src/render/steelwork.ts` is how any machine with moving parts is drawn in
+  one go: every piece rides on a numbered part, all merged into one skinned
+  mesh, and a hose blends from one part to the next. The slips and the hand
+  tongs use it too.
+
+Its times, speeds and distances are in render.json `roughneck`.
 
 ## What the machines are made of
 
