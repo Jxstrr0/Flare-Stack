@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.38.0 (no casing on a flowing well; after 1.2.34.0's speed switch, 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.36.0 (no casing on a flowing well; after 1.2.34.0's speed switch, 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -782,7 +782,7 @@ bought ("much less need for dudes flying across the floor").
       works the table, and nobody steps up for the next connection either
 - [x] The derrickhand eases in and out of the walk and the climb too
 
-## Audit fixes, first batch (1.2.38.0)
+## Audit fixes, first batch (1.2.36.0)
 
 From the sim audit of 21 Dec 2026 (Kelbo picked every finding).
 
