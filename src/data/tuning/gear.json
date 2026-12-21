@@ -1,0 +1,96 @@
+{
+  "about": "The mud system and well control gear that moves (src/render/gear/, rig v2 on land). Presentation only: it reads the tour and never changes it. Lengths in metres. Each machine has its own frame, its middle at `at` (x, height over the pad, z in the rig's frame, the same spots as tools/blender/rigkit/land.py). `replaces` lists the baked pieces each one stands in for, which rig.ts leaves out of the bake as it loads: a box (x0, x1, height over the pad y0, y1, z0, z1) and the paints to drop inside it.",
+  "shaker": {
+    "about": "The shale shaker (gear/shaker.ts) and what runs over it (mudflow.ts). The screens run from z0 (the feed) to z1 (the lip), climbing riseM from y0 over the deck. The header box holds the mud up to its weir. The motors stand upM over the screens at z, apartM either side of the middle. The basket throws throwM at 45 degrees, throwHz times a second as drawn (a real one does about 29, too fast for a screen to show), and as it runs up or down it passes through its springs' own beat, where it swings up to wobble times as far. It takes runUpS real seconds to get going and stops idleS after the last mud. The chute runs from the lip (y0, z0) down to (y1, z1); the bin stands on the pad, and fills once every binFt of hole drilled.",
+    "at": [-10.6, 2.75, 7.0],
+    "halfWidth": 0.8,
+    "screen": { "z0": -1.05, "z1": 1.2, "y0": 0.8, "riseM": 0.16 },
+    "header": { "z0": -1.78, "z1": -1.2, "topM": 1.5, "weirM": 1.22 },
+    "motors": { "z": -0.05, "upM": 0.62, "apartM": 0.3 },
+    "springs": { "z": [-0.82, 0.86], "footM": 0.42, "highM": 0.26 },
+    "chute": { "y0": 0.74, "z0": 1.22, "y1": -0.72, "z1": 2.7, "halfWidth": 0.86 },
+    "bin": { "z0": 2.15, "z1": 4.35, "halfWidth": 1.25, "highM": 1.35 },
+    "flowline": { "radius": 0.13, "fromY": -1.2, "fromZ": 1.2, "outX": -8.35, "backZ": 4.9, "inletUpM": 0.36 },
+    "throwM": 0.007,
+    "throwHz": 9.3,
+    "wobble": 3.2,
+    "runUpS": 2.2,
+    "idleS": 45,
+    "binFt": 700,
+    "replaces": [
+      { "box": [-11.6, -9.6, 2.72, 4.6, 5.4, 8.3], "paints": ["blue", "steelDark", "grating"] },
+      { "along": [[-5.0, null, 1.2], [-9.0, 3.3, 1.4]], "within": 0.2, "paints": ["steel"] }
+    ]
+  },
+  "mudHose": {
+    "about": "The mud hose (gear/mudhose.ts) from the gooseneck at the top of the standpipe to the top drive, on every rig v2 mast. It hangs from both ends in a loop, as long as leaves dropM of straight hose under the top drive's end with the top drive on the floor. gooseneck: where the pipe on the mast ends, off the front right leg at the standpipe's top (x and z from the leg, y over standpipeTop; tools/blender/rigkit/land.py). It meets the top drive at render.json rig.mudHoseAt. A stiff hose bellies out bellyShare wider at the bottom. It bends every linkM metres. It swings like a spring (swingHz, settling by swingDamp a second) when the top drive starts and stops (swingPerMps metres for each m/s) and by up to windM in a full wind. Each pump stroke sends three pulses down it, up to pulseM at fullPsi; pumps coming on straighten it by kickM.",
+    "radius": 0.078,
+    "gooseneck": [-0.12, 0.35, -0.55],
+    "dropM": 0.35,
+    "bellyShare": 0.18,
+    "linkM": 0.55,
+    "swingHz": 0.32,
+    "swingDamp": 0.55,
+    "swingPerMps": 0.16,
+    "windM": 0.18,
+    "pulseM": 0.022,
+    "kickM": 0.12,
+    "fullPsi": 3000
+  },
+  "pumps": {
+    "about": "The mud pumps (gear/pumps.ts): triplexes on skids west of the tanks, as many as the rig has (kit.json mudPumps), each one's middle at one of z. Drawn along x: the fluid end from fluid[0] to fluid[1], the open cradle where the rods run, then the power end from power[0] to power[1]. deckUpM is the skid's deck over the pad. The crank throws half of strokeM, on a rodM long connecting rod, and turns once a stroke (tour.live.spm), eased over easeS real seconds as the pumps come on or off. The sheave on the side turns gearRatio times as fast. Nothing here moves with reduced motion.",
+    "z": [2.0, -4.5, -11.0],
+    "deckUpM": 0.5,
+    "fluid": [-23.3, -22.45],
+    "power": [-21.55, -18.5],
+    "boreZ": 0.52,
+    "boreUpM": 0.62,
+    "strokeM": 0.3,
+    "rodM": 0.95,
+    "gearRatio": 4.2,
+    "easeS": 1.4,
+    "replaces": [{ "box": [-23.7, -17.3, 0.21, 4.2, -13.1, 4.1], "paints": ["red", "steelDark", "chrome", "blue"] }]
+  },
+  "bop": {
+    "about": "The BOP stack (gear/bop.ts): how it moves is in render.json wellControl. The null in its box is the stack's top, which goes by how many rams the rig has.",
+    "replaces": [{ "box": [-1.5, 1.5, 0.27, null, -0.75, 0.75], "paints": ["red", "steel", "steelDark", "rail"] }, { "box": [-2.3, 2.3, 0.95, 1.3, -0.3, 0.3], "paints": ["steel"] }, { "box": [0.3, 2.65, 0, 4, -1, 1], "paints": ["hose"] }]
+  },
+  "pits": {
+    "about": "The mud pits (gear/pits.ts), in the tank away from the shaker: open between x and z in the rig's frame, with a deck out to outerX and outerZ, deckUpM over the pad. The mud stands underM below the deck and rises perBblM for each barrel gained (about five times life, so a gain shows), never nearer than underLeast nor lower than underMost, easing over easeS real seconds. It foams with gas, fully at foamUnits. Agitators stand at paddles (x, z) and turn at rpm. The driller can see them past the floor's edge on rigs with a floor lower than seenBelowFloorM.",
+    "x": [-14.2, -9.8],
+    "z": [-7.4, -0.6],
+    "outerX": [-15.1, -8.9],
+    "outerZ": [-8.0, 0.0],
+    "deckUpM": 2.75,
+    "seenBelowFloorM": 6,
+    "underM": 0.75,
+    "perBblM": 0.012,
+    "underLeast": 0.18,
+    "underMost": 1.4,
+    "easeS": 3,
+    "foamUnits": 700,
+    "paddles": [[-12.0, -5.75], [-12.0, -2.25]],
+    "rpm": 38,
+    "shakerTankMotorsZ": [2.5, 4.5, 6.5],
+    "separator": { "about": "The mud-gas separator stands at (x, z); its sight glass shows the level rising by up to riseM with gas.", "at": [-8.42, 8.0], "riseM": 1.05 },
+    "replaces": [{ "box": [-15.2, -8.8, 2.66, 3.9, -8.05, 0.05], "paints": ["tank", "grating", "blue"] }, { "box": [-9.05, -7.95, 0.21, 4.05, 7.45, 8.55], "paints": ["whitePlain"] }, { "box": [-12.3, -11.7, 2.72, 3.9, 2, 7], "paints": ["blue"] }]
+  },
+  "closing": {
+    "about": "The closing unit and the choke manifold (gear/closing.ts), east of the rig. The bottles stand at fullPsi; closing every ram spends closePsi, never under leastPsi, and the pump charges chargePsiPerS back, faster than life so you can watch it. Its dial ends at dialPsi and the casing gauge at casingDialPsi. The remote choke's stem rises stemM from shut to open, easing over chokeEaseS real seconds. The pipework shakes by shakeM with shakeBblMin or more coming through.",
+    "fullPsi": 3000,
+    "leastPsi": 1200,
+    "closePsi": 1300,
+    "chargePsiPerS": 45,
+    "dialPsi": 4000,
+    "casingDialPsi": 3000,
+    "pumpRpm": 110,
+    "stemM": 0.32,
+    "chokeEaseS": 0.7,
+    "shakeM": 0.004,
+    "shakeBblMin": 6,
+    "replaces": [
+      { "box": [5.7, 9.45, 0.21, 2.2, 1.3, 3.7], "paints": ["steelDark", "steel", "red", "orange"] },
+      { "box": [7.9, 11.1, 0.21, 2.4, -5.6, -1.4], "paints": ["steelDark", "red", "rail", "orange"] }
+    ]
+  }
+}
