@@ -78,6 +78,8 @@
 //   v26.json       the first save with hot-gelled mud: a free-play
 //                  super-deep Ossara well (ossara-11), drilled 20 minutes
 //                  then 40 minutes with the pumps off
+//   v27.json       the first save with a kick nobody shut in: the practice
+//                  well with the pay sand flowing at TD, KICK red
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -611,6 +613,17 @@ describe('the depth log (version 7)', () => {
     for (let i = 0; i < 60; i++) step(session.tour, { wobKlb: 30, rpm: 120, gpm: 900, mudTargetPpg: session.tour.mud.ppg, chokeOpen: 0 }, 1);
     expect(session.tour.seconds).toBeGreaterThan(before);
     expect(session.tour.heat.offSeconds).toBe(0);
+  });
+
+  it('loads v27.json with its open kick, and plays it on', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v27.json'))), settings());
+    expect(session.tour.kicks).toHaveLength(1);
+    const before = session.tour.kicks[0]!;
+    expect(before).toMatchObject({ ignored: true, openedAt: null });
+    const size = before.sizeBbl;
+    for (let i = 0; i < 30; i++) step(session.tour, { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 10.9, chokeOpen: 0 }, 1);
+    expect(session.tour.kicks).toHaveLength(1);
+    expect(session.tour.kicks[0]!.sizeBbl).toBeGreaterThan(size);
   });
 
   it('refuses a bent pace or clean streak', () => {
