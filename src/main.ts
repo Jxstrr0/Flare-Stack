@@ -735,6 +735,23 @@ async function boot(): Promise<void> {
   const ART_WAIT_MS = 5000;
   /** Frames the menu backdrop's still is drawn for. */
   const BACKDROP_FRAMES = 3;
+  /**
+   * The menu backdrop's live view: frames a second, and how long it holds
+   * still after the player last touched or scrolled a card, ms. Drawing the
+   * rig while a card scrolls made an iPhone's scrolling stick (Kelbo,
+   * 20 Dec 2026), so it only moves while the card sits still.
+   */
+  const BACKDROP_FPS = 20;
+  const BACKDROP_HOLD_MS = 800;
+  // On a tall phone the career screen takes the whole height (style.css), so
+  // there's no rig in view to bring to life.
+  const tallPhone = window.matchMedia('(max-aspect-ratio: 3/4)');
+  let touchedAt = -Infinity;
+  const touched = (): void => {
+    touchedAt = performance.now();
+  };
+  // Scroll doesn't bubble: catch it on the way down from any card.
+  for (const type of ['scroll', 'touchstart', 'wheel', 'pointerdown']) document.addEventListener(type, touched, { capture: true, passive: true });
   const cabOf = (): HTMLElement => screen.root.querySelector('.cab') as HTMLElement;
   function mount(): void {
     screen = createScreen(() => session, hooks);
@@ -858,15 +875,26 @@ async function boot(): Promise<void> {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
       stage.setShot(titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches));
     } else if (want === 'backdrop') {
-      // A few frames (the canvas takes its new size on the first), then no
-      // shot: with a menu up nothing draws, and the last frame stays showing.
-      if (backdropFrames > 0) {
+      // Framed for the backdrop's own shape (a band across a tall phone), at
+      // the tour's own hour and weather (no dusk).
+      const host = backdrop.sceneHost;
+      const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+      const hidden = tallPhone.matches && document.querySelector('.overlay--backdrop.career:not([hidden])') !== null;
+      if (!reduceMotion.matches && !hidden && performance.now() - touchedAt > BACKDROP_HOLD_MS) {
+        // Alive: the flare flickers, the clouds drift and the camera swings
+        // slowly, at a few frames a second.
+        titleSeconds += dt;
+        const { hour: _dusk, ...shot } = titleShotOf(session.tour, aspect, titleSeconds, false);
+        stage.setShot({ ...shot, fps: BACKDROP_FPS });
+        backdropFrames = 0;
+      } else if (backdropFrames > 0) {
+        // Reduced motion, or a card being scrolled: a few frames (the canvas
+        // takes its new size on the first), then no shot, and the last frame
+        // stays showing.
         backdropFrames--;
-        // Framed for the backdrop's own shape (a band across a tall phone).
-        const host = backdrop.sceneHost;
-        const { hour: _dusk, ...shot } = titleShotOf(session.tour, host.clientWidth / Math.max(1, host.clientHeight), 0, true);
+        const { hour: _dusk, ...shot } = titleShotOf(session.tour, aspect, titleSeconds, reduceMotion.matches);
         stage.setShot(backdropFrames > 0 ? shot : null);
-      }
+      } else stage.setShot(null);
     }
   }
   if (!scene) {

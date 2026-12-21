@@ -350,7 +350,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
         return;
       }
       const since = lastDrawMs === null ? 0 : (nowMs - lastDrawMs) / 1000;
-      if (lastDrawMs !== null && !dueForFrame(since, input.graphics.fps)) return;
+      // A shot may ask for fewer frames (the menu backdrop's slow live view).
+      const slow = shot?.fps !== undefined && shot.fps < input.graphics.fps;
+      if (lastDrawMs !== null && !dueForFrame(since, slow ? shot!.fps! : input.graphics.fps)) return;
       lastDrawMs = nowMs;
       const r = renderer!;
       const scene = rig!;
@@ -382,7 +384,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const peak = peakLast.calls > peakNow.calls ? peakLast : peakNow;
       show('3d');
 
-      if (governor && since > 0) {
+      // A slow shot runs under its cap on purpose: no stepping down for it.
+      if (governor && since > 0 && !slow) {
         const down = governor.sample(since, input.graphics.fps);
         if (down) {
           hooks.onAutoTier(down);
