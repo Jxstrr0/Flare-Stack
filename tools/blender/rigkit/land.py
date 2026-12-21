@@ -244,7 +244,8 @@ def racked_stands(r: Rig, lm: Builder, vl: Builder, y: float, h: float, z0: floa
                 z_top = top_z - 0.85 + row * 0.34
                 foot = (side * (1.05 + col * 0.26), 0.06, -2.4 + row * 0.26)
                 topp = (x_top, y + 0.4, z_top)
-                vl.pipe(foot, topp, 0.06, "pipe", n=6)
+                # Long, so cut for its light half as often as the rest.
+                vl.pipe(foot, topp, 0.06, "pipe", n=6, caps=False, segments=math.ceil(y / (vl.seg_len * 2)))
                 vl.pipe((topp[0], topp[1] - 0.35, topp[2]), topp, 0.085, "chrome", n=6)
 
 
@@ -471,8 +472,8 @@ def pipe_racks(r: Rig, lm: Builder, vl: Builder, zc: float) -> None:
                 for k in range(per - row):
                     x = sx * (1.5 + (k + row * 0.5) * rr * 2.05)
                     yy = y0 + rr + row * rr * 1.75
-                    vl.pipe((x, yy, zc - 4.9), (x, yy, zc + 4.9), rr, mat, n=8)
-                    vl.pipe((x, yy, zc + 4.3), (x, yy, zc + 4.9), rr * 1.3, "chrome", n=8)
+                    vl.pipe((x, yy, zc - 4.9), (x, yy, zc + 4.9), rr, mat, n=6, segments=3)
+                    vl.pipe((x, yy, zc + 4.3), (x, yy, zc + 4.9), rr * 1.3, "chrome", n=6, segments=1)
             y0 += rows * rr * 1.75 + rr * 0.6
 
 
