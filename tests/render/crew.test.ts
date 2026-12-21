@@ -157,16 +157,16 @@ describe('the floor crew at work', () => {
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
     const crew = createCrew();
     const work = createFloorWork();
-    const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number] }[] }[] = [];
+    const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number]; free: string | null; up: number }[] }[] = [];
     let w: FloorWork | null = null;
     for (let t = 0; t < seconds; t += dt) {
       w = work.step({ ...base, ...input(t, w), holding: crew.holding() }, dt, false);
       crew.update(dt, t, w, null, false);
       frames.push({
         w: { ...w },
-        hands: crew.hands().map(({ gait, hold, grips }) => {
+        hands: crew.hands().map(({ gait, hold, grips, gesture }) => {
           const g = grips[0].at.clone().add(grips[1].at).multiplyScalar(0.5);
-          return { at: [gait.x, gait.heading, gait.z], hold, reach: Math.hypot(g.x - gait.x, g.z - gait.z), tool: [g.x, g.y, g.z] };
+          return { at: [gait.x, gait.heading, gait.z], hold, reach: Math.hypot(g.x - gait.x, g.z - gait.z), tool: [g.x, g.y, g.z], free: gesture!.left + gesture!.right > 0.004 ? gesture!.is : null, up: gesture!.left };
         }),
       });
     }
@@ -201,6 +201,19 @@ describe('the floor crew at work', () => {
     expect(slipsMoved).toBeGreaterThan(60);
     expect(tongsMoved).toBeGreaterThan(120);
     expect(frames[frames.length - 1]!.w).toMatchObject({ step: 'idle', slips: 0, reach: 0 });
+    crew.dispose();
+  });
+
+  it('signals the driller once the slips are out, with nothing in their hands', () => {
+    const { crew, frames } = play(connection(), 40);
+    const slips = jobs.indexOf('slips');
+    const signals = frames.filter((f) => f.hands[slips]!.free === 'signal');
+    expect(Math.max(...signals.map((f) => f.hands[slips]!.up))).toBeGreaterThan(0.95);
+    for (const f of signals) expect(f.w.slips).toBe(0);
+    // Nobody lets go of a tool to do anything else with that hand.
+    for (const f of frames) for (const h of f.hands) if (h.free) expect(h.hold).toBeLessThan(0.02);
+    // The tong hands wipe their brows after the pull.
+    expect(frames.some((f) => f.hands[jobs.indexOf('leadTong')]!.free === 'brow')).toBe(true);
     crew.dispose();
   });
 

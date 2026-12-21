@@ -400,7 +400,7 @@
       "browS": 1.9,
       "perS": 1.6,
       "ease": 9,
-      "hips": { "at": [0.19, 0.06, 0.05], "onHead": false, "fingers": [-0.25, -0.35, 0.9], "palm": [-1, 0, 0], "elbow": [1, 0, -0.35], "curl": 0.5, "round": [0.06, 0, 0], "sweep": [0, 0, 0], "circleM": 0, "perS": 0 },
+      "hips": { "at": [0.205, 0.06, 0.05], "onHead": false, "fingers": [-0.25, -0.35, 0.9], "palm": [-1, 0, 0], "elbow": [1, 0, -0.35], "curl": 0.5, "round": [0.06, 0, 0], "sweep": [0, 0, 0], "circleM": 0, "perS": 0 },
       "brow": { "at": [0.01, 0.065, 0.18], "onHead": true, "fingers": [-1, 0.15, 0], "palm": [0, 0, 1], "elbow": [0.8, -0.35, 0.5], "curl": 0.4, "round": [0.06, 0, 0.16], "sweep": [0.05, 0, 0], "circleM": 0, "perS": 0.7 },
       "signal": { "at": [0.3, 0.92, 0.12], "onHead": false, "fingers": [0, 1, 0], "palm": [0.7, 0, 0.7], "elbow": [0.9, -0.4, 0.1], "curl": 0.7, "round": [0.05, 0, 0.08], "sweep": [0, 0, 0], "circleM": 0.045, "perS": 1.1 }
     },

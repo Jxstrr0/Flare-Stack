@@ -412,7 +412,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         const lift = dt > 0 ? Math.min(1, (Math.abs(work.slips - h.lastSlips) / dt) * tuning.rotary.moveSeconds) : 0;
         h.lastSlips = work.slips;
         const effort = holds ? (bar ? Math.max(Math.abs(drive), work.torque) : lift) : 0;
-        goal.brace = holds * (bar ? 1 : 0.4);
+        goal.brace = bar ? holds : 0;
         gait.step(goal, dt);
         h.hold = h.holdGlide.step(holds, dt);
         h.effort = h.effortGlide.step(effort, dt);
