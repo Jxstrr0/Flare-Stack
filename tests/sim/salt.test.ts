@@ -20,7 +20,8 @@ import {
   washoutCementFactor,
   washoutFlowFactor,
 } from '../../src/sim/salt';
-import { createTour, dragPct, holePct, rigOf, sectionReading, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { sectionReading } from '../../src/sim/pathtour';
+import { createTour, dragPct, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { LATERAL } from './helpers/lateral';
 import { SALT } from './helpers/salt';
 

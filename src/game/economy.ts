@@ -12,7 +12,8 @@ import legendTuning from '../data/tuning/legends.json';
 import { kickGrade } from '../sim/kill';
 import { RIGS, type WellSpec } from '../sim/data';
 import { markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
-import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
+import { inZonePct } from '../sim/pathtour';
+import { getWell, rigOf, type TourState } from '../sim/tour';
 
 /** Why reputation moved, for the report to name each line. */
 export type ReputationReason =
