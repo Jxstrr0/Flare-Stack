@@ -56,12 +56,13 @@
     "replaces": [{ "box": [-1.5, 1.5, 0.27, null, -0.75, 0.75], "paints": ["red", "steel", "steelDark", "rail"] }, { "box": [-2.3, 2.3, 0.95, 1.3, -0.3, 0.3], "paints": ["steel"] }, { "box": [0.3, 2.65, 0, 4, -1, 1], "paints": ["hose"] }]
   },
   "pits": {
-    "about": "The mud pits (gear/pits.ts), in the tank away from the shaker: open between x and z in the rig's frame, with a deck out to outerX and outerZ, deckUpM over the pad. The mud stands underM below the deck and rises perBblM for each barrel gained (about five times life, so a gain shows), never nearer than underLeast nor lower than underMost, easing over easeS real seconds. It foams with gas, fully at foamUnits. Agitators stand at paddles (x, z) and turn at rpm.",
+    "about": "The mud pits (gear/pits.ts), in the tank away from the shaker: open between x and z in the rig's frame, with a deck out to outerX and outerZ, deckUpM over the pad. The mud stands underM below the deck and rises perBblM for each barrel gained (about five times life, so a gain shows), never nearer than underLeast nor lower than underMost, easing over easeS real seconds. It foams with gas, fully at foamUnits. Agitators stand at paddles (x, z) and turn at rpm. The driller can see them past the floor's edge on rigs with a floor lower than seenBelowFloorM.",
     "x": [-14.2, -9.8],
     "z": [-7.4, -0.6],
     "outerX": [-15.1, -8.9],
     "outerZ": [-8.0, 0.0],
     "deckUpM": 2.75,
+    "seenBelowFloorM": 6,
     "underM": 0.75,
     "perBblM": 0.012,
     "underLeast": 0.18,

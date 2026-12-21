@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import gearTuning from '../data/tuning/gear.json';
 import tuning from '../data/tuning/render.json';
 import { t } from '../data/strings';
 import { wallClock } from '../sim/clock';
@@ -724,22 +725,31 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   owned.push(night);
   // Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank.
   const mudFlow = createMudFlow(machines, R.floorHeight, R.floorHalf, small);
-  mudFlow.group.visible = false;
   scene.add(mudFlow.group);
   owned.push(mudFlow);
   // The mud pumps stroke at the driller's rate.
   const mudPumps = createPumps(machines, style);
-  mudPumps.mesh.visible = false;
   scene.add(mudPumps.mesh);
   // The pits: their level is the first sign of a kick.
   const pits = own(createPits(machines, R.floorHeight));
-  pits.group.visible = false;
   scene.add(pits.group);
   // The closing unit and the choke manifold beside the rig.
   const closing = createClosing(machines);
   closing.mesh.position.y = -R.floorHeight;
-  closing.mesh.visible = false;
   scene.add(closing.mesh);
+  /** The mud gear is in the scene: rig v2's bake has loaded, with its stand-ins hidden. */
+  let gearUp = false;
+  /**
+   * What gets drawn: from the seat the floor hides all of it, but for the pits
+   * on a rig with a low floor, so the rest waits for a shot from outside or
+   * for the shaker camera.
+   */
+  function showGear(outside: boolean): void {
+    pits.group.visible = gearUp && (outside || R.floorHeight < gearTuning.pits.seenBelowFloorM);
+    mudFlow.group.visible = mudPumps.mesh.visible = closing.mesh.visible = gearUp && outside;
+    wellControl.showStack(outside);
+  }
+  showGear(false);
   /** The driller's choke, 0 shut to 1 open (the cab's knob). */
   let chokeOpen = 0;
   // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
@@ -1058,10 +1068,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // A lease under sodium reads cream, not orange, once the eye settles (as the bake has it).
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
     // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
-    mudFlow.group.visible = useKit() && rigKind === 'baked';
-    mudPumps.mesh.visible = pits.group.visible = closing.mesh.visible = mudFlow.group.visible;
+    gearUp = useKit() && rigKind === 'baked';
     mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud);
-    if (mudFlow.group.visible) {
+    if (gearUp) {
       mudPumps.update(state.live.spm, dt, stillNow);
       pits.update({ gainBbl: pitGain(state), gasUnits: shot?.gasUnits ?? gasUnits(state), mud: mudNow, lit, floods: leaseFloods, dt, still: stillNow });
       mudFlow.update({
@@ -1302,7 +1311,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       dt,
       still,
     });
-    if (closing.mesh.visible) {
+    if (gearUp) {
       const shut = state.mode === 'shutIn';
       closing.update({ rams: wellControl.closed, annular: wellControl.annular, choke: shut ? chokeOpen : 0, flowBblMin: shut ? state.live.flowOutBblMin : 0, casingPsi: state.live.casingPsi, dt, still });
     }
@@ -1348,6 +1357,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const was = wide;
     wide = cut !== null && sceneT >= cut ? wideShot(still ? 0 : sceneT - cut) : null;
     if (was && !wide && !shot) sitDown();
+    showGear(!!(shot || wide));
     if (shot || wide) applyShot();
     else {
       fitZoom();
@@ -1504,6 +1514,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // Over the shakers it looks down on the lease: the country and the stack are out of the picture.
       const hidden = [cabin.group, frame, ...(cellar ? [] : [wellControl.group, painter.board, ...(landscape ? [landscape.group] : [])])].filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
+      showGear(true);
       const camFov = shakerCam.camera.fov;
       const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
       snow.uniforms.uScale!.value = pxPerM;
@@ -1512,6 +1523,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       lease.resize(leaseTuning.shakerCam.heightPx, camFov);
       shakerCam.draw(r, scene, realClock, flickerClock, fps, shakersBusy);
       for (const o of hidden) o.visible = true;
+      showGear(!!(shot || wide));
       scaleParticles();
       lease.resize(pixelHeight, camera.fov);
       return shakerCam.box !== null;

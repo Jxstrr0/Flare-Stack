@@ -75,6 +75,8 @@ export interface WellControl {
   readonly group: THREE.Group;
   /** Shows the BOP stack (with `rams` rams) once rig v2 is in the scene; null hides it. `camera`: the shaker camera may turn to it. */
   setStack(rams: number | null, camera?: boolean): void;
+  /** Draws the stack or not: from the seat the rig floor hides it. It keeps moving either way. */
+  showStack(on: boolean): void;
   /** True while the shaker camera may turn to the stack (rig v2, on land). */
   readonly hasStack: boolean;
   update(input: WellControlInput): void;
@@ -227,6 +229,9 @@ export function createWellControl(kit: MachineKit, floorHeight: number): WellCon
   return {
     group,
     setStack,
+    showStack(on) {
+      if (bop) bop.mesh.visible = on;
+    },
     get hasStack() {
       return watched;
     },
