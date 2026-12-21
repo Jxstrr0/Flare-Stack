@@ -365,6 +365,7 @@ export const en = {
   'radio.shutInRead': 'Pressures settled. SIDPP {sidpp}, SICP {sicp}. Kill mud {kmw}.',
   'radio.kickOpen': 'Kick lamp\u2019s red and she\u2019s still open. Shut it in, or it goes in the report.',
   'radio.wellDead': 'Drillpipe\u2019s reading zero and the gas is out. Well\u2019s dead.',
+  'radio.casingFlowing': 'No casing yet. She\u2019s flowing. Shut her in first.',
   'radio.openUpDead': 'Opening up. Nice work.',
   'radio.openUpLive': 'You opened up with pressure on it. She\u2019ll flow again.',
   'radio.tripStart': 'Pulling for a new bit. About {hours} hours out and back.',
