@@ -547,7 +547,7 @@ Game seconds per real second, by rig state (plan v2):
 | --- | --- |
 | Drilling, circulating | 60x (a 12-hour tour in about 12 real minutes) |
 | Fast (4× on the switch) | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes. Crew work goes 4x too (trips and connections 960x, casing capped at 2,880x). Time only: since 1.2.11.0 it never changes the crew's risk; the crew's pace (Careful, Steady, Push) does |
-| Skip (the switch's third segment) | Quiet drilling at 960x (a 12-hour tour in under a minute); Fast everywhere else, crew risk included. Turns itself off at the first warning sign, a warning or danger call, any call from the directional driller, a guide moment or incident card, or a trip, casing point or TD (`skipEnds`). Never comes back on a reload. The 3D view's top drive and pipe handler hurry by the same factor as Fast and Skip (`speedUp`) |
+| Skip (the switch's third segment) | Quiet drilling at 960x (a 12-hour tour in under a minute); Fast everywhere else, crew risk included. Turns itself off at the first warning sign, a warning or danger call, any call from the directional driller, a guide moment or incident card, or a trip, casing point or TD (`skipEnds`). Never comes back on a reload. The 3D view's top drive and pipe handler hurry by the same factor as Fast and Skip (`speedUp`), the top drive up to `rig.hurryMax` |
 | Routine connection, trip, leak-off test (crew clock) | 240x |
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Waiting on weather offshore (crew clock) | 1,440x: a day in a minute |

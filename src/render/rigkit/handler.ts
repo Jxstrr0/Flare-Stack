@@ -41,7 +41,7 @@ export interface HandlerState {
 export interface Handler {
   group: THREE.Group;
   /**
-   * Moves the machines. `realSeconds` is the rig's running real-time clock,
+   * Moves the machines. `realSeconds` is the floor work's trip clock,
    * the same one the trip pose uses (src/render/pose.ts), so the racker
    * meets each stand at the top of the derrick.
    */
