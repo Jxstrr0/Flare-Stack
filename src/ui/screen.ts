@@ -77,6 +77,7 @@ import { createSlotControls } from './slots';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
+import { kickFeel } from '../audio/floorsounds';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
 import { createMenuPages, menuItem } from './menu';
@@ -195,7 +196,7 @@ export interface Screen {
   /** Back to the pause card's menu page (the start screen is coming up). */
   closePages(): void;
   /** Opens a page of the pause card from the start screen; its Back calls `back`. */
-  openPage(id: 'settings' | 'saves', back: () => void): void;
+  openPage(id: 'settings' | 'saves' | 'help', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -342,6 +343,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
   // and WOB read as words until the player has met them once.
   let plainShown: boolean | null = null;
+  let kickShown = -1;
 
   // --- Gauges ------------------------------------------------------------------
   const ranges: Record<GaugeId, [number, number, number?]> = {
@@ -658,6 +660,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
+  const helpItem = menuItem(t('menu.help'), () => menu.show('help'), 'help');
+  // The Help page: how a tour goes in four steps, then the keys.
+  const helpPage = [
+    el('p', { class: 'overlay__note' }, [t('help.intro')]),
+    el('ol', { class: 'help-steps' }, (['help.step1', 'help.step2', 'help.step3', 'help.step4'] as const).map((k) => el('li', {}, [t(k)]))),
+    el('p', { class: 'overlay__fine' }, [t('help.more')]),
+    keysHelp,
+  ];
   const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
   // The About tab's version line: seven taps on it open dev mode (src/ui/dev.ts).
@@ -688,6 +698,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          helpItem.button,
           mainMenuItem.button,
         ]),
       ],
@@ -708,6 +719,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily] : [],
+        help: helpPage,
       },
       tabs: {
         game: [
@@ -727,7 +739,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             ...autoSlowChoices.map((c) => c.button),
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.autoSlowNote')]),
-          keysHelp,
         ],
         sound: [sound.root],
         display: [graphics.root],
@@ -1030,6 +1041,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       const seen = session.guide?.seen;
       cab.tabs.kill.hidden = !!seen && !seen.includes('killSheet');
       const lampsLater = !!seen && !seen.includes('gain');
+
+      // A growing kick shakes the pit gauge (the Cab shake switch; reduced
+      // motion stops the animation in style.css).
+      const kick = settings.shake && !paused ? Math.round(kickFeel(tour) * 10) / 10 : 0;
+      if (kick !== kickShown) {
+        kickShown = kick;
+        const pit = (gauges.get('pit') as Gauge).root;
+        pit.style.setProperty('--kick', String(kick));
+        setData(pit, 'kick', kick >= 0.2 ? 'on' : 'off');
+      }
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
       const guideKey = showing && `${showing}:${settings.units}`;

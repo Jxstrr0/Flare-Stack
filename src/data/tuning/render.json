@@ -129,17 +129,20 @@
     "tripSecondsPerMetre": 2
   },
   "shake": {
-    "about": "Cab shake (src/render/pose.ts createCabShake). The view rattles by up to rattleDeg while the top drive's torque runs from rattleFrom of its limit up to the limit, and jolts by kick x kickDeg when it stalls or the torque climbs past spikeShare (once, until it eases below rattleFrom), fading over decayS. The slips going in dip it by thumpDeg over thumpS. hz: the shake's tones (pitch uses the first two, yaw the last two, at yawShare of the size). Off with reduced motion or the Settings switch.",
+    "about": "Cab shake (src/render/pose.ts createCabShake). The view rattles by up to rattleDeg while the top drive's torque runs from rattleFrom of its limit up to the limit, and jolts by kick x kickDeg when it stalls or the torque climbs past spikeShare (once, until it eases below rattleFrom), fading over decayS. The slips going in dip it by thumpDeg over thumpS. A kick rumbles it by up to rumbleDeg as it grows (floorsounds.ts kickFeel), and shutting in jolts it (kick.bop) and pushes the view down by pushDeg and back over pushS, the BOP slamming shut (itch review, 21 Dec 2026). hz: the shake's tones (pitch uses the first two, yaw the last two, at yawShare of the size). Off with reduced motion or the Settings switch.",
     "rattleFrom": 0.75,
     "rattleDeg": 0.12,
     "spikeShare": 0.9,
-    "kick": { "stall": 1, "torque": 0.5 },
+    "kick": { "stall": 1, "torque": 0.5, "bop": 1 },
     "kickDeg": 0.6,
     "decayS": 0.35,
     "thumpDeg": 0.35,
     "thumpS": 0.16,
     "hz": [11, 17, 7],
-    "yawShare": 0.6
+    "yawShare": 0.6,
+    "rumbleDeg": 0.25,
+    "pushDeg": 0.9,
+    "pushS": 0.6
   },
   "rotary": {
     "about": "The rotary table at the well centre (src/render/rotary.ts): the turntable on the rig kit's housing (tableTop, metres above the rig floor), the master bushing with its bowl and the three-piece slips. While drilling the slips stand on the table parkX metres from the pipe, leaning parkTilt radians; at a connection they are lifted liftM clear and dropped into the bowl in moveSeconds (Kelbo, 19 Dec 2026). All rigs have a top drive, so the table does not turn.",

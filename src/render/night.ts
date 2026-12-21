@@ -340,6 +340,8 @@ export interface NightInput {
   ventedBbl: number;
   /** Gas at the shakers, units. */
   gasUnits: number;
+  /** How hard the flare burns, 0 to 1, in place of the tour's gas (a shot's flareBurn); left out, the tour's own. */
+  burn?: number | undefined;
   /** What lights a surface out in the air this frame (the sky, plus the floods at night). */
   lit: THREE.Color;
   camera: THREE.PerspectiveCamera;
@@ -585,7 +587,7 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
       beamUniforms.uColour.value.copy(floodColour);
 
       // Flare: how hard it burns (src/render/flareburn.ts), eased.
-      const want = F.pilotM + (F.maxM - F.pilotM) * meter.read(input);
+      const want = F.pilotM + (F.maxM - F.pilotM) * (input.burn ?? meter.read(input));
       flameM = first ? want : flameM + (want - flameM) * Math.min(1, input.dt * F.easePerSecond);
       const burn = (flameM - F.pilotM) / (F.maxM - F.pilotM);
       flame.scale.set(flameM * 0.42, flameM, 1);

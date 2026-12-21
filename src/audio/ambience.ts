@@ -40,6 +40,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
   const waiting: { sound: FloorSound; at: number }[] = [];
   const loops = new Map<AmbientLoop, GainNode>();
   let hiss: GainNode | null = null;
+  let rumble: GainNode | null = null;
   let loaded = false;
   let prevShare = 0;
   let wasStalled = false;
@@ -78,6 +79,21 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
     src.connect(hp).connect(g).connect(out);
     src.start(0, pad + 3);
     hiss = g;
+    // The kick's rumble: the same loop an octave down under a low-pass.
+    const low = ctx.createBufferSource();
+    low.buffer = buffer;
+    low.loop = true;
+    low.loopStart = pad;
+    low.loopEnd = pad + t.loopSeconds.flowline;
+    low.playbackRate.value = 0.5;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 160;
+    const lg = ctx.createGain();
+    lg.gain.value = 0;
+    low.connect(lp).connect(lg).connect(out);
+    low.start(0, pad + 1);
+    rumble = lg;
   }
 
   function load(): void {
@@ -127,11 +143,12 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
     }
   }
 
-  function setLevels(levels: Partial<Record<AmbientLoop, number>>, hissLevel: number, muffleHz: number): void {
+  function setLevels(levels: Partial<Record<AmbientLoop, number>>, hissLevel: number, muffleHz: number, rumbleLevel = 0): void {
     const now = ctx.currentTime;
     const tc = t.smoothSeconds / 3;
     for (const name of AMBIENT_LOOPS) loops.get(name)?.gain.setTargetAtTime(levels[name] ?? 0, now, tc);
     hiss?.gain.setTargetAtTime(hissLevel, now, tc);
+    rumble?.gain.setTargetAtTime(rumbleLevel, now, tc);
     muffle.frequency.setTargetAtTime(muffleHz, now, tc);
   }
 
@@ -152,7 +169,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
       if (ctx.currentTime - lastMixAt < 0.1) return;
       lastMixAt = ctx.currentTime;
       const mix = ambientLevels(state, scene, flare);
-      setLevels(mix.loops, mix.kickHiss, mix.muffleHz);
+      setLevels(mix.loops, mix.kickHiss, mix.muffleHz, mix.kickRumble);
     },
     quiet() {
       lastMixAt = -Infinity;

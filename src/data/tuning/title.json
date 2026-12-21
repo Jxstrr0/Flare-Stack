@@ -1,30 +1,30 @@
 {
-  "about": "The start screen's live view of the rig (src/render/titleShot.ts). Two framings in metres around the rotary table (x right, y up from the rig floor, +z toward the doghouse): portrait for a tall phone, wide for a wide or sideways screen, blended between portraitBelow and wideAbove (width over height). The camera drifts sideways round the target by driftDeg over periodS seconds, never with reduced motion. The sky is set to dusk: the first evening hour the sun is duskSunDeg below the horizon on the tour's date (fallbackHour where it never gets that low). gasUnits is the gas the flare burns on while the start screen shows (night.json flare: 600 is as big as gas at the shakers makes it).",
+  "about": "The start screen's live view of the rig (src/render/titleShot.ts). Two framings in metres around the rotary table (x right, y up from the rig floor, +z toward the doghouse): portrait for a tall phone, wide for a wide or sideways screen, blended between portraitBelow and wideAbove (width over height). The camera drifts sideways round the target by driftDeg over periodS seconds, never with reduced motion. The sky is set to dusk: the first evening hour the sun is duskSunDeg below the horizon on the tour's date (fallbackHour where it never gets that low). Both framings look from the lease's far corner so the flare burns beside the derrick, and the wide one keeps the derrick's crown below the wordmark. flareBurn is how hard the flare burns while the start screen shows (0 pilot, 1 full; past night.json sootFrom it smokes). gasUnits is the gas the flare burns on while the start screen shows (night.json flare: 600 is as big as gas at the shakers makes it).",
   "portrait": {
     "position": [
-      4,
-      -2.4,
-      66
+      -50,
+      -2,
+      55
     ],
     "target": [
-      0,
-      6.8,
-      -4
+      8,
+      6,
+      -14
     ],
     "fovDeg": 52
   },
   "wide": {
     "position": [
-      2,
-      -2.2,
-      58
+      -90,
+      0,
+      85
     ],
     "target": [
-      11,
-      14.5,
-      -6
+      60,
+      24,
+      -30
     ],
-    "fovDeg": 48
+    "fovDeg": 30
   },
   "portraitBelow": 0.8,
   "wideAbove": 1.3,
@@ -32,5 +32,6 @@
   "periodS": 90,
   "duskSunDeg": -6,
   "fallbackHour": 22,
-  "gasUnits": 600
+  "gasUnits": 600,
+  "flareBurn": 0.8
 }

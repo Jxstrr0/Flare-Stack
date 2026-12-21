@@ -824,6 +824,10 @@ async function boot(): Promise<void> {
       hideTitle();
       screen.openPage('settings', showTitle);
     },
+    onHelp() {
+      hideTitle();
+      screen.openPage('help', showTitle);
+    },
     onCredits() {
       hideTitle();
       openFinale(true, showTitle);
@@ -1261,7 +1265,7 @@ async function boot(): Promise<void> {
         // a little when buzz is on (never in a test scene).
         onJolt(jolt) {
           if (!session.settings.shake) return;
-          if (jolt !== 'slips') sound.rattle(jolt);
+          if (jolt === 'stall' || jolt === 'torque') sound.rattle(jolt);
           if (session.settings.haptics && !session.scene) haptics.tick(hapticsTuning.jolts[jolt], performance.now());
         },
       });

@@ -14,6 +14,14 @@
     "about": "Cab shake (src/render/pose.ts Jolt): short buzzes the doghouse feels, with the same switch. Never over an alarm's buzz.",
     "stall": [60, 40, 90],
     "torque": [30],
-    "slips": [12]
+    "slips": [12],
+    "bop": [120, 50, 160]
+  },
+  "kickBeat": {
+    "about": "While a kick grows (floorsounds.ts kickFeel, 0 to 1), the phone beats like a pulse: from `from`, every slowMs at first and every fastMs at full, until the well is shut in. Never over an alarm's buzz (itch review, 21 Dec 2026).",
+    "from": 0.15,
+    "slowMs": 2200,
+    "fastMs": 650,
+    "pattern": [35, 90, 25]
   }
 }

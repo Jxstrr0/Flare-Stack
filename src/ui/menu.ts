@@ -2,7 +2,7 @@
 //
 // The pause card used to be one long scroll of every switch in the game. Now
 // its first page is a short menu (Resume, Career, Daily tour, New tour, Saves,
-// Settings) and each of those opens a page of its own inside the same card,
+// Settings, Help) and each of those opens a page of its own inside the same card,
 // with a Back button. The Settings page has tabs: Game, Sound, Display, About.
 //
 // This file only shows and hides pages and tabs; the switches themselves are
@@ -14,7 +14,7 @@ import { el, setAttr, setData, setText } from './dom';
 import { icon, type IconName } from './icons';
 
 /** A page of the pause card besides the first one. */
-export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'daily';
+export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'daily' | 'help';
 
 /** A tab on the Settings page. */
 export type SettingsTabId = 'game' | 'sound' | 'display' | 'about';
@@ -73,11 +73,12 @@ export interface MenuParts {
   foot: HTMLElement[];
 }
 
-const PAGE_TITLE: Record<MenuPageId, 'menu.settings' | 'menu.saves' | 'menu.newTour' | 'daily.title'> = {
+const PAGE_TITLE: Record<MenuPageId, 'menu.settings' | 'menu.saves' | 'menu.newTour' | 'daily.title' | 'menu.help'> = {
   settings: 'menu.settings',
   saves: 'menu.saves',
   newTour: 'menu.newTour',
   daily: 'daily.title',
+  help: 'menu.help',
 };
 
 const TAB_LABEL: Record<SettingsTabId, 'settings.tab.game' | 'settings.tab.sound' | 'settings.tab.display' | 'settings.tab.about'> = {
