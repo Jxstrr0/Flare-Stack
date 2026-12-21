@@ -674,10 +674,12 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     live: emptyLive(well, shoe, startMud),
   };
   state.rng = saveStreams(streams);
-  // The toolpush's briefing: where the pay sand is and what it wants.
+  // The toolpush's briefing: where the pay sand is and what it wants. On the
+  // guided first tour the lesson needs that sand to kick, so the toolpush
+  // asks for the mud to stay as it is instead of weighting up for it.
   const pay = deepestPermeable(well);
   if (pay) {
-    say(state.radio, 0, 'toolpush', 'radio.briefing', 'info', {
+    say(state.radio, 0, 'toolpush', well.guide ? 'radio.briefingGuided' : 'radio.briefing', 'info', {
       depthFt: pay.topFt,
       ppg: round1(pay.porePpg + 0.2),
     });
@@ -2149,7 +2151,9 @@ function coachKill(state: TourState, wellDead: boolean): void {
   }
   if (t - kill.coachedAt < k.coachEverySeconds) return;
   if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
-    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: sheet.scrSpm }, 0);
+    // The fader reads gpm, so the call gives both (to the fader's 10 gpm).
+    const gpm = Math.round((sheet.scrSpm * wellTuning.geometry.pumpBblPerStroke * 42) / 10) * 10;
+    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: sheet.scrSpm, gpm }, 0);
     kill.coachedAt = t;
     return;
   }
