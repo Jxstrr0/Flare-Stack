@@ -555,11 +555,12 @@ call-out leaves it to the roll, with the crew's stars.
   its shader, crest to trough the sim's significant wave height. It picks
   up some of the horizon's colour, so it reads by day and goes dark at
   night; the sky's lower half matches it far out. The prairie is hidden.
-- The baked lease becomes the deck: the gravel takes the rig floor's steel,
-  and the berm and the lease road's power poles go.
+- The deck is a bake of its own (`docs/RIG.md`, the offshore style): cranes,
+  accommodation with the helideck on its roof, pipe deck, lifeboats and a
+  burner boom.
 - The jackup: a grey hull under the deck and three yellow lattice legs
   standing 42 m over it. The semi: a deeper deck box on four red columns
-  braced above the water. A helideck on both, behind the doghouse.
+  braced above the water.
 - The semi's heave moves the sea past the rig (an 11-second swell, the
   sim's heave as its height); the rig and the view stay put. Nothing moves
   with reduced motion.
