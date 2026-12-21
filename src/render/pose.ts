@@ -393,7 +393,8 @@ export function createCabShake(): CabShake {
   /** Seconds since the slips last went in (Infinity before the first time). */
   let sinceSlips = Infinity;
   let wasStalled = false;
-  let prevShare = 0;
+  /** A torque spike jolts once, then waits for the torque to ease below rattleFrom (no buzz storm while it hovers). */
+  let spikeArmed = true;
   return {
     step(input, dt, on) {
       clock += dt;
@@ -401,10 +402,11 @@ export function createCabShake(): CabShake {
       energy *= Math.exp(-dt / s.decayS);
       let jolt: Jolt | null = null;
       if (input.stalled && !wasStalled) jolt = 'stall';
-      else if (prevShare < s.spikeShare && input.share >= s.spikeShare) jolt = 'torque';
+      else if (spikeArmed && input.share >= s.spikeShare) jolt = 'torque';
       else if (input.slipsSet) jolt = 'slips';
       wasStalled = input.stalled;
-      prevShare = input.share;
+      if (input.share >= s.spikeShare) spikeArmed = false;
+      else if (input.share < s.rattleFrom) spikeArmed = true;
       if (jolt === 'slips') sinceSlips = 0;
       else if (jolt) energy = Math.max(energy, s.kick[jolt]);
       if (!on) return { pitchDeg: 0, yawDeg: 0, jolt };
