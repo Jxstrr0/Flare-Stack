@@ -46,7 +46,7 @@ import {
 } from '../game/session';
 import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
-import { currentLayout, isDesk, type Layout } from './layout';
+import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
 import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
@@ -56,9 +56,10 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
+import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
+import { cabView, casingAction, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -434,13 +435,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       }),
     );
   }
-  const pages = GAUGE_PAGES.map((ids, i) =>
-    el(
-      'div',
-      { class: i === 0 ? 'gauges__page' : 'gauges__page gauges__page--small', role: 'group', 'aria-label': tDynamic(`gauge.page.${i + 1}`) },
-      ids.map((id) => (gauges.get(id) as Gauge).root),
-    ),
-  );
+  // The pages, filled by groupGauges below.
+  const pages = GAUGE_PAGES.map((_, i) => el('div', { class: i === 0 ? 'gauges__page' : 'gauges__page gauges__page--small', role: 'group' }));
   const pager = el('div', { class: 'gauges__pager' }, pages);
   const dots = pages.map((_, i) =>
     el('button', {
@@ -461,8 +457,26 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     },
     { passive: true },
   );
-  // Whether the section page is showing (null until the first update).
-  let sectionShown: boolean | null = null;
+  /** Rate, returns and pump pressure, kept steady through a connection. */
+  const hold = new GaugeHold();
+  let grouped = '';
+  /** Puts the gauges in their pages for the well and the screen as they are now (view.ts gaugePages). */
+  function groupGauges(o: { directional: boolean; steering: boolean; stacked: boolean }): void {
+    const key = `${o.directional} ${o.steering && !o.stacked} ${o.stacked}`;
+    if (key === grouped) return;
+    grouped = key;
+    setData(root, 'gauges', o.stacked ? 'stack' : 'pages');
+    const now = gaugePages(o);
+    pages.forEach((p, i) => {
+      const page = now[i];
+      p.hidden = (dots[i] as HTMLElement).hidden = !page;
+      if (!page) return;
+      setAttr(p, 'aria-label', t(page.name));
+      p.replaceChildren(...page.ids.map((id) => (gauges.get(id) as Gauge).root));
+      setAttr(dots[i] as HTMLElement, 'aria-label', t('gauge.pages', { page: i + 1, pages: now.length }));
+    });
+    pager.scrollTo({ left: 0, behavior: 'instant' });
+  }
   const helper = el('p', { class: 'helper' });
   const gaugesBox = el('section', { class: 'gauges' }, [pager, el('div', { class: 'dots' }, dots), helper]);
   // The computer cab's standing trend tracks, beside the window.
@@ -1062,6 +1076,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
       const view = cabView(tour, settings.units, inputs, settings.gauge, sheetState(session));
+      // Steering from the kick-off on, unless the well needs the core four together.
+      const steering = (tour.path?.incDeg ?? 0) > 0 && tour.mode !== 'shutIn' && view.lamps.kick.level !== 'danger';
+      groupGauges({ directional: view.directional, steering, stacked: gaugesStack(layout ?? 'portrait', desk === true) });
+      const before = hold.update(tour, view.gauges);
 
       setText(depthValue, view.depth);
       setText(rateValue, view.rate);
@@ -1205,9 +1223,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       const readings: Record<string, number> = {};
       for (const id of GAUGES) {
-        const g = view.gauges[id];
+        const kept = before?.[id];
+        const g = kept ?? view.gauges[id];
         const gauge = gauges.get(id) as Gauge;
-        gauge.show(g.value, g.text, g.unit, g.level, g.spoken);
+        gauge.show(g.value, g.text, g.unit, g.level, kept ? t('gauge.held', { reading: g.spoken }) : g.spoken);
+        gauge.setHeld(kept !== undefined);
         gauge.setSelected(settings.gauge === id);
         readings[id] = g.value;
       }
@@ -1220,7 +1240,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (desk) {
         for (const id of TRACKS) {
           if (id === 'hook') trendPanel.show(id, view.weight.hookValue, view.weight.unit, view.weight.level);
-          else trendPanel.show(id, view.gauges[id].text, view.gauges[id].unit, view.gauges[id].level);
+          else {
+            const g = before?.[id] ?? view.gauges[id];
+            trendPanel.show(id, g.text, g.unit, g.level);
+          }
         }
         if (trends.version !== trendsOnPanel) {
           trendsOnPanel = trends.version;
@@ -1232,15 +1255,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // During a kill the SPP gauge marks where drillpipe pressure should be.
       (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
       (gauges.get('zone') as Gauge).band(view.zoneBand.from, view.zoneBand.to);
-      // The section gauge page only on a directional well.
-      if (view.directional !== sectionShown) {
-        sectionShown = view.directional;
-        (pages[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
-        (dots[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
-        const shown = sectionShown ? pages.length : pages.length - 1;
-        dots.forEach((d, i) => setAttr(d, 'aria-label', t('gauge.pages', { page: i + 1, pages: shown })));
-      }
-      setText(helper, view.helper);
+      setText(helper, before?.[settings.gauge] ? t('help.held') : view.helper);
 
       for (const spec of FADERS) {
         const fader = faders.get(spec.id) as Fader;

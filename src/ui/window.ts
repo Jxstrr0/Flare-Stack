@@ -242,11 +242,11 @@ export function createCabWindow(
     if (linePx + labelHeightPx * 2.3 > stripTopPx) label.hidden = true;
   }
 
-  /** True when two labels' boxes cross (only measured while the Hole view shows). */
-  function overlapping(a: HTMLElement, b: HTMLElement): boolean {
+  /** True when two labels on one line would run into each other (only measured while the Hole view shows). */
+  function sideBySide(a: HTMLElement, b: HTMLElement): boolean {
     const ra = a.getBoundingClientRect();
     const rb = b.getBoundingClientRect();
-    return ra.left < rb.right && rb.left < ra.right && ra.top < rb.bottom && rb.top < ra.bottom;
+    return ra.left < rb.right + 4 && rb.left < ra.right + 4;
   }
 
   // The ppg scale across the Hole view, set for each well in buildHole.
@@ -408,9 +408,13 @@ export function createCabWindow(
       // Near the right edge the frac label goes on the line's left, so it isn't cut off.
       setData(fracLabel, 'side', xOf(layer.fracPpg) > W * 0.8 ? 'left' : 'right');
       for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
-      // The bit's label gives way to the pressure label where they meet (big
-      // text in a narrow window): the depth readout already says where the bit is.
-      if (!bitLabel.hidden && !ecdLabel.hidden && overlapping(bitLabel, ecdLabel)) bitLabel.hidden = true;
+      // Where the pressure label would cover the bit's, it moves up a row. With
+      // no room for that under the chips (a short window), the bit's label gives
+      // way: the depth readout already says where the bit is.
+      const crowded = !bitLabel.hidden && !ecdLabel.hidden && sideBySide(bitLabel, ecdLabel);
+      const room = (parseFloat(ecdLabel.style.top) / 100) * viewHeightPx - labelHeightPx * 2.4 > chipsBottomPx;
+      setData(ecdLabel, 'raised', crowded && room ? 'true' : 'false');
+      if (crowded && !room) bitLabel.hidden = true;
     },
   };
 }

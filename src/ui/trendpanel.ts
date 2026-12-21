@@ -1,7 +1,9 @@
 // The trend tracks beside the window in the computer cab: hook load, pump
 // pressure, pit and gas standing side by side, time running down from now at
-// the top to half an hour ago at the bottom, the way a rig's trend screen
-// shows them. A connection shows as a notch across hook load and pressure; a
+// the top to ten minutes ago at the bottom (half an hour left it mostly empty
+// for most of a tour's first stretch, and squeezed a kick flat), the way a rig's trend screen
+// shows them. A connection shows as a notch in hook load (pump pressure is held
+// through it, src/ui/hold.ts); a
 // kick shows as the pit and gas lines leaning right together.
 //
 // It draws what the TrendRecorder (src/ui/trends.ts) kept; it never reads or
@@ -9,7 +11,7 @@
 // this panel is hidden from them.
 
 import { el, setData, setAttr, setText, svg } from './dom';
-import { columnPoints, trendRange, TREND_SAMPLES, TREND_STEP_S, type TrendRecorder } from './trends';
+import { columnPoints, trendRange, TREND_STEP_S, type TrendRecorder } from './trends';
 
 export type TrackLevel = 'off' | 'warn' | 'danger';
 
@@ -30,14 +32,17 @@ export interface TrendPanel {
 // Each plot's drawing box: 100 across, 300 down (stretched to fit).
 const W = 100;
 const H = 300;
+/** How far back the tracks go, minutes of well time (the string trend.span says it too). */
+const SPAN_MIN = 10;
+/** The samples that fit in it: one every TREND_STEP_S, both ends counted. */
+const SPAN_SAMPLES = (SPAN_MIN * 60) / TREND_STEP_S + 1;
 /** A faint line across the tracks every this many minutes. */
-const GRID_MIN = 5;
+const GRID_MIN = 2;
 
 export function createTrendPanel(o: { title: string; now: string; span: string; tracks: readonly TrackSpec[] }): TrendPanel {
-  const spanMin = (TREND_SAMPLES - 1) * TREND_STEP_S / 60;
   const grid: SVGElement[] = [];
-  for (let m = GRID_MIN; m < spanMin; m += GRID_MIN) {
-    const y = ((m / spanMin) * H).toFixed(1);
+  for (let m = GRID_MIN; m < SPAN_MIN; m += GRID_MIN) {
+    const y = ((m / SPAN_MIN) * H).toFixed(1);
     grid.push(svg('line', { class: 'trends__grid', x1: 0, y1: y, x2: W, y2: y }));
   }
 
@@ -88,9 +93,9 @@ export function createTrendPanel(o: { title: string; now: string; span: string; 
     },
     draw(recorder, least) {
       for (const [id, p] of parts) {
-        const samples = recorder.get(id);
+        const samples = recorder.get(id).slice(-SPAN_SAMPLES);
         const [lo, hi] = trendRange(samples, least[id] ?? 1);
-        setAttr(p.line, 'points', columnPoints(samples, lo, hi, W, H));
+        setAttr(p.line, 'points', columnPoints(samples, lo, hi, W, H, SPAN_SAMPLES));
       }
     },
   };
