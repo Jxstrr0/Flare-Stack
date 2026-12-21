@@ -2259,6 +2259,11 @@ button {
   color: var(--text-dim);
 }
 
+/* What the job should make: the line to compare between offers. */
+.career__offer-pay {
+  font-size: 0.95rem;
+}
+
 .career__take {
   margin-top: 6px;
 }
