@@ -89,7 +89,8 @@ measures the shoe's true strength.
 A well file lists its casing points (`casingPoints`); the surface casing
 (`shoeFt`) is set and tested before the tour. At a casing point drilling
 stops (`casingPoint`) until the driller presses Run casing. The crew trips
-out, runs the casing, cements it and trips back in (`casing`): 1 game hour
+out, runs the casing, cements it and trips back in with a new bit, the kind
+the plan picked for that section (`plan.bits`) (`casing`): 1 game hour
 per 1,000 ft for the trip, 2 for the casing, 6 for the cement, on a 1,440x
 crew clock. It costs $30 a foot and a $40,000 cement job (`casing.json`),
 paid once even if a shut-in interrupts it. The crew won't start it, or hand

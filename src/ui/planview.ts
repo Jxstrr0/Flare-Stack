@@ -21,6 +21,7 @@ import { deadlineDay, forecastSeason, monthDay } from '../sim/arctic';
 import { forecastDaysLeft } from '../sim/arctictour';
 import type { TourState } from '../sim/tour';
 import {
+  bitFor,
   casingRange,
   defaultChoices,
   makePlan,
@@ -55,6 +56,8 @@ export interface PlanSectionView {
   level: 'ok' | 'warn' | 'danger';
   /** A warning under the line, if the planned mud breaks the rock. */
   note: string | null;
+  /** The bit this section is drilled with (the casing job before it runs in a new one). */
+  bit: BitType;
   /** The section's mud stepper: the weight now, and whether it can go a step lighter or heavier. */
   mud: {
     ppg: number;
@@ -161,6 +164,7 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices, pace: P
         ]
           .filter((x): x is string => x !== null)
           .join(' ') || null,
+      bit: bitFor(choices, i),
       mud: {
         ppg: s.mudPpg,
         text: mud,
@@ -193,7 +197,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
   const markerFt = plan.casingPoints[0] ?? null;
 
   const bits: PlanCard[] = BITS.map((bit) => {
-    const p = parFor(well, { ...plan, bit });
+    const p = parFor(well, { ...plan, bit, bits: [] });
     return {
       id: bit,
       title: `${tDynamic(`plan.bit.${bit}`)} \u00b7 ${t('plan.bit.price', { price: f.money(drilling.bit.price[bit]) })}`,
@@ -202,7 +206,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
         hours: hours(p.hours),
         bits: p.bits === 1 ? t('plan.bits.one') : t('plan.bits.many', { n: p.bits }),
       }),
-      picked: bit === plan.bit,
+      picked: bit === plan.bit && !plan.bits,
     };
   });
   // The mud system (Kelbo, 18 Dec 2026): oil-based costs more but slides
@@ -267,6 +271,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
       default:
         plan.contract === defaults.contract &&
         plan.bit === defaults.bit &&
+        plan.bits === undefined &&
         plan.mudPpg === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
       noCasing: plan.casingPoints.length === 0,

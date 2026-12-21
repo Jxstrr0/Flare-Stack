@@ -47,7 +47,6 @@ import {
   buyRig,
   canTradeDown,
   rigsFor,
-  playerCanDrill,
   daysSinceLostTime,
   finishWell,
   healBack,
