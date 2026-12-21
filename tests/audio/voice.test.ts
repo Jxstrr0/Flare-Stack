@@ -23,6 +23,10 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // Swab and surge on trips (sim audit, 21 Dec 2026).
+  'radio.tripThin',
+  'radio.tripFill',
+  'radio.tripPumpOut',
   // Choke open with the pumps off on a live well: text, as the voice stays modest.
   'radio.chokeFlowing',
   // The toolpush on a kick left open (Kelbo, 21 Dec 2026), kept as text.
