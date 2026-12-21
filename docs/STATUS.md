@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.14.0 (gloves mode and tactile faders; after 1.2.13.0's every gauge on one screen), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.15.0 (gloves mode and tactile faders; after 1.2.14.0's livelier menus), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -541,7 +541,7 @@ has ?dev=1); "Hide dev mode" puts it away again (src/ui/dev.ts).
       new save version). The career title and every career well's report and
       share card say "Dev mode", and the Passport gets no stamp.
 
-## After 1.0: menu flair (done, 1.2.3.0 to 1.2.12.0)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.14.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -569,6 +569,12 @@ wells (docs/LOOK.md, "Menu flair").
       "See the rigs", which opens the Rigs tab (for breakup, the ice road, or
       an offshore rig with too little reputation for any offshore well)
       (1.2.12.0)
+- [x] Menus livened up, second pass (Kelbo, 21 Dec: "liven up the menus a
+      bit"): the rig behind the menus moves at 20 frames a second and holds
+      still while a card is touched or scrolled (same smoothness as the
+      frozen rig on a 4x slowed phone); embers on a promotion; option lists
+      with region-ticked labels, a lit chosen option and options coming in
+      one by one (1.2.14.0)
 - [x] Every gauge on one screen (Kelbo: "can we make better use of this
       space / have more gauges on one page?"; he picked C of three mockups):
       on a tall phone the gauge pages stack, the core four big and the rest
@@ -576,7 +582,7 @@ wells (docs/LOOK.md, "Menu flair").
       line sits right under them and the faders are a little shorter. Short
       phones, the landscape cab and big text keep the swiped pages. The
       layout check now also checks a tall phone (390 x 844) (1.2.13.0)
-## After 1.0: weather, cab shake and QOL extras (from 1.2.14.0)
+## After 1.0: weather, cab shake and QOL extras (from 1.2.15.0)
 
 Kelbo, 21 Dec 2026: "add the 3 environment parts, and 3 for QOL too", plus
 tactile faders ("easier to move 1-2 ticks in fine increments"; he picked
@@ -585,10 +591,10 @@ detents, precision drag and − / + buttons).
 - [x] Tactile faders: a drag clicks into whole steps (the arrow keys' steps)
       with a soft click and, on Android, a tiny buzz per step; slide the
       finger off to the side while dragging and the fader moves a quarter as
-      far (1.2.14.0)
+      far (1.2.15.0)
 - [x] Gloves mode (Settings, Display, off by default): faders three to a
       row with − and + buttons, one step a tap, repeating while held; the
-      page scrolls if the panel no longer fits (1.2.14.0)
+      page scrolls if the panel no longer fits (1.2.15.0)
 - [ ] "What's new" note after an update
 - [ ] Auto-slow to normal speed before crew work (setting, off by default)
 - [ ] Rain and sleet on the cab glass, with wipers

@@ -37,6 +37,11 @@ export interface Shot {
    * little above the horizon on the tour's own date and latitude (wins over `hour`).
    */
   golden?: 'sunrise' | 'sunset';
+  /**
+   * At most this many frames a second, under the player's own cap: the menu
+   * backdrop's slow live view, which only has a flame and clouds to move.
+   */
+  fps?: number;
 }
 
 /** Narrowest and widest views a shot may ask for, degrees. */
