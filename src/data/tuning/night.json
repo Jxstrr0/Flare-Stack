@@ -57,6 +57,11 @@
       "colour": "#2a2725"
     }
   },
+  "farLight": {
+    "about": "Another rig's flare low on the horizon on a few quiet nights (an eerie moment, src/data/tuning/eerie.json farLight has its brightness by the minute): where it sits from the well centre (x, y, z, metres, out past the lease in the driller's view) and how wide its glow is at full.",
+    "at": [148, 5, -385],
+    "sizeM": 36
+  },
   "frost": {
     "about": "Frost on the doghouse glass on cold nights. It grows from the edges of the pane when the air is colder than startF and the sky is dark, fullest at fullF and below, taking growMinutes of game time to come in fully and clearMinutes to go once the sun is up or the air warms. The heater keeps clearCentre of the pane (a share of its height, centred low where the driller looks) clear. maxOpacity caps how white it gets.",
     "startF": 28,

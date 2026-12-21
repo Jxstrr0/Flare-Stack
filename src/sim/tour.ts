@@ -163,6 +163,7 @@ import {
   type StringMotion,
   type StringState,
 } from './hookload';
+import { drawEerie, updateEerie, type Eerie } from './eerie';
 import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
 import { casingMayStart, craneLift, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
 import { heaveWearFactor, surgeAmplitudePsi, surgeAt, wobSwingKlb } from './sea';
@@ -460,6 +461,8 @@ export interface TourState {
 
   /** The well as it really is: the forecast plus the seed's offsets, drawn once at the start. */
   truth: Truth;
+  /** An eerie moment this well may bring (src/sim/eerie.ts); left out when it has none. */
+  eerie?: Eerie;
   /** The deepest casing shoe. */
   shoe: Shoe;
   /** Where the bit sits and the weight on it (the brake's state; the fader sets it straight). */
@@ -593,6 +596,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     broken: false,
     washedPpg: 0,
   };
+  const eerie = drawEerie(well, `${wellId}:${seed}`);
   const state: TourState = {
     version: TOUR_STATE_VERSION,
     seed,
@@ -634,6 +638,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
       : null,
     stalled: false,
     truth,
+    ...(eerie ? { eerie } : {}),
     shoe,
     string: { offBottomFt: 0, wobKlb: 0 },
     casing: { next: 0, paid: false },
@@ -709,8 +714,8 @@ function rushClock(state: TourState, well: WellSpec, dt: number): void {
   if (hours === undefined) return;
   const passed = (atHours: number): boolean => state.seconds >= atHours * 3600 && state.seconds - dt < atHours * 3600;
   const left = hours * drill.calls.rushLeftShare;
-  if (passed(hours - left)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushSoon', 'info', { hours: round1(left) }, 0);
-  if (passed(hours)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushLate', 'info', {}, 0);
+  if (passed(hours - left)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushSoon', 'info', { hours: round1(left) }, 3600);
+  if (passed(hours)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushLate', 'info', {}, 3600);
 }
 
 /** Moves the tour forward by `dtSeconds` of game time (1 or less per call). */
@@ -988,6 +993,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 10. Gas at the shakers.
   updateGas(state, well, streams, bitMarginPpg(state), dt);
+  updateEerie(state, well, dt);
 
   // 11. The pit gauge and gas readout: live with the kit, else the crew's readings.
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);

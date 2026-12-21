@@ -613,14 +613,16 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
   // A well only a fleet rig can drill shows the rig it was planned for.
   const template = templateById(offer.templateId);
   const well = take || !template ? wellForOffer(career, offer) : generateWell(template, offer.wellSeed);
+  const sends = idleRigsFor(career, offer).map((r) => {
+    const name = rigName(career.looks, r.uid);
+    return { uid: r.uid, name, label: t('career.fleet.send', { name }) };
+  });
+  const twist = twistLine(well, f);
   return {
     take,
     // A pad is drilled from the chair, so it can't be sent: the player moves to a rig that can drill it.
     takeNote: take ? null : t(offer.pad ? 'career.offer.padMove' : 'career.offer.fleetOnly'),
-    send: idleRigsFor(career, offer).map((r) => {
-      const name = rigName(career.looks, r.uid);
-      return { uid: r.uid, name, label: t('career.fleet.send', { name }) };
-    }),
+    send: sends,
     offer,
     title: wellName(well),
     facts: t(isSuperDeep(well) ? 'career.offer.factsDeep' : well.helium ? 'career.offer.factsHelium' : 'career.offer.facts', {
@@ -630,7 +632,8 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     }),
     pay: payLine(well, offer.contracts, f),
     risk: riskLine(well),
-    twist: twistLine(well, f),
+    // A fleet rig's crew drills the plain job: the term is the player's.
+    twist: twist && sends.length > 0 ? `${twist} ${t('career.twist.yours')}` : twist,
     pad: offer.loan ? t('career.offer.loan', { rig: tDynamic(`career.rig.${offer.loan}`), excess: f.money(RIGS[offer.loan].price * economy.blowout.loanExcessShare) }) : padLine(offer, f),
   };
 }

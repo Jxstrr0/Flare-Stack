@@ -1,0 +1,8 @@
+{
+  "about": "Eerie moments (Kelbo, 21 Dec 2026; src/sim/eerie.ts, docs/SIM.md, Eerie moments): `chance` that a job-board well carries one, drawn from the tour's seed. It starts once the hole is a drawn share of the way to TD (fromShare), and only on a well with no kick so far. Lines and changes are timed in game minutes from the start. strangeGas: pulses of gas, units, too small to reach the crew's gas call. oldMine: only in `regions`, no deeper than maxFt; the pits drop lossBbl over lossMinutes and are topped up with the last line. farLight: land rigs, starting between these hours of the night; brightness is [minute, 0 to 1] points. My picks, not yet reviewed by Kelbo.",
+  "chance": 0.16,
+  "fromShare": [0.35, 0.8],
+  "strangeGas": { "linesAt": [1, 22, 45], "pulsesAt": [0, 10, 20], "units": 55 },
+  "oldMine": { "linesAt": [0, 8, 20], "regions": ["esker"], "maxFt": 3600, "lossBbl": 12, "lossMinutes": 1 },
+  "farLight": { "linesAt": [0, 12, 25, 70], "hours": [22, 4], "brightness": [[0, 0.15], [12, 0.4], [25, 1], [60, 0.9], [70, 0]] }
+}

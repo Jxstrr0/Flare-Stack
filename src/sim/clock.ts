@@ -110,12 +110,13 @@ export function skipMark(state: TourState): SkipMark {
  * True when a skip should stop and hand the clock back: a warning sign, a
  * warning or danger call on the radio since it started, any call from the
  * directional driller (their slide calls are info but need the player), or
+ * an eerie moment's lines (src/sim/eerie.ts: info, but worth hearing), or
  * the rig moving on to anything but drilling and connections (a trip, a
  * casing point, TD), unless it was already doing that when Skip went on.
  */
 export function skipEnds(state: TourState, mark: SkipMark, acked?: Acked): boolean {
   if (warningSign(state, true, acked)) return true;
-  const called = state.radio.calls.some((c) => c.id >= mark.callId && ((c.urgency !== 'info' && !callAcked(acked, c)) || c.speaker === 'directional'));
+  const called = state.radio.calls.some((c) => c.id >= mark.callId && ((c.urgency !== 'info' && !callAcked(acked, c)) || c.speaker === 'directional' || /^radio\.eerie\./.test(c.key)));
   if (called) return true;
   // The Auto flow check assist's check before a connection is routine too.
   const routine = state.mode === 'drilling' || state.mode === 'connection' || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
