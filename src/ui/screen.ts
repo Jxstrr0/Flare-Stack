@@ -106,6 +106,8 @@ export interface ScreenHooks {
   onSettings: () => void;
   /** A sound slider was let go: play a sample at its new level. */
   onSoundPreview: (bus: Bus) => void;
+  /** A finger moved a fader across a step (src/ui/fader.ts): tick the phone and click. */
+  onDetent?: () => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
   onGuideDone: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
@@ -414,7 +416,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   // --- Faders ------------------------------------------------------------------
   const session0 = getSession();
-  const steps = faderSteps(session0);
   const faders = new Map<FaderId, Fader>();
   for (const spec of FADERS) {
     faders.set(
@@ -424,9 +425,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         label: t(spec.label),
         longLabel: t(spec.long),
         value: session0.faders[spec.id],
-        steps: steps[spec.id],
+        steps: () => faderSteps(getSession())[spec.id],
         onChange: (v) => {
           getSession().faders[spec.id] = v;
+        },
+        onDetent: () => hooks.onDetent?.(),
+        words: {
+          down: t('fader.nudgeDown', { name: t(spec.long) }),
+          up: t('fader.nudgeUp', { name: t(spec.long) }),
+          fine: t('fader.fine'),
         },
       }),
     );

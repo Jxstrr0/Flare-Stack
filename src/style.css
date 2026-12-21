@@ -1409,6 +1409,102 @@ button {
   line-height: 1.1;
 }
 
+/* Tactile faders (src/ui/fader.ts). The "Fine ×¼" note covers the readout
+   while a drag is slid off to the side of the track. */
+.fader {
+  position: relative;
+  container: fader / inline-size;
+}
+
+.fader__fine {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--cab-3);
+  color: var(--text);
+}
+
+.fader[data-fine='true'] .fader__fine {
+  display: block;
+}
+
+.fader[data-fine='true'] .fader__track {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* − and +: only in gloves mode, and only where each gets a full tap target
+   (the fader at least two taps wide). */
+.fader__nudges {
+  display: none;
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.fader__nudge {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  background: var(--cab-2);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fader__nudge:active:not(:disabled) {
+  background: var(--cab-3);
+}
+
+.fader__nudge:disabled {
+  opacity: 0.35;
+}
+
+@container fader (min-width: 92px) {
+  :root[data-gloves='on'] .fader__nudges {
+    display: grid;
+  }
+}
+
+/* --- Gloves mode (Settings, Display) --------------------------------------------
+ * Bigger targets for cold hands: in portrait the faders go three to a row,
+ * so each is wide enough for its − and + buttons, and the caps get thicker.
+ * The cab window keeps a good share of the screen and the page scrolls if
+ * the panel no longer fits (as with big text).
+ */
+:root[data-gloves='on'] .fader__thumb {
+  height: 12px;
+  margin-bottom: -6px;
+  border-radius: 5px;
+}
+
+:root[data-gloves='on'] .screen:not([data-layout='cab']) {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  grid-template-rows: auto minmax(max(160px, 30dvh), 1fr) auto;
+}
+
+:root[data-gloves='on'] .screen:not([data-layout='cab']) .faders {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 10px;
+}
+
 /* Action bar. */
 .actions {
   display: grid;
