@@ -11,7 +11,7 @@ import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
 import { kickGrade } from '../sim/kill';
 import { RIGS, type WellSpec } from '../sim/data';
-import { markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
+import { dayworkBudgetHours, markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
 import { termResult, type TermResult } from './twists';
 
@@ -95,7 +95,7 @@ export function settle(tour: TourState): Settlement {
       // markup, and don't count against the budget (docs/rules/GREYBANKS.md,
       // section 4).
       {
-        const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
+        const budgetHours = dayworkBudgetHours(well, plan);
         // plan.rate is the rig cost with the (region-scaled) markup: take it back off.
         const m = markupScale(well);
         const costRate = plan.rate / (1 + c.dayworkMarkup * m);

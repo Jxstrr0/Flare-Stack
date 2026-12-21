@@ -27,6 +27,7 @@ import reportTuning from '../data/tuning/report.json';
 import seaTuning from '../data/tuning/sea.json';
 import wellTuning from '../data/tuning/well.json';
 import {
+  canFlow,
   REGIONS,
   RIGS,
   wellById,
@@ -123,6 +124,7 @@ import {
 } from './crew';
 import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
 import { fishSeconds, jarChance, newStuck, rollSticking, sidetrackSeconds, type StuckState } from './stuck';
+import tripTuning from '../data/tuning/trip.json';
 import stuckTuning from '../data/tuning/stuck.json';
 import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
 import { hotGelScale, mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
@@ -147,7 +149,7 @@ import {
   type SheetMarks,
   type SlowRate,
 } from './kill';
-import { defaultChoices, holeInFor, makePlan, rigHourDollars, startMudOf, type TourPlan } from './plan';
+import { bitFor, defaultChoices, holeInFor, makePlan, rigHourDollars, startMudOf, type TourPlan } from './plan';
 import { createRadio, say, type RadioLog } from './radio';
 import {
   blockKlb,
@@ -169,6 +171,7 @@ import {
 import { drawEerie, updateEerie, type Eerie } from './eerie';
 import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
 import { casingMayStart, craneLift, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
+import { swabPpg, tripSwingPsi, type PullConditions } from './trip';
 import { heaveWearFactor, surgeAmplitudePsi, surgeAt, wobSwingKlb } from './sea';
 import {
   bitLayerTvd,
@@ -221,7 +224,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 28; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds)
+export const TOUR_STATE_VERSION = 29; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds). 29: the plan's bit for each section (plan.bits; left out means one kind all the way)
 
 /** What the rig is doing. */
 export type Mode =
@@ -636,7 +639,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     layerIndex: layerIndexAt(well, well.startDepthFt),
     warnedLayer: layerIndexAt(well, well.startDepthFt),
     // A lesson well may start on a part-worn bit or a dirty hole (WellSpec.tutorial).
-    bit: { type: planned.bit, lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
+    bit: { type: bitFor(planned, 0), lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
     mud: { ppg: startMud, targetPpg: startMud },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     salt: newSalt(),
@@ -827,7 +830,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const surge =
     heave > 0 && state.mode === 'connection'
       ? surgeAt(surgeAmplitudePsi(state.mud.ppg, heave, depth, holeNow(state).holeIn, rig.pipeOdIn), state.seconds)
-      : 0;
+      : pipeSwingPsi(state, tvd);
   // Frostbank: chilled mud is thicker, and cold-gelled mud pushes on the
   // hole on the first strokes after the pumps were off (FROSTBANK.md, sections 4 and 6).
   // A super-deep well's hot mud gels the same way (OSSARA.md, section 11).
@@ -1216,6 +1219,7 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode !== 'drilling' && state.mode !== 'td' && state.mode !== 'casingPoint') return false;
       state.mode = 'trip';
       state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) * 3600;
+      pullCall(state, getWell(state.wellId));
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
 
@@ -1398,6 +1402,58 @@ function stringHangingKlb(state: TourState, freeKlb: number): number {
   if (state.mode !== 'trip') return freeKlb;
   const done = jobDone(state);
   return freeKlb * (done < 0.5 ? 1 - 2 * done : 2 * done - 1);
+}
+
+/** What the crew would be pulling the pipe through right now (trip.ts). */
+function pullConditions(state: TourState): PullConditions {
+  return { ...holeNow(state), mudPpg: averagePpg(state.column.annulus), pace: state.crew.pace, holePct: holePct(state), kit: state.kit };
+}
+
+/** Pulling the pipe swabs the hole and running it in surges it (trip.ts), psi on bottom; 0 when it isn't moving. */
+function pipeSwingPsi(state: TourState, tvdFt: number): number {
+  if (state.stuck.pipe || pumpingOut(state)) return 0;
+  if (state.mode === 'trip') return tripSwingPsi(jobDone(state), tvdFt, pullConditions(state));
+  // A casing job starts by pulling the string; by the time casing goes in, slowly, it hardly moves the pressure.
+  if (state.mode !== 'casing') return 0;
+  const out = casingPullShare(state);
+  const done = jobDone(state);
+  return done < out ? tripSwingPsi((done / out) * 0.5, tvdFt, pullConditions(state)) : 0;
+}
+
+/**
+ * True for a while after a kick is killed: the crew pumps the pipe out of the
+ * hole, so it doesn't swab. Kill mud only just balances the rock, and without
+ * this the same trip would swab in kick after kick.
+ */
+function pumpingOut(state: TourState): boolean {
+  const kick = state.kicks.at(-1);
+  if (!kick || kick.openedAt === null || kick.openedLive || kick.ignored) return false;
+  return state.seconds - kick.openedAt < tripTuning.pumpOutHours * 3600;
+}
+
+/** The toolpush's word before the pipe moves: too thin to pull at this pace and what would help, or pumping it out after a kill. */
+function pullCall(state: TourState, well: WellSpec): void {
+  if (pumpingOut(state)) say(state.radio, state.seconds, 'toolpush', 'radio.tripPumpOut', 'info', {}, 0);
+  else if (tripTooThin(state, well)) say(state.radio, state.seconds, 'toolpush', 'radio.tripThin', 'warn', {}, 0);
+}
+
+/** The share of a casing job that is pulling the string out first: half of its trip. */
+function casingPullShare(state: TourState): number {
+  const pull = ((state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit)) / 2;
+  return pull / casingJobHours(state);
+}
+
+/**
+ * True when a trip now would pull harder than the mud in the hole can spare,
+ * by the forecast (all the toolpush knows): some open rock that can flow has
+ * less than the swab in hand.
+ */
+function tripTooThin(state: TourState, well: WellSpec): boolean {
+  if (pumpingOut(state)) return false;
+  const pull = pullConditions(state);
+  const bit = bitTvd(state);
+  const pores = well.layers.filter((l) => canFlow(l) && l.topFt < bit && l.baseFt > state.shoe.ft).map((l) => l.porePpg);
+  return pores.length > 0 && pull.mudPpg - swabPpg(pull) < Math.max(...pores);
 }
 
 /** What the string is doing, for the weight indicator. */
@@ -1826,8 +1882,7 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
         return;
       }
       if (pipe.sidetrack) {
-        state.money.bits += drill.bit.price[state.bit.type];
-        state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
+        newBit(state, state.bit.type);
       }
       say(state.radio, t, 'toolpush', pipe.sidetrack ? 'radio.sidetrackDone' : 'radio.fishDone', 'info', {}, 0);
       stuck.pipe = null;
@@ -1901,8 +1956,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       break;
     case 'trip':
       state.mode = restingMode(state, well);
-      state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
-      state.money.bits += drill.bit.price[state.bit.type];
+      newBit(state, state.bit.type);
       say(state.radio, t, 'toolpush', 'radio.tripDone', 'info', {}, 0);
       break;
     case 'casing':
@@ -1939,6 +1993,8 @@ function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): vo
   at.gasUnits *= sooner;
   at.bitPct *= feelBitFactor(state.crew.traits);
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
+  // On a trip the hand on the trip tank counts what the hole takes back, kit or no kit.
+  if ((state.mode === 'trip' || state.mode === 'casing') && live.kickInHoleBbl >= tripTuning.warnGainBbl) say(state.radio, t, 'mudLogger', 'radio.tripFill', 'warn', {}, tripTuning.warnEverySeconds);
   trackOpenKick(state);
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   // The floorhand sees the flowline: his call when the well gives back far
@@ -2453,6 +2509,12 @@ function restingMode(state: TourState, well: WellSpec): Mode {
  * cement job. The open shale above is behind pipe now, so the hole starts
  * clean.
  */
+/** A new bit on the string, paid for. */
+function newBit(state: TourState, type: BitType): void {
+  state.bit = { type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
+  state.money.bits += drill.bit.price[type];
+}
+
 function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const c = casingTuning;
   const ft = nextCasingFt(state, well);
@@ -2474,6 +2536,8 @@ function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const rig = RIGS[well.rig];
   const holeBefore = holeInFor(rig, state.casing.next, state.plan.casingPoints);
   state.casing = { next: state.casing.next + 1, paid: false };
+  // The string was out of the hole anyway: a new bit goes back in, the plan's pick for this section.
+  newBit(state, bitFor(state.plan, state.casing.next));
   state.hole = { cuttingsPct: 0, swellPct: 0 };
   // Into a smaller hole (the triple, after its intermediate casing): the
   // casing job circulated the hole, so it starts again full of the pit mud.
@@ -2860,6 +2924,12 @@ function round2(x: number): number {
   return Math.round(x * 100) / 100;
 }
 
+/** A casing job's hours: the pipe handler speeds the trips and the run; the cement sets in its own time. */
+function casingJobHours(state: TourState): number {
+  const c = casingTuning;
+  return (state.holeDepthFt / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
+}
+
 /**
  * Starts the casing job at a casing point: paid once (even if a shut-in
  * interrupts it and it starts again), then the bit trips out, the casing is
@@ -2874,9 +2944,9 @@ function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, st
     state.casing.paid = true;
   }
   craneLift(state, well, region, streams.incident);
-  // The pipe handler speeds the trips and the run; the cement sets in its own time.
-  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
+  const hours = casingJobHours(state);
   state.mode = 'casing';
   state.modeSecondsLeft = hours * 3600;
+  pullCall(state, well);
   say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
 }

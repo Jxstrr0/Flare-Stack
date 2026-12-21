@@ -139,7 +139,7 @@ describe('crew incidents', () => {
     expect(rolls(rn, n).nearMiss! / base.nearMiss!).toBeCloseTo(0.5, 1);
   });
 
-  it('the pace sets how long a crew job takes: careful x1.25, push x0.75', () => {
+  it('the pace sets how long a crew job takes: careful x1.1, push x0.75', () => {
     for (const pace of ['careful', 'steady', 'push'] as const) {
       for (const mode of ['connection', 'trip', 'casing'] as const) {
         const s = createTour('practice', 'pace');
