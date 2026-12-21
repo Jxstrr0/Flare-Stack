@@ -52,7 +52,8 @@ export interface BakedRig {
   /**
    * Offshore (milestone 11): the lease becomes a steel deck on a hull. The
    * gravel pad takes the rig floor's steel, and the berm and the lease
-   * road's power poles go. A rig without it stays as it is.
+   * road's power poles go. Rig v2 has none: its offshore style is baked
+   * with a deck.
    */
   setSite?(offshore: boolean): void;
   /**

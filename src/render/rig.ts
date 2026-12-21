@@ -28,7 +28,7 @@ import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
-import { createHandler, inTheWay } from './rigkit/handler';
+import { createHandler, inTheWay, type Handler } from './rigkit/handler';
 import { createPipeWork } from './rigkit/pipework';
 import { kitSizes, kitStyle, rampRun, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
@@ -709,9 +709,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const crew = useKit() ? createKitCrew(style) : createCrew();
   scene.add(crew.group);
   // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
-  const handler = own(createHandler(style, machines, small));
+  // Built when the rig first has one.
+  let handler: Handler | null = null;
   const pipeWork = createPipeWork(style);
-  scene.add(handler.group);
   /** The rig has the handler: the baked steel in its way is left out. */
   let handlerFitted = false;
   function clearTheWay(): void {
@@ -1194,6 +1194,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The pipe handler does the whole job by itself, in its own order (pipework.ts).
     if (pipeHandler !== handlerFitted) {
       handlerFitted = pipeHandler;
+      if (!handler) {
+        handler = own(createHandler(style, machines, small));
+        scene.add(handler.group);
+      }
       clearTheWay();
     }
     const handled = pipeHandler
@@ -1221,7 +1225,6 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         leftM: state.mode === 'drilling' && shownQuill !== null ? shownQuill - R.stickUp : Infinity,
         cycleS: simPose.cycleS,
         roughneck,
-        handsOff: pipeHandler,
         hurry,
         holding: crew.holding(),
       },
@@ -1297,7 +1300,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     });
 
     // The crew works the connection, or clears the rig.
-    handler.update(handled?.scene ?? null);
+    handler?.update(handled?.scene ?? null);
     for (const sound of handled?.scene.sounds ?? []) postHandlerSound(sound);
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.

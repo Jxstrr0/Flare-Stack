@@ -19,6 +19,7 @@ import {
   tidyCasingPoints,
 } from '../../src/sim/plan';
 import { createTour } from '../../src/sim/tour';
+import { TEMPLATES, generateWell } from '../../src/sim/templates';
 
 const practice = WELLS.practice!;
 const first = WELLS.first!;
@@ -120,6 +121,76 @@ describe('contracts and budgets', () => {
     expect(day).toBeLessThan(foot as number);
     expect(foot).toBeLessThan(turn as number);
   });
+});
+
+describe('casing past the operator\u2019s plan (sim audit, 21 Dec 2026)', () => {
+  it('never makes a well pay more, on any contract, and always costs part of the profit', () => {
+    for (const t of Object.values(TEMPLATES).flat()) {
+      const well = generateWell(t, 'extra');
+      const own = tidyCasingPoints(well, well.casingPoints);
+      const { minFt, maxFt } = casingRange(well);
+      for (const at of [0.25, 0.5, 0.75]) {
+        const more = tidyCasingPoints(well, [...own, minFt + (maxFt - minFt) * at]);
+        if (more.length === own.length) continue;
+        for (const contract of ['daywork', 'footage', 'turnkey'] as const) {
+          const standard = makePlan(well, { ...defaultChoices(well), contract });
+          const extra = makePlan(well, { ...defaultChoices(well), contract, casingPoints: more });
+          expect(parProfit(well, extra), `${t.id} ${contract} at ${at}`).toBeLessThan(parProfit(well, standard));
+        }
+      }
+    }
+  }, 30_000);
+
+  it('pays the extra string back at cost less Sundog\u2019s share, and still prices a plan with less casing lower', () => {
+    const casing = (casingPoints: number[]) => makePlan(practice, { ...defaultChoices(practice), contract: 'turnkey', casingPoints });
+    const own = casing(practice.casingPoints);
+    const more = casing([2000, ...practice.casingPoints]);
+    expect(more.rate - own.rate).toBeCloseTo((more.parCost - own.parCost) * (1 - economy.contracts.extraCasingShare), 0);
+    expect(casing([]).rate).toBeLessThan(own.rate);
+  });
+});
+
+describe('a bit for each section (sim audit, 21 Dec 2026)', () => {
+  it('pays for a new bit after every casing job, of the kind picked for the section', () => {
+    const well = generateWell(TEMPLATES.coldspring![2]!, 'bits');
+    const one = parFor(well, { ...defaultChoices(well), bit: 'pdc', casingPoints: [] });
+    expect(one.bits).toBeGreaterThanOrEqual(1);
+    const two = makePlan(well, { ...defaultChoices(well), bit: 'pdc', bits: [null, 'tricone'] });
+    expect(two.bits).toEqual(['pdc', 'tricone']);
+    expect(parFor(well, two).bits).toBeGreaterThanOrEqual(2);
+    // Picks that change nothing are left out of the plan.
+    expect(makePlan(well, { ...defaultChoices(well), bit: 'pdc', bits: [null, 'pdc'] }).bits).toBeUndefined();
+  });
+
+  it('never pays more for bits that cost more: the price is on the operator\u2019s own bit', () => {
+    for (const t of Object.values(TEMPLATES).flat()) {
+      const well = generateWell(t, 'bits');
+      for (const contract of ['daywork', 'footage', 'turnkey'] as const) {
+        const own = makePlan(well, { ...defaultChoices(well), contract });
+        for (const bit of ['pdc', 'tricone'] as const) {
+          const picked = makePlan(well, { ...defaultChoices(well), contract, bits: well.casingPoints.concat(0).map(() => bit) });
+          if (picked.parCost > own.parCost && picked.parHours >= own.parHours) {
+            expect(parProfit(well, picked), `${t.id} ${contract} ${bit}`).toBeLessThanOrEqual(parProfit(well, own) + 1);
+          }
+        }
+      }
+    }
+  }, 30_000);
+});
+
+describe('the crew\u2019s pace on par', () => {
+  it('counts the crew\u2019s hours, and charges slower hours to Sundog on turnkey only', () => {
+    const p = parFor(practice, defaultChoices(practice));
+    expect(p.crewHours).toBeGreaterThan(0);
+    expect(p.crewHours).toBeLessThan(p.hours);
+    const at = (contract: 'daywork' | 'turnkey', h: number) => {
+      const made = plan2(contract);
+      return parProfit(practice, made, made.parHours + h) - parProfit(practice, made);
+    };
+    expect(at('turnkey', 1)).toBeCloseTo(-rigHourDollars(RIGS.single), 0);
+    expect(at('daywork', 1)).toBeGreaterThanOrEqual(0);
+  });
+  const plan2 = (contract: 'daywork' | 'turnkey') => makePlan(practice, { ...defaultChoices(practice), contract });
 });
 
 describe('casing points', () => {

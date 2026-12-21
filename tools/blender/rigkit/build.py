@@ -45,6 +45,7 @@ ROOT = HERE.parent.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
+import afloat  # noqa: E402
 import geo  # noqa: E402
 import land  # noqa: E402
 from geo import Builder, P  # noqa: E402
@@ -73,7 +74,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", default="")
     p.add_argument("--no-bake", action="store_true")
     p.add_argument("--look", default="", help="render a picture from the driller's seat to this PNG and stop")
-    p.add_argument("--look-at", default="seat", help="seat | lease | left | floor (where --look stands)")
+    p.add_argument("--look-at", default="seat", help="seat | view | lease | left | floor (where --look stands)")
     p.add_argument("--threads", type=int, default=0)
     return p.parse_args(argv)
 
@@ -154,7 +155,11 @@ def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.
     # Thin steel is cut every vertexSegment m for its vertex light; the tall
     # rigs use longer cuts to stay inside the phone triangle budget.
     vl = Builder("vl", MAT_NAMES, seg_len=r.s.get("vertexSegment", 0.8))
-    land.pad(r, lm, vl)
+    lm.afloat = r.afloat
+    if r.afloat:
+        afloat.build(r, lm, vl)
+    else:
+        land.pad(r, lm, vl)
     land.mats(lm, -r.floor_half - 0.6, r.floor_half + 0.6, -r.floor_half - 1.0, r.floor_half + 1.0, r.ground, along="z")
     land.substructure(r, lm, vl)
     land.floor(r, lm, vl)
@@ -175,6 +180,8 @@ def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.
             lamps.box(0.03, 0.8, 1.1, wx, wy, wz, "window")
     fx, fz = r.s["flare"]
     lamps.cylinder(0.25, 0.3, fx, r.ground + 10.75, fz, "flare")  # the pilot flame
+    if r.afloat:
+        afloat.lamps(r, lamps)
     log(f"lm {lm.tris()} tris, vl {vl.tris()} tris, lamps {lamps.tris()} tris")
     return lm.to_object("rig_lm"), vl.to_object("rig_vl"), lamps.to_object("rig_lamps"), r
 
@@ -210,6 +217,9 @@ def look(path: str, r: land.Rig, where: str) -> None:
         eye, at, fov = P(1.0, 1.7, 12.5), P(-0.2, 3.6, 0.0), 62
     elif where == "floor":
         eye, at, fov = P(4.0, 1.7, 4.0), P(0.0, 2.0, -3.0), 75
+    elif where == "view":
+        # From the driller's seat, over the floor's edge: what stands ahead.
+        eye, at, fov = P(1.0, 1.7, 12.5), P(0.0, 5.0, -30.0), 84
     else:
         # Stand further back for the taller rigs, so the whole mast fits.
         k = max(1.0, r.mast_h / 24.0)
@@ -243,7 +253,7 @@ def lightmap_unwrap(ob: bpy.types.Object, size: int, margin_px: int) -> None:
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
     lm = me.uv_layers["lightmap"]
-    shrink = {MAT_NAMES.index("pad"): 0.35, MAT_NAMES.index("berm"): 0.3, MAT_NAMES.index("mats"): 0.6}
+    shrink = {MAT_NAMES.index("pad"): 0.35, MAT_NAMES.index("berm"): 0.3, MAT_NAMES.index("mats"): 0.6, MAT_NAMES.index("hullDeck"): 0.35}
     for poly in me.polygons:
         f = shrink.get(poly.material_index)
         if not f:
@@ -287,6 +297,8 @@ def night_lights(r: land.Rig) -> list[bpy.types.Object]:
         L.append(rigbake.blackbody_light(f"porch{z}", "POINT", 180, 3000, P(x + f * 2.6, r.ground + 2.9, z), None))
     L.append(rigbake.blackbody_light("floorwork", "POINT", 2000, 2100, P(0.0, 3.2, 3.6), None, radius=0.5))
     L.append(rigbake.blackbody_light("board", "POINT", 500, 2100, P(0.0, r.board_y + 2.2, -r.half_at(r.board_y) - 1.2), None))
+    if r.afloat:
+        L += afloat.night_lights(r, rigbake.blackbody_light, P)
     return L
 
 

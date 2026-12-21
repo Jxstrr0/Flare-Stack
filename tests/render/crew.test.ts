@@ -130,7 +130,7 @@ describe('the steps', () => {
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, hurry: false, holding: { slips: false, tongs: false } };
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, hurry: false, holding: { slips: false, tongs: false } };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
@@ -209,7 +209,6 @@ describe('the floor crew at work', () => {
       crew.dispose();
     };
     still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
-    still({ handsOff: true }, [0, 1, 2]);
     still({ hurry: true }, [0, 1, 2]);
   });
 });

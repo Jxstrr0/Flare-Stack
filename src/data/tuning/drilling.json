@@ -99,7 +99,7 @@
     }
   },
   "radio": {
-    "about": "Game seconds before the same radio call can repeat.",
+    "about": "Warnings are said once, then stay quiet until the trouble has been gone for cooldownSeconds of game time (src/sim/radio.ts say).",
     "cooldownSeconds": 1800,
     "connectionCallEverySeconds": 7200
   },

@@ -851,6 +851,9 @@ button {
   border-radius: 4px;
   background: var(--glass);
   color: var(--text);
+  /* Moves at once. The reduced-motion rule gives everything a tiny transition,
+     which left a raised label a frame behind, on top of the bit's label. */
+  transition: none;
 }
 
 /* Bit and shoe depths sit just right of the rock column, above their line. */
@@ -928,10 +931,12 @@ button {
   margin-right: auto;
 }
 
-/* Fast or Skip held at 1×: the mode chip says why, in amber. */
+/* Fast or Skip held at 1×, or Skip just stopped: the mode chip says why, in amber. */
 .chip--mode[data-held='true'] {
   color: var(--warn);
   border-color: var(--warn);
+  /* The longest reasons take a second line at big text rather than run off the side. */
+  white-space: normal;
 }
 
 /* --- Speed switch (Kelbo, 21 Dec 2026: option B, "small tho, or fading?") -----

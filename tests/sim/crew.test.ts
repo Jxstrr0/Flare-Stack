@@ -139,7 +139,7 @@ describe('crew incidents', () => {
     expect(rolls(rn, n).nearMiss! / base.nearMiss!).toBeCloseTo(0.5, 1);
   });
 
-  it('the pace sets how long a crew job takes: careful x1.25, push x0.75', () => {
+  it('the pace sets how long a crew job takes: careful x1.1, push x0.75', () => {
     for (const pace of ['careful', 'steady', 'push'] as const) {
       for (const mode of ['connection', 'trip', 'casing'] as const) {
         const s = createTour('practice', 'pace');
@@ -295,5 +295,15 @@ describe('shallow water flows', () => {
     expect(s.radio.calls.some((c) => c.key === 'radio.waterCut')).toBe(true);
     expect(s.shoe.washedPpg).toBeGreaterThan(0);
     expect(s.shoe.strengthPpg).toBeLessThan(strength);
+    // Hours of the same water: each warning was said once and names its fix (Kelbo, 21 Dec 2026).
+    run(s, inputs, 4 * 3600);
+    const said = (key: string) => s.radio.calls.filter((c) => c.key === key).length;
+    expect(said('radio.waterCut')).toBe(1);
+    expect(said('radio.washout')).toBe(1);
+    // The fix works: with the mud up, the water stops coming in.
+    run(s, { ...inputs, mudTargetPpg: 11 }, 2 * 3600);
+    const held = s.pit.influxBbl;
+    run(s, { ...inputs, mudTargetPpg: 11 }, 1800);
+    expect(s.pit.influxBbl).toBeCloseTo(held, 6);
   });
 });

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { WELLS, useSavedWell, forgetSavedWells } from '../../src/sim/data';
 import { generateWell, templateById } from '../../src/sim/templates';
-import { defaultChoices, kickHelp, makePlan, parProfit } from '../../src/sim/plan';
+import { defaultChoices, kickHelp, makePlan, parProfit, sectionsOf, startMudOf } from '../../src/sim/plan';
 import { formatter } from '../../src/ui/format';
 import { planView } from '../../src/ui/planview';
 
@@ -57,6 +57,19 @@ describe('the plan screen', () => {
     expect(foot.rows[2]?.[1]).toMatch(/Sundog pays$/);
     expect(foot.rows[3]?.[1]).toMatch(/\/m, /);
     expect(foot.marker.short).toBe('899 m');
+  });
+
+  it('shows the hours and the money at the crew\u2019s pace, and what extra casing costs Sundog', () => {
+    const foot = { ...defaultChoices(practice), contract: 'footage' as const };
+    const steady = planView(practice, foot, 'oilfield');
+    const careful = planView(practice, foot, 'oilfield', 'careful');
+    expect(steady.rows[0]?.[1]).not.toContain('pace');
+    expect(steady.casingLine).not.toContain('off what Sundog makes');
+    expect(careful.rows[0]?.[1]).toMatch(/ or .* at Careful pace$/);
+    expect(careful.contracts[1]?.figure).toMatch(/at Careful pace$/);
+    expect(careful.rows[4]?.[1]).not.toBe(steady.rows[4]?.[1]);
+    const more = planView(practice, { ...foot, casingPoints: [2000, ...practice.casingPoints] }, 'oilfield');
+    expect(more.casingLine).toMatch(/about \$[\d,]+ off what Sundog makes/);
   });
 
   it('offers the guided well on daywork only', () => {
@@ -206,6 +219,26 @@ describe('the mud steppers (Kelbo, 20 Dec 2026)', () => {
     expect(metric.sections[1]?.mud).toMatchObject({ lighter: false, set: true });
     expect(metric.sections[1]?.mud.text).toMatch(/kg\/m/);
     expect(metric.sections[1]?.note).toMatch(/expect kicks/);
+  });
+
+  it('starts the first stepper on the mud really in the hole, with the section\'s target beside it', () => {
+    const f = formatter('oilfield');
+    const mud = (ppg: number) => f.full(f.density, ppg);
+    const plan = { ...defaultChoices(practice), casingPoints: [] };
+    const [target] = sectionsOf(practice, plan.casingPoints);
+    // The mud starts at 9.4 and this section ends up heavier.
+    const well = { ...practice, startMudPpg: 9.4 };
+    expect(target!.mudPpg).toBeGreaterThan(9.5);
+    const [auto] = planView(well, plan, 'oilfield').sections;
+    expect(auto!.mud).toMatchObject({ ppg: startMudOf(well, plan), text: mud(9.4), set: false });
+    expect(auto!.text).toContain(`start on ${mud(9.4)}, weight up to ${mud(target!.mudPpg)}`);
+    // A pick under the section's target moves the start only.
+    const view = planView(well, { ...plan, mudPpg: [9.5] }, 'oilfield');
+    expect(view.sections[0]!.mud).toMatchObject({ ppg: 9.5, set: true, autoText: `Auto ${mud(9.4)}` });
+    expect(view.sections[0]!.text).toContain(`weight up to ${mud(target!.mudPpg)}`);
+    expect(view.facts).toContain(`Starting mud ${mud(9.5)}`);
+    // A pick at or over it is the section's mud, and the line says so.
+    expect(planView(well, { ...plan, mudPpg: [12] }, 'oilfield').sections[0]!.text).toContain(`: mud ${mud(12)}`);
   });
 
   it('names a super-deep well and says how hot its bottom is, in either units', () => {

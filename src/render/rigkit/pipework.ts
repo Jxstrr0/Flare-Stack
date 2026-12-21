@@ -31,8 +31,8 @@ import render from '../../data/tuning/render.json';
 import type { FloorSound } from '../../audio/floorsounds';
 import type { HandlerSound } from '../../audio/handlersounds';
 import { Glide, smooth, type FloorStep, type FloorWork } from '../pose';
-import { JOINT_M } from '../pipe';
-import { kitSizes, rampRun, type KitStyle } from './style';
+import { JOINT_M, type PipeLength } from '../pipe';
+import { kitSizes, mastHalfAt, rampRun, type KitStyle } from './style';
 
 export type V3 = [number, number, number];
 
@@ -125,7 +125,6 @@ export interface Slot {
 }
 
 export interface Layout {
-  style: KitStyle;
   /** Joints in a stand, and its length. */
   joints: number;
   standM: number;
@@ -152,7 +151,7 @@ export function layoutOf(style: KitStyle): Layout {
   const joints = JOINTS[style] ?? 3;
   const standM = joints * JOINT_M;
   // Stands lean the way the baked ones beside them do (land.py racked_stands).
-  const mastHalf = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (k.rackingBoardY / k.mastHeight);
+  const mastHalf = mastHalfAt(style, k.rackingBoardY);
   const slots: Slot[] = [];
   for (let col = K.columns - 1; col >= 0; col--) {
     for (const row of K.rows) {
@@ -166,7 +165,6 @@ export function layoutOf(style: KitStyle): Layout {
   const slope = Math.atan2(-0.05 - catwalkY, run);
   const topY = slots[0]!.foot[1] + slots[0]!.up[1] * standM;
   return {
-    style,
     joints,
     standM,
     topY,
@@ -215,15 +213,6 @@ export function troughAt(l: Layout, d: number): Trough {
 
 // --- What the window draws ----------------------------------------------------
 
-export interface PipeLength {
-  /** The pin end, and up the pipe from there. */
-  foot: V3;
-  up: V3;
-  joints: number;
-  casing: boolean;
-  spin: number;
-}
-
 /** One of the racker's two gripper heads. */
 export interface Grip {
   /** The point on the pipe's middle it is at, or would be. */
@@ -254,10 +243,6 @@ export interface PipeScene {
   kicker: number;
   /** How far the elevators' links tilt, radians: + toward the V-door, 0 plumb, - back out of the way. */
   linkTilt: number;
-  /** The elevators: 0 open, 1 latched. */
-  elevator: number;
-  /** The top drive's own turning, rpm (the pipe's own turn is in `spin`). */
-  rpm: number;
   sounds: HandlerSound[];
 }
 
@@ -359,8 +344,10 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   let kicker = 0;
   /** The joint in the trough: how far its box end is past the lip (- is back inside); null when empty. */
   let inTrough: { out: number; casing: boolean } | null = drillsWithStands ? null : { out: C.waitOutM, casing: false };
-  let skate = C.waitOutM - JOINT_M;
-  let rolling = drillsWithStands ? 0 : 1; // the joint coming off the rack: 0 on the rack, 1 in the trough
+  /** The skate behind a joint that waits in the trough. */
+  const WAIT = C.waitOutM - JOINT_M;
+  let skate = WAIT;
+  let rolling = 1; // the joint coming off the rack: 0 on the rack, 1 in the trough
   let troughBusy = false;
 
   const scripts = new Set<Script>();
@@ -381,16 +368,22 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     let left = parts;
     while ((left = left.filter((p) => !p.next().done)).length > 0) yield;
   }
-  function* hoistTo(y: number, mps = H.mps): Script {
-    const from = quill.x;
-    const m = travel(Math.abs(y - from), mps, H.rampS);
+  /** Travels `d` metres at up to `v`, picking up and slowing over `ramp` seconds. */
+  function* go(d: number, v: number, ramp: number, each: (m: number) => void): Script {
+    const m = travel(d, v, ramp);
     for (let t = 0; t < m.seconds; ) {
       yield;
       t += h;
-      const was = quill.x;
-      quill.snap(from + Math.sign(y - from) * m.at(t));
-      quill.v = h > 0 ? (quill.x - was) / h : 0;
+      each(m.at(t));
     }
+  }
+  function* hoistTo(y: number, mps = H.mps): Script {
+    const from = quill.x;
+    yield* go(Math.abs(y - from), mps, H.rampS, (d) => {
+      const was = quill.x;
+      quill.snap(from + Math.sign(y - from) * d);
+      quill.v = h > 0 ? (quill.x - was) / h : 0;
+    });
     quill.snap(y);
   }
   function* setSlips(to: 0 | 1): Script {
@@ -484,30 +477,30 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     // Leaning a tall stand swings its top much further than its foot: never faster than topMps.
     const swing = Math.hypot(toUp[0] - up[0], toUp[1] - up[1], toUp[2] - up[2]) * l.standM * 1.9;
     const slowest = swing > 0.01 ? (K.topMps * path.length * (b - a)) / swing : Infinity;
-    const m = travel(path.length, Math.min(slowest, carrying ? K.carryMps : K.emptyMps), K.rampS);
     const fromY = foot[1];
     const fromUp = up;
     handlerSounds.push('rackerMotor');
-    for (let t = 0; t < m.seconds; ) {
-      yield;
-      t += h;
-      const d = m.at(t);
+    yield* go(path.length, Math.min(slowest, carrying ? K.carryMps : K.emptyMps), K.rampS, (d) => {
       const [x, z] = path.at(d);
       const s = smooth((d / path.length - a) / (b - a));
       foot = [x, lerp(fromY, toY, s), z];
       up = unit(lerp3(fromUp, toUp, s));
-    }
+    });
+  }
+  /** The heads stand off the pipe's line (1), or go to it (0). */
+  function standOff(to: 0 | 1): Script {
+    const from = off;
+    return over(K.reachS, (t) => (off = lerp(from, K.standOffM * to, t)));
   }
   function* grip(): Script {
-    const from: number = off;
-    yield* over(K.reachS, (t) => (off = from * (1 - t)));
+    yield* standOff(0);
     handlerSounds.push('clamp');
     yield* over(K.jawS, (t) => (jaw = t));
   }
   function* release(): Script {
     handlerSounds.push('release');
     yield* over(K.jawS, (t) => (jaw = 1 - t));
-    yield* over(K.reachS, (t) => (off = K.standOffM * t));
+    yield* standOff(1);
   }
   /** Lifts or lowers what it holds. */
   function* lift(toY: number, seconds: number): Script {
@@ -524,7 +517,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function* toWell(): Script {
     rackerClear = false;
     yield* all(
-      over(K.reachS, (t) => (off = K.standOffM * t)),
+      standOff(1),
       // Where the pin will be once it is broken out.
       carry([PARK, GATE, WELL], STICK + H.threadM, UP),
     );
@@ -532,7 +525,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function* parkFrom(points: [number, number][]): Script {
     yield* carry([...points, PARK], K.parkFootM, UP, 0, 0.6);
     rackerClear = true;
-    yield* over(K.reachS, (t) => (off = K.standOffM * (1 - t)));
+    yield* standOff(0);
   }
   /** Takes the stand it has hold of at the well to slot `i`, then parks. */
   function* rackIt(i: number): Script {
@@ -556,7 +549,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     const i = filled.lastIndexOf(true);
     const slot = l.slots[i]!;
     yield* all(
-      over(K.reachS, (t) => (off = K.standOffM * t)),
+      standOff(1),
       carry([PARK, GATE, lane(slot), [slot.foot[0], slot.foot[2]]], slot.foot[1], slot.up, K.leanFrom, 1),
     );
     yield* grip();
@@ -568,17 +561,18 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     staged = true;
   }
 
+  /** The middle of a joint lying in the trough: where it crosses the lip, and up the pipe. */
+  const pipeLine = (d: number): { lip: V3; dir: V3 } => {
+    const { front, dir } = troughAt(l, d);
+    return { lip: along(front, [0, dir[2], -dir[1]], C.pipeOverM), dir };
+  };
+
   // --- The catwalk ------------------------------------------------------------------
   function* troughTo(d: number): Script {
     if (trough === d) return;
     const from = trough;
     handlerSounds.push(d > from ? 'troughLift' : 'troughLower');
-    const m = travel(Math.abs(d - from), C.troughMps, C.rampS);
-    for (let t = 0; t < m.seconds; ) {
-      yield;
-      t += h;
-      trough = from + Math.sign(d - from) * m.at(t);
-    }
+    yield* go(Math.abs(d - from), C.troughMps, C.rampS, (m) => (trough = from + Math.sign(d - from) * m));
     trough = d;
   }
   /** Pushes the joint until its box end is `out` metres past the lip. */
@@ -594,12 +588,11 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function* loadTrough(casing: boolean): Script {
     troughBusy = true;
     const skateFrom = skate;
-    const back = C.waitOutM - JOINT_M;
     if (inTrough && inTrough.out > C.waitOutM) yield* push(C.waitOutM, C.pushS);
     yield* all(
       troughTo(0),
       over(C.pushS, (t) => {
-        if (!inTrough) skate = lerp(skateFrom, back, t);
+        if (!inTrough) skate = lerp(skateFrom, WAIT, t);
       }),
     );
     if (inTrough) {
@@ -607,7 +600,6 @@ export function createPipeWork(style: KitStyle): PipeWorker {
         kicker = Math.sin(t * Math.PI);
         rolling = 1 - t;
       });
-      inTrough = null;
     }
     inTrough = { out: C.waitOutM, casing };
     rolling = 0;
@@ -693,8 +685,8 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   }
   /** Adds a joint from the catwalk to the string in the slips. */
   function* addJoint(casing: boolean): Script {
-    const line = troughAt(l, l.troughM);
-    const lip: V3 = along(line.front, [0, line.dir[2], -line.dir[1]], C.pipeOverM);
+    const line = pipeLine(l.troughM);
+    const lip = line.lip;
     // The elevators meet the pipe where their tilted links put them, C.latchM under the box.
     const pickZ = -LINK_M * Math.sin(H.pickTilt);
     const out = (pickZ - lip[2]) / line.dir[2] + C.latchM;
@@ -740,7 +732,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
         scripts.add(
           rackerScript(
             all(
-              over(K.reachS, (t) => (off = K.standOffM * t)),
+              standOff(1),
               over(K.tailReachS, (t) => (tail = t)),
             ),
           ),
@@ -785,7 +777,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           yield* release();
           yield* over(K.tailReachS, (s) => (tail = 1 - s));
           rackerClear = true;
-          yield* over(K.reachS, (s) => (off = K.standOffM * (1 - s)));
+          yield* standOff(0);
           tailing = false;
         })(),
       ),
@@ -865,7 +857,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     filled.forEach((f, i) => (latches[i] = f ? 1 : 0));
     trough = drillsWithStands ? 0 : l.troughM;
     inTrough = drillsWithStands ? null : { out: C.waitOutM, casing: false };
-    skate = C.waitOutM - JOINT_M;
+    skate = WAIT;
     rolling = 1;
   }
 
@@ -881,9 +873,8 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       if (filled[i]) out.push({ ...s, joints: l.joints, casing: false, spin: 0 });
     });
     if (inTrough) {
-      const at = troughAt(l, trough);
-      const over = along(at.front, [0, at.dir[2], -at.dir[1]], C.pipeOverM);
-      const pin = along(over, at.dir, inTrough.out - JOINT_M);
+      const at = pipeLine(trough);
+      const pin = along(at.lip, at.dir, inTrough.out - JOINT_M);
       // Rolling off the rack: across, over the trough's side and down into it.
       const away = 1 - rolling;
       out.push({ foot: [-C.rackM * away, pin[1] + C.rollM * Math.sin(Math.PI * rolling), pin[2]], up: at.dir, joints: 1, casing: inTrough.casing, spin: away * 6 });
@@ -952,8 +943,6 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           skate,
           kicker,
           linkTilt,
-          elevator,
-          rpm: quillRpm,
           sounds: handlerSounds,
         },
       };

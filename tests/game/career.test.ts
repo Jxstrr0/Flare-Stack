@@ -45,12 +45,14 @@ describe('the shared names', () => {
 import {
   buyKit,
   buyRig,
+  canTradeDown,
+  rigsFor,
+  playerCanDrill,
   daysSinceLostTime,
   finishWell,
   healBack,
   jobBoard,
   kitForOffer,
-  playerCanDrill,
   workable,
   taperedGain,
   kitPrice,
@@ -75,6 +77,8 @@ import { checkWell } from '../../src/sim/wellcheck';
 import { lullDays } from '../../src/game/calendar';
 import { rigWithKit, mudDriftPpgPer1000Ft, bounceFactor, freezeFactor } from '../../src/sim/kit';
 import { RIGS } from '../../src/sim/data';
+import { careerView } from '../../src/ui/careerview';
+import { formatter } from '../../src/ui/format';
 import { TEMPLATES } from '../../src/sim/templates';
 
 function settlement(over: Partial<Settlement> = {}): Settlement {
@@ -85,7 +89,7 @@ function settlement(over: Partial<Settlement> = {}): Settlement {
     hours: 12,
     standby: 0,
     fee: 60000,
-    bonus: 6000,
+    bonus: 6000, early: 0,
     costs: { rig: 45000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
     consumablesPaidBy: 'operator',
     profit: 21000,
@@ -424,6 +428,39 @@ describe('the shop', () => {
     expect(moved.rigSpent).toBe(600000);
     expect(buyRig(moved, 'double')).toBe('sameRig');
     expect(buyRig({ ...c, money: 0 }, 'double')).toBe('money');
+  });
+
+  it('trades down at any balance and pays out what is left of the trade-in', () => {
+    const semi: Career = { ...newCareer(), rank: 'manager', rig: 'semi', rigSpent: RIGS.semi.price, money: -4000000 };
+    expect(rigCost(semi, 'heavy')).toBe(3200000 - 9000000);
+    const heavy = buyRig(semi, 'heavy') as Career;
+    expect(heavy.money).toBe(1800000);
+    expect(heavy.rigSpent).toBe(RIGS.heavy.price);
+    // A move that costs something still needs the money on hand.
+    expect(buyRig({ ...semi, rig: 'heavy', rigSpent: RIGS.heavy.price }, 'triple')).toMatchObject({ money: -3600000 });
+    expect(buyRig({ ...semi, rig: 'triple', rigSpent: RIGS.triple.price }, 'heavy')).toBe('money');
+    // The rig list says what Sundog is paid, and lets it go ahead in debt.
+    const offer = careerView(semi, formatter('oilfield')).shop.rigs.find((r) => r.rig === 'heavy')!;
+    expect(offer.facts).toContain('Sundog is paid $5,800,000');
+    expect(offer.buy?.affordable).toBe(true);
+    // Trading down and back up never makes money.
+    const back = buyRig({ ...heavy, money: 20000000 }, 'semi') as Career;
+    expect(back.money).toBeLessThan(20000000 - RIGS.heavy.price);
+  });
+
+  it('always leaves a way on: every rig, at every reputation and debt, has a well or a free trade down to one', () => {
+    for (const rig of rigsFor('manager')) {
+      for (const reputation of [0, 20, 40, 60, 95]) {
+        for (const money of [-20000000, -4000000, -800000, -400000, -1]) {
+          const c: Career = { ...newCareer(), rank: 'manager', rig, rigSpent: RIGS[rig].price, reputation, money };
+          const at = `${rig}, reputation ${reputation}, ${money}`;
+          if (jobBoard(c).some((o) => playerCanDrill(c, o))) continue;
+          expect(canTradeDown(c), at).toBe(true);
+          const ways = (rigsFor('manager')).map((r) => buyRig(c, r)).filter((x): x is Career => typeof x === 'object');
+          expect(ways.some((x) => jobBoard(x).some((o) => playerCanDrill(x, o))), at).toBe(true);
+        }
+      }
+    }
   });
 
   it('sells the triple from Senior driller, with its own autodriller', () => {

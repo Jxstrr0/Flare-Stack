@@ -1,7 +1,8 @@
 // Which rig kit style (src/data/rig/kit.json) draws each of the game's rigs
 // (src/data/rigs.json) under rig v2. The land rigs have their own; the
-// offshore rigs use the heavy's floor and mast, with the hull under the deck
-// (src/render/site.ts, the M11 thread's), and the Arctic rig uses the
+// two offshore rigs share one, the heavy's floor and mast on a rig's deck
+// (tools/blender/rigkit/afloat.py) with the hull under it (src/render/site.ts),
+// and the Arctic rig uses the
 // double's, as its rules page says (docs/rules/FROSTBANK.md).
 //
 // A style shows only once its pack is on the assets host (kit-packs.json
@@ -18,8 +19,8 @@ const STYLE_OF: Record<string, KitStyle> = {
   double: 'double',
   triple: 'triple',
   heavy: 'heavy',
-  jackup: 'heavy',
-  semi: 'heavy',
+  jackup: 'offshore',
+  semi: 'offshore',
   arctic: 'double',
 };
 
@@ -37,4 +38,10 @@ export function kitSizes(style: KitStyle): KitSizes {
 /** How far the V-door ramp runs out to the catwalk (tools/blender/rigkit/land.py catwalk). */
 export function rampRun(style: KitStyle): number {
   return kitSizes(style).rampRun ?? 11;
+}
+
+/** How far a mast leg stands from the middle, `y` metres up: the mast tapers. */
+export function mastHalfAt(style: KitStyle, y: number): number {
+  const k = kitSizes(style);
+  return k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
 }

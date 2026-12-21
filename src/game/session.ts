@@ -18,7 +18,7 @@ import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } 
 import { settle } from './economy';
 import { makePlan, type PlanChoices } from '../sim/plan';
 import { CURRENT_VERSION, fromLocalRecord, migrate, type SaveData } from './save/migrations';
-import type { Speed } from '../sim/clock';
+import type { SkipStop, Speed } from '../sim/clock';
 import { PACES, type Pace } from '../sim/crew';
 import type { Units } from '../ui/format';
 import { DEFAULT_VOLUMES, type Volumes } from '../audio/synth';
@@ -104,6 +104,8 @@ export interface Session {
    * (handleToMatch).
    */
   brake?: number;
+  /** Why Skip last stopped, while the time control says so, and for how many more real seconds. Not saved. */
+  skipStopped?: { stop: SkipStop; leftS: number };
   /**
    * True while the plan screen is up, before spud: the clock doesn't run.
    * Not saved; a tour that hasn't started yet opens on the plan screen again.

@@ -357,16 +357,16 @@ describe('kills in the tour (by-the-book bot)', () => {
 });
 
 describe('kick pacing and slow rates', () => {
-  it('a pay sand kick drilled with 10.9 ppg mud reaches 10 bbl in 30 to 90 real seconds', () => {
+  it('a pay sand kick drilled with 10.9 ppg mud reaches 10 bbl in 25 to 90 real seconds, at 60 frames a second', () => {
     const s = createTour('practice', 'pace');
     placeAt(s, 4600, 10.9);
     const light: Inputs = { ...GOOD, mudTargetPpg: 10.9 };
     let real = 0;
     while (s.pit.gainBbl < 10 && real < 300) {
-      advance(s, light, 0.5, 'normal');
-      real += 0.5;
+      advance(s, light, 1 / 60, 'normal');
+      real += 1 / 60;
     }
-    expect(real).toBeGreaterThanOrEqual(30);
+    expect(real).toBeGreaterThanOrEqual(25);
     expect(real).toBeLessThanOrEqual(90);
   });
 

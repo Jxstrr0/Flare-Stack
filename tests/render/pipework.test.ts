@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/handler.json';
 import { JOINT_M } from '../../src/render/pipe';
-import { createPipeWork, layoutOf, pinOnTrough, roundedPath, travel, troughAt, type PipeLength, type PipeScene, type PipeWorkInput, type V3 } from '../../src/render/rigkit/pipework';
+import { createPipeWork, layoutOf, pinOnTrough, roundedPath, travel, troughAt, type PipeScene, type PipeWorkInput, type V3 } from '../../src/render/rigkit/pipework';
+import type { PipeLength } from '../../src/render/pipe';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Job = PipeWorkInput['job'];

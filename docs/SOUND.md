@@ -24,7 +24,7 @@ saved). After that:
   voice, the strip stays on the last call it showed, the log still lists it;
 - they stop slowing the clock and stop dropping Fast and Skip (the sim takes
   the acknowledgements as an input: `src/sim/clock.ts` warningSign,
-  recentCrewCall, timeScale, skipEnds), except KICK and H2S
+  recentCrewCall, timeScale, skipStop), except KICK and H2S
   (`ALWAYS_SLOW` in `src/sim/alarms.ts`), and the pit, gas and flow signs of
   a kick always count.
 

@@ -38,7 +38,6 @@ export interface KitManifest extends RigManifest {
 }
 
 const seasonTuning = render.season;
-const SITE = render.site;
 
 type Spec = {
   colour: string;
@@ -137,23 +136,22 @@ const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
 
 /**
- * Keeps the triangles of a mesh that `keep` says yes to (by their middle, in
- * the rig's frame): a new index over the same vertices, so it costs no memory
- * to speak of and can be swapped back.
+ * The triangles of a mesh whose middle passes `keep` (the middle in the rig's
+ * frame): a new index over the same vertices, or the whole one if they all do.
  */
-function sift(mesh: THREE.Mesh, keep: (x: number, y: number, z: number) => boolean): THREE.BufferAttribute {
-  const index = mesh.geometry.index!;
+function sift(mesh: THREE.Mesh, index: THREE.BufferAttribute, keep: (x: number, y: number, z: number) => boolean): THREE.BufferAttribute {
   const at = mesh.geometry.getAttribute('position');
   const v = new THREE.Vector3();
   const mid = new THREE.Vector3();
-  const kept: number[] = [];
+  const kept = index.array.slice();
+  let n = 0;
   for (let i = 0; i < index.count; i += 3) {
     mid.set(0, 0, 0);
     for (let k = 0; k < 3; k++) mid.add(v.fromBufferAttribute(at, index.getX(i + k)));
     mid.multiplyScalar(1 / 3).applyMatrix4(mesh.matrixWorld);
-    if (keep(mid.x, mid.y, mid.z)) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    if (keep(mid.x, mid.y, mid.z)) for (let k = 0; k < 3; k++) kept[n++] = index.getX(i + k);
   }
-  return new THREE.BufferAttribute(new (index.array.constructor as Uint32ArrayConstructor)(kept), 1);
+  return n === index.count ? index : new THREE.BufferAttribute(kept.slice(0, n), 1);
 }
 
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
@@ -301,8 +299,8 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
   });
 
   // Baked parts the game leaves out for now, by who asked: each test says
-  // which triangles go (by material name and middle). Every mesh keeps its
-  // whole index, so a part comes back when nobody leaves it out any more.
+  // which triangles go. Every mesh keeps its whole index, so a part comes
+  // back when nobody leaves it out any more.
   const whole = new Map<THREE.Mesh, THREE.BufferAttribute>();
   const leftOut = new Map<string, LeaveOut>();
   function leaveOut(who: string, out: LeaveOut | null): void {
@@ -313,34 +311,12 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
       const index = whole.get(mesh) ?? mesh.geometry.index;
       if (!index) continue;
       whole.set(mesh, index);
-      mesh.geometry.setIndex(index);
       const name = (mesh.material as THREE.Material).name;
       let thin = false;
       for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
-      if (tests.length > 0) mesh.geometry.setIndex(sift(mesh, (x, y, z) => !tests.some((t) => t(name, x, y, z, thin))));
+      mesh.geometry.setIndex(tests.length > 0 ? sift(mesh, index, (x, y, z) => !tests.some((t) => t(name, x, y, z, thin))) : index);
     }
   }
-
-  // Offshore the lease's own things go (setSite): the berm, the road and
-  // power poles out past the pad, and the mast's guy wires, which run out
-  // along the pad's diagonals to anchors at guyM. The pad and the timber
-  // mats take steel deck paint, keeping their baked light.
-  const landPaint = new Map<THREE.MeshBasicMaterial, { colour: THREE.Color; map: THREE.Texture | null }>();
-  const deckMap = detail.get('floor')?.clone() ?? null;
-  if (deckMap) {
-    deckMap.repeat.setScalar(specs.pad!.tile! / specs.deck!.tile!);
-    owned.push(deckMap);
-  }
-  const mastLeg = kitSizes(style).mastBaseHalf + 0.6;
-  const ashore: LeaveOut = (name, x, y, z, thin) => {
-    if (name === 'berm') return true;
-    const half = kitSizes(style).padHalf;
-    if (Math.abs(x) > half || z > half) return true;
-    const guy = Math.abs(Math.abs(x) - Math.abs(z));
-    if (thin && name === 'dark' && guy < 0.12 && Math.abs(x) > 1.5 && Math.abs(x) < SITE.guyM + 0.5 && y < kitSizes(style).mastHeight) return true;
-    if (name === 'steelDark' && guy < 0.5 && Math.abs(Math.abs(x) - SITE.guyM) < 0.5 && Math.abs(x) > mastLeg) return true;
-    return false;
-  };
 
   return {
     group,
@@ -358,18 +334,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
       }
     },
     leaveOut,
-    setSite(offshore) {
-      leaveOut('site', offshore ? ashore : null);
-      for (const m of made.values()) {
-        if (!(m instanceof THREE.MeshBasicMaterial) || (m.name !== 'pad' && m.name !== 'mats')) continue;
-        const land = landPaint.get(m) ?? { colour: m.color.clone(), map: m.map };
-        landPaint.set(m, land);
-        m.map = offshore ? deckMap : land.map;
-        if (offshore) m.color.set(m.name === 'pad' ? SITE.deckColour : SITE.skidColour).multiplyScalar(1 / grey);
-        else m.color.copy(land.colour);
-        m.needsUpdate = true;
-      }
-    },
     setWear(share) {
       shared.uWear.value = Math.min(1, Math.max(0, share));
     },
