@@ -92,6 +92,10 @@ export interface Section {
   set: boolean;
   /** The mud is lighter than the highest forecast pore of rock that can flow here: kicks are likely. */
   underPore: boolean;
+  /** How far the mud is over that highest forecast pore, ppg (Infinity: nothing here can flow). */
+  overPorePpg: number;
+  /** The size of the hole drilled here, in. */
+  holeIn: number;
   /** The forecast fracture pressure at the shoe, ppg (what MAASP is worked from). */
   shoeFracPpg: number;
   /** Kick tolerance, bbl (0: can't take a kick at all; Infinity: no permeable rock here). */
@@ -218,7 +222,7 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
     const autoMudPpg = plannedMudPpg(well, shoeFt, baseTvd);
     const pick = picks[i];
     const mudPpg = typeof pick === 'number' ? pick : autoMudPpg;
-    const pores = layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg);
+    const overPorePpg = mudPpg - Math.max(...layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg));
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
     const holeIn = holeInFor(rig, i, points);
@@ -230,7 +234,9 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
       mudPpg,
       autoMudPpg,
       set: typeof pick === 'number',
-      underPore: pores.length > 0 && mudPpg < Math.max(...pores),
+      underPore: overPorePpg < 0,
+      overPorePpg,
+      holeIn,
       shoeFracPpg,
       kickBbl,
       level,

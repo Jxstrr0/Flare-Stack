@@ -27,6 +27,7 @@ import reportTuning from '../data/tuning/report.json';
 import seaTuning from '../data/tuning/sea.json';
 import wellTuning from '../data/tuning/well.json';
 import {
+  canFlow,
   REGIONS,
   RIGS,
   wellById,
@@ -121,6 +122,7 @@ import {
 } from './crew';
 import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sState } from './h2s';
 import { fishSeconds, jarChance, newStuck, rollSticking, sidetrackSeconds, type StuckState } from './stuck';
+import tripTuning from '../data/tuning/trip.json';
 import stuckTuning from '../data/tuning/stuck.json';
 import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
 import { hotGelScale, mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
@@ -166,6 +168,7 @@ import {
 } from './hookload';
 import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
 import { casingMayStart, craneLift, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
+import { swabPpg, tripSwingPsi, type PullConditions } from './trip';
 import { heaveWearFactor, surgeAmplitudePsi, surgeAt, wobSwingKlb } from './sea';
 import {
   bitLayerTvd,
@@ -796,7 +799,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const surge =
     heave > 0 && state.mode === 'connection'
       ? surgeAt(surgeAmplitudePsi(state.mud.ppg, heave, depth, holeNow(state).holeIn, rig.pipeOdIn), state.seconds)
-      : 0;
+      : pipeSwingPsi(state, tvd);
   // Frostbank: chilled mud is thicker, and cold-gelled mud pushes on the
   // hole on the first strokes after the pumps were off (FROSTBANK.md, sections 4 and 6).
   // A super-deep well's hot mud gels the same way (OSSARA.md, section 11).
@@ -1168,6 +1171,7 @@ export function act(state: TourState, action: Action): boolean {
       if (state.mode !== 'drilling' && state.mode !== 'td' && state.mode !== 'casingPoint') return false;
       state.mode = 'trip';
       state.modeSecondsLeft = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) * 3600;
+      pullCall(state, getWell(state.wellId));
       say(state.radio, t, 'toolpush', 'radio.tripStart', 'info', { hours: round1(state.modeSecondsLeft / 3600) }, 0);
       return true;
 
@@ -1339,10 +1343,64 @@ function stringHangingKlb(state: TourState, freeKlb: number): number {
   return freeKlb * (done < 0.5 ? 1 - 2 * done : 2 * done - 1);
 }
 
-/** How far through the trip the crew is, 0 to 1. */
+/** What the crew would be pulling the pipe through right now (trip.ts). */
+function pullConditions(state: TourState): PullConditions {
+  return { ...holeNow(state), mudPpg: averagePpg(state.column.annulus), pace: state.crew.pace, holePct: holePct(state), kit: state.kit };
+}
+
+/** Pulling the pipe swabs the hole and running it in surges it (trip.ts), psi on bottom; 0 when it isn't moving. */
+function pipeSwingPsi(state: TourState, tvdFt: number): number {
+  if (state.stuck.pipe || pumpingOut(state)) return 0;
+  if (state.mode === 'trip') return tripSwingPsi(tripDone(state), tvdFt, pullConditions(state));
+  // A casing job starts by pulling the string; by the time casing goes in, slowly, it hardly moves the pressure.
+  const total = state.crew.work?.mode === 'casing' ? state.crew.work.seconds : 0;
+  if (state.mode !== 'casing' || total <= 0) return 0;
+  const out = casingPullShare(state);
+  const done = 1 - state.modeSecondsLeft / total;
+  return done < out ? tripSwingPsi((done / out) * 0.5, tvdFt, pullConditions(state)) : 0;
+}
+
+/**
+ * True for a while after a kick is killed: the crew pumps the pipe out of the
+ * hole, so it doesn't swab. Kill mud only just balances the rock, and without
+ * this the same trip would swab in kick after kick.
+ */
+function pumpingOut(state: TourState): boolean {
+  const kick = state.kicks.at(-1);
+  if (!kick || kick.openedAt === null || kick.openedLive || kick.ignored) return false;
+  return state.seconds - kick.openedAt < tripTuning.pumpOutHours * 3600;
+}
+
+/** The toolpush's word before the pipe moves: too thin to pull at this pace and what would help, or pumping it out after a kill. */
+function pullCall(state: TourState, well: WellSpec): void {
+  if (pumpingOut(state)) say(state.radio, state.seconds, 'toolpush', 'radio.tripPumpOut', 'info', {}, 0);
+  else if (tripTooThin(state, well)) say(state.radio, state.seconds, 'toolpush', 'radio.tripThin', 'warn', {}, 0);
+}
+
+/** The share of a casing job that is pulling the string out first: half of its trip. */
+function casingPullShare(state: TourState): number {
+  const pull = ((state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * tripFactor(state.kit)) / 2;
+  return pull / casingJobHours(state);
+}
+
+/**
+ * True when a trip now would pull harder than the mud in the hole can spare,
+ * by the forecast (all the toolpush knows): some open rock that can flow has
+ * less than the swab in hand.
+ */
+function tripTooThin(state: TourState, well: WellSpec): boolean {
+  if (pumpingOut(state)) return false;
+  const pull = pullConditions(state);
+  const bit = bitTvd(state);
+  const pores = well.layers.filter((l) => canFlow(l) && l.topFt < bit && l.baseFt > state.shoe.ft).map((l) => l.porePpg);
+  return pores.length > 0 && pull.mudPpg - swabPpg(pull) < Math.max(...pores);
+}
+
+/** How far through the trip the crew is, 0 to 1: against the whole job at their pace (crew.ts), not yet started on its first step. */
 function tripDone(state: TourState): number {
-  const total = (state.holeDepthFt / 1000) * drill.bit.tripHoursPer1000Ft * 3600;
-  return total > 0 ? clamp(1 - state.modeSecondsLeft / total, 0, 1) : 1;
+  const work = state.crew.work;
+  if (work?.mode !== 'trip' || work.seconds <= 0) return 0;
+  return clamp(1 - state.modeSecondsLeft / work.seconds, 0, 1);
 }
 
 /** What the string is doing, for the weight indicator. */
@@ -1883,6 +1941,8 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   at.gasUnits *= sooner;
   at.bitPct *= feelBitFactor(state.crew.traits);
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
+  // On a trip the hand on the trip tank counts what the hole takes back, kit or no kit.
+  if ((state.mode === 'trip' || state.mode === 'casing') && live.kickInHoleBbl >= tripTuning.warnGainBbl) say(state.radio, t, 'mudLogger', 'radio.tripFill', 'warn', {}, tripTuning.warnEverySeconds);
   trackOpenKick(state);
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);
@@ -2677,6 +2737,12 @@ function round2(x: number): number {
   return Math.round(x * 100) / 100;
 }
 
+/** A casing job's hours: the pipe handler speeds the trips and the run; the cement sets in its own time. */
+function casingJobHours(state: TourState): number {
+  const c = casingTuning;
+  return (state.holeDepthFt / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
+}
+
 /**
  * Starts the casing job at a casing point: paid once (even if a shut-in
  * interrupts it and it starts again), then the bit trips out, the casing is
@@ -2691,9 +2757,9 @@ function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, st
     state.casing.paid = true;
   }
   craneLift(state, well, region, streams.incident);
-  // The pipe handler speeds the trips and the run; the cement sets in its own time.
-  const hours = (ft / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
+  const hours = casingJobHours(state);
   state.mode = 'casing';
   state.modeSecondsLeft = hours * 3600;
+  pullCall(state, well);
   say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
 }

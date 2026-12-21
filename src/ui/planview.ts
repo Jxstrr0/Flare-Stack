@@ -32,7 +32,9 @@ import {
   sectionsOf,
   tidyCasingPoints,
   type PlanChoices,
+  type Section,
 } from '../sim/plan';
+import { swabPpg } from '../sim/trip';
 import { formatter, num, type Formatter, type Units } from './format';
 import { paceFactors, type Pace } from '../sim/crew';
 import { wellName } from '../game/wellname';
@@ -129,7 +131,14 @@ function noRiserMargin(well: WellSpec, shoeFt: number, baseFt: number, mudPpg: n
   );
 }
 
-function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSectionView[] {
+/** True when pulling pipe at the crew's pace takes more off the mud than it has to spare here (trip.ts). */
+function thinForTrips(well: WellSpec, s: Section, pace: Pace): boolean {
+  const pull = { mudPpg: s.mudPpg, holeIn: s.holeIn, pipeOdIn: RIGS[well.rig].pipeOdIn, pace, holePct: 100, kit: [] };
+  const swab = swabPpg(pull);
+  return !s.underPore && swab > s.overPorePpg;
+}
+
+function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices, pace: Pace): PlanSectionView[] {
   const range = mudRange(well);
   return sectionsOf(well, choices.casingPoints, choices.mudPpg).map((s, i) => {
     const from = f.full(f.depth, s.shoeFt);
@@ -146,6 +155,7 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
           s.mudOverFrac ? t('plan.section.overFrac') : null,
           s.underPore ? t('plan.section.underPore') : null,
           noRiserMargin(well, s.shoeFt, s.baseFt, s.mudPpg) ? t('plan.section.noRiserMargin') : null,
+          thinForTrips(well, s, pace) ? t('plan.section.tripThin', { pace: tDynamic(`pause.pace.${pace}`) }) : null,
         ]
           .filter((x): x is string => x !== null)
           .join(' ') || null,
@@ -270,7 +280,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
         ? t('plan.casing.none')
         : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }) +
           (extraCost > 0 ? ` ${t('plan.casing.extra', { cost: f.money(extraCost) })}` : ''),
-    sections: sectionText(f, well, plan),
+    sections: sectionText(f, well, plan, pace),
     bits,
     muds,
     contracts,
