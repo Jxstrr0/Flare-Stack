@@ -26,7 +26,8 @@ import { isSupporter, onSupporter } from '../game/supporter';
 
 /** One paintable material: what it looked like in Sundog's stock paint. */
 interface Painted {
-  material: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+  /** The live colour to write: a material's, or one of the machines' (machine.ts). */
+  colour: THREE.Color;
   part: PaintPart;
   /** Its stock colour, and how bright it is against the part's stock swatch. */
   stock: THREE.Color;
@@ -41,6 +42,8 @@ export interface RigPaint {
    * arrives; materials already found are skipped) and paints them.
    */
   adopt(root: THREE.Object3D): void;
+  /** Paints a colour of the machines' shared material (machine.ts colours) as a part. */
+  adoptColour(colour: THREE.Color, part: PaintPart): void;
   /** Shows a look; null is Sundog's stock paint and the first rig's default name. */
   setLook(look: RigLook | null, uid?: number): void;
   /** What lights the banner this frame (the sky, plus the floods at night). */
@@ -69,7 +72,7 @@ function partOf(material: THREE.Material): PaintPart | null {
 }
 
 export function createRigPaint(): RigPaint {
-  const found = new Map<THREE.Material, Painted>();
+  const found = new Map<THREE.Material | THREE.Color, Painted>();
   let look: RigLook = stockLook();
   let uid = 1;
 
@@ -119,12 +122,17 @@ export function createRigPaint(): RigPaint {
     texture.needsUpdate = true;
   }
 
+  function find(key: THREE.Material | THREE.Color, colour: THREE.Color, part: PaintPart): void {
+    const stockSwatch = new THREE.Color(swatchHex(paint.parts[part].default as keyof typeof paint.swatches));
+    found.set(key, { colour, part, stock: colour.clone(), gain: luma(colour) / Math.max(1e-4, luma(stockSwatch)) });
+  }
+
   function apply(): void {
     const shown = paintShown(look.paint, isSupporter());
     for (const p of found.values()) {
       const target = new THREE.Color(swatchHex(shown[p.part]));
       // Keep the material's own brightness against the part's stock swatch.
-      p.material.color.copy(target).multiplyScalar(p.gain);
+      p.colour.copy(target).multiplyScalar(p.gain);
     }
     // Redrawn every time: its stripe wears the mast's colour.
     drawBoard(look.name || defaultRigName(uid));
@@ -152,10 +160,13 @@ export function createRigPaint(): RigPaint {
           if (!(m instanceof THREE.MeshBasicMaterial || m instanceof THREE.MeshLambertMaterial)) continue;
           const part = partOf(m);
           if (!part) continue;
-          const stockSwatch = new THREE.Color(swatchHex(paint.parts[part].default as keyof typeof paint.swatches));
-          found.set(m, { material: m, part, stock: m.color.clone(), gain: luma(m.color) / Math.max(1e-4, luma(stockSwatch)) });
+          find(m, m.color, part);
         }
       });
+      apply();
+    },
+    adoptColour(colour, part) {
+      if (!found.has(colour)) find(colour, colour, part);
       apply();
     },
     setLook(next, rigUid = 1) {
@@ -169,7 +180,7 @@ export function createRigPaint(): RigPaint {
     dispose() {
       stopSupporter();
       // Put the stock colours back (materials may outlive this, e.g. a cached rig).
-      for (const p of found.values()) p.material.color.copy(p.stock);
+      for (const p of found.values()) p.colour.copy(p.stock);
       found.clear();
       board.geometry.dispose();
       boardMaterial.dispose();
