@@ -11,6 +11,7 @@
 // Pausing is the screen's job: a paused game just isn't stepped.
 // Pure: the screen tells it how much real time passed.
 
+import type { RadioCall } from './radio';
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { lampAcked, lamps, slowingLamp, slowsClock, type Acked, type LampId } from './alarms';
@@ -23,7 +24,7 @@ import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tou
 /**
  * The speed button: played time, Fast (x4), or Skip, which runs quiet
  * drilling much faster still and turns itself off at the first sign of
- * anything (skipEnds). Skip is Fast everywhere else. Both only skip time:
+ * anything the driller can act on (skipStop). Skip is Fast everywhere else. Both only skip time:
  * the crew works at its own pace (safety.json pace), never faster or
  * riskier for the button (Kelbo, 20 Dec 2026).
  */
@@ -39,15 +40,26 @@ export const hurried = (speed: Speed): boolean => speed !== 'normal';
  * counting, but the pit, gas and flow signs of a kick always count.
  */
 export function warningSign(state: TourState, withDrag = true, acked?: Acked): boolean {
-  const gas = shownGasUnits(state);
+  return slowsClock(state, withDrag, acked) || kickSign(state) !== null;
+}
+
+/** The sign of a kick showing now: the pits gaining, gas coming up, or the well flowing with the pumps off. */
+export type KickSign = 'pit' | 'gas' | 'flow';
+
+function kickSign(state: TourState): KickSign | null {
   const at = callThresholds(state.assists);
-  const pumpsOff = state.live.gpm <= 0;
-  return (
-    slowsClock(state, withDrag, acked) ||
-    state.pit.shownBbl >= at.pitGainBbl ||
-    gas >= at.gasUnits ||
-    (pumpsOff && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin)
-  );
+  if (state.pit.shownBbl >= at.pitGainBbl) return 'pit';
+  if (shownGasUnits(state) >= at.gasUnits) return 'gas';
+  return state.live.gpm <= 0 && state.live.flowOutBblMin > calls.flowCheck.flowingBblPerMin ? 'flow' : null;
+}
+
+/**
+ * True for a warning or danger call the driller can do something about. A
+ * near miss is over before it's called, so it never slows the clock or stops
+ * Skip (Kelbo, 21 Dec 2026); it stays in the radio log and on the report.
+ */
+function needsDriller(call: RadioCall): boolean {
+  return call.urgency !== 'info' && call.key.split('.')[1] !== 'nearMiss';
 }
 
 /**
@@ -57,7 +69,7 @@ export function warningSign(state: TourState, withDrag = true, acked?: Acked): b
  */
 export function recentCrewCall(state: TourState, acked?: Acked): boolean {
   const since = state.seconds - time.fastCallSeconds;
-  return state.radio.calls.some((c) => c.urgency !== 'info' && c.atSeconds >= since && !callAcked(acked, c));
+  return state.radio.calls.some((c) => needsDriller(c) && c.atSeconds >= since && !callAcked(acked, c));
 }
 
 /** True for a warning call whose key the driller has acknowledged. */
@@ -106,20 +118,40 @@ export function skipMark(state: TourState): SkipMark {
   return { callId: state.radio.nextId, mode: state.mode };
 }
 
+/** Why Skip stopped, for the time control to say. */
+export type SkipStop =
+  | { kind: 'lamp'; lamp: LampId }
+  | { kind: 'sign'; sign: KickSign }
+  /** A warning on the radio since the skip started. */
+  | { kind: 'call' }
+  /** The directional driller wants a slide, or has one done. */
+  | { kind: 'directional' }
+  /** The rig is waiting on the driller: a casing point, TD, shut in. */
+  | { kind: 'rig' };
+
+/** What Skip runs straight through: drilling, and the crew's own jobs, which need nothing from the driller. */
+const SKIPS_THROUGH: readonly TourState['mode'][] = ['drilling', 'connection', 'trip', 'casing', 'leakOff'];
+
 /**
- * True when a skip should stop and hand the clock back: a warning sign, a
- * warning or danger call on the radio since it started, any call from the
- * directional driller (their slide calls are info but need the player), or
- * the rig moving on to anything but drilling and connections (a trip, a
- * casing point, TD), unless it was already doing that when Skip went on.
+ * Why a skip should stop and hand the clock back, or null to carry on: a
+ * warning sign, a warning or danger call since it started, a call from the
+ * directional driller (their slide calls are info but need the player, unless
+ * the crew takes the slides), or the rig stopping for the driller (a casing
+ * point, TD), unless it was already doing that when Skip went on.
  */
-export function skipEnds(state: TourState, mark: SkipMark, acked?: Acked): boolean {
-  if (warningSign(state, true, acked)) return true;
-  const called = state.radio.calls.some((c) => c.id >= mark.callId && ((c.urgency !== 'info' && !callAcked(acked, c)) || c.speaker === 'directional'));
-  if (called) return true;
+export function skipStop(state: TourState, mark: SkipMark, acked?: Acked): SkipStop | null {
+  const lamp = slowingLamp(state, true, acked);
+  const sign = kickSign(state);
+  // The well flowing says more than the lamp it lights.
+  if (sign === 'flow') return { kind: 'sign', sign };
+  if (lamp) return { kind: 'lamp', lamp };
+  if (sign) return { kind: 'sign', sign };
+  const since = state.radio.calls.filter((c) => c.id >= mark.callId);
+  if (since.some((c) => c.speaker === 'directional' && !(state.assists.ddSlides && c.urgency === 'info'))) return { kind: 'directional' };
+  if (since.some((c) => needsDriller(c) && !callAcked(acked, c))) return { kind: 'call' };
   // The Auto flow check assist's check before a connection is routine too.
-  const routine = state.mode === 'drilling' || state.mode === 'connection' || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
-  return !routine && state.mode !== mark.mode;
+  const routine = SKIPS_THROUGH.includes(state.mode) || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
+  return !routine && state.mode !== mark.mode ? { kind: 'rig' } : null;
 }
 
 /**
@@ -194,7 +226,7 @@ export type HeldBy =
   /** A lamp that slows the clock (the first in panel order). */
   | { kind: 'lamp'; lamp: LampId }
   /** A kick's signs: a pit gain, gas coming up, or flow with the pumps off. */
-  | { kind: 'sign' }
+  | { kind: 'sign'; sign: KickSign }
   /** A crew warning on the radio in the last few game minutes (its string key). */
   | { kind: 'call'; key: string }
   /** What the rig is doing runs at its own pace whatever the button says (shut in, a kill, a flow check). */
@@ -213,9 +245,10 @@ export function speedNow(state: TourState, speed: Speed, acked?: Acked): { times
   if (speed === 'normal' || scale > timeScale(state, 'normal', acked)) return { times, held: null };
   const lamp = slowingLamp(state, true, acked);
   if (lamp) return { times, held: { kind: 'lamp', lamp } };
-  if (warningSign(state, true, acked)) return { times, held: { kind: 'sign' } };
+  const sign = kickSign(state);
+  if (sign) return { times, held: { kind: 'sign', sign } };
   const since = state.seconds - time.fastCallSeconds;
-  const call = [...state.radio.calls].reverse().find((c) => c.urgency !== 'info' && c.atSeconds >= since && !callAcked(acked, c));
+  const call = [...state.radio.calls].reverse().find((c) => needsDriller(c) && c.atSeconds >= since && !callAcked(acked, c));
   if (call) return { times, held: { kind: 'call', key: call.key } };
   return { times, held: { kind: 'rig' } };
 }

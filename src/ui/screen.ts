@@ -21,7 +21,7 @@
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { PACES } from '../sim/crew';
-import { speedNow, type HeldBy } from '../sim/clock';
+import { speedNow, type HeldBy, type KickSign, type SkipStop } from '../sim/clock';
 import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
@@ -238,13 +238,35 @@ const CALL_LIGHT_MS = 4000;
 /** How long the speed switch stays bright after a tap or a change, ms (then it fades back). */
 const SPEED_FADE_MS = 4000;
 
+/** A kick's sign in a word or two; `connecting` says it showed on a connection. */
+function signLabel(sign: KickSign, connecting: boolean): string {
+  if (sign === 'flow') return t(connecting ? 'speed.why.flowConnection' : 'speed.why.flow');
+  return t(sign === 'pit' ? 'speed.why.pit' : 'speed.why.gas');
+}
+
+/** The mode chip's words just after Skip stopped by itself: what the driller should look at (clock.ts skipStop). */
+function stoppedLabel(stop: SkipStop, mode: string, connecting: boolean): string {
+  switch (stop.kind) {
+    case 'lamp':
+      return t('speed.stoppedBy', { why: t(`lamp.${stop.lamp}`) });
+    case 'sign':
+      return t('speed.stoppedBy', { why: signLabel(stop.sign, connecting) });
+    case 'call':
+      return t('speed.stoppedBy', { why: t('speed.whyCall') });
+    case 'directional':
+      return t('speed.stoppedBy', { why: t('speed.why.directional') });
+    case 'rig':
+      return t('speed.stoppedBy', { why: mode });
+  }
+}
+
 /** The mode chip's words when Fast or Skip is held at 1× (clock.ts speedNow). */
 function heldLabel(held: HeldBy, mode: string): string {
   switch (held.kind) {
     case 'lamp':
       return t('speed.heldBy', { why: t(`lamp.${held.lamp}`) });
     case 'sign':
-      return t('speed.heldBy', { why: t('speed.whySign') });
+      return t('speed.heldBy', { why: signLabel(held.sign, false) });
     case 'call':
       return t('speed.heldBy', { why: t('speed.whyCall') });
     case 'rig':
@@ -1070,7 +1092,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       // Fast or Skip held back to the played clock: the mode chip says why, in amber.
       const { held } = speedNow(tour, settings.speed, ackFor(tour));
-      const heldText = held === null ? null : heldLabel(held, view.mode);
+      const stopped = session.skipStopped;
+      const heldText = held !== null ? heldLabel(held, view.mode) : stopped ? stoppedLabel(stopped.stop, view.mode, tour.mode === 'connection') : null;
       cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');

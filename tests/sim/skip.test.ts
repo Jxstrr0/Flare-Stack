@@ -3,7 +3,7 @@
 // speed, and the skip stops at the first sign of anything.
 
 import { describe, expect, it } from 'vitest';
-import { skipEnds, skipMark, speedUp, timeScale } from '../../src/sim/clock';
+import { recentCrewCall, skipMark, skipStop, speedUp, timeScale } from '../../src/sim/clock';
 import { say } from '../../src/sim/radio';
 import { createTour } from '../../src/sim/tour';
 import time from '../../src/data/tuning/time.json';
@@ -34,42 +34,75 @@ describe('the Skip speed', () => {
     const s = quietDrilling();
     s.pit.shownBbl = 50;
     expect(timeScale(s, 'skip')).toBe(time.played);
-    expect(skipEnds(s, skipMark(quietDrilling()))).toBe(true);
+    expect(skipStop(s, skipMark(quietDrilling()))).not.toBeNull();
   });
 
   it('stops on a warning call or any call from the directional driller, not on routine chatter', () => {
     const s = quietDrilling();
     const mark = skipMark(s);
     say(s.radio, s.seconds, 'floorhand', 'test.info', 'info');
-    expect(skipEnds(s, mark)).toBe(false);
+    expect(skipStop(s, mark)).toBeNull();
     say(s.radio, s.seconds, 'directional', 'test.slide', 'info');
-    expect(skipEnds(s, mark)).toBe(true);
+    expect(skipStop(s, mark)).not.toBeNull();
     const t = quietDrilling();
     const at = skipMark(t);
     say(t.radio, t.seconds, 'mudLogger', 'test.gas', 'warn');
-    expect(skipEnds(t, at)).toBe(true);
+    expect(skipStop(t, at)).not.toBeNull();
   });
 
-  it('carries on through connections but stops for a trip or TD', () => {
+  it('runs on through a near miss: nothing the driller can do about one', () => {
+    const s = quietDrilling();
+    const mark = skipMark(s);
+    say(s.radio, s.seconds, 'floorhand', 'radio.nearMiss.slipOnFloor', 'warn');
+    expect(skipStop(s, mark)).toBeNull();
+    expect(recentCrewCall(s)).toBe(false);
+    expect(timeScale(s, 'skip')).toBe(time.skip);
+  });
+
+  it('leaves the slides to the crew when the assist takes them', () => {
+    const s = quietDrilling();
+    const mark = skipMark(s);
+    s.assists.ddSlides = true;
+    say(s.radio, s.seconds, 'directional', 'test.slide', 'info');
+    expect(skipStop(s, mark)).toBeNull();
+  });
+
+  it('says why it stopped', () => {
+    const s = quietDrilling();
+    const mark = skipMark(s);
+    say(s.radio, s.seconds, 'mudLogger', 'test.gas', 'warn');
+    expect(skipStop(s, mark)).toEqual({ kind: 'call' });
+    s.mode = 'connection';
+    s.live.gpm = 0;
+    s.live.flowOutBblMin = 1;
+    expect(skipStop(s, mark)).toEqual({ kind: 'sign', sign: 'flow' });
+    s.live.flowOutBblMin = 0;
+    s.pit.shownBbl = 6;
+    expect(skipStop(s, mark)).toEqual({ kind: 'lamp', lamp: 'kick' });
+  });
+
+  it('carries on through the crew own jobs but stops at a casing point or TD', () => {
     const s = quietDrilling();
     const mark = skipMark(s);
     s.mode = 'connection';
-    expect(skipEnds(s, mark)).toBe(false);
+    expect(skipStop(s, mark)).toBeNull();
     s.mode = 'trip';
-    expect(skipEnds(s, mark)).toBe(true);
+    expect(skipStop(s, mark)).toBeNull();
+    s.mode = 'td';
+    expect(skipStop(s, mark)).toEqual({ kind: 'rig' });
     s.mode = 'done';
-    expect(skipEnds(s, mark)).toBe(true);
+    expect(skipStop(s, mark)).not.toBeNull();
   });
 
   it('can be pressed during a trip, and stops when the trip ends in something other than drilling', () => {
     const s = createTour('practice', 'skip');
     s.mode = 'trip';
     const mark = skipMark(s);
-    expect(skipEnds(s, mark)).toBe(false);
+    expect(skipStop(s, mark)).toBeNull();
     s.mode = 'drilling';
-    expect(skipEnds(s, mark)).toBe(false);
+    expect(skipStop(s, mark)).toBeNull();
     s.mode = 'casingPoint';
-    expect(skipEnds(s, mark)).toBe(true);
+    expect(skipStop(s, mark)).not.toBeNull();
   });
 });
 

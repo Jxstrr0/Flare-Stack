@@ -266,7 +266,12 @@ export const en = {
   'speed.skip': 'Skip',
   'speed.skipLabel': 'Skip to the next warning',
   'speed.heldBy': 'Held 1× · {why}',
-  'speed.whySign': 'Kick signs',
+  'speed.stoppedBy': 'Skip off · {why}',
+  'speed.why.pit': 'Pits gaining',
+  'speed.why.gas': 'Gas coming up',
+  'speed.why.flow': 'Well flowing',
+  'speed.why.flowConnection': 'Flow at connection',
+  'speed.why.directional': 'DD call',
   'speed.whyCall': 'Crew call',
 
   // Radio speakers

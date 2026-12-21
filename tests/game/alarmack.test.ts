@@ -7,7 +7,7 @@ import drilling from '../../src/data/tuning/drilling.json';
 import time from '../../src/data/tuning/time.json';
 import { acknowledge, ackFor, quietCall, syncAck, unackedLevels } from '../../src/game/alarmack';
 import { lampAcked, lamps, LAMPS, slowsClock, type LampId, type LampLevel } from '../../src/sim/alarms';
-import { recentCrewCall, skipEnds, skipMark, timeScale, warningSign } from '../../src/sim/clock';
+import { recentCrewCall, skipMark, skipStop, timeScale, warningSign } from '../../src/sim/clock';
 import { say } from '../../src/sim/radio';
 import { createTour, type TourState } from '../../src/sim/tour';
 import { padCommands } from '../../src/ui/controls';
@@ -139,10 +139,10 @@ describe('the clock with alarms acknowledged', () => {
     t.seconds = 10_000;
     const mark = skipMark(t);
     say(t.radio, t.seconds, 'toolpush', 'radio.sticking', 'warn');
-    expect(skipEnds(t, mark)).toBe(true);
+    expect(skipStop(t, mark)).not.toBeNull();
     const ack = ackFor(t);
     acknowledge(ack, lamps(t), t);
-    expect(skipEnds(t, mark, ack)).toBe(false);
+    expect(skipStop(t, mark, ack)).toBeNull();
   });
 });
 
