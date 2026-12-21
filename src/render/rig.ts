@@ -20,7 +20,7 @@ import { wallClock } from '../sim/clock';
 import { lamps } from '../sim/alarms';
 import { burnsGas, gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { createCabShake, createFloorWork, followQuill, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
+import { createCabShake, createFloorWork, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
 import { kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
@@ -57,6 +57,9 @@ import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { limitFt } from '../sim/sea';
 import { setSceneAmbient } from '../audio/floorsounds';
 import { createMachineKit } from './machine';
+import { TWIN_PAINTS, bakedTwins, createHoist } from './hoist';
+import { BlockTravel } from './hoistmotion';
+import { hideBaked } from './rigkit/hide';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -577,11 +580,6 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const floor = new THREE.Mesh(own(mergeGeometries(floorParts.map((g) => g.toNonIndexed()))), lambert(C.floor));
     standIn.add(floor);
 
-    // The drawworks: a blue housing on the floor to the right.
-    const drawworks = new THREE.Mesh(own(new THREE.BoxGeometry(1.6, 1.5, 2.6)), lambert(C.drawworks));
-    drawworks.position.set(4.0, 0.75, 1.2);
-    standIn.add(drawworks);
-
     // Pipe on the racks past the catwalk: one instanced cylinder.
     const rackPipe = own(new THREE.CylinderGeometry(0.06, 0.06, 9.4, 8));
     rackPipe.rotateX(Math.PI / 2);
@@ -602,6 +600,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
       baked = rig;
+      // The game's own moving drawworks and sheaves stand where the bake's did.
+      if (useKit()) hideBaked(rig.group, TWIN_PAINTS, bakedTwins(R.mastHeight));
       rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
@@ -662,54 +662,22 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // What every machine the game builds is made of (machine.ts): one worn-paint material.
   const machines = own(createMachineKit(small));
 
-  // --- Moving parts: top drive, block, drilling line, pipe, slips -------------
-  const hoist = new THREE.Group();
-  const topDrive = new THREE.Mesh(own(new THREE.BoxGeometry(0.9, R.topDriveLength, 0.75)), lambert(C.topDrive));
-  topDrive.position.y = R.topDriveLength / 2 + 0.35;
-  const motor = new THREE.Mesh(own(new THREE.BoxGeometry(0.55, 0.8, 0.95)), lambert(C.steel));
-  motor.position.y = R.topDriveLength - 0.2;
-  const travellingBlock = new THREE.Mesh(own(new THREE.BoxGeometry(0.75, R.blockLength, 0.5)), lambert(C.derrick));
-  travellingBlock.position.y = R.topDriveLength + R.blockLength / 2 + 0.45;
-  // The quill and saver sub turn with the pipe.
-  const spin = new THREE.Group();
-  const quill = new THREE.Mesh(own(new THREE.CylinderGeometry(0.09, 0.09, 0.45, 10)), lambert(C.toolJoint));
-  quill.position.y = 0.22;
-  const mark = new THREE.Mesh(own(new THREE.BoxGeometry(0.05, 0.4, 0.05)), lambert(C.derrick));
-  mark.position.set(0.1, 0.22, 0);
-  spin.add(quill, mark);
-  hoist.add(topDrive, motor, travellingBlock, spin);
-  scene.add(hoist);
-
-  // Drilling line: four falls from the crown down to the block.
-  const lineMaterial = lambert(C.steel);
-  const lineGeometry = own(new THREE.CylinderGeometry(0.02, 0.02, 1, 4));
-  lineGeometry.translate(0, 0.5, 0);
-  const lines: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
-    const line = new THREE.Mesh(lineGeometry, lineMaterial);
-    line.position.x = -0.24 + i * 0.16;
-    lines.push(line);
-    scene.add(line);
-  }
-
-  // The drill pipe from the rotary table up to the quill, with a painted
-  // stripe so you can see it turn.
-  const pipeGroup = new THREE.Group();
-  const pipeGeometry = own(new THREE.CylinderGeometry(0.057, 0.057, 1, 10));
-  pipeGeometry.translate(0, 0.5, 0);
-  const pipe = new THREE.Mesh(pipeGeometry, lambert(C.pipe));
-  const stripe = new THREE.Mesh(own(new THREE.BoxGeometry(0.03, 1, 0.03).translate(0.05, 0.5, 0)), lambert(C.toolJoint));
-  const toolJoint = new THREE.Mesh(own(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 10)), lambert(C.toolJoint));
-  pipeGroup.add(pipe, stripe, toolJoint);
-  scene.add(pipeGroup);
+  // --- Moving parts: top drive, block, drilling line, drawworks, pipe ----
+  // One mesh and one draw call (hoist.ts), with the drawworks and the lines.
+  /** Half the derrick's width at a height: it narrows from mastBaseHalf at the floor to mastTopHalf at the crown. */
+  const mastHalf = (y: number): number => R.mastBaseHalf - ((R.mastBaseHalf - R.mastTopHalf) * y) / R.mastHeight;
+  // The longest stand of the rigs drawn in this style sets how far the block travels.
+  const standFt = Math.max(...Object.entries(RIGS).map(([id, r]) => (kitStyle(id) === style ? r.standFt : 0))) || RIGS.single!.standFt;
+  const topM = R.stickUp + standFt * FT;
+  const hoist = createHoist(machines, { mastHeight: R.mastHeight, halfAt: mastHalf, topM }, small);
+  scene.add(hoist.group);
 
   // Rotary table, master bushing and slips (rotary.ts).
   const rotary = own(createRotary(machines));
   scene.add(rotary.group);
-  // Tongs, iron roughneck and elevators (rotary.ts), worked by the floor crew (pose.ts).
-  const tools = own(createFloorTools(C, R.mastHeight * 0.35, machines));
+  // Tongs and iron roughneck (rotary.ts), worked by the floor crew (pose.ts).
+  const tools = own(createFloorTools(R.mastHeight * 0.35, machines));
   scene.add(tools.group);
-  hoist.add(tools.elevators);
   const floorWork = createFloorWork();
   // Gas cut mud at the table and the BOP closing in the cellar (wellcontrol.ts).
   const wellControl = own(createWellControl(R.floorHeight));
@@ -799,8 +767,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // one vertex-coloured mesh, hidden unless the player is a Supporter.
   const S = tuning.supporter;
   const pennant = new THREE.Group();
-  // The derrick narrows from mastBaseHalf at the floor to mastTopHalf at the crown.
-  const legHalf = R.mastBaseHalf - ((R.mastBaseHalf - R.mastTopHalf) * S.heightM) / R.mastHeight;
+  const legHalf = mastHalf(S.heightM);
   pennant.position.set(-legHalf - 0.08, S.heightM, legHalf);
   pennant.rotation.y = Math.PI; // the flag is drawn along +x; this sends it out to the left
   // The flag: a triangle from the staff out to the tip, and a thin ivory
@@ -864,9 +831,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
-  let spinAngle = 0;
-  // The top drive as drawn: it follows the sim's at a believable speed (pose.ts followQuill).
-  let shownQuill: number | null = null;
+  // The top drive as drawn: it follows the sim's at a believable speed, with weight (hoistmotion.ts).
+  let travel: BlockTravel | null = null;
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
   const machineSun = new THREE.Color();
@@ -1199,6 +1165,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const roughneck = hasKit(state.kit, 'ironRoughneck');
     const pipeHandler = useKit() && hasKit(state.kit, 'pipeHandler');
     const tripping = state.mode === 'trip' || state.mode === 'casing';
+    const shownQuill = travel?.x ?? null;
     const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
     const hurry = speedUp > 1;
     const work = floorWork.step(
@@ -1220,32 +1187,36 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     );
     for (const sound of work.sounds) postFloorSound(sound);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    if (shownQuill === null || still) shownQuill = simPose.quillM;
-    else if (work.quill !== 'hold') {
-      const to = work.quill === 'lower' ? R.stickUp : simPose.quillM;
-      shownQuill = followQuill(shownQuill, to, dt, tuning.rig.topDriveMps * Math.min(speedUp, tuning.rig.hurryMax));
+    if (!travel || still) travel = new BlockTravel(simPose.quillM);
+    else {
+      const to = work.quill === 'hold' ? null : work.quill === 'lower' ? R.stickUp : simPose.quillM;
+      travel.step(to, dt, tuning.rig.topDriveMps * Math.min(speedUp, tuning.rig.hurryMax));
     }
-    const pose = shownPose(simPose, shownQuill);
+    const pose = shownPose(simPose, travel.x);
     pose.rpm = work.rpm ?? pose.rpm;
     if (!still) {
       pose.slips = work.onSlips;
       pose.newJoint = work.newJoint;
     }
     const q = pose.quillM;
-    hoist.position.y = q;
-    const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
-    for (const line of lines) {
-      line.position.y = blockTop;
-      line.scale.y = Math.max(0.01, R.mastHeight - blockTop);
-    }
-    // The pipe: from the table to the quill while drilling; while the new
-    // joint hangs, the same; with the slips set and no joint yet, only the
-    // stump stands in the table.
-    const pipeTop = pose.slips && !pose.newJoint ? R.stickUp : q;
-    pipeGroup.scale.y = 1;
-    pipe.scale.y = pipeTop;
-    stripe.scale.y = pipeTop;
-    toolJoint.position.y = pipeTop - 0.25;
+    const rating = RIGS[wellById(state.wellId)?.rig ?? 'single']?.hookLoadKlb ?? RIGS.single!.hookLoadKlb;
+    hoist.update(
+      {
+        quillM: q,
+        blockMps: travel.v,
+        rpm: pose.rpm,
+        strain: blow ? 0 : torqueShare(state),
+        stalled: state.stalled && !blow,
+        load: state.live.hookLoadKlb / rating,
+        onSlips: pose.slips,
+        elevator: work.elevator,
+        gripping: work.step === 'breakOut',
+        // With the slips set and no new joint yet, only the stump stands in the table.
+        pipeTopM: pose.slips && !pose.newJoint ? R.stickUp : q,
+      },
+      dt,
+      still,
+    );
     rotary.update(work.slips);
     // The doghouse feels the floor: a rattle near the torque limit, a jolt
     // on a stall or spike, a thump as the slips go in (not on the first frame).
@@ -1330,9 +1301,6 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       fitZoom();
       aim();
     }
-    spinAngle += (pose.rpm / 60) * Math.PI * 2 * dt;
-    pipeGroup.rotation.y = spinAngle;
-    spin.rotation.y = spinAngle;
   }
 
   /** Lays this frame's shadows: the floor crew (not anyone up the derrick), the machines, the block and the trucks. `off`: who has left the rig in a blowout. */

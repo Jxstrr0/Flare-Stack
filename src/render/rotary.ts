@@ -10,7 +10,7 @@
 // The rig kit's bake has the table's housing under it (land.py, `floor`).
 //
 // The floor tools live here too (createFloorTools, at the end): the hand
-// tongs, the iron roughneck and the elevators the crew works at the table.
+// tongs and the iron roughneck the crew works at the table.
 //
 // Numbers are in render.json `rotary` and `floorTools`. The pure part
 // (slipsPlace) is tested.
@@ -70,17 +70,6 @@ export function slipsGrips(t: number, left: THREE.Vector3, right: THREE.Vector3)
   const sin = Math.sin(p.tilt);
   left.set(p.x + x * cos - y * sin, p.y + x * sin + y * cos, z);
   right.set(left.x, left.y, -z);
-}
-
-/** Keeps what a builder makes, so its dispose() frees it all, with a material shorthand. */
-function parts(): { own: <X extends { dispose(): void }>(x: X) => X; lambert: (hex: string) => THREE.MeshLambertMaterial; dispose: () => void } {
-  const owned: { dispose(): void }[] = [];
-  const own = <X extends { dispose(): void }>(x: X): X => {
-    owned.push(x);
-    return x;
-  };
-  const lambert = (hex: string): THREE.MeshLambertMaterial => own(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) }));
-  return { own, lambert, dispose: () => owned.forEach((o) => o.dispose()) };
 }
 
 /** How far the far segment folds back to let the pipe in, radians, and the last part of the way over which it swings shut. */
@@ -188,17 +177,14 @@ export function createRotary(kit: MachineKit): Rotary {
 // Built by the game so they can move: the hand tongs (a lead tong and a
 // backup tong, each hung on its line up the mast and parked either side of
 // the rotary table), the iron roughneck (only on rigs that have bought it,
-// parked on its pedestal at the side of the floor), and the elevators
-// hanging under the top drive on their two links. What they do each frame
-// comes from the floor work in pose.ts; this only draws it.
+// parked on its pedestal at the side of the floor). The elevators hang from
+// the top drive (hoist.ts). What they do each frame comes from the floor work in pose.ts; this only draws it.
 
 const TOOLS = tuning.floorTools;
 
 export interface FloorTools {
   /** The tongs and the roughneck, on the rig floor (well centre at 0, 0, 0). */
   readonly group: THREE.Group;
-  /** The links and elevators: add to the top drive's group, under the quill. */
-  readonly elevators: THREE.Group;
   /** Each frame: what the crew is doing, and whether this rig has the iron roughneck. */
   update(work: FloorWork, roughneck: boolean): void;
   /** Adds their shadows on the floor (shadows.ts). */
@@ -277,22 +263,10 @@ function addTong(work: Steelwork, first: number): void {
   }
 }
 
-/** How far back the links lean while drilling, radians (their foot swings toward the doghouse). */
-const LINK_LEAN = 1.0;
-/** Link length, m, and where they hang from under the top drive. */
-const LINK_M = 1.5;
-const EAR_Y = 0.5;
-
 export function createFloorTools(
-  colours: { steel: string; toolJoint: string },
   lineTopY: number,
   kit: MachineKit,
 ): FloorTools {
-  const { own, lambert, dispose } = parts();
-  const block = (w: number, h: number, d: number, m: THREE.Material): THREE.Mesh => new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
-  const steel = lambert(colours.steel);
-  const jaws = lambert(colours.toolJoint);
-
   const group = new THREE.Group();
   group.name = 'floor-tools';
 
@@ -311,32 +285,12 @@ export function createFloorTools(
   const tops = ids.map((id) => new THREE.Vector3(TONGS[id].side * parkX * 1.2, lineTopY, parkZ * 1.2));
 
   // --- The iron roughneck (roughneck.ts)
-  const roughneck = own(createRoughneck(kit));
+  const roughneck = createRoughneck(kit);
   roughneck.group.visible = false;
   group.add(roughneck.group);
 
-  // --- The elevators under the top drive
-  const elevators = new THREE.Group();
-  elevators.name = 'elevators';
-  elevators.position.y = EAR_Y;
-  const linkGeometry = own(new THREE.CylinderGeometry(0.035, 0.035, LINK_M, 6));
-  for (const x of [-0.42, 0.42]) {
-    const link = new THREE.Mesh(linkGeometry, steel);
-    link.position.set(x, -LINK_M / 2, 0);
-    elevators.add(link);
-  }
-  const ring = new THREE.Mesh(own(new THREE.TorusGeometry(0.16, 0.06, 6, 16)), steel);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = -LINK_M;
-  const ears = block(0.94, 0.1, 0.14, steel);
-  ears.position.y = -LINK_M + 0.05;
-  const latch = block(0.14, 0.12, 0.12, jaws);
-  latch.position.set(0, -LINK_M, 0.2);
-  elevators.add(ring, ears, latch);
-
   return {
     group,
-    elevators,
     update(work, hasRoughneck) {
       // A rig with the roughneck has its hand tongs put away.
       roughneck.group.visible = hasRoughneck;
@@ -357,16 +311,15 @@ export function createFloorTools(
         tongs.moved();
       }
       if (hasRoughneck) roughneck.update(work.roughneck);
-      // The links lean back clear of the pipe while drilling and hang
-      // straight with the elevators latched round the stand.
-      elevators.rotation.x = -LINK_LEAN * (1 - ease(work.elevator));
-      latch.position.z = 0.2 - 0.1 * work.elevator;
     },
     shadows(add) {
       const dark = tuning.shadows.contactDark;
       if (roughneck.group.visible) roughneck.shadows(add);
       else for (const t of at) add(t.x, 0, t.z, 0.35, 0.05, 0.1, t.angle, dark * 0.5);
     },
-    dispose,
+    dispose() {
+      tongs.dispose();
+      roughneck.dispose();
+    },
   };
 }
