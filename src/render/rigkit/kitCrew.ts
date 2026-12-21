@@ -124,6 +124,9 @@ export interface DerrickPath {
   ground: number;
 }
 
+/** The catwalk's deck over the ground (tools/blender/rigkit/land.py catwalk). */
+const CATWALK_M = 1.1;
+
 /** The derrickhand's way up to the monkey board on one rig style (kit.json, land.py). */
 export function derrickPath(style: KitStyle): DerrickPath {
   const k = kitSizes(style);
@@ -135,8 +138,8 @@ export function derrickPath(style: KitStyle): DerrickPath {
   const lz = leg + D.ladder[1]!;
   const door = -k.floorHalf - 0.2;
   const points: Vec3[] = [
-    [D.offAt[0]!, ground, door - rampRun(style) + D.offAt[1]!],
-    [0, ground + 1, door - rampRun(style)], // the catwalk's far end
+    [D.offAt[0]!, ground + CATWALK_M, door - rampRun(style) + D.offAt[1]!],
+    [0, ground + CATWALK_M, door - rampRun(style)], // the foot of the ramp
     [0, -0.2, door], // the top of the V-door ramp
     [0, 0, leg - 1.1], // on the floor, outside the mast
     [leg - 1.2, 0, leg - 1.1], // round the leg
@@ -144,8 +147,8 @@ export function derrickPath(style: KitStyle): DerrickPath {
     [lx, 0, leg + 1],
     [lx, 0, lz], // the ladder's foot
     [lx, y, lz], // off the ladder onto the board
-    [-half - 0.3, y, -half + 0.1], // along the belly board
-    [0, y, -half + 0.1],
+    [-half - 0.3, y, -half - 0.6], // along the plank outside the mast (kitRig.ts openBoard)
+    [-0.38, y, -half - 0.6], // through the gap in the handrail
     [0, y, -half - D.standOut], // the derrickhand's stand
   ];
   return { points, ladder: 7, boardY: y, half, ground };
@@ -167,8 +170,8 @@ export function derrickEscape(path: DerrickPath, s: number): CrewMember | null {
   let route: Vec3[];
   if (s >= total - 0.01 || seg >= path.ladder + 1) {
     route = [
-      [-half - 0.3, y, -half + 0.1],
-      [-half - 0.6, y, -half - 0.3], // clip on under the line
+      [-half - 0.3, y, -half - 0.6],
+      [-half - 0.6, y, -half - 0.5], // clip on under the line
       [D.geronimoFoot[0]!, ground, D.geronimoFoot[1]!],
       [D.runOff[0]!, ground, D.runOff[1]!],
     ];
@@ -294,14 +297,17 @@ function createDerrickhand(path: DerrickPath): {
       f.x = mix(g.x, rung + 0.15);
       f.z = mix(g.z, at[2] + f.side * 0.11);
       f.y = mix(g.y, rungs[i]!);
-      f.floor = mix(g.floor, rungs[i]!);
+      // The hips go up evenly, low enough for both feet's rungs.
+      f.floor = mix(g.floor, c - D.kneesM);
       f.yaw = g.yaw + angleTo(g.yaw, h) * k;
     });
-    // Opposite hand and foot go up together.
-    grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [rungs[1] + 5 * D.rungM, rungs[0] + 5 * D.rungM]);
+    // Opposite hand and foot go up together, as far as the ladder's top: its rails end handsTopM over the board.
+    const top = path.boardY + D.handsTopM;
+    const hand = (y: number): number => (y + 5 * D.rungM + top - Math.hypot(y + 5 * D.rungM - top, 0.1)) / 2;
+    grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [hand(rungs[1]), hand(rungs[0])]);
     stance.cycle = gait.cycle;
     pose.gait = stance;
-    pose.hold = k;
+    pose.hold = pose.snug = k;
     pose.lean = 0;
     pose.look.set(rung - 0.5, (rungs[0] + rungs[1]) / 2 + 2, at[2]);
     return pose;
@@ -328,6 +334,7 @@ function createDerrickhand(path: DerrickPath): {
         const end = points[points.length - 1]!;
         gait.place(end[0], end[2], 0);
         pose.gait = gait;
+        pose.snug = 0;
         pose.hold = pose.lean = 0;
         pose.look.set(0, path.boardY, 0);
         return s > 0 ? pose : null;
@@ -387,6 +394,7 @@ function createDerrickhand(path: DerrickPath): {
       pose.hold = hold.step(onBoard && sincePipe < 2.2 ? 1 : 0, dt);
       grip(gx, gz, gh, 0.5, 0.06, [floor + 1.35, floor + 1.15], 0.8);
       pose.gait = gait;
+      pose.snug = 0;
       pose.lean = 0;
       if (onBoard) pose.look.set(rack ? gx - 1 : 0, path.boardY + 1.4, rack ? gz : 0);
       else pose.look.set(gx + Math.sin(gh) * 3, floor + 1.2, gz + Math.cos(gh) * 3);
@@ -398,6 +406,7 @@ function createDerrickhand(path: DerrickPath): {
         // Looking, letting go.
         if (climbing) return onLadder(s - foot, mount.step(1, dt));
         pose.gait = gait;
+        pose.snug = 0;
         pose.hold = hold.step(0, dt);
         return pose;
       }

@@ -444,6 +444,27 @@ jumpy"). Now the feet and hands come first and the body follows:
   far as the work is low; the head turns to what they watch. Rocketbox's idle
   runs underneath for the breathing, and its walk for the swing of the arms,
   turned by the steps instead of a clock.
+- **The weight.** A tong hand braces, feet wide and one ahead, and leans in
+  or back with how fast the tong goes and how hard it pulls; the slips come up
+  with the knees. All of it is worked out from the tools' own movement
+  (`crew.work` driveRad, pushRad), so new tool timings need no new animation.
+  Standing about, they shift from leg to leg.
+- **The machines.** A small swing goes through a tong hand's back as the tong
+  bites and lets go (`giveRad`), everyone free watches the block while it
+  moves, and the slips hand leans back out of its way as it comes down.
+- **Between jobs** (`crew.gestures`). A free hand can do something of its
+  own: the slips hand signals the driller once the slips are out, the tong
+  hands wipe their brows after a hard pull and stay short of breath for a
+  while, and one at a time they stand with hands on hips. A gesture and a
+  hold never share a hand: whoever is needed puts their hands down first.
+- **The derrickhand** walks round the outside of the mast on a plank to the
+  ladder. Until the rig packs are baked again, `openBoard` in `kitRig.ts` lays
+  that plank and turns the ladder's cage the right way round; delete it, and
+  set `crew.derrickhand` `ladder` and `cageM` to suit, with the new packs.
+- **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
+  the table housing (the slips hand only) or clear of its edge, and round the
+  rathole and the mousehole (`crew.holes`). New things that stand on the floor
+  near the crew belong there.
 - **Running** from a blowout is the recorded run, in step with the metres
   covered, taking over from the last pose in about a third of a second
   (`Runner` in `crew.ts` eases the path).
@@ -467,8 +488,8 @@ shows two machines on rig v2, built in code in
   setback, one stand per trip-pose cycle (`pose.cycleS`, from
   `tripCycleSeconds` in `src/render/pose.ts`).
 
-Where the handler is fitted, the floorhands stay at their spots instead of
-working the table, which is the point of the upgrade: fewer
+Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
+in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
 

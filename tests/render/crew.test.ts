@@ -120,32 +120,53 @@ describe('the steps', () => {
     expect(jolt(body)).toBeLessThan(0.008);
   });
 
+  it('never crosses its feet, whichever way it is sent', () => {
+    const gait = new Gait(0, 0, 0);
+    // Pushed about and turned, as behind a swinging tong.
+    for (let k = 0; k < 60 * 20; k++) {
+      const t = k / 60;
+      const v = 0.6 * Math.cos(t * 1.7);
+      gait.step({ x: 0.35 * Math.sin(t * 1.7), z: 0.2 * Math.sin(t * 0.9), heading: 0.4 * Math.sin(t * 0.6), brace: t % 6 < 3 ? 1 : 0, vx: v }, 1 / 60);
+      const [l, r] = gait.feet;
+      const across = (l.x - r.x) * Math.cos(gait.heading) - (l.z - r.z) * Math.sin(gait.heading);
+      if (l.swing === null && r.swing === null) expect(across).toBeGreaterThan(0.08);
+    }
+  });
+
   it('steps up onto the table housing, and never stands half over its edge', () => {
     const half = tuning.rotary.housingHalf;
-    expect(FLOOR(0, 0).y).toBe(tuning.rotary.tableTop);
-    expect(FLOOR(half + 0.5, 0)).toEqual({ x: half + 0.5, y: 0, z: 0 });
-    for (const x of [half - 0.02, half + 0.02]) expect(Math.abs(FLOOR(x, 0.3).x - half)).toBeGreaterThan(0.12);
+    expect(FLOOR(0, 0, 0).y).toBe(tuning.rotary.tableTop);
+    expect(FLOOR(half + 0.5, 0, 0)).toEqual({ x: half + 0.5, y: 0, z: 0 });
+    // Beside it facing it, the toes stay out of its side; on it, the heels stay on.
+    expect(FLOOR(half + 0.02, 0.3, -Math.PI / 2).x).toBeGreaterThan(half + 0.2);
+    expect(FLOOR(half - 0.02, 0.3, -Math.PI / 2).x).toBeLessThan(half - 0.03);
+    expect(FLOOR(half - 0.02, 0.3, Math.PI / 2).x).toBeLessThan(half - 0.2);
+    // And nobody stands in the rathole.
+    for (const [x, z, r] of tuning.crew.holes.at as [number, number, number][]) {
+      const at = FLOOR(x + 0.05, z, 0);
+      expect(Math.hypot(at.x - x, at.z - z)).toBeGreaterThan(r);
+    }
   });
 });
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, hurry: false, holding: { slips: false, tongs: false } };
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false } };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
     const crew = createCrew();
     const work = createFloorWork();
-    const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number] }[] }[] = [];
+    const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number]; free: string | null; up: number }[] }[] = [];
     let w: FloorWork | null = null;
     for (let t = 0; t < seconds; t += dt) {
       w = work.step({ ...base, ...input(t, w), holding: crew.holding() }, dt, false);
       crew.update(dt, t, w, null, false);
       frames.push({
         w: { ...w },
-        hands: crew.hands().map(({ gait, hold, grips }) => {
+        hands: crew.hands().map(({ gait, hold, grips, gesture }) => {
           const g = grips[0].at.clone().add(grips[1].at).multiplyScalar(0.5);
-          return { at: [gait.x, gait.heading, gait.z], hold, reach: Math.hypot(g.x - gait.x, g.z - gait.z), tool: [g.x, g.y, g.z] };
+          return { at: [gait.x, gait.heading, gait.z], hold, reach: Math.hypot(g.x - gait.x, g.z - gait.z), tool: [g.x, g.y, g.z], free: gesture!.left + gesture!.right > 0.004 ? gesture!.is : null, up: gesture!.left };
         }),
       });
     }
@@ -183,6 +204,19 @@ describe('the floor crew at work', () => {
     crew.dispose();
   });
 
+  it('signals the driller once the slips are out, with nothing in their hands', () => {
+    const { crew, frames } = play(connection(), 40);
+    const slips = jobs.indexOf('slips');
+    const signals = frames.filter((f) => f.hands[slips]!.free === 'signal');
+    expect(Math.max(...signals.map((f) => f.hands[slips]!.up))).toBeGreaterThan(0.95);
+    for (const f of signals) expect(f.w.slips).toBe(0);
+    // Nobody lets go of a tool to do anything else with that hand.
+    for (const f of frames) for (const h of f.hands) if (h.free) expect(h.hold).toBeLessThan(0.02);
+    // The tong hands wipe their brows after the pull.
+    expect(frames.some((f) => f.hands[jobs.indexOf('leadTong')]!.free === 'brow')).toBe(true);
+    crew.dispose();
+  });
+
   it('keeps each hand by their tool while it moves, with no jolt in the body or the tool', () => {
     const { crew, frames } = play(connection(), 30);
     jobs.forEach((_, i) => {
@@ -205,7 +239,10 @@ describe('the floor crew at work', () => {
     const still = (extra: Partial<FloorWorkInput>, who: number[]): void => {
       const drill = connection();
       const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
-      for (const i of who) for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - CREW[i]!.at[0], f.hands[i]!.at[2] - CREW[i]!.at[2])).toBeLessThan(0.01);
+      for (const i of who) {
+        const spot = (extra.handsOff && CREW[i]!.clearAt) || CREW[i]!.at;
+        for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - spot[0], f.hands[i]!.at[2] - spot[2])).toBeLessThan(0.01);
+      }
       crew.dispose();
     };
     still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
