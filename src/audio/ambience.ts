@@ -9,6 +9,7 @@
 // if it arrives within lateSeconds.
 
 import t from '../data/tuning/floorsound.json';
+import audioTuning from '../data/tuning/audio.json';
 import type { TourState } from '../sim/tour';
 import {
   AMBIENT_LOOPS,
@@ -28,6 +29,25 @@ export interface Ambience {
   frame(state: TourState, scene: SceneAmbient | null, flare: number, posted: readonly FloorSound[]): void;
   /** Fades the loops out (paused, or the tour over). */
   quiet(): void;
+}
+
+/**
+ * Plays a one-off recording (slips, tongs, a clank, the pipe handler). Each
+ * play is a touch higher or lower and louder or softer than the last, so a
+ * sound heard at every connection doesn't turn into a sample on repeat
+ * (audit fix L13). Math.random is fine here: sound is not the sim.
+ */
+export function playShot(ctx: AudioContext, buffer: AudioBuffer, level: number, out: AudioNode, at = ctx.currentTime): void {
+  const v = audioTuning.variation;
+  const either = (): number => Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = 1 + v.pitch * either();
+  const g = ctx.createGain();
+  g.gain.value = level * 10 ** ((v.levelDb * either()) / 20);
+  src.connect(g).connect(out);
+  src.onended = (): void => g.disconnect();
+  src.start(at);
 }
 
 /**
@@ -51,16 +71,6 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
     fetch(path)
       .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
       .then((bytes) => ctx.decodeAudioData(bytes));
-
-  function shot(buffer: AudioBuffer, level: number): void {
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    const g = ctx.createGain();
-    g.gain.value = level;
-    src.connect(g).connect(out);
-    src.onended = (): void => g.disconnect();
-    src.start();
-  }
 
   // The kick's hiss: the flowline loop again, high-passed and pitched up.
   function startHiss(buffer: AudioBuffer): void {
@@ -106,7 +116,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
             const w = waiting[i]!;
             if (w.sound !== sound) continue;
             waiting.splice(i, 1);
-            if (ctx.currentTime - w.at <= t.lateSeconds) shot(buffer, floorLevel(sound));
+            if (ctx.currentTime - w.at <= t.lateSeconds) playShot(ctx, buffer, floorLevel(sound), out);
           }
         })
         .catch(() => undefined);
@@ -136,7 +146,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
 
   function play(sound: FloorSound): void {
     const buffer = shots.get(sound);
-    if (buffer) shot(buffer, floorLevel(sound));
+    if (buffer) playShot(ctx, buffer, floorLevel(sound), out);
     else {
       waiting.push({ sound, at: ctx.currentTime });
       if (waiting.length > t.maxQueued) waiting.shift();

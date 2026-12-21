@@ -22,13 +22,14 @@ import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
 import { ackFor, quietCall, unackedLevels } from '../game/alarmack';
 import { latest } from '../sim/radio';
-import { crewLine, voiceFile, voiceLineForEvent, voicePool, type CrewVoices, type VoiceEvent } from './voice';
+import { crewLine, voiceFile, voiceGain, voiceLineForEvent, voicePool, type CrewVoices, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
 import handlerTuning from '../data/tuning/handler.json';
 import floorTuning from '../data/tuning/floorsound.json';
 import { sceneAmbient, takeFloorSounds, takeThunder, type Thunder } from './floorsounds';
-import { createAmbience, type Ambience } from './ambience';
+import { createAmbience, playShot, type Ambience } from './ambience';
+import { blowoutMix, createBlowoutSound, type BlowoutSound } from './blowoutsound';
 import { FlareMeter } from '../render/flareburn';
 import { gasUnits } from '../sim/tour';
 
@@ -80,6 +81,8 @@ interface Engine {
   music: MusicPlayer;
   /** The rig floor's recorded sounds and the weather, mud and flare loops (src/audio/ambience.ts). */
   ambience: Ambience;
+  /** A lost well's roar and fire (src/audio/blowoutsound.ts). */
+  blowout: BlowoutSound;
 }
 
 /** The machinery layers: long-running sources whose pitch and level follow the rig. */
@@ -141,6 +144,11 @@ export function createSound(): Sound {
   const flare = new FlareMeter();
   /** The 3D window is drawing: it posts the slips' sounds itself, in step with what you see. */
   let sceneDrawing = false;
+  /** When the well was lost while someone was listening, and when the window last showed it (audio clock); null otherwise. */
+  let lostAt: number | null = null;
+  let blowoutSeenAt = -Infinity;
+  /** When each recorded line was last said (audio clock), so routine ones don't repeat too soon. */
+  const saidAt = new Map<string, number>();
 
   // The first touch or key press lets the browser start sound; later ones
   // wake it up again if the phone put it to sleep.
@@ -183,8 +191,13 @@ export function createSound(): Sound {
         // (voices.say), so the click and the words stay together; a call
         // with no voice is a click and beeps straight away.
         const send = (): void => {
-          if (cue.line) voices.say(e, cue.line, cue.urgency, true);
-          else key(e, e.ctx.currentTime, cue.urgency, true);
+          // A routine line heard a few minutes ago stays on the strip: just the click (audit fix L13).
+          const at = e.ctx.currentTime;
+          const rested = !cue.line || cue.urgency !== 'info' || at - (saidAt.get(cue.line) ?? -Infinity) >= t.voice.infoRestSeconds;
+          if (cue.line && rested) {
+            saidAt.set(cue.line, at);
+            voices.say(e, cue.line, cue.urgency, true);
+          } else key(e, at, cue.urgency, true);
         };
         // Inside an incident's quiet beat, the call waits for the beat to end.
         if (now >= quietUntil) send();
@@ -232,6 +245,7 @@ export function createSound(): Sound {
       case 'wellLost':
         horn(e, now, 1, t.horn.lostSeconds, t.horn.level);
         lastHornAt = now;
+        lostAt = blowoutSeenAt = now;
         break;
     }
   }
@@ -257,6 +271,7 @@ export function createSound(): Sound {
         if (engine && !wasPaused) {
           voices.hush(engine);
           engine.ambience.quiet();
+          engine.blowout.set({ roar: 0, fire: 0, ground: 0 });
         }
         wasPaused = true;
         dropHeld();
@@ -305,10 +320,17 @@ export function createSound(): Sound {
       if (e.ctx.currentTime - lastHumAt >= 0.1) {
         lastHumAt = e.ctx.currentTime;
         setHum(e, state, 1);
+        if (!state.lost) lostAt = null;
+        else if (scene?.blowout) blowoutSeenAt = lastHumAt;
+        // A save that loads already lost stays quiet unless the window plays the scene.
+        const heard = lostAt !== null || !!scene?.blowout;
+        e.blowout.set(blowoutMix(state, scene, heard ? lastHumAt - (lostAt ?? lastHumAt) : Infinity, lastHumAt - blowoutSeenAt));
       }
     },
     reset() {
       prev = null;
+      lostAt = null;
+      saidAt.clear();
       lastHornAt = -Infinity;
       quietUntil = -Infinity;
       dropHeld();
@@ -395,6 +417,7 @@ function start(): Engine | null {
     hum,
     music: createMusicPlayer(ctx, buses.music),
     ambience: createAmbience(ctx, hum.duck, hum.muffle),
+    blowout: createBlowoutSound(ctx, hum.duck, noise),
   };
   loadMachinery(e);
   return e;
@@ -568,7 +591,7 @@ function loadMachinery(e: Engine): void {
     if (!engine || !pump || !rotary) return;
     const h = e.hum;
     h.recorded = {
-      engine: startLoop(e, engine, r.loopSeconds.engine),
+      engine: startLoop(e, engine, r.loopSeconds.engine, r.engineMidsDb),
       pump: startLoop(e, pump, r.loopSeconds.pump),
       rotary: startLoop(e, rotary, r.loopSeconds.rotary),
       slips: slips ?? null,
@@ -584,8 +607,9 @@ function loadMachinery(e: Engine): void {
  * sound before and after, so looping the middle stays seamless even if the
  * decoder shifts the audio by a few milliseconds.
  */
-function startLoop(e: Engine, buffer: AudioBuffer, seconds: number): Loop {
-  const pad = t.machinery.recorded.loopPadSeconds;
+function startLoop(e: Engine, buffer: AudioBuffer, seconds: number, midsDb = 0): Loop {
+  const r = t.machinery.recorded;
+  const pad = r.loopPadSeconds;
   const src = e.ctx.createBufferSource();
   src.buffer = buffer;
   src.loop = true;
@@ -593,21 +617,21 @@ function startLoop(e: Engine, buffer: AudioBuffer, seconds: number): Loop {
   src.loopEnd = pad + seconds;
   const gain = e.ctx.createGain();
   gain.gain.value = 0;
-  src.connect(gain).connect(e.hum.duck);
+  // The mids lifted, so the sound carries on a phone's own speaker, which
+  // can't play the deep part (audit fix L11).
+  const mids = e.ctx.createBiquadFilter();
+  mids.type = 'peaking';
+  mids.frequency.value = r.midsHz;
+  mids.Q.value = r.midsQ;
+  mids.gain.value = midsDb;
+  src.connect(mids).connect(gain).connect(e.hum.duck);
   src.start(0, pad);
   return { src, gain };
 }
 
 /** A one-off machinery sound (slips, a clank), if it has loaded. */
 function shot(e: Engine, buffer: AudioBuffer | null | undefined, at: number, level: number): void {
-  if (!buffer) return;
-  const src = e.ctx.createBufferSource();
-  src.buffer = buffer;
-  const g = e.ctx.createGain();
-  g.gain.value = level;
-  src.connect(g).connect(e.hum.duck);
-  src.onended = (): void => g.disconnect();
-  src.start(at);
+  if (buffer) playShot(e.ctx, buffer, level, e.hum.duck, at);
 }
 
 function setVolumes(e: Engine, volumes: Volumes): void {
@@ -862,7 +886,7 @@ function createVoices(key: Key, crew: () => CrewVoices): Voices {
       if (cutting) onAir!.stop(now);
       const keyAt = now + (cutting ? v.cutGapSeconds : 0);
       if (keyed) key(e, keyAt, urgency, false);
-      onAir = { ...playThroughRadio(e, buffer, keyAt + v.delaySeconds), urgency };
+      onAir = { ...playThroughRadio(e, buffer, keyAt + v.delaySeconds, voiceGain(line)), urgency };
     });
   }
 
@@ -905,9 +929,10 @@ function createVoices(key: Key, crew: () => CrewVoices): Voices {
 /**
  * Plays a recorded line as if over a handheld: band-limited, a little
  * driven, a faint static bed under it, and a burst of static when the mic is
- * let go. Returns when it ends and how to cut it short.
+ * let go. `trim` evens the line's loudness with the others (voiceGain), before
+ * the drive so a quiet recording gets the same bite. Returns when it ends and how to cut it short.
  */
-function playThroughRadio(e: Engine, buffer: AudioBuffer, at: number): { stop: (at: number) => void; endsAt: number } {
+function playThroughRadio(e: Engine, buffer: AudioBuffer, at: number, trim: number): { stop: (at: number) => void; endsAt: number } {
   const v = t.voice;
   const ctx = e.ctx;
   const src = ctx.createBufferSource();
@@ -923,7 +948,9 @@ function playThroughRadio(e: Engine, buffer: AudioBuffer, at: number): { stop: (
   drive.curve = softClip(v.drive);
   const level = ctx.createGain();
   level.gain.value = v.level;
-  src.connect(low).connect(high).connect(drive).connect(level).connect(e.buses.radio);
+  const even = ctx.createGain();
+  even.gain.value = trim;
+  src.connect(even).connect(low).connect(high).connect(drive).connect(level).connect(e.buses.radio);
 
   const seconds = buffer.duration;
   // Static under the voice while the mic is keyed.
@@ -950,7 +977,7 @@ function playThroughRadio(e: Engine, buffer: AudioBuffer, at: number): { stop: (
     // Letting go of the mic: a short burst of static (not when cut off).
     if (!cut) hiss(e, ctx.currentTime, 'radio', v.tailSeconds, v.tailLevel, 'bandpass', t.radio.bandHz, t.radio.bandQ);
     window.setTimeout(() => {
-      for (const node of [src, low, high, drive, level, bed, bedFilter, bedGain]) node.disconnect();
+      for (const node of [src, even, low, high, drive, level, bed, bedFilter, bedGain]) node.disconnect();
     }, 200);
   };
   return {

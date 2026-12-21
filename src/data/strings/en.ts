@@ -485,6 +485,8 @@ export const en = {
   'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
   'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',
+  'news.blowoutSound': 'A blowout now sounds like one: the gas roars, the fire crackles and the cab shakes until the crew is clear.',
+  'news.evenVoices': 'Crew voices are evened out, so the toolpush is easy to hear, and the rig carries better on a phone speaker.',
   'news.speedSwitch': 'New speed switch: 1×, 4× and Skip side by side. When a warning holds the clock at 1×, the switch turns amber and the corner says why.',
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
   'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',

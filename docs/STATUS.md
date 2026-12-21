@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.34.0 (the speed switch; after 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.35.0 (the blowout's sound and even voices; after 1.2.34.0's speed switch, 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -781,3 +781,7 @@ bought ("much less need for dudes flying across the floor").
       its head and the other works the slips; with the pipe handler nobody
       works the table, and nobody steps up for the next connection either
 - [x] The derrickhand eases in and out of the walk and the climb too
+
+## After 1.0: louder where it counts (1.2.35.0)
+
+- [x] The blowout roars and burns out loud, with the cab shaking through it; crew voices evened out; the diesel and pump carry on a phone's own speaker; repeated sounds vary (docs/SOUND.md, docs/VOICES.md; audit fixes L1, L8, L11, L13) (1.2.35.0)
