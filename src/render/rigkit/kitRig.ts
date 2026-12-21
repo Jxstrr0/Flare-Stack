@@ -27,6 +27,7 @@ import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
+import { replacedIn } from '../gear/replaces';
 import { kitSizes, type KitStyle } from './style';
 
 export interface KitManifest extends RigManifest {
@@ -299,6 +300,13 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
   group.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
+  // The shaker and the rest of the moving gear (src/render/gear/) take the
+  // place of their baked stand-ins.
+  const replaced = replacedIn(style);
+  for (const mesh of meshes) {
+    const paint = (mesh.material as THREE.Material).name;
+    if (mesh.geometry.index) mesh.geometry.setIndex(sift(mesh, (x, y, z) => !replaced(paint, x, y, z)));
+  }
 
   // Offshore the lease's own things go (setSite): the berm, the road and
   // power poles out past the pad, and the mast's guy wires, which run out

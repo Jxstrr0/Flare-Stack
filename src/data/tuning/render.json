@@ -243,7 +243,9 @@
       "brass": { "colour": "#a98545", "gloss": 0.6, "chips": 0, "grime": 0.5, "rust": 0 },
       "grease": { "colour": "#1d1a14", "gloss": 0.6, "chips": 0, "grime": 0, "rust": 0 },
       "rubber": { "baked": "hose", "gloss": 0.22, "chips": 0, "grime": 0.5, "rust": 0 },
-      "dark": { "baked": "dark", "gloss": 0.15, "chips": 0, "grime": 0.3, "rust": 0 }
+      "dark": { "baked": "dark", "gloss": 0.15, "chips": 0, "grime": 0.3, "rust": 0 },
+      "screen": { "colour": "#5d605e", "gloss": 0.3, "chips": 0, "grime": 0.3, "rust": 0 },
+      "earth": { "colour": "#7c7466", "gloss": 0, "chips": 0, "grime": 0.2, "rust": 0 }
     }
   },
   "colours": {

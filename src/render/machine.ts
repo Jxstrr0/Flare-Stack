@@ -12,7 +12,7 @@
 //   ]);
 //
 // Each corner carries the surface it belongs to (SURFACES), how worn it is
-// (0 to 1: box() wears its edges by itself) and how shaded it is. The colours
+// (0 to 1: box() wears its edges by itself), how shaded and how muddy it is. The colours
 // come from kit-materials.json, the same ones the bake uses, and the paint
 // follows the player's (paint.ts), the rig's wear and the snow.
 //
@@ -42,6 +42,8 @@ export interface Placing {
   worn?: number;
   /** Shade over the whole part, 0 (none) to 1 (black): a recess, the inside of a guard. */
   shade?: number;
+  /** Dried drilling mud splashed on it, 0 to 1 (the mud system's gear). */
+  mud?: number;
 }
 
 // --- Shapes ------------------------------------------------------------------
@@ -149,15 +151,16 @@ export function place(shape: THREE.BufferGeometry, surface: Surface, how: Placin
   const g = loose(shape);
   const n = g.getAttribute('position').count;
   const edges = g.getAttribute('aWorn');
-  const look = new Float32Array(n * 3);
+  const look = new Float32Array(n * 4);
   const id = SURFACES.indexOf(surface);
   for (let i = 0; i < n; i++) {
-    look[i * 3] = id;
-    look[i * 3 + 1] = Math.min(1, (edges?.getX(i) ?? 0) + (how.worn ?? 0));
-    look[i * 3 + 2] = how.shade ?? 0;
+    look[i * 4] = id;
+    look[i * 4 + 1] = Math.min(1, (edges?.getX(i) ?? 0) + (how.worn ?? 0));
+    look[i * 4 + 2] = how.shade ?? 0;
+    look[i * 4 + 3] = how.mud ?? 0;
   }
   if (edges) g.deleteAttribute('aWorn');
-  g.setAttribute('aLook', new THREE.BufferAttribute(look, 3));
+  g.setAttribute('aLook', new THREE.BufferAttribute(look, 4));
   const uv = wrap(g);
   // Every part starts somewhere else in the picture, so two alike don't wear alike.
   const [x, y, z] = how.at ?? [0, 0, 0];
@@ -264,10 +267,10 @@ export function wearPicture(size: number): Uint8Array {
 
 // --- The material ----------------------------------------------------------------
 
-const VERTEX_HEAD = `attribute vec3 aLook;
+const VERTEX_HEAD = `attribute vec4 aLook;
 flat varying vec3 vPaint;
 flat varying vec4 vFinish;
-varying vec2 vWear;
+varying vec3 vWear;
 varying vec3 vNormalW;
 varying vec3 vAtW;
 uniform vec3 uPaint[ ${SURFACES.length} ];
@@ -276,7 +279,7 @@ void main() {
 \tint surface = int( aLook.x + 0.5 );
 \tvPaint = uPaint[ surface ];
 \tvFinish = uFinish[ surface ];
-\tvWear = aLook.yz;`;
+\tvWear = aLook.yzw;`;
 
 // World position and normal, after three has skinned and instanced them.
 const VERTEX_TAIL = `#include <project_vertex>
@@ -289,7 +292,7 @@ const VERTEX_TAIL = `#include <project_vertex>
 
 const FRAGMENT_HEAD = `flat varying vec3 vPaint;
 flat varying vec4 vFinish;
-varying vec2 vWear;
+varying vec3 vWear;
 varying vec3 vNormalW;
 varying vec3 vAtW;
 uniform float uWear;
@@ -302,6 +305,9 @@ uniform vec3 uSky;
 uniform vec3 uGround;
 uniform vec3 uSunDir;
 uniform vec3 uSunColour;
+uniform vec3 uFloods;
+uniform float uFloorHalf;
+uniform vec3 uMud;
 void main() {`;
 
 /**
@@ -333,6 +339,11 @@ const SURFACE = `#include <map_fragment>
 \t\tfloat grime = vFinish.z * ( 0.4 + 0.6 * uWear ) * clamp( smoothstep( 0.45, 0.8, broad.r ) * 0.7 + side * smoothstep( 0.55, 0.8, wear.b ) * 0.6 + max( 0.0, -vNormalW.y ) * 0.4, 0.0, 1.0 );
 \t\tsurface = mix( surface, uGrime, grime );
 \t\tgloss *= 1.0 - 0.7 * max( grime, rust );
+\t\t// Dried mud: spatter and runs, heaviest where the part gets splashed.
+\t\tfloat mudAt = 0.95 - 0.8 * vWear.z;
+\t\tfloat mud = step( 0.001, vWear.z ) * smoothstep( mudAt, mudAt + 0.1, wear.b * 0.35 + wear.r * 0.35 + wear.g * 0.3 );
+\t\tsurface = mix( surface, uMud * ( 0.7 + 0.6 * wear.a ), mud * 0.8 );
+\t\tgloss *= 1.0 - 0.85 * mud;
 \t\tsurface *= 1.0 - vWear.y;
 \t\tfloat snow = uSnow * smoothstep( 0.55, 0.85, vNormalW.y ) * step( 0.25, wear.r );
 \t\tdiffuseColor.rgb = mix( surface, uSnowColour, snow );
@@ -348,6 +359,9 @@ const SHINE = `{
 \t\tfloat rim = pow( 1.0 - max( 0.0, -dot( look, up ) ), 4.0 );
 \t\tvec3 tint = mix( vec3( 1.0 ), diffuseColor.rgb, 0.35 );
 \t\toutgoingLight += seen * tint * gloss * gloss * ( 0.45 + 0.55 * rim );
+\t\t// Off the rig floor the lease floods light it, mostly from above.
+\t\tfloat lease = max( smoothstep( 0.0, 0.4, max( abs( vAtW.x ), abs( vAtW.z ) ) - uFloorHalf ), step( vAtW.y, -0.3 ) );
+\t\toutgoingLight += diffuseColor.rgb * uFloods * lease * ( 0.55 + 0.45 * up.y );
 \t\toutgoingLight += uSunColour * tint * gloss * pow( max( 0.0, dot( mirrored, uSunDir ) ), mix( 12.0, 90.0, gloss ) );
 \t}
 \t#include <opaque_fragment>`;
@@ -362,6 +376,10 @@ export interface MachineLight {
   sun: THREE.Color;
   /** Snow lying, 0 to 1. */
   snow: number;
+  /** The lease floods' light on what stands off the rig floor (black by day). */
+  floods: THREE.Color;
+  /** The mud in the system: dried splashes take its colour. */
+  mud: THREE.Color;
 }
 
 export interface MachineKit {
@@ -377,7 +395,7 @@ export interface MachineKit {
   dispose(): void;
 }
 
-export function createMachineKit(small = false): MachineKit {
+export function createMachineKit(small = false, floorHalf = render.rig.floorHalf): MachineKit {
   const size = small ? M.textureSmall : M.texture;
   const picture = new THREE.DataTexture(wearPicture(size), size, size);
   picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
@@ -409,6 +427,9 @@ export function createMachineKit(small = false): MachineKit {
     uGround: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColour: { value: new THREE.Color() },
+    uFloods: { value: new THREE.Color(0, 0, 0) },
+    uFloorHalf: { value: floorHalf },
+    uMud: { value: new THREE.Color() },
   };
   const material = new THREE.MeshLambertMaterial({ name: 'machine' });
   material.onBeforeCompile = (shader) => {
@@ -440,6 +461,8 @@ export function createMachineKit(small = false): MachineKit {
       uniforms.uSunDir.value.copy(light.sunDir);
       uniforms.uSunColour.value.copy(light.sun);
       uniforms.uSnow.value = light.snow;
+      uniforms.uFloods.value.copy(light.floods);
+      uniforms.uMud.value.copy(light.mud).multiplyScalar(1.9);
     },
     dispose() {
       for (const g of made) g.dispose();

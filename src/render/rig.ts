@@ -640,7 +640,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let skyLight = 1;
 
   // What every machine the game builds is made of (machine.ts): one worn-paint material.
-  const machines = own(createMachineKit(small));
+  const machines = own(createMachineKit(small, R.floorHalf));
 
   // --- Moving parts: top drive, block, drilling line, pipe, slips -------------
   const hoist = new THREE.Group();
@@ -726,8 +726,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   cabin.group.add(night.frostCab);
   owned.push(night);
   // Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank.
-  const mudFlow = createMudFlow(R.floorHeight);
-  scene.add(mudFlow.mesh);
+  const mudFlow = createMudFlow(machines, R.floorHeight, R.floorHalf, small);
+  mudFlow.group.visible = false;
+  scene.add(mudFlow.group);
   owned.push(mudFlow);
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
   const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
@@ -834,6 +835,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const murkGrey = new THREE.Color();
   const flashColour = colour(tuning.sky.lightning.colour);
   const fireColour = colour(tuning.blowout.fireColour);
+  const floodWhiteLight = new THREE.Color(0.95, 1, 0.55);
   const floodLight = colour(tuning.floods.colour).multiplyScalar(0.45);
   // The baked night map already carries the floods' orange: tint it only by
   // how far a warming lamp's colour is from that (white once fully warm).
@@ -850,6 +852,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
   const machineSun = new THREE.Color();
+  const leaseFloods = new THREE.Color();
+  const mudNow = new THREE.Color();
   const nightTint = new THREE.Color();
   const lit = new THREE.Color();
   const floodNow = new THREE.Color();
@@ -1034,19 +1038,24 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       wind,
       settled: pinnedHour !== null,
     });
-    // The shaker is part of rig v2's bake: no mud before it has loaded, or on the first rig.
-    if (useKit() && rigKind === 'baked') {
+    // A lease under sodium reads cream, not orange, once the eye settles (as the bake has it).
+    leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
+    // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
+    mudFlow.group.visible = useKit() && rigKind === 'baked';
+    if (mudFlow.group.visible) {
       mudFlow.update({
         flowOutBblMin: state.live.flowOutBblMin,
         returnsPct: state.live.returnsPct,
         gasUnits: shot?.gasUnits ?? gasUnits(state),
         ropFtHr: state.live.ropFtHr,
+        holeFt: state.holeDepthFt,
         oilMud: oilMud(state),
         lit,
-        time: flickerClock,
+        floods: leaseFloods,
         dt,
+        still: stillNow,
       });
-    } else mudFlow.mesh.visible = false;
+    }
     // The gen sets and boiler are rig v2's: wait for its bake (the first rig has only the rotary's steam).
     lease.group.visible = useKit() && rigKind === 'baked';
     if (lease.group.visible) {
@@ -1103,6 +1112,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       sunDir,
       sun: machineSun.copy(sun.color).multiplyScalar(Math.min(1, look.sun * 0.5)),
       snow: siteKind === 'jackup' || siteKind === 'semi' ? w.cover * 0.5 : w.cover,
+      floods: leaseFloods,
+      mud: mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud),
     });
     // Snow falling, and blown off the ground on a windy day (driven hard along the wind).
     const flakes = Math.max(w.snowfall, w.blow * 0.9);
@@ -1451,21 +1462,20 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       }
       // The picture is the outside only: no doghouse inside or window frame.
       // Particles and glows are sized for the picture while it is taken.
-      const cabinWas = cabin.group.visible;
-      const frameWas = frame.visible;
-      cabin.group.visible = false;
-      frame.visible = false;
       // For a little while after a shut-in it shows the BOP closing in the cellar.
-      shakerCam.look(cellarShowing(wellControl.sinceShutIn) && wellControl.hasStack ? wellControl.cellarView : null);
+      const cellar = cellarShowing(wellControl.sinceShutIn) && wellControl.hasStack;
+      shakerCam.look(cellar ? wellControl.cellarView : null);
+      // Over the shakers it looks down on the lease: the country and the stack are out of the picture.
+      const hidden = [cabin.group, frame, ...(cellar ? [] : [wellControl.group, painter.board, ...(landscape ? [landscape.group] : [])])].filter((o) => o.visible);
+      for (const o of hidden) o.visible = false;
       const camFov = shakerCam.camera.fov;
       const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
       snow.uniforms.uScale!.value = pxPerM;
-    rain.uniforms.uScale!.value = pxPerM;
+      rain.uniforms.uScale!.value = pxPerM;
       fx.setScale(pxPerM);
       lease.resize(leaseTuning.shakerCam.heightPx, camFov);
       shakerCam.draw(r, scene, realClock, flickerClock, fps, shakersBusy);
-      cabin.group.visible = cabinWas;
-      frame.visible = frameWas;
+      for (const o of hidden) o.visible = true;
       scaleParticles();
       lease.resize(pixelHeight, camera.fov);
       return shakerCam.box !== null;
