@@ -19,6 +19,8 @@ export interface CrewMember {
   id: string;
   /** Where they stand while drilling. */
   at: Vec3;
+  /** Where they stand instead with the pipe handler fitted, clear of its racker. */
+  clearAt?: Vec3;
   /** Their one job at a connection (the derrickhand has none on the floor). */
   job?: 'leadTong' | 'backupTong' | 'slips';
   /** Seconds after the alarm before they move (looking, shouting, dropping tools). */

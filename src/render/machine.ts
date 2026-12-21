@@ -346,7 +346,8 @@ const SURFACE = `#include <map_fragment>
 \t\tgloss *= 1.0 - 0.85 * mud;
 \t\tsurface *= 1.0 - vWear.y;
 \t\tfloat snow = uSnow * smoothstep( 0.55, 0.85, vNormalW.y ) * step( 0.25, wear.r );
-\t\tdiffuseColor.rgb = mix( surface, uSnowColour, snow );
+\t\t// The material's own colour is a gain on the lot (rig.ts brightens the lease's machines with it at night).
+\t\tdiffuseColor.rgb = diffuse * mix( surface, uSnowColour, snow );
 \t\tgloss *= ( 1.0 - snow ) * ( 1.0 - vWear.y );
 \t}`;
 

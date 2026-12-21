@@ -2063,7 +2063,7 @@ function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): vo
       openedLive: false,
     });
     if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
-    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
+    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: state.killSheet?.mixPpg ?? round1(live.killMudPpg + 0.05) }, 0);
     // On the semi: the choke line's friction, and the casing to hold as the pumps come up.
     const sheet = state.killSheet as KillSheet | null;
     if (sheet?.clfPsi !== undefined && !sheetYours) {
@@ -2327,7 +2327,14 @@ function fillKillSheet(state: TourState, sizeBbl: number): void {
   const line = state.riser?.isolated ? geo.riser ?? null : null;
   const mudPpg = stringPpgOf(state.column);
   const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt) : 0;
+  // A tight zone a hair over the mud builds pressure so slowly that the
+  // drillpipe still reads nothing. With the mud already on a mixing step the
+  // sheet asked for the same mud again, and the well flowed as soon as it was
+  // opened (balance run, 21 Dec 2026: 90 small kicks in a row at one casing point).
+  const { sidppPsi, staticMarginPpg, annulusPpg } = state.live;
+  const hidden = sidppPsi <= drill.shutIn.deadWithinPsi && staticMarginPpg < NO_MARGIN;
   state.killSheet = makeKillSheet({
+    ...(hidden ? { floorPpg: annulusPpg - staticMarginPpg } : {}),
     ...(line ? { clfPsi, rateShare: killRateShare(state.live.sicpPsi, clfPsi) } : {}),
     atSeconds: state.seconds,
     depthFt: state.holeDepthFt,
