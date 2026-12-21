@@ -97,6 +97,23 @@
   --tint-lime: #c6dc86;   /* mud weight: ECD, mud, the bit, the zone */
   --tint-pink: #f0b0d0;   /* heat and turning: temperature, toolface, hook load */
 
+  /* Digital screens (Kelbo, 21 Dec 2026): while the window shows Hole or
+     Kill, the panel turns into a cool, dark control screen. */
+  --hmi-bg: #0a0e11;      /* the screen's glass */
+  --hmi-face: #10161a;    /* gauge and readout faces */
+  --hmi-track: #05080a;   /* empty bar */
+  --hmi-line: #2b3a42;    /* borders */
+  --hmi-grid: rgba(150, 195, 215, 0.08);
+  --hmi-tick: rgba(150, 195, 215, 0.25);
+  --hmi-scan: rgba(0, 0, 0, 0.2);
+  --hmi-ink: #e6f0f3;     /* digital readings */
+  --hmi-dim: #8fa4ad;
+  --hmi-glow: rgba(130, 205, 235, 0.35);
+  --hmi-band: rgba(150, 195, 215, 0.07); /* the safe mud window on the chart */
+  --hmi-layer: rgba(150, 200, 220, 0.3);  /* rock tops on the chart */
+  --hmi-chip: rgba(10, 14, 17, 0.88);
+  --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+
   --font: 'IBM Plex Sans Condensed', system-ui, sans-serif;
   --font-digits: var(--font); /* plain figures, all one width (tabular-nums on body) */
   --gap: 6px;
@@ -4882,6 +4899,214 @@ figcaption.overlay__subtitle {
   opacity: 0;
 }
 
+/* --- Digital screens (Kelbo, 21 Dec 2026) ---------------------------------------
+ * "Make the drilling screen feel more digital when you're watching the screen
+ * not the rig." While the window shows Hole or Kill (screen.ts sets
+ * data-screens on .screen), the window becomes a dark monitor (a fine grid,
+ * faint scanlines, glowing lines, a slow scan sweep; the chart labels and
+ * kill lines keep the narrow face, so they fit a small window) and the gauges, readouts
+ * and window buttons switch to dark faces with monospaced digital readings
+ * and tick marks under each bar. Back on Rig it all turns warm again. Amber
+ * and red still mean trouble, and each gauge keeps its own colour. The
+ * monospaced face is the phone's own (SF Mono on an iPhone): no font file.
+ */
+.screen[data-screens='true'] .cab {
+  background: var(--hmi-bg);
+  border-color: var(--hmi-line);
+  box-shadow: inset 0 0 28px var(--hmi-grid);
+}
+
+.screen[data-screens='true'] :is(.cab__hole, .cab__killview, .kill__chart) {
+  background-color: var(--hmi-bg);
+}
+
+/* The grid and scanlines over the chart (under its labels). */
+.screen[data-screens='true'] .cab__holeview::after,
+.screen[data-screens='true'] .kill__chart {
+  background-image:
+    repeating-linear-gradient(0deg, var(--hmi-scan) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--hmi-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hmi-grid) 1px, transparent 1px);
+  background-size: auto, 100% 22px, 10% 100%;
+}
+
+.screen[data-screens='true'] .cab__holeview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.screen[data-screens='true'] .cab__labels {
+  z-index: 1;
+}
+
+/* A faint band of light sweeps down the screen now and then: the refresh. */
+.screen[data-screens='true'] .cab__holeview::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 18%;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--hmi-grid) 70%, transparent);
+  animation: hmi-sweep 7s linear infinite;
+}
+
+@keyframes hmi-sweep {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(560%);
+  }
+}
+
+.screen[data-screens='true'] .cab__rock {
+  fill-opacity: 0.38;
+}
+
+.screen[data-screens='true'] .cab__band {
+  fill: var(--hmi-band);
+}
+
+.screen[data-screens='true'] .cab__layerline {
+  stroke: var(--hmi-layer);
+}
+
+.screen[data-screens='true'] .cab__drilled {
+  fill: var(--hmi-track);
+}
+
+.screen[data-screens='true'] :is(.cab__ecd, .cab__shoe, .kill__schedule) {
+  stroke: var(--hmi-ink);
+  filter: drop-shadow(0 0 2px var(--hmi-glow));
+}
+
+.screen[data-screens='true'] .kill__dp {
+  stroke: var(--hmi-ink);
+  filter: drop-shadow(0 0 4px var(--hmi-glow));
+}
+
+.screen[data-screens='true'] .cab__label {
+  background: var(--hmi-chip);
+  box-shadow: inset 0 0 0 1px var(--hmi-line); /* a frame that takes no room */
+  border-radius: 2px;
+}
+
+.screen[data-screens='true'] .cab__label--ecd {
+  border-color: var(--hmi-ink);
+  box-shadow: 0 0 6px var(--hmi-glow);
+}
+
+.screen[data-screens='true'] .kill__status {
+  color: var(--hmi-ink);
+  text-shadow: 0 0 6px var(--hmi-glow);
+}
+
+.screen[data-screens='true'] .kill__summary {
+  color: var(--hmi-dim);
+}
+
+/* The chips and buttons over the window. */
+.screen[data-screens='true'] .cab :is(.chip, .tab, .cab__tabs, .cab__corner button) {
+  font-family: var(--font-mono);
+  background-color: var(--hmi-chip);
+  border-color: var(--hmi-line);
+}
+
+/* Gauges and readouts: dark faces, digital readings. */
+.screen[data-screens='true'] :is(.gauge, .readout, .radio) {
+  background: var(--hmi-face);
+  border-color: var(--hmi-line);
+}
+
+.screen[data-screens='true'] .gauge__value {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
+
+.screen[data-screens='true'] :is(.gauge__value, .readout__value) {
+  color: var(--hmi-ink);
+  text-shadow: 0 0 6px var(--hmi-glow);
+}
+
+.screen[data-screens='true'] .gauge__label {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The readout boxes are narrow ("Off bottom" must fit at big text), so they
+   keep the narrow face and only take the glow. */
+.screen[data-screens='true'] .readout__label {
+  letter-spacing: 0.02em;
+}
+
+/* Tick marks under each bar, a tenth of the scale apart. */
+.screen[data-screens='true'] .gauge__bar {
+  background-image: repeating-linear-gradient(90deg, var(--hmi-tick) 0 1px, transparent 1px 10%);
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.screen[data-screens='true'] .gauge__track {
+  fill: var(--hmi-track);
+}
+
+/* Trouble still wins: amber and red readings keep their colour. */
+.screen[data-screens='true'] .gauge[data-level='warn'] .gauge__value {
+  color: var(--warn);
+}
+
+.screen[data-screens='true'] .gauge[data-level='danger'] .gauge__value {
+  color: var(--danger);
+}
+
+.screen[data-screens='true'] .gauge[data-level='warn'] {
+  border-color: var(--warn);
+}
+
+.screen[data-screens='true'] .gauge[data-level='danger'] {
+  border-color: var(--danger);
+}
+
+.screen[data-screens='true'] .readout[data-low='true'] .readout__value {
+  color: var(--danger);
+}
+
+.screen[data-screens='true'] .radio[data-urgency='warn'] {
+  border-color: var(--warn);
+}
+
+.screen[data-screens='true'] .radio[data-urgency='danger'] {
+  border-color: var(--danger);
+  background: var(--danger-ink);
+}
+
+/* No sweep with reduced motion; no glow or scanlines with more contrast. */
+@media (prefers-reduced-motion: reduce) {
+  .screen[data-screens='true'] .cab__holeview::before {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .screen[data-screens='true'] .cab__holeview::before {
+    display: none;
+  }
+
+  .screen[data-screens='true'] :is(.gauge__value, .readout__value, .kill__status) {
+    text-shadow: none;
+  }
+
+  .screen[data-screens='true'] .cab__holeview::after,
+.screen[data-screens='true'] .kill__chart {
+    background-image: none;
+  }
+}
 /* --- Menu flair, second pass (Kelbo, 21 Dec 2026: "liven up the menus a bit") -
    The plain list pages (New tour, Daily tour, Saves, Settings) pick up the
    menu rows' look: each group's small label reads as a section tag with a tick
