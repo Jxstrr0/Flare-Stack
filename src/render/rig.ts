@@ -43,6 +43,7 @@ import { createNightFx } from './night';
 import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
+import { createEngines, powerKw } from './engines';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
 import { countryOf, createLandscape, type Landscape } from './landscape';
@@ -749,8 +750,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const mudFlow = createMudFlow(R.floorHeight);
   scene.add(mudFlow.mesh);
   owned.push(mudFlow);
+  // The gen sets carrying what the rig draws (src/render/engines.ts), on rig v2's baked houses.
+  const genSets = (kitSizes(style) as { genSets?: number }).genSets ?? 2;
+  const engines = createEngines(machines, R.floorHeight, genSets, small);
+  engines.group.visible = false;
+  scene.add(engines.group);
+  owned.push(engines);
+  /** How fast the block went up in the last frame, m/s (0 going down: the brake does that). */
+  let hoistMps = 0;
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
-  const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
+  const exhaust = createExhaust(R.floorHeight, genSets, useKit());
   scene.add(exhaust.group);
   owned.push(exhaust);
   // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
@@ -1073,12 +1082,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       lease.resize(pixelHeight, camera.fov);
       lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
     }
+    engines.group.visible = lease.group.visible;
+    if (engines.group.visible) engines.update({ kw: state.lost ? 0 : powerKw(state.live, hoistMps), lit, floods: floodNow.copy(nightTint).multiplyScalar(look.floods ? sodium.floodLevel : 0), time: flickerClock, dt, still: stillNow });
     exhaust.group.visible = !useKit() || rigKind === 'baked';
     if (exhaust.group.visible) {
       exhaust.update({
         airTempF: state.live.airTempF,
-        gpm: state.live.gpm,
-        hoisting: state.mode === 'trip' || state.mode === 'casing' || state.mode === 'connection',
+        engines: engines.state.sets,
         flowOutBblMin: state.live.flowOutBblMin,
         dark: 1 - skyLight,
         wind,
@@ -1232,6 +1242,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       pose.newJoint = work.newJoint;
     }
     const q = pose.quillM;
+    if (dt > 0) hoistMps = still ? 0 : Math.max(0, Math.min(tuning.rig.topDriveMps * tuning.rig.hurryMax, (q - hoist.position.y) / dt));
     hoist.position.y = q;
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
     for (const line of lines) {

@@ -1,7 +1,8 @@
 // Exhaust, steam and heat shimmer round the lease in the 3D window (rig v2):
 //
-//   - Diesel haze always drifts off the gen sets' stacks, thicker while the
-//     rig works hard (hoisting, or the pumps up toward full rate).
+//   - Diesel haze drifts off the stacks of the gen sets that are running,
+//     thicker the harder they work, with a burst of black smoke when the load
+//     jumps and the turbo has to catch up (src/render/engines.ts).
 //   - On a cold day the gen sets' exhaust condenses into white plumes, and
 //     the boiler house and the shacks' heaters steam too. Warm mud coming
 //     back steams off the shaker and rises round the rotary table, right in
@@ -34,20 +35,12 @@ export function shimmerAmount(airTempF: number, dark: number): number {
   return heat * Math.min(1, Math.max(0, 1 - dark * 2));
 }
 
-/** How hard the gen sets work, 0.3 (idling) to 1, for the pump rate and whether the drawworks is hoisting. */
-export function engineLoad(gpm: number, hoisting: boolean): number {
-  const pumps = Math.min(1, Math.max(0, gpm) / E.fullGpm);
-  return Math.min(1, 0.3 + 0.7 * Math.max(pumps, hoisting ? 1 : 0));
-}
-
 /** What the exhaust shows this frame. */
 export interface ExhaustInput {
   /** Air on the lease, °F. */
   airTempF: number;
-  /** Pump rate, gpm. */
-  gpm: number;
-  /** The drawworks is hoisting (a trip or a connection). */
-  hoisting: boolean;
+  /** Each gen set at work: how much of its full load it carries and how black its smoke is, 0 to 1 (a stopped one 0 and 0). */
+  engines: readonly { load: number; soot: number; turning: number }[];
   /** Mud coming back up the hole, bbl a minute. */
   flowOutBblMin: number;
   /** How dark the sky is, 0 (day) to 1 (night). */
@@ -125,7 +118,7 @@ export function createExhaust(floorHeight: number, genSets: number, kit: boolean
   const mudSources = [...(kit ? [{ x: mx, y: ground + mUp, z: mz }] : []), { x: 0, y: E.rotaryUpM, z: 0 }];
 
   const parts: Plume[] = [];
-  const diesel = stacks.length ? createPlume(stacks, E.diesel, 7101) : null;
+  const diesel = stacks.length ? createPlume(stacks, E.diesel, 7101, { colour: E.sootColour, opacity: E.sootOpacity }) : null;
   const steam = steamSources.length ? createPlume(steamSources, E.steam, 7102) : null;
   const mudSteam = createPlume(mudSources, E.mudSteam, 7103);
   for (const p of [diesel, steam, mudSteam]) {
@@ -151,6 +144,7 @@ export function createExhaust(floorHeight: number, genSets: number, kit: boolean
   group.add(mirage);
 
   const state = { diesel: 0, steam: 0, mudSteam: 0, shimmer: 0 };
+  const stackGives = stacks.map(() => ({ out: 0, soot: 0 }));
   const noGlow = new THREE.Color(0, 0, 0);
   const steamLit = new THREE.Color();
 
@@ -161,15 +155,21 @@ export function createExhaust(floorHeight: number, genSets: number, kit: boolean
     },
     update(input) {
       const cold = steamAmount(input.airTempF);
-      const load = engineLoad(input.gpm, input.hoisting);
+      // Two stacks to an engine. One that is running always smokes a little.
+      stackGives.forEach((s, i) => {
+        const e = input.engines[i >> 1];
+        s.out = e ? e.turning * (0.3 + 0.7 * Math.min(1, e.load)) : 0;
+        s.soot = e?.soot ?? 0;
+      });
+      const thickest = stackGives.reduce((most, s) => Math.max(most, s.out), 0);
       const returns = Math.min(1, Math.max(0, input.flowOutBblMin) / E.fullBblMin);
       // In the cold the exhaust is steam: the grey haze gives way to the white plume.
-      state.diesel = diesel ? load * (1 - 0.7 * cold) : 0;
+      state.diesel = diesel ? thickest * (1 - 0.7 * cold) : 0;
       state.steam = steam ? cold : 0;
       state.mudSteam = cold * returns;
       state.shimmer = shimmerAmount(input.airTempF, input.dark);
       const frame = { time: input.time, wind: input.wind, lit: input.lit, glow: noGlow };
-      diesel?.update({ ...frame, strength: state.diesel });
+      diesel?.update({ ...frame, strength: thickest > 0 ? 1 - 0.7 * cold : 0, sources: stackGives });
       // Steam scatters the light it's in, so it stays white under the floods at night.
       steamLit.copy(input.lit).multiplyScalar(E.steamGain);
       steam?.update({ ...frame, lit: steamLit, strength: state.steam });
