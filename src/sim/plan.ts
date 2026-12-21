@@ -452,7 +452,8 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   // as picked, but not casing past the operator's plan: an extra string uses
   // up the slack, and with it the bonus.
   // Nor does a slower bit than the operator's.
-  const operators = operatorsPar(well, tidy);
+  const own = tidy.bit === well.bit && !bits && casingPoints.join() === ownCasing.join();
+  const operators = own ? par : operatorsPar(well, tidy);
   const budgeted = Math.min(cost, parCost(operators));
   const slack = par.hours > operators.hours + 1e-9 ? 0 : (well.budgetSlack ?? c.dayworkBudgetSlack);
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);

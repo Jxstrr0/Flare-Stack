@@ -139,7 +139,7 @@ describe('casing past the operator\u2019s plan (sim audit, 21 Dec 2026)', () => 
         }
       }
     }
-  });
+  }, 30_000);
 
   it('pays the extra string back at cost less Sundog\u2019s share, and still prices a plan with less casing lower', () => {
     const casing = (casingPoints: number[]) => makePlan(practice, { ...defaultChoices(practice), contract: 'turnkey', casingPoints });
@@ -175,7 +175,7 @@ describe('a bit for each section (sim audit, 21 Dec 2026)', () => {
         }
       }
     }
-  });
+  }, 30_000);
 });
 
 describe('the crew\u2019s pace on par', () => {

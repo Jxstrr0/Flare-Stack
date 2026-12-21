@@ -472,6 +472,17 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 28, pit, shutIn: { ...tour.shutIn, job: null } } };
     },
   },
+  {
+    // A bit for each section (plan.bits, left out when every section has the
+    // plan's own). An older plan has none: one kind of bit all the way.
+    from: 28,
+    to: 29,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v28 tour');
+      return { ...raw, tour: { ...tour, version: 29 } };
+    },
+  },
 ];
 
 /**

@@ -82,6 +82,8 @@
 //                  well with the pay sand flowing at TD, KICK red
 //   v28.json       the first save with a job to finish after a shut-in: the
 //                  practice well shut in half an hour into a bit trip
+//   v29.json       the first save with a bit for each section: a free-play
+//                  Coldspring well planned with a tricone below the casing
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -628,6 +630,13 @@ describe('the depth log (version 7)', () => {
     expect(session.tour.kicks[0]!.sizeBbl).toBeGreaterThan(size);
   });
 
+  it('loads v29.json with its bits, and every older save with none', () => {
+    expect(migrate(JSON.parse(fixture('v29.json'))).tour.plan.bits).toEqual(['pdc', 'tricone']);
+    for (const name of ['v28.json', 'v14.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.plan.bits, name).toBeUndefined();
+    const bent = JSON.parse(fixture('v29.json'));
+    bent.tour.plan.bits = ['pdc', 'diamond'];
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
+  });
   it('loads v28.json and finishes its bit trip, and every older save with no job', () => {
     const session = sessionFromSave(migrate(JSON.parse(fixture('v28.json'))), settings());
     const { tour } = session;
