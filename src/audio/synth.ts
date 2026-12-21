@@ -20,7 +20,7 @@ import musicTuning from '../data/tuning/music.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
-import { voiceFile, voiceLineForEvent, type VoiceEvent } from './voice';
+import { voiceFile, voiceLineForEvent, voicePool, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
 import handlerTuning from '../data/tuning/handler.json';
@@ -110,7 +110,14 @@ export function createSound(): Sound {
     held.forEach((id) => window.clearTimeout(id));
     held.clear();
   };
-  const voices = createVoices();
+  // Keying the radio, shared by beeped calls and recorded lines. Clicks
+  // closer together than minGapSeconds merge into one.
+  const key = (e: Engine, at: number, urgency: Urgency, beep: boolean): void => {
+    if (at - lastRadioAt < t.radio.minGapSeconds) return;
+    lastRadioAt = at;
+    radioClick(e, at, urgency, beep);
+  };
+  const voices = createVoices(key);
   const handler = createHandlerSounds();
   /** How hard the flare burns, for its roar (src/render/flareburn.ts). */
   const flare = new FlareMeter();
@@ -123,6 +130,9 @@ export function createSound(): Sound {
     if (!engine) {
       engine = start();
       engine?.music.unlock();
+      // The warning calls that matter most load now, so the first drilling
+      // break or pit gain is heard the moment it's called (audio.json voice.warm).
+      if (engine) voices.warm(engine, t.voice.warm.flatMap(voicePool));
     } else if (engine.ctx.state === 'suspended') void engine.ctx.resume().catch(() => undefined);
   };
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
@@ -153,21 +163,19 @@ export function createSound(): Sound {
         chime(e, now, t.chime.clearHz, t.chime.clearLevel);
         break;
       case 'radio': {
-        const key = (): void => {
-          const at = e.ctx.currentTime;
-          if (at - lastRadioAt >= t.radio.minGapSeconds) {
-            lastRadioAt = at;
-            // A call with a recorded voice needs no beeps: the voice carries it.
-            radioClick(e, at, cue.urgency, cue.line === null);
-          }
-          if (cue.line) voices.say(e, cue.line, cue.urgency);
+        // A call with a recorded voice keys the radio when the voice is ready
+        // (voices.say), so the click and the words stay together; a call
+        // with no voice is a click and beeps straight away.
+        const send = (): void => {
+          if (cue.line) voices.say(e, cue.line, cue.urgency, true);
+          else key(e, e.ctx.currentTime, cue.urgency, true);
         };
         // Inside an incident's quiet beat, the call waits for the beat to end.
-        if (now >= quietUntil) key();
+        if (now >= quietUntil) send();
         else {
           const id = window.setTimeout(() => {
             held.delete(id);
-            key();
+            send();
           }, (quietUntil - now) * 1000);
           held.add(id);
         }
@@ -197,7 +205,7 @@ export function createSound(): Sound {
         shot(e, e.hum.recorded?.slips, now, t.machinery.recorded.slipsLevel);
         break;
       case 'voice':
-        voices.say(e, cue.line, 'info');
+        voices.say(e, cue.line, 'info', false);
         break;
       case 'bopClose':
         thump(e, now);
@@ -281,8 +289,7 @@ export function createSound(): Sound {
       if (bus === 'alarms') chime(engine, now, t.chime.warnHz, t.chime.level);
       else if (bus === 'radio') {
         // The click, then a short line, so the slider sets the voices' level too.
-        radioClick(engine, now, 'info', false);
-        voices.say(engine, t.voice.previewLine, 'info');
+        voices.say(engine, t.voice.previewLine, 'info', true);
       }
       else if (bus === 'music') engine.music.preview();
       // The machinery is heard as soon as play resumes.
@@ -290,8 +297,7 @@ export function createSound(): Sound {
     event(event, n = 0) {
       const line = voiceLineForEvent(event, n);
       if (!engine || !line) return;
-      radioClick(engine, engine.ctx.currentTime, 'info', false);
-      voices.say(engine, line, 'info');
+      voices.say(engine, line, 'info', true);
     },
     music(input) {
       // Nothing plays before the first tap allows sound, and nothing is missed:
@@ -698,24 +704,35 @@ function thump(e: Engine, at: number): void {
 const RANK: Record<Urgency, number> = { info: 0, warn: 1, danger: 2 };
 
 interface Voices {
-  /** Says a recorded line over the radio (loading it the first time). */
-  say(e: Engine, line: string, urgency: Urgency): void;
+  /**
+   * Says a recorded line over the radio (loading it the first time). With
+   * `keyed`, the radio click goes with it, played the moment the voice is
+   * ready, so the two are never apart.
+   */
+  say(e: Engine, line: string, urgency: Urgency, keyed: boolean): void;
+  /** Loads lines ahead of time, so the first time they're said there's no wait. */
+  warm(e: Engine, lines: readonly string[]): void;
   /** Stops the voice on air and forgets the one waiting (pause, new tour). */
   hush(e: Engine): void;
 }
 
+/** Keys the radio: a click and static, with beeps when `beep` is set. */
+type Key = (e: Engine, at: number, urgency: Urgency, beep: boolean) => void;
+
 /**
  * The crew's recorded lines. Each file is fetched the first time its line is
- * said and kept decoded after that; none of them load with the page (they're
- * in the voice pack, not the first load). One voice is on air at a time: a
- * more urgent call cuts in, anything else waits for the one before it, and a
- * line that has waited too long is dropped, since the strip already shows it.
- * If a file can't load (offline, say), the call just stays text and a click.
+ * said (or warmed ahead) and kept decoded after that; none of them load with
+ * the page (they're in the voice pack, not the first load). One voice is on
+ * air at a time: a more urgent call cuts in after a short gap, anything else
+ * waits for the one before it, and a line that has waited too long is
+ * dropped, since the strip already shows it. If a file can't load (offline,
+ * say), a keyed call falls back to the click and beeps it would have had
+ * with no voice.
  */
-function createVoices(): Voices {
+function createVoices(key: Key): Voices {
   const loaded = new Map<string, Promise<AudioBuffer | null>>();
   let onAir: { stop: (at: number) => void; urgency: Urgency; endsAt: number } | null = null;
-  let waiting: { line: string; urgency: Urgency; since: number } | null = null;
+  let waiting: { line: string; urgency: Urgency; since: number; keyed: boolean } | null = null;
   /** Counts lines asked for, so a slow load can tell it was overtaken. */
   let asked = 0;
 
@@ -737,39 +754,55 @@ function createVoices(): Voices {
     return p;
   }
 
-  function start(e: Engine, line: string, urgency: Urgency): void {
+  function start(e: Engine, line: string, urgency: Urgency, keyed: boolean): void {
     const ticket = ++asked;
     const askedAt = e.ctx.currentTime;
     void load(e, line).then((buffer) => {
-      // Overtaken by a newer line, too late to be worth saying, or nothing to say.
-      if (!buffer || ticket !== asked || e.ctx.currentTime - askedAt > t.voice.staleSeconds) return;
+      // Overtaken by a newer line: that one speaks instead.
+      if (ticket !== asked) return;
       const v = t.voice;
-      const at = Math.max(e.ctx.currentTime, askedAt + v.delaySeconds);
-      onAir?.stop(at);
-      onAir = { ...playThroughRadio(e, buffer, at), urgency };
+      const now = e.ctx.currentTime;
+      if (!buffer || now - askedAt > v.staleSeconds) {
+        // No voice after all (offline, or too slow to be worth saying): the
+        // call still gets the click and beeps a voiceless call has.
+        if (keyed) key(e, now, urgency, true);
+        return;
+      }
+      // Cutting in: the voice on air fades out, then a short gap before the
+      // new click, so it sounds like two people keying up, not a jump cut.
+      const cutting = onAir !== null && onAir.endsAt > now;
+      if (cutting) onAir!.stop(now);
+      const keyAt = now + (cutting ? v.cutGapSeconds : 0);
+      if (keyed) key(e, keyAt, urgency, false);
+      onAir = { ...playThroughRadio(e, buffer, keyAt + v.delaySeconds), urgency };
     });
   }
 
   return {
-    say(e, line, urgency) {
+    say(e, line, urgency, keyed) {
       const now = e.ctx.currentTime;
       const busy = onAir !== null && onAir.endsAt > now;
       if (!busy || RANK[urgency] > RANK[onAir!.urgency]) {
         waiting = null;
-        start(e, line, urgency);
+        start(e, line, urgency, keyed);
         return;
       }
       // Wait for the voice on air to finish; a newer waiting line replaces an older one.
-      waiting = { line, urgency, since: now };
+      waiting = { line, urgency, since: now, keyed };
       const next = waiting;
       window.setTimeout(
         () => {
           if (waiting !== next) return;
           waiting = null;
-          if (e.ctx.currentTime - next.since <= t.voice.staleSeconds) start(e, next.line, next.urgency);
+          if (e.ctx.currentTime - next.since <= t.voice.staleSeconds) start(e, next.line, next.urgency, next.keyed);
+          // Waited too long to be worth saying: a warning still gets its beeps.
+          else if (next.keyed && next.urgency !== 'info') key(e, e.ctx.currentTime, next.urgency, true);
         },
         (onAir!.endsAt - now + 0.15) * 1000,
       );
+    },
+    warm(e, lines) {
+      for (const line of lines) void load(e, line);
     },
     hush(e) {
       waiting = null;

@@ -57,6 +57,11 @@ export function voiceLineForEvent(event: VoiceEvent, n = 0): string | null {
   return fromPool(events[event], n);
 }
 
+/** Every recorded line that can say a call key (its whole pool), or none. */
+export function voicePool(key: string): string[] {
+  return radio[key] ?? [];
+}
+
 /** Where a line's file is served from, relative to the page (its pack's folder and file name). */
 export function voiceFile(line: string): string | null {
   return lines[line]?.path ?? null;

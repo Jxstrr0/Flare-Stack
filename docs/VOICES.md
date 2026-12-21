@@ -73,8 +73,12 @@ credits left that month, resetting 4 Jan 2027. Kelbo said yes to one take a line
   list (pit tallies, freeze-up and steam steps, crew changes).
 - **Playback** (`src/audio/synth.ts`, `createVoices`): the mic click, then the
   line through a band-pass, a soft clip and a little static, then the
-  release hiss. One voice on air; a more urgent call cuts in, otherwise one
-  waits its turn and is dropped if it goes stale. The Radio slider sets the
+  release hiss. The click is played when the voice is ready (1.2.15.0), so
+  a line still downloading never leaves a click on its own; a line that
+  can't load gets the voiceless click and beeps. One voice on air; a more
+  urgent call fades it and keys up `cutGapSeconds` later, otherwise one
+  waits its turn and is dropped if it goes stale. The pools in `voice.warm`
+  (drilling break, pit gain, flowing, gas) load as soon as sound starts. The Radio slider sets the
   level and its preview plays a line. Calls with no voice keep the beeps.
 - **Credits:** one ledger row per file (`voice-001` to `voice-108`), licence
   ElevenLabs, written into `CREDITS.md`.
