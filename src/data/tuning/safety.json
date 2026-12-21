@@ -25,8 +25,8 @@
     "kit": 0.5
   },
   "pace": {
-    "about": "The crew's pace (Kelbo, 20 Dec 2026): how hard the crew works its routine jobs, picked on the pause card. time multiplies how long each connection, trip and casing run takes in game time; risk multiplies every crew task's incident chance (with the multipliers above). Steady changes nothing. The speed button (Fast, Skip) only skips time and never changes the risk. My picks, not yet reviewed by Kelbo.",
-    "careful": { "time": 1.25, "risk": 0.5 },
+    "about": "The crew's pace (Kelbo, 20 Dec 2026): how hard the crew works its routine jobs, picked on the pause card. time multiplies how long each connection, trip and casing run takes in game time; risk multiplies every crew task's incident chance (with the multipliers above). Steady changes nothing. The speed button (Fast, Skip) only skips time and never changes the risk. Careful was 1.25 until the sim audit (21 Dec 2026): on footage and turnkey, where Sundog pays the hours, it made a much longer career. My picks, not yet reviewed by Kelbo.",
+    "careful": { "time": 1.1, "risk": 0.5 },
     "steady": { "time": 1, "risk": 1 },
     "push": { "time": 0.75, "risk": 2 }
   },
