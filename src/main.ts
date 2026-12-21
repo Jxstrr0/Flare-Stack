@@ -32,7 +32,7 @@ import '@fontsource/ibm-plex-sans-condensed/400.css';
 import '@fontsource/ibm-plex-sans-condensed/500.css';
 import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
-import { advance, autoSlowDrops, skipEnds, skipMark, speedUp, steadyFastDrops, type SkipMark } from './sim/clock';
+import { advance, autoSlowDrops, skipMark, skipStop, speedUp, steadyFastDrops, type SkipMark } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
@@ -139,6 +139,8 @@ import type { PlanChoices } from './sim/plan';
 
 /** Longest real time one frame may cover, s (a slow frame doesn't skip a kick). */
 const MAX_FRAME_S = 0.25;
+/** How long the time control says why Skip stopped, real seconds. */
+const SKIP_WHY_S = 10;
 /** Autosave every this many real seconds while playing. */
 const AUTOSAVE_S = 5;
 
@@ -1257,8 +1259,11 @@ async function boot(): Promise<void> {
       // and it stays off until the player turns it on again.
       if (steadyFastDrops(session.tour, session.settings.speed, ackFor(session.tour))) session.settings.speed = 'normal';
       // Skip hands the clock back at the first sign of anything (clock.ts
-      // skipEnds), and for an incident card.
-      if (skipFrom && (incidentOpen || skipEnds(session.tour, skipFrom, ackFor(session.tour)))) session.settings.speed = 'normal';
+      // skipStop), and for an incident card. The time control says why for a while.
+      if (session.skipStopped && ((session.skipStopped.leftS -= dt) <= 0 || session.settings.speed !== 'normal')) delete session.skipStopped;
+      const stop = skipFrom && session.settings.speed === 'skip' ? skipStop(session.tour, skipFrom, ackFor(session.tour)) : null;
+      if (stop) session.skipStopped = { stop, leftS: SKIP_WHY_S };
+      if (stop || (skipFrom && incidentOpen)) session.settings.speed = 'normal';
       const chokeOpen = inputsFrom(session).chokeOpen;
       if (session.guide) clearDone(session.tour, session.guide, chokeOpen, brakeInCharge(session));
       const moment = session.guide && dueGuide(session.tour, session.guide, chokeOpen, brakeInCharge(session));

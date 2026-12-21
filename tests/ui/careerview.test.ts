@@ -162,7 +162,7 @@ describe('pads on the career screen', () => {
     expect(careerView(c, f).pad).toBeNull();
     const first = finishWell(onPad, {
       wellId: 'fireweed-01~p-1',
-      settlement: { contract: 'daywork', outcome: 'handedOver', parHours: 50, hours: 50, fee: 0, bonus: 0, standby: 0, costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 }, consumablesPaidBy: 'operator', profit: 100000, reputation: { change: 2, reasons: [] } },
+      settlement: { contract: 'daywork', outcome: 'handedOver', parHours: 50, hours: 50, fee: 0, bonus: 0, early: 0, standby: 0, costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 }, consumablesPaidBy: 'operator', profit: 100000, reputation: { change: 2, reasons: [] } },
       kicksKilledCleanly: 0,
       nearMisses: 0,
       recordables: 0,
