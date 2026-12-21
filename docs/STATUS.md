@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.33.0 (a kick you feel and a start screen with the lit flare and Help; after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.34.0 (the speed switch; after 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -670,6 +670,12 @@ detents, precision drag and − / + buttons).
       and the keys, also in the pause menu), the studio name shows once in
       the foot instead of three times, and in landscape the derrick sits
       clear of the tagline (1.2.33.0)
+
+## After 1.0: clearer time controls (1.2.34.0)
+
+Kelbo (21 Dec 2026): "the fast, fast 4x and skip buttons also seem de-synced at times", "can we make the time controls clearer". The button said Fast while a warning sign, a crew warning, shut-in or a kill held the clock at played time. Kelbo picked mockup B (a three-way switch), "small tho, or fading? just not view obstructing".
+
+- [x] Speed switch: 1×, 4× and Skip side by side in the window's bottom right, one lit; it fades back after 4 s untouched and comes up on a tap or keyboard focus (arrow keys move along it). When Fast or Skip is held at 1× the lit segment turns amber and the mode chip says why: "Held 1× · Shoe" (the lamp), "Kick signs", "Crew call", or the rig's own state in amber (shut in, a kill). `speedNow` and `slowingLamp` (clock.ts, alarms.ts) work it out from the same rules as the clock (1.2.34.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

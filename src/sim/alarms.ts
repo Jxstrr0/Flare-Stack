@@ -112,6 +112,11 @@ export function lampAcked(acked: Acked | undefined, id: LampId, level: LampLevel
  * member down or a lost-time stop (the clock runs through those).
  */
 export function slowsClock(state: TourState, withDrag = true, acked?: Acked): boolean {
+  return slowingLamp(state, withDrag, acked) !== null;
+}
+
+/** The lamp that slows the clock (slowsClock's rules), the first in panel order, or null. */
+export function slowingLamp(state: TourState, withDrag = true, acked?: Acked): LampId | null {
   const all = lamps(state);
   // An acknowledged lamp doesn't slow it, except KICK and H2S (ALWAYS_SLOW).
   const lit = (id: LampId): boolean =>
@@ -119,7 +124,16 @@ export function slowsClock(state: TourState, withDrag = true, acked?: Acked): bo
   // DRAG red slows it too, except for stuck pipe: that's known, and the
   // driller is jarring or the crew fishing, not watching for it. A weather
   // wait leaves DRAG out too (withDrag false): the pipe can't be worked then.
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || (freezeWarning(state) && lit('crew')) || (withDrag && all.drag === 'danger' && !state.stuck.pipe && lit('drag'));
+  const slowing: [LampId, boolean][] = [
+    ['kick', lit('kick')],
+    ['gas', lit('gas')],
+    ['h2s', lit('h2s')],
+    ['loss', lit('loss')],
+    ['shoe', lit('shoe')],
+    ['drag', withDrag && all.drag === 'danger' && !state.stuck.pipe && lit('drag')],
+    ['crew', freezeWarning(state) && lit('crew')],
+  ];
+  return slowing.find(([, on]) => on)?.[0] ?? null;
 }
 
 /**

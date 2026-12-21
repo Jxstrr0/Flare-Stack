@@ -13,7 +13,7 @@
 
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
-import { lampAcked, lamps, slowsClock, type Acked } from './alarms';
+import { lampAcked, lamps, slowingLamp, slowsClock, type Acked, type LampId } from './alarms';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
@@ -187,6 +187,37 @@ export function timeScale(state: TourState, speed: Speed, acked?: Acked): number
       return time.played;
     }
   }
+}
+
+/** What holds Fast or Skip back to the played clock (speedNow). */
+export type HeldBy =
+  /** A lamp that slows the clock (the first in panel order). */
+  | { kind: 'lamp'; lamp: LampId }
+  /** A kick's signs: a pit gain, gas coming up, or flow with the pumps off. */
+  | { kind: 'sign' }
+  /** A crew warning on the radio in the last few game minutes (its string key). */
+  | { kind: 'call'; key: string }
+  /** What the rig is doing runs at its own pace whatever the button says (shut in, a kill, a flow check). */
+  | { kind: 'rig' };
+
+/**
+ * The speed the clock really runs (Kelbo, 21 Dec 2026: the speed button
+ * said Fast while a warning held the game at played time). `times` is game
+ * seconds per real second over the played clock (1 played, 4 Fast, 16 Skip,
+ * more for the crew's routine work); `held` says why Fast or Skip makes no
+ * difference right now, or null when it does (or the button is off).
+ */
+export function speedNow(state: TourState, speed: Speed, acked?: Acked): { times: number; held: HeldBy | null } {
+  const scale = timeScale(state, speed, acked);
+  const times = scale / time.played;
+  if (speed === 'normal' || scale > timeScale(state, 'normal', acked)) return { times, held: null };
+  const lamp = slowingLamp(state, true, acked);
+  if (lamp) return { times, held: { kind: 'lamp', lamp } };
+  if (warningSign(state, true, acked)) return { times, held: { kind: 'sign' } };
+  const since = state.seconds - time.fastCallSeconds;
+  const call = [...state.radio.calls].reverse().find((c) => c.urgency !== 'info' && c.atSeconds >= since && !callAcked(acked, c));
+  if (call) return { times, held: { kind: 'call', key: call.key } };
+  return { times, held: { kind: 'rig' } };
 }
 
 /**

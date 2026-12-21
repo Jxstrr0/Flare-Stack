@@ -21,6 +21,8 @@
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { PACES } from '../sim/crew';
+import { speedNow, type HeldBy } from '../sim/clock';
+import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
@@ -233,6 +235,23 @@ const BRAKE_KEY_STEPS = 100;
 
 /** How long the handset in the 3D doghouse stays lit after a call comes in, ms. */
 const CALL_LIGHT_MS = 4000;
+/** How long the speed switch stays bright after a tap or a change, ms (then it fades back). */
+const SPEED_FADE_MS = 4000;
+
+/** The mode chip's words when Fast or Skip is held at 1× (clock.ts speedNow). */
+function heldLabel(held: HeldBy, mode: string): string {
+  switch (held.kind) {
+    case 'lamp':
+      return t('speed.heldBy', { why: t(`lamp.${held.lamp}`) });
+    case 'sign':
+      return t('speed.heldBy', { why: t('speed.whySign') });
+    case 'call':
+      return t('speed.heldBy', { why: t('speed.whyCall') });
+    case 'rig':
+      // Shut in, a kill, a flow check: the rig's own pace, so its name says why.
+      return mode;
+  }
+}
 
 export function createScreen(getSession: () => Session, hooks: ScreenHooks): Screen {
   // --- Readouts -----------------------------------------------------------
@@ -273,17 +292,45 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     el('span', { class: 'icon icon--pause', 'aria-hidden': 'true' }),
   ]);
   pauseButton.addEventListener('click', () => hooks.onPause(true));
-  const speedButton = el('button', { class: 'speed-button', type: 'button', 'aria-pressed': 'false' }, [
-    t('action.fast'),
-  ]);
-  speedButton.addEventListener('click', () => {
-    const s = getSession().settings;
-    // Each press: Fast x4, then Skip (to the next warning), then played time.
-    s.speed = s.speed === 'normal' ? 'fast' : s.speed === 'fast' ? 'skip' : 'normal';
-    hooks.onSettings();
+  // The speed switch (Kelbo, 21 Dec 2026: "make the time controls clearer",
+  // option B, small and fading so it never blocks the view). Three segments,
+  // one lit; the lit one turns amber when something holds the clock at 1×
+  // anyway, and the mode chip says what.
+  const SPEED_SEGMENTS = [
+    { speed: 'normal', text: 'speed.normal', label: 'speed.normalLabel' },
+    { speed: 'fast', text: 'speed.fast', label: 'speed.fastLabel' },
+    { speed: 'skip', text: 'speed.skip', label: 'speed.skipLabel' },
+  ] as const;
+  const speedSegs = SPEED_SEGMENTS.map(({ speed, text, label }) => {
+    const seg = el('button', { class: 'speed__seg', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': t(label), 'data-speed': speed }, [t(text)]);
+    seg.addEventListener('click', () => {
+      getSession().settings.speed = speed;
+      hooks.onSettings();
+    });
+    return seg;
   });
+  const speedSwitch = el('div', { class: 'speed', role: 'radiogroup', 'aria-label': t('speed.group') }, speedSegs);
+  // Fades back after a few seconds untouched; a tap or keyboard focus brings it up.
+  let speedWoke = 0;
+  const wakeSpeed = (): void => {
+    speedWoke = performance.now();
+    setData(speedSwitch, 'dim', 'false');
+  };
+  for (const type of ['pointerdown', 'focusin'] as const) speedSwitch.addEventListener(type, wakeSpeed);
+  // Arrow keys move between segments, as in any radio group.
+  speedSwitch.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = SPEED_SEGMENTS.findIndex((s) => s.speed === getSession().settings.speed);
+    const next = (at + step + SPEED_SEGMENTS.length) % SPEED_SEGMENTS.length;
+    const seg = speedSegs[next] as HTMLElement;
+    seg.click();
+    seg.focus();
+  });
+  let speedShown = '';
   cab.corners.left.append(pauseButton);
-  cab.corners.right.append(speedButton);
+  cab.corners.right.append(speedSwitch);
 
   // --- Lamps -------------------------------------------------------------------
   // Eight lamps in fixed places on page one; swipe for TEMP, COST and BOP.
@@ -1021,7 +1068,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setText(budgetValue, view.budget);
       setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
 
-      cab.update(tour, settings.view, view);
+      // Fast or Skip held back to the played clock: the mode chip says why, in amber.
+      const { held } = speedNow(tour, settings.speed, ackFor(tour));
+      const heldText = held === null ? null : heldLabel(held, view.mode);
+      cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
 
@@ -1084,10 +1134,20 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           if (target === 'pit') pager.scrollTo({ left: 0, behavior: 'instant' });
         }
       }
-      setAttr(speedButton, 'aria-pressed', settings.speed === 'normal' ? 'false' : 'true');
-      setData(speedButton, 'speed', settings.speed);
-      setText(speedButton, settings.speed === 'skip' ? t('action.skipOn') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
-      setAttr(speedButton, 'aria-label', settings.speed === 'skip' ? t('action.skipLabel') : settings.speed === 'fast' ? t('action.fastOn') : t('action.fast'));
+      // The switch: which segment is lit, whether it is held at 1×, and the fade.
+      const shown = `${settings.speed}:${held ? 'held' : ''}`;
+      if (shown !== speedShown) {
+        speedShown = shown;
+        wakeSpeed();
+        speedSegs.forEach((seg) => {
+          const on = seg.dataset.speed === settings.speed;
+          setAttr(seg, 'aria-checked', on ? 'true' : 'false');
+          seg.tabIndex = on ? 0 : -1;
+        });
+        setData(speedSwitch, 'held', held ? 'true' : 'false');
+        setAttr(speedSwitch, 'aria-description', heldText ?? '');
+      }
+      if (!held && !speedSwitch.querySelector(':focus-visible') && performance.now() - speedWoke > SPEED_FADE_MS) setData(speedSwitch, 'dim', 'true');
 
       for (const id of LAMPS) {
         const lamp = lampEls.get(id) as HTMLElement;
