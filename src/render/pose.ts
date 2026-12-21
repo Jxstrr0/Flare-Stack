@@ -232,6 +232,8 @@ export interface FloorWorkInput {
   cycleS: number;
   /** The rig has the iron roughneck: it makes the joint up instead of the hand tongs. */
   roughneck: boolean;
+  /** How high the top drive is drawn, m over the floor. */
+  quillM: number;
   /** Fast or Skip is on. */
   hurry: boolean;
   /** What the crew had hold of last frame. */
@@ -270,6 +272,10 @@ export interface FloorWork {
   elevator: number;
   /** What the crew should be doing: their hand on the slips, and on the tongs. */
   crew: { slips: SlipsCall; tongs: boolean };
+  /** The pipe handler works the pipe: everyone keeps clear of it. */
+  handsOff: boolean;
+  /** How high the top drive is over the floor, for the crew to watch, m. */
+  quillM: number;
   /** Sounds that start this frame. */
   sounds: FloorSound[];
 }
@@ -336,6 +342,8 @@ export function createFloorWork(): FloorWorker {
             slips: slipsOn ? 'on' : slipsBy ? 'by' : 'off',
             tongs: byHand && (reach.x > 0 || step === 'latch' || (step === 'makeUp' && part < 4) || (onTrip && step === 'setSlips')),
           },
+          handsOff: false,
+          quillM: input.quillM,
           sounds,
         };
       };

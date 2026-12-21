@@ -115,7 +115,7 @@
     "steamGain": 1.8
   },
   "engines": {
-    "about": "The gen sets at work (src/render/engines.ts), on rig v2's baked houses (tools/blender/rigkit/land.py power(): one per kit.json genSets, at exhaust.genSetX; frontZ is the radiator end facing the driller, padUpM the boards they stand on). Power asked for, kW: houseKw for lights and heaters, plus the pumps, the top drive and the drawworks by the textbook horsepower formulas over their efficiencies. Each engine makes eachKw. At least minRunning run; another starts when the rest pass startShare for startAfterS and the last stops once the others could carry it under stopShare for stopAfterS (real seconds). An engine spools up and down over spoolS. Its turbo lags a load step by turboS, and until it catches up the exhaust is black: soot is sootGain times the gap. Fans turn fanRps a second at full speed, but are drawn no faster than shownRps (six blades would strobe on a 30 fps phone) behind a blur disc of discOpacity. capDeg is how far a rain cap stands open at idle and at full load, flapping flapDeg; shakeM is how far an engine shudders at full load. floodGain is how much the floods brighten the parts at night, to match the bake's night light on the houses.",
+    "about": "The gen sets at work (src/render/engines.ts), on rig v2's baked houses (tools/blender/rigkit/land.py power(): one per kit.json genSets, at exhaust.genSetX; frontZ is the radiator end facing the driller, padUpM the boards they stand on). Power asked for, kW: houseKw for lights and heaters, plus the pumps, the top drive and the drawworks by the textbook horsepower formulas over their efficiencies. Each engine makes eachKw. At least minRunning run; another starts when the rest pass startShare for startAfterS and the last stops once the others could carry it under stopShare for stopAfterS (real seconds). An engine spools up and down over spoolS. Its turbo lags a load step by turboS, and until it catches up the exhaust is black: soot is sootGain times the gap. Fans turn fanRps a second at full speed, but are drawn no faster than shownRps (six blades would strobe on a 30 fps phone) behind a blur disc of discOpacity. capDeg is how far a rain cap stands open at idle and at full load, flapping flapDeg; shakeM is how far an engine shudders at full load.",
     "frontZ": -16.9,
     "padUpM": 0.2,
     "houseKw": 250,
@@ -142,8 +142,29 @@
       62
     ],
     "flapDeg": 9,
-    "shakeM": 0.012,
+    "shakeM": 0.012
+  },
+  "yard": {
+    "about": "The machines out on the lease (engines.ts, loader.ts) are painted with a machine kit of their own: the bake's night light reaches the lease but three's floods, aimed at the rig floor, don't, so at night floodGain times the floods' light brightens their paint to match.",
     "floodGain": 7
+  },
+  "loader": {
+    "about": "The articulated loader working the right-hand side of the lease (src/render/loader.ts), land rigs only. It shuttles one pallet of mud sacks between the yard by the trucks and the drop beside the rig. Its way, on the bake's clear ground (tools/blender/rigkit/land.py): a straight run down laneX from the drop (its hinge at dropZ) back to turnZ, then forward round a bend of bendR and along yardZ to yardX. Where that crosses the flare line at crossX, steel ramps rampUpM high, flat for rampFlatM and sloping for rampSlopeM each side, carry it over. It drives at driveMps at most, lifts its forks in liftS, backs offM clear of the pallet when it has set it down, and waits restS before the next trip (real seconds, whatever the game speed). nod is how far it dips on its tyres, radians per m/s2.",
+    "laneX": 12.9,
+    "dropZ": -4.3,
+    "turnZ": 2.1,
+    "bendR": 2.8,
+    "yardZ": -2.2,
+    "yardX": 24.0,
+    "crossX": 15.93,
+    "rampUpM": 0.42,
+    "rampFlatM": 0.5,
+    "rampSlopeM": 1.2,
+    "driveMps": 2.2,
+    "liftS": 1.8,
+    "offM": 2.0,
+    "restS": 14,
+    "nod": 0.018
   },
   "lights": {
     "about": "Lease lights coming on at dusk (src/render/lease.ts), on rig v2 (tools/blender/rigkit/land.py lease_kit; heights above the pad). Each light has its own photocell: it comes on when the sun drops below render.json's floodsBelowDeg plus its offsetDeg (positive = earlier), so they come on one by one through dusk and go off in turn at dawn. A light tower's metal-halide lamps strike: they flicker for flickerS real seconds and take strikeS to reach full; a porch light just comes on. towers: the two light plants (x, z, lamp height, offsetDeg), each with four lamps spaceM apart and a pool of light poolM wide on the pad under it; porches: the shacks' door lights (x, z, height, offsetDeg). Colours by eye.",
@@ -197,7 +218,7 @@
     "porchColour": "#ffd9a0"
   },
   "trucks": {
-    "about": "The crew's pickup trucks (src/render/lease.ts), on land rigs only (offshore crews come by helicopter). Crews change at safety.json crewChangeHours (06:00 and 18:00): the day crew parks in dayBays and the night crew in nightBays (x, z, heading in degrees: 0 faces +z, 90 +x, 270 nose-in toward the shacks). arriveH game hours before the change the next crew's trucks drive in along the lease road, roadX out past the pad (plus the pad's extra size over the single's, kit.json padHalf - 30), from roadFarZ, turning in at gateZ; leaveH after the change the last crew's trucks back out backM and drive away the same way. A drive takes driveS real seconds whatever the game speed. paints are the trucks' colours; at night they drive with their headlights and tail lights on (headlightM glows).",
+    "about": "The crew's pickup trucks (src/render/lease.ts), on land rigs only (offshore crews come by helicopter). Crews change at safety.json crewChangeHours (06:00 and 18:00): the day crew parks in dayBays and the night crew in nightBays (x, z, heading in degrees: 0 faces +z, 90 +x, 270 nose-in toward the shacks). arriveH game hours before the change the next crew's trucks drive in along the lease road, roadX out past the pad (plus the pad's extra size over the single's, kit.json padHalf - 30), from roadFarZ, turning in at gateZ; leaveH after the change the last crew's trucks back out backM and drive away the same way. A drive takes driveS real seconds whatever the game speed. paints are the trucks' colours; at night they drive with their headlights and tail lights on (headlightM glows). nod is how far a truck dips on its springs as it brakes and squats as it pulls away, radians per m/s2.",
     "dayBays": [
       [
         23.5,
@@ -249,7 +270,8 @@
     "headlightM": 1.2,
     "headlightColour": "#fff6dc",
     "tailColour": "#ff2a1a",
-    "backM": 4.0
+    "backM": 4.0,
+    "nod": 0.02
   },
   "shakerCam": {
     "about": "The shaker camera (src/render/shakercam.ts): a security camera on a post over the shale shakers, shown as a small live picture in the top right of the 3D window's clear part. at and look are x, height above the pad, z (land.py's lease). The picture is widthPx x heightPx, redrawn fps times a second, or quietFps while nothing is happening (liteFps on the Lite tier, where 0 leaves it off: a second picture would take Lite past its 150k-triangle budget); on screen it is screenFrac of the window wide, at most maxCss CSS pixels, marginCss in from the edges; it stays at quietShare of that until the KICK, GAS, H2S or LOSS lamp lights or the BOP closes, then grows over growS seconds, and hides when the clear part is under minBandCss tall or the window under minWidthCss wide. grain, scan, wash (toward grey), vignette and tint grade it like a security camera; bezelPx is its dark frame; recColour the blinking recording dot.",

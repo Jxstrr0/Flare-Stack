@@ -943,6 +943,8 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           tongs: false,
           elevator,
           crew: { slips: 'off', tongs: false },
+          handsOff: true,
+          quillM: quill.x,
           sounds: floorSounds,
         },
         scene: {
