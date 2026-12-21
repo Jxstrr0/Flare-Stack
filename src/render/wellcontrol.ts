@@ -25,6 +25,8 @@
 import * as THREE from 'three';
 import tuning from '../data/tuning/render.json';
 import lease from '../data/tuning/lease.json';
+import { createBop, stackTop, type Bop } from './gear/bop';
+import type { MachineKit } from './machine';
 
 const W = tuning.wellControl;
 const T = tuning.rotary;
@@ -44,17 +46,6 @@ export function boreLevel(flowOutBblMin: number, gpm: number): number {
 /** True while the shaker camera should show the cellar: the first cellarSeconds (real) after a shut-in. */
 export function cellarShowing(sinceShutInS: number | null): boolean {
   return sinceShutInS !== null && sinceShutInS < W.cellarSeconds;
-}
-
-/**
- * The BOP stack as the rig kit builds it (tools/blender/rigkit/land.py
- * bop_stack), heights over the cellar floor: the middle of each ram body,
- * and the stack's top.
- */
-export function stackTop(rams: number): { ramY: number[]; top: number } {
-  const base = 0.15 + 0.68 + 0.56; // wellhead, then the drilling spool
-  const ramY = Array.from({ length: rams }, (_, k) => base + 0.3 + k * 0.6);
-  return { ramY, top: base + 0.6 * rams + 0.85 };
 }
 
 /** What the well control parts show this frame, from the tour. */
@@ -82,9 +73,9 @@ export interface WellControlInput {
 export interface WellControl {
   /** The mud at the table and the cellar parts: add to the scene. */
   readonly group: THREE.Group;
-  /** Shows the cellar parts once rig v2's stack (with `rams` rams) is in the scene; null hides them. */
-  setStack(rams: number | null): void;
-  /** True while the cellar parts show (rig v2's stack, on land). */
+  /** Shows the BOP stack (with `rams` rams) once rig v2 is in the scene; null hides it. `camera`: the shaker camera may turn to it. */
+  setStack(rams: number | null, camera?: boolean): void;
+  /** True while the shaker camera may turn to the stack (rig v2, on land). */
   readonly hasStack: boolean;
   update(input: WellControlInput): void;
   /** Where the cellar camera stands and looks, for the shaker camera. */
@@ -158,8 +149,11 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+/** Hydraulics start and stop softly. */
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
 /** The well control parts for a rig whose floor stands `floorHeight` m over the pad. */
-export function createWellControl(floorHeight: number): WellControl {
+export function createWellControl(kit: MachineKit, floorHeight: number): WellControl {
   const group = new THREE.Group();
   group.name = 'well-control';
   const owned: { dispose(): void }[] = [];
@@ -192,53 +186,26 @@ export function createWellControl(floorHeight: number): WellControl {
   mud.visible = false;
   group.add(mud);
 
-  // --- The cellar: tail rods on the top pipe ram's bonnets, and the hydraulic
-  // hoses to them. Built when rig v2's stack shows (setStack).
+  // --- The cellar: the BOP stack (gear/bop.ts), built once rig v2 has loaded
+  // (setStack).
   const ground = -floorHeight;
   const cellar = new THREE.Group();
   cellar.visible = false;
   group.add(cellar);
-  const steel = own(new THREE.MeshLambertMaterial({ color: new THREE.Color(tuning.colours.steel) }));
-  const hoseMaterial = own(new THREE.MeshLambertMaterial({ color: new THREE.Color('#1c1d20') }));
-  const rodGeometry = own(new THREE.CylinderGeometry(W.rodRadius, W.rodRadius, W.rodM, 10));
-  rodGeometry.rotateZ(Math.PI / 2);
-  const hoseGeometry = own(new THREE.TorusGeometry(0.22, 0.022, 5, 12, Math.PI));
-  const packingGeometry = own(new THREE.TorusGeometry(0.22, 0.05, 6, 20));
-  const rods: { mesh: THREE.Mesh; side: number }[] = [];
-  const hoses: THREE.Mesh[] = [];
-  let ramY = 0;
-  let annularY = 0;
-  // The bonnet's outer end (land.py: the operator cylinder reaches x 1.27 + 0.125).
-  const bonnetEnd = 1.395;
-  let annular: THREE.Mesh | null = null;
+  let bop: Bop | null = null;
+  let watched = false;
   const cellarView = { at: new THREE.Vector3(), look: new THREE.Vector3() };
 
-  function setStack(rams: number | null): void {
-    cellar.clear();
-    rods.length = 0;
-    hoses.length = 0;
+  function setStack(rams: number | null, camera = true): void {
     cellar.visible = rams !== null;
+    watched = rams !== null && camera;
     if (rams === null) return;
-    const stack = stackTop(rams);
-    ramY = ground + stack.ramY[rams - 1]!;
-    annularY = ground + stack.top - 0.85;
-    for (const side of [-1, 1]) {
-      const rod = new THREE.Mesh(rodGeometry, steel);
-      cellar.add(rod);
-      rods.push({ mesh: rod, side });
-      // A hose loop from the top of each bonnet back to the stack.
-      const hose = new THREE.Mesh(hoseGeometry, hoseMaterial);
-      hose.position.set(side * 0.95, ramY + 0.24, 0.18);
-      hose.rotation.set(0, side < 0 ? Math.PI : 0, 0);
-      cellar.add(hose);
-      hoses.push(hose);
+    if (!bop) {
+      bop = createBop(kit, rams);
+      bop.mesh.position.y = ground;
+      cellar.add(bop.mesh);
     }
-    // The annular's packing seen at its top: a dark ring that squeezes in.
-    const ring = new THREE.Mesh(packingGeometry, hoseMaterial);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = annularY + 0.86;
-    cellar.add(ring);
-    annular = ring;
+    const stack = stackTop(rams);
     // The cellar camera: in the substructure, a little above the stack,
     // never up into the rig floor's beams.
     const [ax, ay, az] = W.cellarAt as [number, number, number];
@@ -250,6 +217,8 @@ export function createWellControl(floorHeight: number): WellControl {
   let level = 0;
   let closed = 0;
   let annularClosed = 0;
+  /** How hard the closing unit's fluid is running through the hoses, 0 to 1. */
+  let rush = 0;
   let first = true;
   let sinceShutIn: number | null = null;
 
@@ -257,7 +226,7 @@ export function createWellControl(floorHeight: number): WellControl {
     group,
     setStack,
     get hasStack() {
-      return cellar.visible;
+      return watched;
     },
     cellarView,
     get sinceShutIn() {
@@ -297,16 +266,10 @@ export function createWellControl(floorHeight: number): WellControl {
       annularClosed = move(annularClosed, W.annularSeconds);
       first = false;
       if (!cellar.visible) return;
-      for (const r of rods) {
-        // Open, the rod stands out of the bonnet; closing, it slides back in.
-        const out = bonnetEnd + W.rodM / 2 - W.travelM * closed;
-        r.mesh.position.set(r.side * out, ramY, 0);
-      }
-      // The hoses shudder while the fluid moves (the ram moving either way).
-      const moving = closed !== wasClosed || (annularClosed > 0 && annularClosed < 1);
-      const shake = moving && !input.still ? W.shakeM * Math.sin(input.time * 40) : 0;
-      for (const h of hoses) h.position.z = 0.18 + shake;
-      if (annular) annular.scale.setScalar(1 - 0.45 * annularClosed);
+      // The hoses shudder while the fluid moves (the ram moving either way), and settle.
+      const moving = closed !== wasClosed ? 1 : annularClosed > 0 && annularClosed < 1 ? 0.4 : 0;
+      rush += (moving - rush) * (1 - Math.exp(-input.dt * 6));
+      bop?.update(smooth(closed), smooth(annularClosed), input.still ? 0 : W.shakeM * rush * Math.sin(input.time * 40));
     },
     dispose() {
       for (const o of owned) o.dispose();

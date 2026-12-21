@@ -714,12 +714,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   hoist.add(tools.elevators);
   const floorWork = createFloorWork();
   // Gas cut mud at the table and the BOP closing in the cellar (wellcontrol.ts).
-  const wellControl = own(createWellControl(R.floorHeight));
+  const wellControl = own(createWellControl(machines, R.floorHeight));
   scene.add(wellControl.group);
   /** The cellar's game-built parts sit on rig v2's baked stack, on land (offshore the stack is out of sight). */
   function syncStack(): void {
     const land = siteKind === 'land' || siteKind === 'arctic';
-    wellControl.setStack(useKit() && rigKind === 'baked' && land ? (kitSizes(style) as { bopRams?: number }).bopRams ?? 2 : null);
+    wellControl.setStack(useKit() && rigKind === 'baked' ? (kitSizes(style) as { bopRams?: number }).bopRams ?? 2 : null, land);
   }
 
   // --- Crew, weather and the blowout ----------------------------------------------

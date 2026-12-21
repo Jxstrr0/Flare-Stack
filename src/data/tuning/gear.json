@@ -50,5 +50,9 @@
     "gearRatio": 4.2,
     "easeS": 1.4,
     "replaces": [{ "box": [-23.7, -17.3, 0.19, 4.2, -13.1, 4.1], "paints": ["red", "steelDark", "chrome", "blue"] }]
+  },
+  "bop": {
+    "about": "The BOP stack (gear/bop.ts): how it moves is in render.json wellControl. The null in its box is the stack's top, which goes by how many rams the rig has.",
+    "replaces": [{ "box": [-1.5, 1.5, 0.27, null, -0.75, 0.75], "paints": ["red", "steel", "steelDark", "rail"] }, { "box": [-2.3, 2.3, 0.95, 1.3, -0.3, 0.3], "paints": ["steel"] }, { "box": [0.3, 2.65, 0, 4, -1, 1], "paints": ["hose"] }]
   }
 }
