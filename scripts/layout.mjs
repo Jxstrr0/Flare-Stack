@@ -119,6 +119,9 @@ const SCENES = [
   },
   { name: 'cab, rig view', open: async () => {} },
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
+  // Gloves mode (Settings, Display): faders three to a row with − / + buttons;
+  // the page may scroll, like big text, so it only has to show every word.
+  { name: 'cab, gloves mode', gloves: true, scrolls: true, open: async () => {} },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, kill tab', open: async (page) => page.click('.tab >> nth=2') },
@@ -437,7 +440,7 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
   await page.addInitScript((settings) => {
     localStorage.setItem('flarestack.analytics', 'off');
     if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}) });
+  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}), ...(scene.gloves ? { gloves: true } : {}) });
   // Flat graphics: this check is about the page's words and boxes, and a
   // software-drawn 3D view (the start screen's is full-screen) only slows
   // it down. The 3D window check (render-check.mjs) covers the 3D view.
@@ -458,7 +461,7 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
   const problems = await page.evaluate(findProblems, {
     rootSelector: scene.root ?? '.screen',
     layerSelector: scene.layer ?? null,
-    mustFit: scale === 1 && !scene.root,
+    mustFit: scale === 1 && !scene.root && !scene.scrolls,
   });
   problems.push(...errors.map((e) => `page error: ${e}`));
   const label = `${viewport.name}: ${scene.name}, ${scale * 100}% text`;

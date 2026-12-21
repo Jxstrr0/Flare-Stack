@@ -31,11 +31,18 @@ export interface Haptics {
   update(state: TourState, on: boolean, still: boolean, nowMs: number): void;
   /** Forgets the last frame (a new tour), so it doesn't buzz for what was already lit. */
   reset(): void;
+  /**
+   * A fader's detent (src/ui/fader.ts): a tiny buzz of `ms`, unless an alarm's
+   * buzz is still running (a new vibrate call would cut it short).
+   */
+  tick(ms: number, nowMs: number): void;
 }
 
 export function createHaptics(): Haptics {
   let prev: SoundSnapshot | null = null;
   let lastBuzz = -Infinity;
+  /** When the last alarm pattern finishes buzzing. */
+  let busyUntil = -Infinity;
   return {
     update(state, on, still, nowMs) {
       const next = snapshot(state);
@@ -45,6 +52,7 @@ export function createHaptics(): Haptics {
       const pattern = buzzFor(cues);
       if (!pattern) return;
       lastBuzz = nowMs;
+      busyUntil = nowMs + pattern.reduce((a, b) => a + b, 0);
       try {
         navigator.vibrate(pattern);
       } catch {
@@ -53,6 +61,14 @@ export function createHaptics(): Haptics {
     },
     reset() {
       prev = null;
+    },
+    tick(ms, nowMs) {
+      if (!canBuzz() || nowMs < busyUntil) return;
+      try {
+        navigator.vibrate(ms);
+      } catch {
+        // Not allowed yet (no tap so far): no buzz.
+      }
     },
   };
 }

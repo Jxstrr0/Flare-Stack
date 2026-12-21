@@ -116,5 +116,12 @@
     "duckLevel": 0.15,
     "holdSeconds": 5,
     "returnSeconds": 2.5
+  },
+  "detent": {
+    "about": "A fader's soft click at each step (src/ui/fader.ts): a few milliseconds of band-passed noise on the alarms bus (the panel's own sounds).",
+    "seconds": 0.006,
+    "level": 0.18,
+    "hz": 3200,
+    "q": 2
   }
 }
