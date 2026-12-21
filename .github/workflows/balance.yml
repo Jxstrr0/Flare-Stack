@@ -1,0 +1,114 @@
+# Weekly balance: plays the balance bot's six full reports against main and
+# opens one pull request with whatever numbers changed (docs/BALANCE*.md).
+#
+# Sundays at 4 am in Saskatchewan (10:00 UTC), or by hand from the Actions
+# tab. Free: the repo is public and it uses no keys, only the run's own token.
+# The reports are seeded, so a week that changed nothing makes no PR.
+#
+# Only the last job can write, and only to the balance/weekly branch and its
+# PR. Nothing here merges anything.
+
+name: Weekly balance
+
+on:
+  schedule:
+    - cron: '0 10 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: balance
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: ${{ matrix.region }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        # Seeds a driver: what each report has been run with so far.
+        include:
+          - { region: esker, seeds: 5 }
+          - { region: coldspring, seeds: 10 }
+          - { region: offshore, seeds: 5 }
+          - { region: legends, seeds: 5 }
+          - { region: superdeep, seeds: 6 }
+          - { region: career, seeds: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Play the wells
+        env:
+          BALANCE_REGION: ${{ matrix.region }}
+          BALANCE_SEEDS: ${{ matrix.seeds }}
+          BALANCE_CAREER_STEPS: 200
+        run: npm run balance
+
+      - name: Pick out the report
+        run: mkdir report && git diff --name-only -- docs | xargs -r cp -t report
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: balance-${{ matrix.region }}
+          path: report
+          if-no-files-found: ignore
+          retention-days: 30
+
+  pull-request:
+    name: Pull request
+    needs: report
+    # One failed report still lets the others through.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the balance/weekly branch
+      pull-requests: write # its PR
+      actions: write # read the reports, and start the PR check on it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --dir reports --pattern 'balance-*' || true
+          find reports -name 'BALANCE*.md' -exec cp -t docs {} + 2>/dev/null || true
+          if git diff --quiet -- docs; then
+            echo "No numbers changed this week." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          BRANCH=balance/weekly
+          git config user.name "Jxstrr0"
+          git config user.email "322161611+Jxstrr0@users.noreply.github.com"
+          git checkout -q -B "$BRANCH"
+          git commit -q -m "Weekly balance reports" -- docs
+          # This branch is the robot's own, made again from main each week.
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+
+          # A push by the run's own token starts no checks, so start them here.
+          gh workflow run check.yml --ref "$BRANCH"
+
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Weekly balance reports" \
+              --body "The balance bot played its reports on main. Only docs/BALANCE*.md changed: the targets table at the top of each says what is met and what is not." \
+              || echo "Couldn't open the PR. Open it here: https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi

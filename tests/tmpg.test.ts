@@ -1,0 +1,4 @@
+import {writeFileSync} from 'node:fs';import {it} from 'vitest';import {generateWell,TEMPLATES,LEGENDS} from '../src/sim/templates';import {forgetSavedWells} from '../src/sim/data';import {playWell} from './balance/bot';
+it('x',()=>{let o='';const reg=process.env.REG!;const part=Number(process.env.PART);const all:any[]=reg==='legends'?LEGENDS as any:TEMPLATES[reg as 'esker']!;const st=Date.now();
+all.forEach((t,i)=>{if(i%2!==part||(Date.now()-st)>540000)return;for(const d of ['careful','greedy'] as const){let k=0,l=0,p=0,h=0,loss=0,rep=0;const N=2;for(let s=0;s<N;s++){const r=playWell(generateWell(t,'g'+s),'g'+s,d);k+=r.kicks;l+=r.outcome==='handedOver'?0:1;p+=r.settlement.profit/N;h+=r.hours/N;loss+=r.lossBbl/N;}
+o+=`${t.id} ${d}: lost ${l}/${N} kicks ${k} profit ${Math.round(p/1000)}k hours ${Math.round(h)} mudlost ${Math.round(loss)}\n`;writeFileSync(`/tmp/x/g-${reg}-${part}`,o)}forgetSavedWells()})},580000);
