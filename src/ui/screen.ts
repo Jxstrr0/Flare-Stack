@@ -196,7 +196,7 @@ export interface Screen {
   /** Back to the pause card's menu page (the start screen is coming up). */
   closePages(): void;
   /** Opens a page of the pause card from the start screen; its Back calls `back`. */
-  openPage(id: 'settings' | 'saves', back: () => void): void;
+  openPage(id: 'settings' | 'saves' | 'help', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -660,6 +660,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
+  const helpItem = menuItem(t('menu.help'), () => menu.show('help'), 'help');
+  // The Help page: how a tour goes in four steps, then the keys.
+  const helpPage = [
+    el('p', { class: 'overlay__note' }, [t('help.intro')]),
+    el('ol', { class: 'help-steps' }, (['help.step1', 'help.step2', 'help.step3', 'help.step4'] as const).map((k) => el('li', {}, [t(k)]))),
+    el('p', { class: 'overlay__fine' }, [t('help.more')]),
+    keysHelp,
+  ];
   const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
   // The About tab's version line: seven taps on it open dev mode (src/ui/dev.ts).
@@ -690,6 +698,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          helpItem.button,
           mainMenuItem.button,
         ]),
       ],
@@ -710,6 +719,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily] : [],
+        help: helpPage,
       },
       tabs: {
         game: [
@@ -729,7 +739,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             ...autoSlowChoices.map((c) => c.button),
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.autoSlowNote')]),
-          keysHelp,
         ],
         sound: [sound.root],
         display: [graphics.root],

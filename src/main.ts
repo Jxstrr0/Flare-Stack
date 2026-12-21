@@ -824,6 +824,10 @@ async function boot(): Promise<void> {
       hideTitle();
       screen.openPage('settings', showTitle);
     },
+    onHelp() {
+      hideTitle();
+      screen.openPage('help', showTitle);
+    },
     onCredits() {
       hideTitle();
       openFinale(true, showTitle);

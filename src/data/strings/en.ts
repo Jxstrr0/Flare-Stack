@@ -12,7 +12,6 @@
 export const en = {
   // Game and studio
   'game.title': 'Flare Stack',
-  'game.studio': 'Longlight Interactive',
   'game.made': 'A Longlight Interactive game, made in Canada',
   'game.copyright': '© {year} Kelbo / Longlight Interactive',
   'game.version': 'v{version}',
@@ -474,6 +473,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.startScreen': 'The start screen has a Help page, and the flare is lit beside the derrick.',
   'news.kickFeel': 'A kick now rumbles: the cab shakes, the pit gauge trembles and the phone beats faster until you shut in.',
   'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
@@ -497,6 +497,13 @@ export const en = {
   // The pause card's menu and pages (src/ui/menu.ts)
   'menu.settings': 'Settings',
   'menu.saves': 'Saves',
+  'menu.help': 'Help',
+  'help.intro': 'You\u2019re the driller. Drill the well to TD, and catch the kick before it catches you.',
+  'help.step1': 'Drill: bring up the pumps and rotary, then ease weight onto the bit. Keep the hole weight between the forecast lines.',
+  'help.step2': 'Watch the pit. When the bit speeds up or the pit climbs, tap Flow check: pumps off, and see if she flows.',
+  'help.step3': 'If the pit keeps gaining, hold Shut in. Every barrel you let in makes the kill harder.',
+  'help.step4': 'Kill her from the sheet on the Kill tab: pumps to the kill rate, the choke holding the drillpipe on schedule. Then drill on and run casing.',
+  'help.more': 'Tap any gauge for what it means. The first tour walks you through it all with the toolpush.',
   'menu.newTour': 'New tour',
   'menu.newTourNote': 'Pick a well, then hold to start it. The tour you\u2019re on is replaced.',
   'menu.back': 'Back',

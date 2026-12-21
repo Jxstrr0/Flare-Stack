@@ -3974,14 +3974,6 @@ a.studio__link {
   text-shadow: 0 1px 12px var(--title-shade);
 }
 
-.title__studio {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
 
 .title__wordmark {
   margin: 0;
@@ -4070,6 +4062,16 @@ a.studio__link {
   gap: 8px;
 }
 
+/* The row every Longlight game shares: Saves, Settings, Help, side by side. */
+.title__grid--shared {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.title__grid--shared .title__button {
+  gap: 8px;
+  padding: 8px 10px;
+}
+
 .title__button {
   min-height: calc(var(--tap) + 4px);
   display: flex;
@@ -4135,10 +4137,6 @@ a.studio__link {
   color: var(--title-fine);
 }
 
-.title__copy {
-  margin-left: auto;
-}
-
 .title__made {
   margin-top: 0;
   gap: 0.35em;
@@ -4163,6 +4161,15 @@ a.studio__link {
   .title__button--continue:hover {
     background: var(--accent-hover);
   }
+}
+
+/* The Help page (src/ui/screen.ts): a tour in four steps. */
+.help-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 0.6em;
+  line-height: 1.45;
 }
 
 /* The flare breathes and the derrick's beacon blinks (never with reduced motion). */

@@ -2,7 +2,8 @@
 //
 // The game opens on a single rig at night on the prairie, the flare stack
 // burning beside it, with the menu over it: Continue (or Start, the first
-// time), Career, Daily tour, Saves and Settings, and Credits in the fine print.
+// time), Career and Daily tour, then Saves, Settings and Help (the row every
+// Longlight game shares), and Credits in the fine print.
 // The drawing is a small SVG bundled into the page, so it shows at once, even
 // offline and on the Flat graphics setting. The live 3D rig then fades in over
 // it (`sceneHost`), drawn by the cab window's stage from a camera shot
@@ -24,6 +25,7 @@ export interface TitleHooks {
   onDaily(): void;
   onSaves(): void;
   onSettings(): void;
+  onHelp(): void;
   /** The credits; no Credits link without it. */
   onCredits?: () => void;
   /** The player read (or dismissed) the What's new note. */
@@ -107,12 +109,15 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   const daily = titleButton('daily', () => hooks.onDaily(), 'daily');
   const saves = titleButton('saves', () => hooks.onSaves(), 'saves');
   const settings = titleButton('settings', () => hooks.onSettings(), 'settings');
+  const help = titleButton('help', () => hooks.onHelp(), 'help');
   setText(career.name, t('career.button'));
   setText(daily.name, t('daily.title'));
   setText(daily.detail, t('title.dailyDetail'));
   setText(saves.name, t('menu.saves'));
   setText(settings.name, t('menu.settings'));
+  setText(help.name, t('menu.help'));
   settings.detail.hidden = true;
+  help.detail.hidden = true;
 
   const credits = el('button', { class: 'title__link', type: 'button' }, [t('title.credits')]);
   credits.addEventListener('click', () => hooks.onCredits?.());
@@ -142,19 +147,19 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
     art,
     sceneHost,
     el('header', { class: 'title__head' }, [
-      el('p', { class: 'title__studio' }, [t('game.studio')]),
       el('h1', { class: 'title__wordmark', id: 'title-name' }, [t('game.title')]),
       el('p', { class: 'title__tagline' }, [t('title.tagline')]),
       newsBox,
     ]),
     el('nav', { class: 'title__menu', 'aria-label': t('title.menu') }, [
       go.button,
-      el('div', { class: 'title__grid' }, [career.button, daily.button, saves.button, settings.button]),
+      // This game's own extras, then the row every Longlight game shares: Saves, Settings, Help.
+      el('div', { class: 'title__grid' }, [career.button, daily.button]),
+      el('div', { class: 'title__grid title__grid--shared' }, [saves.button, settings.button, help.button]),
       el('p', { class: 'title__fine' }, [
         el('span', {}, [t('game.version', { version: __APP_VERSION__ })]),
         creditsDot,
         credits,
-        el('span', { class: 'title__copy' }, [t('game.copyright', { year: 2026 })]),
       ]),
       el('p', { class: 'title__fine title__made' }, [t('game.made'), mapleLeaf()]),
     ]),

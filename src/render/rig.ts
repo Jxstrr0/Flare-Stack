@@ -942,6 +942,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // A helium well's gas doesn't burn: the flare stays at its pilot (ESKER.md, section 8).
       ventedBbl: state.pit.ventedBbl,
       gasUnits: shot?.gasUnits ?? gasUnits(state),
+      burn: shot?.flareBurn,
       lit,
       camera,
       flicker: flickerClock,
