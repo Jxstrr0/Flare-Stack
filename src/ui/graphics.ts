@@ -46,7 +46,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { fps, b };
   });
 
-  // Two on-off pairs: plain gauges, and keeping the screen awake.
+  // On-off pairs: plain gauges, keeping the screen awake, and gloves mode.
   const pair = (on: StringKey, off: StringKey, set: (v: boolean) => void): { on: HTMLButtonElement; off: HTMLButtonElement } => {
     const make = (label: StringKey, v: boolean): HTMLButtonElement => {
       const b = el('button', { class: 'choice', type: 'button' }, [t(label)]);
@@ -60,6 +60,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
   };
   const plain = pair('display.gaugesPlain', 'display.gaugesOwn', (v) => (getSession().settings.plainGauges = v));
   const awake = pair('display.awakeOn', 'display.awakeOff', (v) => (getSession().settings.awake = v));
+  const gloves = pair('display.glovesOn', 'display.glovesOff', (v) => (getSession().settings.gloves = v));
 
   const root = el('div', { class: 'graphics' }, [
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
@@ -83,6 +84,12 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       awake.off,
     ]),
     el('p', { class: 'overlay__fine' }, [t('display.awakeNote')]),
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.gloves') }, [
+      el('span', { class: 'choices__label' }, [t('display.gloves')]),
+      gloves.off,
+      gloves.on,
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.glovesNote')]),
   ]);
 
   return {
@@ -96,6 +103,8 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       setAttr(plain.off, 'aria-pressed', s.plainGauges ? 'false' : 'true');
       setAttr(awake.on, 'aria-pressed', s.awake ? 'true' : 'false');
       setAttr(awake.off, 'aria-pressed', s.awake ? 'false' : 'true');
+      setAttr(gloves.on, 'aria-pressed', s.gloves ? 'true' : 'false');
+      setAttr(gloves.off, 'aria-pressed', s.gloves ? 'false' : 'true');
     },
   };
 }

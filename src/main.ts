@@ -297,6 +297,8 @@ async function boot(): Promise<void> {
   quietGestures();
   // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
   const haptics = createHaptics();
+  /** When a fader last ticked (onDetent). */
+  let lastDetent = -Infinity;
   // "How it really works" (src/game/explainers.ts): which hazards the player
   // has met, for a card on the report the first time. Kept per player, not
   // in the save; private mode can block localStorage outright.
@@ -369,6 +371,15 @@ async function boot(): Promise<void> {
     },
     onSoundPreview(bus: Bus): void {
       sound.preview(bus, session.settings.sound);
+    },
+    onDetent(): void {
+      // A fader clicked into a new step: a soft click and, where the phone can
+      // and the buzz is on, a tiny tick. A fast drag ticks at most every tickGapMs.
+      const now = performance.now();
+      if (now - lastDetent < controlsTuning.fader.tickGapMs) return;
+      lastDetent = now;
+      sound.detent();
+      if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
     onGuideDone(): void {
       if (!session.guide?.showing) return;
@@ -1164,6 +1175,9 @@ async function boot(): Promise<void> {
     // Plain gauges (Settings, Display): style.css swaps the gauges' tints for plain ink.
     const gauges = session.settings.plainGauges ? 'plain' : 'own';
     if (document.documentElement.dataset.gauges !== gauges) document.documentElement.dataset.gauges = gauges;
+    // Gloves mode (Settings, Display): style.css makes the faders bigger, with − / + buttons.
+    const gloves = session.settings.gloves ? 'on' : 'off';
+    if (document.documentElement.dataset.gloves !== gloves) document.documentElement.dataset.gloves = gloves;
     sound.update(session.tour, session.settings.sound, still);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
