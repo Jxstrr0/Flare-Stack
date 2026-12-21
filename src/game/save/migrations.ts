@@ -447,6 +447,18 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 26, heat: { ...tour.heat, offSeconds: 0, gel: null } } };
     },
   },
+  {
+    // Kicks nobody shut in go on the record (kicks[].ignored, left out on a
+    // kick that was). Every kick in an older save was shut in; one still
+    // open in the hole is picked up on the next step.
+    from: 26,
+    to: 27,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour)) throw new SaveFormatError('v26 tour');
+      return { ...raw, tour: { ...tour, version: 27 } };
+    },
+  },
 ];
 
 /**

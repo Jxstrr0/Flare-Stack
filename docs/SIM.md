@@ -173,6 +173,10 @@ pressures, the highest casing pressure against the lowest MAASP meanwhile,
 the method, when the well was dead and whether it was opened up live. Plan
 v2's grading: under 10 bbl, under MAASP and killed is good; over 25 bbl,
 past MAASP or opened live is a write-up; anything else is fair.
+A kick nobody shuts in counts too (Kelbo, 21 Dec 2026): once the pit gauge
+reaches the red KICK lamp with the well open, it goes on the record as a
+write-up with its biggest gain, and the toolpush says so. Shutting in while
+it's still coming replaces that with the shut-in's own record and grade.
 
 **The column during a kill.** Oil or water that trickles in while the pumps
 run mixes into the mud going past (cut mud). When the stack of slugs is
