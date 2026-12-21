@@ -102,6 +102,7 @@ interface Hum {
   pumpDepth: GainNode;
   rotaryOsc: OscillatorNode;
   rotaryGain: GainNode;
+  chatterDepth: GainNode;
   chokeGain: GainNode;
 }
 
@@ -494,6 +495,26 @@ function startHum(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Hum {
   rotaryOsc.start();
   waver.start();
 
+  // Bit chatter: a dry rattle, band-passed noise knocked open by the same bent
+  // saw as the pump, much quicker. It plays over the recorded machinery too.
+  const chatterNoise = loop(ctx, noise, 0.35);
+  const chatterFilter = ctx.createBiquadFilter();
+  chatterFilter.type = 'bandpass';
+  chatterFilter.frequency.value = m.chatterBandHz;
+  chatterFilter.Q.value = 1.5;
+  const chatterGain = ctx.createGain();
+  chatterGain.gain.value = 0;
+  chatterNoise.connect(chatterFilter).connect(chatterGain).connect(out);
+  const knock = ctx.createOscillator();
+  knock.type = 'sawtooth';
+  knock.frequency.value = m.chatterHz;
+  const knockShape = ctx.createWaveShaper();
+  knockShape.curve = curve;
+  const chatterDepth = ctx.createGain();
+  chatterDepth.gain.value = 0;
+  knock.connect(knockShape).connect(chatterDepth).connect(chatterGain.gain);
+  knock.start();
+
   // Choke: high hiss, only while shut in with fluid coming through it.
   const chokeNoise = loop(ctx, noise, 0.7);
   const chokeFilter = ctx.createBiquadFilter();
@@ -515,6 +536,7 @@ function startHum(ctx: AudioContext, bus: GainNode, noise: AudioBuffer): Hum {
     pumpDepth,
     rotaryOsc,
     rotaryGain,
+    chatterDepth,
     chokeGain,
   };
 }
@@ -534,6 +556,7 @@ function setHum(e: Engine, state: TourState | null, scale: number): void {
   glide(h.engineGain.gain, (m?.engineLevel ?? 0) * scale * synth);
   glide(h.pumpDepth.gain, (m?.pumpLevel ?? 0) * scale * synth);
   glide(h.rotaryGain.gain, (m?.rotaryLevel ?? 0) * scale * synth);
+  glide(h.chatterDepth.gain, (m?.chatterLevel ?? 0) * scale);
   glide(h.chokeGain.gain, (m?.chokeLevel ?? 0) * scale);
   if (rec) {
     const r = t.machinery.recorded;

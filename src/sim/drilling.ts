@@ -56,6 +56,62 @@ export function formationRate(rock: RockType, bit: BitType, overbalancePsi: numb
   return ropFtPerHr({ rock, bit, wobKlb: t.refWobKlb, rpm: t.refRpm, bitLifePct: 100, overbalancePsi, holePct: 100, hard });
 }
 
+/** The top weight and rpm the edges are shares of (rigs.json: each control's top). */
+export interface RigTops {
+  wobKlb: readonly [number, number];
+  rpm: readonly [number, number];
+}
+
+export interface BitEdge {
+  /** Weight and rotary against this rock's edges: 1 is right on it, over 1 is past it. */
+  wob: number;
+  rpm: number;
+  /** How far past the edges the bit is, both together: 0 is smooth. */
+  over: number;
+  /** The rate as a share of the best this rock gives right on both edges, 0 to 1. */
+  share: number;
+  /** The rate against what the rock's plain formula gives at these faders. */
+  rate: number;
+  /** How many times as fast the bit wears. */
+  wear: number;
+}
+
+/** True once the chatter can be felt in the doghouse. */
+export function chattering(edge: BitEdge | null): boolean {
+  return edge !== null && edge.over >= tuning.edge.callOver;
+}
+
+/** The fader furthest past this rock's edge while the bit chatters, or null when it's smooth. */
+export function pastEdge(edge: BitEdge | null): 'wob' | 'rpm' | null {
+  if (!edge || !chattering(edge)) return null;
+  return edge.wob >= edge.rpm ? 'wob' : 'rpm';
+}
+
+/**
+ * The sweet spot. Each rock has a best weight and a best rotary speed on
+ * each rig. Coming up to both, the bit bites better and better; past either,
+ * the extra only makes it chatter: slower, and hard on the bit. `rpm` is the
+ * rotary's (a mud motor's own turns don't count; sliding has no groove to find).
+ */
+export function bitEdge(rock: RockType, wobKlb: number, rpm: number, rig: RigTops): BitEdge {
+  const t = tuning.edge;
+  const wob = wobKlb / (ROCKS[rock].edgeWob * rig.wobKlb[1]);
+  const turn = rpm / (ROCKS[rock].edgeRpm * rig.rpm[1]);
+  const over = Math.max(0, wob - 1) + Math.max(0, turn - 1);
+  const near = (x: number): number => clamp((x - t.bandFrom) / (1 - t.bandFrom), 0, 1);
+  // Past an edge the rate formula sees only the weight and rpm at the edge.
+  const wasted = Math.pow(Math.max(1, wob), -tuning.rop.wobExponent) * Math.pow(Math.max(1, turn), -tuning.rop.rpmExponent);
+  const rate = (1 + t.bonus * near(wob) * near(turn)) * wasted * Math.max(t.minRate, 1 - t.ratePerOver * over);
+  return {
+    wob,
+    rpm: turn,
+    over,
+    share: (rate * Math.pow(wob, tuning.rop.wobExponent) * Math.pow(turn, tuning.rop.rpmExponent)) / (1 + t.bonus),
+    rate,
+    wear: 1 + t.wearPerOver * over,
+  };
+}
+
 /** A clean hole drills at full speed; below 70% it slows down to 0.6 at 0%. */
 export function cleanFactor(holePct: number): number {
   const { cleanHoleAbovePct, dirtyHoleFactor } = tuning.rop;

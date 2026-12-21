@@ -14,7 +14,8 @@
 import t from '../data/tuning/floorsound.json';
 import pathTuning from '../data/tuning/path.json';
 import { RIGS } from '../sim/data';
-import { getWell, type TourState } from '../sim/tour';
+import { chattering } from '../sim/drilling';
+import { edgeNow, getWell, type TourState } from '../sim/tour';
 
 export const FLOOR_SOUNDS = ['slipsSet', 'slipsPull', 'tongBreak', 'spinner', 'roughneck', 'elevatorLatch', 'groan'] as const;
 export type FloorSound = (typeof FLOOR_SOUNDS)[number];
@@ -152,6 +153,14 @@ export function kickFeel(state: TourState): number {
   const over = state.live.flowOutBblMin > 0 ? state.live.returnsPct - 100 : 0;
   const flow = clamp01((over - t.returns.kickPct) / (t.returns.kickFullPct - t.returns.kickPct));
   return Math.max(flow, clamp01(state.pit.shownBbl / t.returns.feelFullBbl));
+}
+
+/** How hard the bit chatters past the rock's sweet spot, 0 to 1, for the sound and the cab shake. */
+export function chatterFeel(state: TourState): number {
+  const edge = edgeNow(state);
+  if (!edge || !chattering(edge)) return 0;
+  // Clear from the first chatter, so the edge can be found by ear.
+  return Math.min(1, t.chatter.from + (1 - t.chatter.from) * (edge.over / t.chatter.fullOver));
 }
 
 /** The top drive's torque as a share of its limit (1 = at the limit). */

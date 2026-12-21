@@ -8,7 +8,7 @@
 import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
-import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
+import { createTour, edgeNow, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
@@ -203,12 +203,13 @@ export function brakeInCharge(session: Session): boolean {
  * Puts the brake handle where it holds the bit as it is: feeding at today's
  * drilling rate while drilling on bottom, set otherwise. Called when the
  * brake takes over (a turn into the cab, a loaded tour), so the weight
- * doesn't jump.
+ * doesn't jump. The brake works on the rock's plain rate, without the sweet
+ * spot's share (tour.ts moveString).
  */
 export function handleToMatch(session: Session): void {
   const live = session.tour.live;
   const drilling = session.tour.mode === 'drilling' && live.wobKlb > 0 && live.ropFtHr > 0;
-  session.brake = drilling ? releaseFor(live.ropFtHr / 3600) : 0;
+  session.brake = drilling ? releaseFor(live.ropFtHr / (edgeNow(session.tour)?.rate ?? 1) / 3600) : 0;
 }
 
 /** The brake handle's feed rate now, ft/hr (0 with the brake set). */

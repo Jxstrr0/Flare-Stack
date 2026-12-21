@@ -1,5 +1,10 @@
 {
   "about": "The rig floor's recorded sounds and the ambience under the machinery (DOG-SFX-FLR-0001 to 0013, ElevenLabs sound effects, 19 Dec 2026; Kelbo picked them). src/audio/floorsounds.ts: the 3D scene posts one-shots (slips, tongs, spinner, iron roughneck, elevators) when it shows them, and each frame what it shows of the weather and the flare; src/audio/ambience.ts plays them on the machinery bus with the shaker and flowline from the sim. Loops hold loopSeconds of sound with loopPadSeconds of the same loop before and after (as the machinery pack). Levels are gains on the machinery bus; the files are evened to about -16 LUFS. wind: base + cloud x cloud + snowfall x snow, plus the sea (offshore) over its wait limit. rain only plays offshore, in seas past the wait limit (the game draws no rain). sleet follows the snowfall. muffle: heavy snow closes a low-pass on the whole machinery bus from openHz down to snowHz. shaker and flowline follow the returns (flowOutBblMin over fullBblMin); a kick (returns over 100% by kickPct) adds the hiss. The kick rumble (the flowline loop pitched down under a low-pass, itch review 21 Dec 2026) grows with the kick: the larger of the extra returns and the pit gain over feelFullBbl, until the well is shut in; the cab shake and the phone buzz follow the same share (kickFeel). The groan plays when the top drive's torque passes groanShare of its limit, or it stalls, no more often than every groanGapSeconds. The flare roar follows the flame (render flareburn.ts, 0 the pilot to 1 roaring), from flarePilot of full at the pilot. staleSeconds: with no 3D window (Flat), the scene stops posting and the ambience fades out.",
+  "chatter": {
+    "about": "How hard bit chatter is heard and felt (chatterFeel): from `from` as it starts, up to 1 at fullOver past the rock's edges (drilling.json edge).",
+    "from": 0.35,
+    "fullOver": 0.35
+  },
   "pack": "packs/floor/",
   "files": {
     "slipsSet": "dog-sfx-flr-0001-slips-set",

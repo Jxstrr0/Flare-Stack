@@ -512,6 +512,8 @@ export interface ShakeInput {
   kick?: number;
   /** How hard a blowout shakes the rig, 0 to 1 (rig.ts, from the spray and the fire). */
   blowout?: number;
+  /** How hard the bit chatters past the rock's sweet spot, 0 to 1 (floorsounds.ts chatterFeel). */
+  chatter?: number;
   /** The well was shut in this frame. */
   shutIn?: boolean;
 }
@@ -562,7 +564,7 @@ export function createCabShake(): CabShake {
       // The rattle: steady while the torque runs past rattleFrom of the limit.
       // (The torque is 0 unless the pipe turns or strains against a stall.)
       const strain = span(input.share, s.rattleFrom, 1);
-      const amp = energy * s.kickDeg + strain * s.rattleDeg + (input.kick ?? 0) * s.rumbleDeg + (input.blowout ?? 0) * s.blowoutDeg;
+      const amp = energy * s.kickDeg + strain * s.rattleDeg + (input.kick ?? 0) * s.rumbleDeg + (input.chatter ?? 0) * s.chatterDeg + (input.blowout ?? 0) * s.blowoutDeg;
       // Two unrelated tones per axis, so the shake never looks like a loop.
       const wave = (a: number, b: number, phase: number): number =>
         0.6 * Math.sin(clock * 2 * Math.PI * a + phase) + 0.4 * Math.sin(clock * 2 * Math.PI * b + 2 * phase);
