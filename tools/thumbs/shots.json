@@ -1,0 +1,118 @@
+{
+  "about": "Camera shots for the career's rig pictures (scripts/thumbs.mjs, tools/thumbs/rigs.ts), in the game's shot frame (src/render/shot.ts): metres around the rotary table, x right, y up from the rig floor, +z toward the doghouse. hour is the sky's hour of day, or 'dusk' for sundown on the shot's date (the floods come on as it gets dark); gasUnits keeps the flare burning. size is the picture: width x height in the card's CSS pixels times 2, drawn scale times bigger and shrunk, WebP at webpQuality. month picks the season shown (snow or not); duskDeg (default for all, or per rig) is how far the sun is below the horizon for 'dusk' (-3: blue hour with a glow left; above 0: golden hour, as on the desert rig). weather pins the sky (?weather=). kit lists upgrades fitted for the shot (none: the bare rig, as bought). handSize is the crew portraits' size.",
+  "size": {
+    "width": 640,
+    "height": 360,
+    "scale": 2,
+    "webpQuality": 0.8
+  },
+  "hour": "dusk",
+  "gasUnits": 600,
+  "rigs": {
+    "single": {
+      "position": [
+        25.6,
+        2.1,
+        19.9
+      ],
+      "target": [
+        -2,
+        10.7,
+        0
+      ],
+      "fovDeg": 58,
+      "month": 9
+    },
+    "double": {
+      "position": [
+        36.0,
+        3.0,
+        28.0
+      ],
+      "target": [
+        -2,
+        15.0,
+        0
+      ],
+      "fovDeg": 58,
+      "month": 9
+    },
+    "triple": {
+      "position": [
+        43.7,
+        3.6,
+        34.0
+      ],
+      "target": [
+        -2,
+        18.2,
+        0
+      ],
+      "fovDeg": 58,
+      "month": 8
+    },
+    "heavy": {
+      "position": [
+        46.6,
+        3.9,
+        36.2
+      ],
+      "target": [
+        -2,
+        19.4,
+        0
+      ],
+      "fovDeg": 58,
+      "month": 4,
+      "duskDeg": 1.5
+    },
+    "jackup": {
+      "position": [
+        20,
+        -3,
+        80
+      ],
+      "target": [
+        -3,
+        14,
+        0
+      ],
+      "fovDeg": 52,
+      "month": 7
+    },
+    "semi": {
+      "position": [
+        62,
+        -2,
+        58
+      ],
+      "target": [
+        -3,
+        14,
+        0
+      ],
+      "fovDeg": 52,
+      "month": 7
+    },
+    "arctic": {
+      "position": [
+        -46,
+        14,
+        40
+      ],
+      "target": [
+        2,
+        13,
+        0
+      ],
+      "fovDeg": 55,
+      "month": 3
+    }
+  },
+  "weather": "clear",
+  "duskDeg": -3,
+  "handSize": {
+    "width": 192,
+    "height": 192
+  }
+}

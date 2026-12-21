@@ -146,5 +146,28 @@ screen uses those variables and no new hex values.
   heavier, helper text a step smaller and dimmer, and status lines small on
   a darker strip edged in the region's colour. A long page with several
   kinds of thing to do gets tabs; a new section heading gets the ladder for free.
+- **Card pictures** (Kelbo, 21 Dec 2026, "add some imagery"; `src/ui/pictures.ts`):
+  each rig on the Rigs tab and each piece of kit in the Shop has a 16:9
+  picture across the top of its card, and each named hand on the Crew tab a
+  small square portrait. All are at dusk under the sodium floods, so they
+  read as one set. Files are `src/ui/pictures/{rig,kit,hand}-<id>.webp`
+  (640 x 360, portraits 192 x 192, 10 to 25 kB), bundled with hashed names,
+  loaded lazily, kept by the service worker once seen, and described for
+  screen readers by `picture.<kind>.<id>` in the string table. A card with
+  no file shows no picture. To make them again (by hand, not in the check):
+  - *Rigs:* `node scripts/thumbs.mjs [rig ...]` draws each rig with the
+    game's own stage (`tools/thumbs/rigs.html`, cameras, months and sun
+    height in `tools/thumbs/shots.json`), with the packs fetched from the
+    assets host. Set `LAYOUT_CHROMIUM` in the cloud, as for the layout check.
+  - *Shop kit:* `tools/blender/pictures/shop.py` builds each item from simple
+    shapes (ours, CC0, with the rig kit's textures) and renders it in Cycles
+    with Blender 4.5 (the build in `.github/workflows/bake.yml`), then
+    `node scripts/thumbs.mjs --png <dir>` shrinks the PNGs to WebP.
+  - *Crew:* `tools/blender/pictures/hands.py` poses Microsoft Rocketbox
+    people (MIT, the same library as the crew on the rig; Kelbo picked a face
+    of their own for every hand) from a sparse checkout of
+    github.com/microsoft/Microsoft-Rocketbox. Only the finished portraits
+    enter the repo, each with a row in `credits/ledger.json`. Shrink them
+    with `--png` like the kit.
 
 The directions Kelbo chose from: https://claude.ai/artifact/JpFhpujoneqhfVfv3vKMN1
