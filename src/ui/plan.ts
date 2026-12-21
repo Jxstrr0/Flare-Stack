@@ -23,6 +23,7 @@ import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText, svg } from './dom';
+import { axisTicks, formatter } from './format';
 import { BITS, iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
@@ -73,12 +74,18 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   // --- Mud window chart --------------------------------------------------------------
   const chart = svg('svg', { class: 'plan__svg', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const layersGroup = svg('g');
+  const grid = svg('g');
   const mudLine = svg('polyline', { class: 'plan__mud' });
   const shoeLine = svg('line', { class: 'cab__shoe', x1: 0, x2: W });
   const markerLine = svg('line', { class: 'cab__shoe cab__shoe--plan', x1: 0, x2: W });
-  chart.append(layersGroup, shoeLine, mudLine, markerLine);
+  chart.append(layersGroup, grid, shoeLine, mudLine, markerLine);
   const shoeLabel = el('span', { class: 'plan__label plan__label--shoe' });
   const transitionLabel = el('span', { class: 'plan__label plan__label--zone', hidden: true }, [t('plan.transition')]);
+  // The scales: mud weights along the top, depths down the rock column, and
+  // the planned mud's weight beside its line. Numbers, so kept as HTML: the
+  // drawing stretches.
+  const scales = el('div', { class: 'plan__scales', 'aria-hidden': 'true' });
+  const mudLabels = el('div', { 'aria-hidden': 'true' });
   const handle = el('div', {
     class: 'plan__handle',
     role: 'slider',
@@ -90,8 +97,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     chart,
     shoeLabel,
     transitionLabel,
+    mudLabels,
   ]);
-  const chartBox = el('div', { class: 'plan__chart' }, [plot, handle]);
+  const chartBox = el('div', { class: 'plan__chart' }, [plot, scales, handle]);
   const legend = el('ul', { class: 'plan__legend' }, [
     el('li', { 'data-swatch': 'window' }, [t('plan.legend.window')]),
     el('li', { 'data-swatch': 'kick' }, [t('plan.legend.kick')]),
@@ -167,6 +175,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     li: HTMLLIElement;
     text: HTMLElement;
     warn: HTMLElement;
+    advice: HTMLElement;
     group: HTMLElement;
     name: HTMLElement;
     lighter: HTMLButtonElement;
@@ -193,8 +202,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const group = el('div', { class: 'plan__mudset', role: 'group' }, [name, lighter, value, heavier, auto]);
     const text = el('span');
     const warn = el('span', { class: 'plan__warn' });
-    const li = el('li', { class: 'plan__section' }, [text, warn, group]);
-    return { li, text, warn, group, name, lighter, value, heavier, auto };
+    const advice = el('span', { class: 'plan__advice' });
+    const li = el('li', { class: 'plan__section' }, [text, warn, advice, group]);
+    return { li, text, warn, advice, group, name, lighter, value, heavier, auto };
   }
   const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
@@ -278,6 +288,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const lo = Math.floor(Math.min(...layers.map((l) => l.porePpg)) - offset - 0.5);
     const hi = Math.ceil(Math.max(...layers.map((l) => l.fracPpg)) + offset + 0.5);
     xOf = (ppg) => COLUMN + ((Math.min(hi, Math.max(lo, ppg)) - lo) / (hi - lo)) * (W - COLUMN);
+    span = [lo, hi];
     layersGroup.replaceChildren();
     for (const layer of layers) {
       const y = layer.topFt;
@@ -312,6 +323,40 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     placeAt(shoeLabel, w.shoeFt, bottom);
   }
   let xOf = (ppg: number): number => ppg;
+  /** The mud weights the chart runs between, ppg (buildChart sets it). */
+  let span: [number, number] = [0, 0];
+
+  /** True when a number centred at this depth misses the shoe and transition labels, which hang below theirs, even at 200% text. */
+  function clearOfLabels(w: WellSpec, ft: number): boolean {
+    const share = 1 / chartDepthFt(w);
+    const taken = [w.shoeFt, ...(w.possibleTransition ? [w.possibleTransition.topFt] : [])];
+    return taken.every((top) => (ft - top) * share < -0.07 || (ft - top) * share > 0.19);
+  }
+
+  /** The numbers on the chart's edges, in the player's units: drawn when the well or the units change. */
+  function drawScales(w: WellSpec): void {
+    const f = formatter(units);
+    const bottom = chartDepthFt(w);
+    const marks: HTMLElement[] = [];
+    grid.replaceChildren();
+    for (const tick of axisTicks(span[0], span[1], f.scale.density, 6)) {
+      const x = xOf(tick.at);
+      grid.append(svg('line', { class: 'plan__grid', x1: x, x2: x, y1: 0, y2: bottom }));
+      // The casing handle can sit over the right-hand end.
+      if (x > W * 0.78) continue;
+      const mark = el('span', { class: 'plan__tick plan__tick--mud' }, [tick.text]);
+      mark.style.left = `${((x / W) * 100).toFixed(2)}%`;
+      marks.push(mark);
+    }
+    marks.push(el('span', { class: 'plan__tick plan__tick--unit' }, [f.density.unit]));
+    axisTicks(bottom * 0.04, bottom * 0.94, f.scale.depth, 4).forEach((d) => {
+      if (!clearOfLabels(w, d.at)) return;
+      const mark = el('span', { class: 'plan__tick plan__tick--depth' }, [`${d.text} ${f.depth.unit}`]);
+      mark.style.top = `calc(24px + (100% - 48px) * ${(d.at / bottom).toFixed(4)})`;
+      marks.push(mark);
+    });
+    scales.replaceChildren(...marks);
+  }
 
   function placeAt(label: HTMLElement, ft: number, tdFt: number): void {
     label.style.top = `${((ft / tdFt) * 100).toFixed(2)}%`;
@@ -333,13 +378,24 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     setText(shoeLabel, v.shoe);
     setAttr(presetDefault, 'aria-pressed', v.presets.default ? 'true' : 'false');
     setAttr(presetNoCasing, 'aria-pressed', v.presets.noCasing ? 'true' : 'false');
+    presetNoCasing.hidden = v.presets.noCasing === null;
 
     // Planned mud, section by section, as a stepped line.
     const points: string[] = [];
+    const f = formatter(units);
+    const labels: HTMLElement[] = [];
     for (const s of sectionsOf(w, c.casingPoints, c.mudPpg)) {
-      const x = xOf(s.mudPpg).toFixed(2);
-      points.push(`${x},${s.shoeFt}`, `${x},${tvdOfMd(w, s.baseFt)}`);
+      const x = xOf(s.mudPpg);
+      const base = tvdOfMd(w, s.baseFt);
+      points.push(`${x.toFixed(2)},${s.shoeFt}`, `${x.toFixed(2)},${base}`);
+      // The weight about halfway down the section, on the left of a line far to the right.
+      const down = [0.5, 0.35, 0.65, 0.2, 0.8].map((k) => s.shoeFt + (base - s.shoeFt) * k);
+      const label = el('span', { class: 'plan__label plan__label--mud', 'data-side': x > W * 0.55 ? 'left' : 'right' }, [f.full(f.density, s.mudPpg)]);
+      label.style.left = `${((x / W) * 100).toFixed(2)}%`;
+      placeAt(label, down.find((ft) => clearOfLabels(w, ft)) ?? (s.shoeFt + base) / 2, chartDepthFt(w));
+      labels.push(label);
     }
+    mudLabels.replaceChildren(...labels);
     setAttr(mudLine, 'points', points.join(' '));
 
     const m = v.marker;
@@ -368,6 +424,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       setText(r.text, s.text);
       setText(r.warn, s.note ?? '');
       r.warn.hidden = s.note === null;
+      setText(r.advice, s.advice ?? '');
+      r.advice.hidden = s.advice === null;
       setAttr(r.group, 'aria-label', s.mud.label);
       setText(r.value, s.mud.text);
       r.lighter.disabled = !s.mud.lighter;
@@ -429,6 +487,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       if (!well || !choices) return;
       const drawKey = `${units}|${JSON.stringify(choices)}`;
       if (drawKey === drawnKey) return;
+      // First draw of this well, or the units switched.
+      if (!drawnKey.startsWith(`${units}|`)) drawScales(well);
       drawnKey = drawKey;
       draw(well, choices);
     },

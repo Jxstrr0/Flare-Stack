@@ -28,9 +28,10 @@
     "ventRepairShare": 0.15
   },
   "kickTolerance": {
-    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red).",
+    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red). helpBbl: the least a change must add before the plan screen suggests it.",
     "minIntensityPpg": 0.5,
-    "warnBbl": 10
+    "warnBbl": 10,
+    "helpBbl": 3
   },
   "casingMarker": {
     "about": "Where the plan screen's casing-point marker may go: at least clearFt below the shoe and above TD, in steps of stepFt.",

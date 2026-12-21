@@ -2957,6 +2957,57 @@ button {
   color: var(--warn);
 }
 
+/* The planned mud's weight beside its line. */
+.plan__label--mud {
+  transform: translate(5px, -50%);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan__label--mud[data-side='left'] {
+  transform: translate(calc(-100% - 5px), -50%);
+}
+
+/* The chart's scales: mud weights along the top edge, depths down the rock column. */
+.plan__scales {
+  pointer-events: none;
+}
+
+.plan__tick {
+  position: absolute;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.plan__tick--mud {
+  bottom: calc(100% - 22px);
+  transform: translateX(-50%);
+}
+
+.plan__tick--unit {
+  bottom: calc(100% - 22px);
+  left: 0;
+}
+
+.plan__tick--depth {
+  left: 2px;
+  transform: translateY(-50%);
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--glass);
+  color: var(--text);
+}
+
+.plan__grid {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.14;
+  vector-effect: non-scaling-stroke;
+}
+
 /* The casing marker's handle: a 44 px pill on the right, centred on its line. */
 .plan__handle {
   position: absolute;
@@ -3033,6 +3084,12 @@ button {
   color: var(--danger);
 }
 
+/* What to do about a low kick tolerance: plain text, the warning above it carries the colour. */
+.plan__advice {
+  display: block;
+  color: var(--text);
+}
+
 /* Each section's mud stepper (Kelbo, 20 Dec 2026): name, lighter, weight,
    heavier, and Auto once the player has set it. Wraps at big text sizes. */
 .plan__mudset {
@@ -3045,6 +3102,11 @@ button {
 }
 
 .plan__mudname { min-width: 6.5em; }
+
+/* On a phone the name takes its own line, so − weight + stay side by side. */
+@media (max-width: 30em) {
+  .plan__mudname { flex-basis: 100%; }
+}
 
 .plan__step {
   min-width: var(--tap);

@@ -825,6 +825,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({
     onAgain: () => hooks.onRestart(),
+    onCareer: () => hooks.onCareerStart(),
+    offerCareer: () => {
+      const { career: started, tour } = getSession();
+      return started === null && tour.mode === 'done' && (WELL_CHOICES as readonly string[]).includes(tour.wellId);
+    },
     onRetry: () => hooks.onRetry?.(),
     canRetry: () => canRetry(getSession()),
     runs: () => hooks.runs?.(getSession()) ?? [],
