@@ -48,9 +48,9 @@ def deck(r: Rig, lm: Builder, vl: Builder) -> None:
         lm.slab(min(xa, xb) - 0.15, max(xa, xb) + 0.15, g, g + 0.25, min(za, zb) - 0.15, max(za, zb) + 0.15, "steelDark")
         long = math.dist((xa, za), (xb, zb))
         for h in (0.6, 1.15):
-            vl.sweep(prof_square(0.05), (xa, g + h, za), (xb, g + h, zb), "rail", segments=round(long / 6), caps=False)
-        for k in range(round(long / 3)):
-            t = k * 3 / long
+            vl.sweep(prof_square(0.05), (xa, g + h, za), (xb, g + h, zb), "rail", segments=round(long / 12), caps=False)
+        for k in range(round(long / 4)):
+            t = k * 4 / long
             x, z = xa + (xb - xa) * t, za + (zb - za) * t
             vl.sweep(prof_square(0.06), (x, g + 0.2, z), (x, g + 1.15, z), "rail", segments=1, caps=False)
     # Walkways painted on the deck, from the cabins forward to the accommodation.
@@ -137,7 +137,7 @@ def crane(r: Rig, lm: Builder, vl: Builder, x: float, z: float, aim: tuple[float
         return (foot[0] + ux * d + sx * s * half + vx * v * half, foot[1] + uy * d + vy * v * half, foot[2] + uz * d + sz * s * half + vz * v * half)
 
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    bays = 15
+    bays = 12
     for k in range(bays):
         t0, t1 = k / bays, (k + 1) / bays
         for i, c in enumerate(corners):
@@ -181,7 +181,7 @@ def pipe_deck(r: Rig, lm: Builder, vl: Builder) -> None:
         for row in range(3 - (bay == 2)):
             for k in range(count - row):
                 px = x + (k - (count - row - 1) / 2) * size * 2.02
-                vl.pipe((px, g + 0.36 + size * (1 + row * 1.76), -43.5), (px, g + 0.36 + size * (1 + row * 1.76), -27.5), size, mat, n=8, segments=4)
+                vl.pipe((px, g + 0.36 + size * (1 + row * 1.76), -43.5), (px, g + 0.36 + size * (1 + row * 1.76), -27.5), size, mat, n=7, segments=2)
     # Containers and open baskets.
     for x, z, y, mat, turn in ((9.6, -31.0, 0, "blue", 0), (9.6, -37.4, 0, "orange", 0), (9.6, -31.0, 1, "whitePlain", 0), (12.6, -31.0, 0, "red", 0), (35.4, 20.0, 0, "blue", 0), (35.4, 27.0, 0, "tank", 0), (-34.6, 29.0, 0, "orange", 0)):
         lm.box(2.44, 2.5, 6.0, x, g + 1.3 + y * 2.55, z, mat, rot_y=turn)
@@ -201,7 +201,7 @@ def burner_boom(r: Rig, lm: Builder, vl: Builder) -> None:
         dx, dy = ((0.0, 1.5), (-1.1, 0.0), (1.1, 0.0))[c]
         return tuple(root[i] + (tip[i] - root[i]) * t + (dx * k, dy * k, 0)[i] for i in range(3))
 
-    bays = 11
+    bays = 9
     for k in range(bays):
         for c in range(3):
             a, b = c, (c + 1) % 3

@@ -266,8 +266,9 @@ class Builder:
                 ang = math.atan2(d[0], d[2])
                 self.box(0.006, 0.1, seg, (a[0] + b[0]) / 2, a[1] + 0.05, (a[2] + b[2]) / 2, toe, rot_y=ang)
 
-    def ladder(self, x: float, y0: float, y1: float, z: float, facing: float, mat: str, cage: bool = True, width: float = 0.45) -> None:
-        """A fixed steel ladder from y0 to y1, its rungs facing `facing` (radians about y; 0 = climber faces -z)."""
+    def ladder(self, x: float, y0: float, y1: float, z: float, facing: float, mat: str, cage: bool = True, width: float = 0.45, cage_r: float = 0.36, cage_top: float | None = None) -> None:
+        """A fixed steel ladder from y0 to y1, its rungs facing `facing` (radians about y; 0 = climber faces -z).
+        The cage is `cage_r` round and stops at `cage_top` (the ladder's own top if not given)."""
         c, s = math.cos(facing), math.sin(facing)
 
         def at(lx: float, y: float, lz: float) -> tuple[float, float, float]:
@@ -280,17 +281,16 @@ class Builder:
             y = y0 + i * 0.3
             self.pipe(at(-width / 2, y, 0), at(width / 2, y, 0), 0.011, mat, n=5, caps=False)
         if cage and y1 - y0 > 3.0:
-            r = 0.36
+            r = cage_r
             hoop_from = y0 + 2.3
-            n_hoops = int((y1 - hoop_from) / 0.9) + 1
+            n_hoops = int(((cage_top or y1) - hoop_from) / 0.9) + 1
             for i in range(n_hoops):
                 y = hoop_from + i * 0.9
-                pts = [at(r * math.cos(a), y, r + r * math.sin(a)) for a in (math.pi * j / 6 for j in range(-6, 1))]
-                pts = [at(-width / 2 - 0.02, y, 0)] + [at(r * math.sin(a) * 1.0, y, r - r * math.cos(a)) for a in (math.pi * (j / 6 - 0.5) for j in range(7))] + [at(width / 2 + 0.02, y, 0)]
+                pts = [at(-width / 2 - 0.02, y, 0)] + [at(r * math.sin(a), y, r + r * math.cos(a)) for a in (math.pi * (j / 6 - 0.5) for j in range(7))] + [at(width / 2 + 0.02, y, 0)]
                 for p0, p1 in zip(pts[:-1], pts[1:]):
                     self.sweep(prof_rect(0.05, 0.008), p0, p1, mat, caps=False, segments=1)
             for a in (math.pi * (j / 4 - 0.5) for j in range(5)):
-                lx, lz = r * math.sin(a), r - r * math.cos(a)
+                lx, lz = r * math.sin(a), r + r * math.cos(a)
                 self.sweep(prof_rect(0.04, 0.008), at(lx, hoop_from, lz), at(lx, y0 + 2.3 + (n_hoops - 1) * 0.9, lz), mat, caps=False)
 
     def stairs(self, top: Vec, bottom: Vec, width: float, mat: str, rail: str, tread: str) -> None:
