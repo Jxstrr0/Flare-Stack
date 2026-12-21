@@ -1,11 +1,8 @@
 {
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
-    { "version": "1.2.40.0", "lines": ["news.lease"] },
-    { "version": "1.2.39.0", "lines": ["news.careerMap"] },
-    { "version": "1.2.38.0", "lines": ["news.outOfEsker"] },
-    { "version": "1.2.37.0", "lines": ["news.daily"] },
-    { "version": "1.2.36.0", "lines": ["news.crewLines"] },
+    { "version": "1.2.37.0", "lines": ["news.careerMap", "news.jobTwists", "news.daily"] },
+    { "version": "1.2.36.0", "lines": ["news.gradeKicks"] },
     { "version": "1.2.35.0", "lines": ["news.jobBoard"] },
     { "version": "1.2.34.0", "lines": ["news.speedSwitch"] },
     { "version": "1.2.33.0", "lines": ["news.kickFeel", "news.startScreen"] },

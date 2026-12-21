@@ -21,6 +21,7 @@ export type ReputationReason =
   | 'underPar'
   | 'kickKilledCleanly'
   | 'bigKick'
+  | 'kickIgnored'
   | 'blowout'
   | 'recordable'
   | 'lostTime'
@@ -173,8 +174,10 @@ function reputationFor(tour: TourState, outcome: Settlement['outcome']): Settlem
     // A legend well handed over (docs/rules/LEGENDS.md); losing one costs the usual.
     if (getWell(tour.wellId).legend) reasons.push({ id: 'legend', change: legendTuning.handOverReputation });
   }
-  for (const [i, kick] of tour.kicks.entries()) {
-    if (grades[i] === 'good') reasons.push({ id: 'kickKilledCleanly', change: r.kickKilledCleanly });
+  // Once a well, however many were killed: causing kicks to kill them doesn't pay (Kelbo, 21 Dec 2026).
+  if (grades.includes('good')) reasons.push({ id: 'kickKilledCleanly', change: r.kickKilledCleanly });
+  for (const kick of tour.kicks) {
+    if (kick.ignored) reasons.push({ id: 'kickIgnored', change: r.kickIgnored });
     if (kick.sizeBbl > r.bigKickBbl) reasons.push({ id: 'bigKick', change: r.bigKick });
   }
   if (outcome === 'lost') reasons.push({ id: 'blowout', change: r.blowout });
