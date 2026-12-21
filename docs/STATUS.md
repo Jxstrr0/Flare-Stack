@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.12.0 (an empty job board always shows a way on; after 1.2.11.0's crew pace and records heal), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 20 Dec 2026: 1.2.13.0 (every gauge on one screen on a tall phone; after 1.2.12.0's empty job board fix), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -569,6 +569,13 @@ wells (docs/LOOK.md, "Menu flair").
       "See the rigs", which opens the Rigs tab (for breakup, the ice road, or
       an offshore rig with too little reputation for any offshore well)
       (1.2.12.0)
+- [x] Every gauge on one screen (Kelbo: "can we make better use of this
+      space / have more gauges on one page?"; he picked C of three mockups):
+      on a tall phone the gauge pages stack, the core four big and the rest
+      as small tiles four to a row, so there's nothing to swipe. The status
+      line sits right under them and the faders are a little shorter. Short
+      phones, the landscape cab and big text keep the swiped pages. The
+      layout check now also checks a tall phone (390 x 844) (1.2.13.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.

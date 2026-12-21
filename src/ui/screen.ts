@@ -371,7 +371,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const pages = GAUGE_PAGES.map((ids, i) =>
     el(
       'div',
-      { class: 'gauges__page', role: 'group', 'aria-label': tDynamic(`gauge.page.${i + 1}`) },
+      { class: i === 0 ? 'gauges__page' : 'gauges__page gauges__page--small', role: 'group', 'aria-label': tDynamic(`gauge.page.${i + 1}`) },
       ids.map((id) => (gauges.get(id) as Gauge).root),
     ),
   );
