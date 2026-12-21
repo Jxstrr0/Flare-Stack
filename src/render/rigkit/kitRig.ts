@@ -26,6 +26,7 @@ import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
+import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
 
 export interface KitManifest extends RigManifest {
@@ -149,7 +150,7 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
   const owned: { dispose(): void }[] = [];
   const textureNames = Object.keys(manifest.files.textures);
   const [gltf, day, night, ...surfaces] = await Promise.all([
-    gltfLoader.loadAsync(`${pack}${manifest.files.glb}`),
+    loadModel(gltfLoader, `${pack}${manifest.files.glb}`),
     images.loadAsync(`${pack}${pick(manifest.files.lightmaps.day)}`),
     images.loadAsync(`${pack}${pick(manifest.files.lightmaps.night)}`),
     ...textureNames.map((n) => images.loadAsync(`${pack}${manifest.files.textures[n]}`)),

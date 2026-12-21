@@ -957,15 +957,23 @@ async function boot(): Promise<void> {
     title.show(titleView());
   }
   // On a phone that will draw the live 3D rig, the start screen opens on its
-  // plain night sky rather than the drawing, so the drawing doesn't flash up
+  // plain night sky (or a still picture of the same view) rather than the drawing, so the drawing doesn't flash up
   // for a second or two and then swap for the 3D rig on every refresh
   // (Kelbo, 20 Dec 2026). If the 3D view hasn't drawn after a few seconds
   // (no WebGL, graphics lost), the drawing comes back (style.css, "Start
   // screen: waiting for 3D").
-  if (startTier(session.settings.graphics, new URLSearchParams(location.search).get('gfx')).tier !== 'flat' && 'WebGL2RenderingContext' in window) {
+  if (startTier(session.settings.graphics, new URLSearchParams(location.search).get('gfx'), Date.now()).tier !== 'flat' && 'WebGL2RenderingContext' in window) {
     title.root.dataset.art = 'wait';
+    // The still shows the first tour's scene, a single on the winter prairie,
+    // so only a player who will see that gets it: anyone else (a triple in
+    // July, a jackup) keeps the plain sky. With it up, the drawing never needs
+    // to come back, however slow the download.
+    const well = getWell(session.tour.wellId);
+    const still = well.rig === 'single' && (well.start.month >= 11 || well.start.month <= 3) ? title.showStill() : Promise.resolve(false);
     window.setTimeout(() => {
-      if (title.sceneHost.dataset.gfx !== '3d') delete title.root.dataset.art;
+      void still.then((up) => {
+        if (!up && title.sceneHost.dataset.gfx !== '3d') delete title.root.dataset.art;
+      });
     }, ART_WAIT_MS);
   }
   count('game_ready', { load_s: Math.round(performance.now() / 100) / 10, resumed });
@@ -1258,6 +1266,7 @@ async function boot(): Promise<void> {
       stage = createStage(cabOf(), {
         onAutoTier(tier) {
           session.settings.graphics.autoTier = tier;
+          session.settings.graphics.autoAt = Date.now();
           saveSession(session);
         },
         // Cab shake (Settings, Display): the doghouse felt the floor. A stall

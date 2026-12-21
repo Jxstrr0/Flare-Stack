@@ -26,6 +26,7 @@ import packs from '../../data/rig/kit-packs.json';
 import { crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
 import { createCrew, turnToward, walkSpeed, type Crew } from '../crew';
 import { approach } from '../pose';
+import { loadModel } from './pack';
 import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
@@ -249,7 +250,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
     };
     const loaded = await Promise.all(
       manifest.hands.map(async (hand) => {
-        const gltf = await loader.loadAsync(`${base}${hand.glb}`);
+        const gltf = await loadModel(loader, `${base}${hand.glb}`);
         const hats: THREE.MeshLambertMaterial[] = [];
         const meshes: THREE.Mesh[] = [];
         gltf.scene.traverse((o) => {

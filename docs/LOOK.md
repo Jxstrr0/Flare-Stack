@@ -80,7 +80,7 @@ screen uses those variables and no new hex values.
   at blue hour on the tour's date, drifting a few degrees round the rig (still
   with reduced motion). On Flat graphics, or a phone without 3D, the drawing
   stays. Where 3D will draw, the drawing is held back (`data-art="wait"`) so it
-  never flashes up before the 3D rig (1.2.8.0); it comes back after 5 s if 3D never draws. Leaving the start screen hands the canvas back to the cab window.
+  never flashes up before the 3D rig (1.2.8.0); it comes back after 5 s if 3D never draws. A player whose tour is on a single in winter (every new player) sees a still picture of the live view meanwhile, drawn by `node scripts/title-still.mjs`: run that again whenever the scene changes. Leaving the start screen hands the canvas back to the cab window.
 
 - **Menu flair** (20 Dec 2026, Kelbo asked for "flair and life"; he picked
   "Mix A and C" from https://claude.ai/artifact/488B6k8zXkbb8Yz5wysgDZ): the
