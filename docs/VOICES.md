@@ -73,7 +73,7 @@ credits left that month, resetting 4 Jan 2027. Kelbo said yes to one take a line
   list (pit tallies, freeze-up and steam steps, crew changes).
 - **Playback** (`src/audio/synth.ts`, `createVoices`): the mic click, then the
   line through a band-pass, a soft clip and a little static, then the
-  release hiss. The click is played when the voice is ready (1.2.15.0), so
+  release hiss. The click is played when the voice is ready (1.2.16.0), so
   a line still downloading never leaves a click on its own; a line that
   can't load gets the voiceless click and beeps. One voice on air; a more
   urgent call fades it and keys up `cutGapSeconds` later, otherwise one

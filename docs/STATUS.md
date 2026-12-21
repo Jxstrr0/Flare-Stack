@@ -612,7 +612,7 @@ Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the 
 
 Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch the pit" felt unnatural at times; give different crews some variety in their voices.
 
-- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.15.0)
+- [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.16.0)
 - [ ] Two more crews' voices (crews B and C, the same 117 lines)
 
 ## Next milestones (plan v2)
