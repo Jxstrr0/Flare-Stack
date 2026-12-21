@@ -651,6 +651,12 @@ detents, precision drag and − / + buttons).
       there (the storage is shared with every itch game), and the pause
       card's Passport and Support Longlight links are hidden (docs/ITCH.md)
       (1.2.30.0)
+- [x] A first tour that teaches (itch review, 21 Dec 2026): on the guided
+      well only Shut in carries on past the first kick (tapping the card or
+      another control used to let the tour finish without ever shutting
+      in), SPP, ECD and WOB read Pump psi, Hole weight and Bit weight, and
+      the alarm row and the Kill tab stay hidden until the toolpush brings
+      them up (1.2.31.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
