@@ -147,7 +147,7 @@ import {
   type SheetMarks,
   type SlowRate,
 } from './kill';
-import { defaultChoices, holeInFor, makePlan, rigHourDollars, startMudOf, type TourPlan } from './plan';
+import { bitFor, defaultChoices, holeInFor, makePlan, rigHourDollars, startMudOf, type TourPlan } from './plan';
 import { createRadio, say, type RadioLog } from './radio';
 import {
   blockKlb,
@@ -626,7 +626,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     layerIndex: layerIndexAt(well, well.startDepthFt),
     warnedLayer: layerIndexAt(well, well.startDepthFt),
     // A lesson well may start on a part-worn bit or a dirty hole (WellSpec.tutorial).
-    bit: { type: planned.bit, lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
+    bit: { type: bitFor(planned, 0), lifePct: well.tutorial?.startBitPct ?? 100, ftDrilled: 0, count: 1 },
     mud: { ppg: startMud, targetPpg: startMud },
     hole: { cuttingsPct: well.tutorial?.startCuttingsPct ?? 0, swellPct: 0 },
     salt: newSalt(),
@@ -1828,8 +1828,7 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
         return;
       }
       if (pipe.sidetrack) {
-        state.money.bits += drill.bit.price[state.bit.type];
-        state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
+        newBit(state, state.bit.type);
       }
       say(state.radio, t, 'toolpush', pipe.sidetrack ? 'radio.sidetrackDone' : 'radio.fishDone', 'info', {}, 0);
       stuck.pipe = null;
@@ -1903,8 +1902,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
       break;
     case 'trip':
       state.mode = restingMode(state, well);
-      state.bit = { type: state.bit.type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
-      state.money.bits += drill.bit.price[state.bit.type];
+      newBit(state, state.bit.type);
       say(state.radio, t, 'toolpush', 'radio.tripDone', 'info', {}, 0);
       break;
     case 'casing':
@@ -2344,6 +2342,12 @@ function restingMode(state: TourState, well: WellSpec): Mode {
  * cement job. The open shale above is behind pipe now, so the hole starts
  * clean.
  */
+/** A new bit on the string, paid for. */
+function newBit(state: TourState, type: BitType): void {
+  state.bit = { type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
+  state.money.bits += drill.bit.price[type];
+}
+
 function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const c = casingTuning;
   const ft = nextCasingFt(state, well);
@@ -2365,6 +2369,8 @@ function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
   const rig = RIGS[well.rig];
   const holeBefore = holeInFor(rig, state.casing.next, state.plan.casingPoints);
   state.casing = { next: state.casing.next + 1, paid: false };
+  // The string was out of the hole anyway: a new bit goes back in, the plan's pick for this section.
+  newBit(state, bitFor(state.plan, state.casing.next));
   state.hole = { cuttingsPct: 0, swellPct: 0 };
   // Into a smaller hole (the triple, after its intermediate casing): the
   // casing job circulated the hole, so it starts again full of the pit mud.

@@ -17,8 +17,8 @@
 // The choices are the screen's own until Spud; nothing here changes the
 // tour. The words and numbers come from planview.ts.
 
-import { t } from '../data/strings';
-import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
+import { t, tDynamic } from '../data/strings';
+import { REGIONS, chartDepthFt, tvdOfMd, type BitType, type WellSpec } from '../sim/data';
 import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import type { Session } from '../game/session';
@@ -163,11 +163,21 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     picks[i] = ppg === null ? null : Math.round(ppg * 10) / 10;
     change({ mudPpg: picks });
   }
+  /** Sets section i's bit. */
+  function setBit(i: number, bit: BitType): void {
+    if (!choices) return;
+    const picks = [...(choices.bits ?? [])];
+    while (picks.length <= i) picks.push(null);
+    picks[i] = bit;
+    change({ bits: picks });
+  }
   /** One section's row: its line, any warning, and the mud stepper. Built once per section count. */
   interface SectionRow {
     li: HTMLLIElement;
     text: HTMLElement;
     warn: HTMLElement;
+    bitRow: HTMLElement;
+    bits: HTMLButtonElement[];
     group: HTMLElement;
     name: HTMLElement;
     lighter: HTMLButtonElement;
@@ -192,10 +202,20 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const name = el('span', { class: 'plan__mudname' }, [t(i === 0 ? 'plan.mudSet.start' : 'plan.mudSet.mud')]);
     const value = el('output', { class: 'plan__mudvalue', 'aria-live': 'polite' });
     const group = el('div', { class: 'plan__mudset', role: 'group' }, [name, lighter, value, heavier, auto]);
+    // The casing job before a section runs in a new bit: pick which.
+    const bits = BITS.map((b) => {
+      const button = el('button', { class: 'choice', type: 'button' }, [tDynamic(`plan.bit.${b}`)]);
+      button.addEventListener('click', () => setBit(i, b));
+      return button;
+    });
+    const bitRow = el('div', { class: 'plan__mudset', role: 'group', 'aria-label': t('plan.bitSet.label', { section: i + 1 }) }, [
+      el('span', { class: 'plan__mudname' }, [t(i === 0 ? 'plan.bitSet.first' : 'plan.bitSet.new')]),
+      ...bits,
+    ]);
     const text = el('span');
     const warn = el('span', { class: 'plan__warn' });
-    const li = el('li', { class: 'plan__section' }, [text, warn, group]);
-    return { li, text, warn, group, name, lighter, value, heavier, auto };
+    const li = el('li', { class: 'plan__section' }, [text, warn, group, bitRow]);
+    return { li, text, warn, bitRow, bits, group, name, lighter, value, heavier, auto };
   }
   const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
@@ -206,7 +226,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     button.addEventListener('click', () =>
       change(
         kind === 'bit'
-          ? { bit: id as PlanChoices['bit'] }
+          ? { bit: id as PlanChoices['bit'], bits: [] } // one bit for the whole well
           : kind === 'mud'
             ? { mud: id as MudSystem }
             : { contract: id as ContractType },
@@ -375,6 +395,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       r.heavier.disabled = !s.mud.heavier;
       setText(r.auto, s.mud.autoText);
       r.auto.hidden = !s.mud.set;
+      // One section, one bit: the bit cards already say it.
+      r.bitRow.hidden = v.sections.length < 2;
+      r.bits.forEach((button, b) => setAttr(button, 'aria-pressed', BITS[b] === s.bit ? 'true' : 'false'));
     });
     v.bits.forEach((b, i) => fillCard(bitCards[i] as HTMLButtonElement, b));
     mudGroup.hidden = v.muds.length === 0;
@@ -409,8 +432,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         well = getWell(tour.wellId);
         // The tour already carries a plan (the default one, or the player's
         // own if the page closed just after spud): start from it.
-        const { contract, bit, casingPoints, mud, mudPpg } = tour.plan;
-        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
+        const { contract, bit, bits, casingPoints, mud, mudPpg } = tour.plan;
+        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(bits ? { bits: [...bits] } : {}), ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
         buildChart(well);
         drawnKey = '';
         requestAnimationFrame(() => title.focus());
