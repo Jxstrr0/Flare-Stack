@@ -71,6 +71,10 @@ export interface Settings {
   plainGauges: boolean;
   /** Keep the phone's screen awake while a well is being drilled (where the browser can). */
   awake: boolean;
+  /** Gloves mode: bigger faders with − / + buttons (Settings, Display). */
+  gloves: boolean;
+  /** Auto-slow: the speed button drops to played speed when the crew starts a connection, trip or casing run (Settings, Game). */
+  autoSlow: boolean;
   /** The crew's pace on routine jobs (pause card; safety.json pace). The speed button never changes it. */
   pace: Pace;
 }
@@ -131,6 +135,8 @@ const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   plainGauges: false,
   awake: true,
+  gloves: false,
+  autoSlow: false,
   pace: 'steady',
 };
 
@@ -637,9 +643,11 @@ export function loadSettings(): Settings {
   // Own gauge colours unless switched to plain; the screen kept awake unless switched off.
   const plainGauges = saved.plainGauges === true;
   const awake = saved.awake !== false;
+  const gloves = saved.gloves === true;
+  const autoSlow = saved.autoSlow === true;
   // Steady unless the player picked another pace (junk is Steady too).
   const pace: Pace = PACES.includes(saved.pace as Pace) ? (saved.pace as Pace) : 'steady';
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, pace };
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

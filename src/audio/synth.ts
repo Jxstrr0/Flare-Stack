@@ -58,6 +58,8 @@ export interface Sound {
   event(event: VoiceEvent, n?: number): void;
   /** Call once a frame: the region music's scene and whether the well is calm (src/audio/music.ts). */
   music(input: MusicInput): void;
+  /** A fader's soft click as it steps (src/ui/fader.ts detents). */
+  detent(): void;
 }
 
 /** Sliders feel even when the level goes with the square of their position. */
@@ -292,6 +294,11 @@ export function createSound(): Sound {
       if (!engine || !line) return;
       radioClick(engine, engine.ctx.currentTime, 'info', false);
       voices.say(engine, line, 'info');
+    },
+    detent() {
+      if (!engine || engine.ctx.state !== 'running') return;
+      const d = t.detent;
+      hiss(engine, engine.ctx.currentTime, 'alarms', d.seconds, d.level, 'bandpass', d.hz, d.q);
     },
     music(input) {
       // Nothing plays before the first tap allows sound, and nothing is missed:

@@ -32,7 +32,7 @@ import '@fontsource/ibm-plex-sans-condensed/400.css';
 import '@fontsource/ibm-plex-sans-condensed/500.css';
 import '@fontsource/ibm-plex-sans-condensed/600.css';
 import '@fontsource/ibm-plex-sans-condensed/700.css';
-import { advance, skipEnds, skipMark, speedUp, steadyFastDrops, type SkipMark } from './sim/clock';
+import { advance, autoSlowDrops, skipEnds, skipMark, speedUp, steadyFastDrops, type SkipMark } from './sim/clock';
 import { setAssists } from './sim/assists';
 import { formatter } from './ui/format';
 import { incidentView } from './ui/incident';
@@ -115,7 +115,7 @@ import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
-import { createMenuBackdrop, createTitleScreen, type TitleView } from './ui/title';
+import { createMenuBackdrop, createTitleScreen, newsSince, type TitleView } from './ui/title';
 import { startTier } from './render/tiers';
 import { wellName } from './game/wellname';
 import { createSound, type Bus } from './audio/synth';
@@ -297,6 +297,8 @@ async function boot(): Promise<void> {
   quietGestures();
   // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
   const haptics = createHaptics();
+  /** When a fader last ticked (onDetent). */
+  let lastDetent = -Infinity;
   // "How it really works" (src/game/explainers.ts): which hazards the player
   // has met, for a card on the report the first time. Kept per player, not
   // in the save; private mode can block localStorage outright.
@@ -369,6 +371,15 @@ async function boot(): Promise<void> {
     },
     onSoundPreview(bus: Bus): void {
       sound.preview(bus, session.settings.sound);
+    },
+    onDetent(): void {
+      // A fader clicked into a new step: a soft click and, where the phone can
+      // and the buzz is on, a tiny tick. A fast drag ticks at most every tickGapMs.
+      const now = performance.now();
+      if (now - lastDetent < controlsTuning.fader.tickGapMs) return;
+      lastDetent = now;
+      sound.detent();
+      if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
     onGuideDone(): void {
       if (!session.guide?.showing) return;
@@ -802,6 +813,9 @@ async function boot(): Promise<void> {
       hideTitle();
       openFinale(true, showTitle);
     },
+    onNewsSeen() {
+      newsSeenNow();
+    },
   });
   document.body.append(title.root);
   // The rig behind the pause card and between wells (menu flair, Mix A and C).
@@ -810,6 +824,26 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', () => {
     if (stagePlace === 'backdrop') backdropFrames = BACKDROP_FRAMES;
   });
+  // What's new (src/ui/title.ts newsSince): the version the player last saw
+  // the note for, kept per player (not in the save).
+  const NEWS_KEY = 'flarestack.news.v1';
+  const newsSeenNow = (): void => {
+    try {
+      playerStorage()?.setItem(NEWS_KEY, __APP_VERSION__);
+    } catch {
+      // Storage full: the note shows again next visit.
+    }
+  };
+  /** The note to show, if any. A brand-new player has nothing to catch up on: their first visit marks this version seen. */
+  function newsFor(fresh: boolean): ReturnType<typeof newsSince> {
+    if (session.scene) return null;
+    const seen = playerStorage()?.getItem(NEWS_KEY) ?? null;
+    if (fresh && seen === null) {
+      newsSeenNow();
+      return null;
+    }
+    return newsSince(seen, __APP_VERSION__);
+  }
   /** What the start screen's menu says, from the tour and career as they are. */
   function titleView(): TitleView {
     const fresh = session.tour.seconds === 0 && session.career === null;
@@ -826,6 +860,7 @@ async function boot(): Promise<void> {
         : t('title.careerNew'),
       daily: !session.scene,
       savesDetail: t('slots.slot', { n: slot }),
+      news: newsFor(fresh),
     };
   }
   function showTitle(): void {
@@ -1091,7 +1126,10 @@ async function boot(): Promise<void> {
     if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
       if (session.settings.speed !== 'skip') skipFrom = null;
       else skipFrom ??= skipMark(session.tour);
+      const modeBefore = session.tour.mode;
       advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      // Auto-slow (Settings, Game): back to played speed as the crew starts a connection, trip or casing run.
+      if (session.settings.autoSlow && autoSlowDrops(modeBefore, session.tour, session.settings.speed)) session.settings.speed = 'normal';
       explainers.watch(session.tour);
       // A career well handed over or lost is paid into the career at once.
       if (careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) payCareer();
@@ -1164,6 +1202,9 @@ async function boot(): Promise<void> {
     // Plain gauges (Settings, Display): style.css swaps the gauges' tints for plain ink.
     const gauges = session.settings.plainGauges ? 'plain' : 'own';
     if (document.documentElement.dataset.gauges !== gauges) document.documentElement.dataset.gauges = gauges;
+    // Gloves mode (Settings, Display): style.css makes the faders bigger, with − / + buttons.
+    const gloves = session.settings.gloves ? 'on' : 'off';
+    if (document.documentElement.dataset.gloves !== gloves) document.documentElement.dataset.gloves = gloves;
     sound.update(session.tour, session.settings.sound, still);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));
