@@ -206,6 +206,13 @@ export const en = {
   'weight.caption': 'WOB',
   'weight.hook': '{unit} \u00b7 hook {hook}',
   'weight.spoken': 'Weight indicator: {wob} on the bit, hook load {hook}',
+  // The camera monitor in the corner of the 3D window (src/render/shakercam.ts).
+  'camera.shakers': 'Shakers',
+  'camera.pits': 'Pits',
+  'camera.pumps': 'Pumps',
+  'camera.bop': 'BOP',
+  'camera.choke': 'Choke',
+  'camera.next': 'Camera: {name}. Tap for the next one',
   // The 3D console's face plates and monitors (src/render/console.ts).
   'console.auto': 'Auto',
   'console.stop': 'E-stop',

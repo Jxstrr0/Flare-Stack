@@ -27,6 +27,7 @@ import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import type { Jolt } from './pose';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
+import { t } from '../data/strings';
 import renderTuning from '../data/tuning/render.json';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
 
@@ -253,6 +254,26 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   }
   observe();
 
+  // --- The camera monitor's name, and the tap that turns it: a clear button over the picture.
+  const cameraButton = document.createElement('button');
+  cameraButton.type = 'button';
+  cameraButton.className = 'cab__camera';
+  cameraButton.hidden = true;
+  cameraButton.addEventListener('click', () => rig?.nextCamera());
+  let labelled = '';
+  function labelMonitor(m: RigScene['monitor']): void {
+    const key = m ? `${m.camera} ${m.box.x} ${m.box.y} ${m.box.w} ${m.box.h}` : '';
+    if (key === labelled) return;
+    labelled = key;
+    cameraButton.hidden = !m;
+    if (!m) return;
+    const name = t(`camera.${m.camera}`);
+    cameraButton.textContent = name;
+    cameraButton.setAttribute('aria-label', t('camera.next', { name }));
+    Object.assign(cameraButton.style, { left: `${m.box.x}px`, bottom: `${m.box.y}px`, width: `${m.box.w}px`, height: `${m.box.h}px` });
+  }
+  host.append(cameraButton);
+
   // --- Looking around the doghouse (landscape cab): drag to turn, tap to lean in.
   const gaze = createGaze();
   let cabinOn = false;
@@ -338,6 +359,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       held = null;
       if (canvas) host.prepend(canvas);
       if (overlay) host.append(overlay);
+      host.append(cameraButton);
       show(canvas && !lost && lastDrawMs !== null ? '3d' : 'flat');
       observe();
     },
@@ -360,6 +382,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
         // Measuring starts over when drawing resumes (the first frames back are slow).
         if (lastDrawMs !== null) governor?.reset();
         lastDrawMs = null;
+        // Paused, the last picture stays up, with its name; anywhere else it's gone.
+        if (lastView !== 'rig' || lost || !renderer) labelMonitor(null);
         return;
       }
       const since = lastDrawMs === null ? 0 : (nowMs - lastDrawMs) / 1000;
@@ -392,6 +416,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const main = { calls: r.info.render.calls, tris: r.info.render.triangles };
       // Says on the page whether the shaker camera's monitor shows (the 3D window check reads it).
       host.dataset.monitor = scene.drawMonitor(r, tier === 'lite') ? 'on' : 'off';
+      labelMonitor(scene.monitor);
       const whole = { calls: r.info.render.calls, tris: r.info.render.triangles };
       if (nowMs - peakSince > 1000) {
         peakLast = peakNow;
@@ -428,6 +453,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       rig?.dispose();
       rig = null;
       overlay?.remove();
+      cameraButton.remove();
       show('flat');
     },
   };
