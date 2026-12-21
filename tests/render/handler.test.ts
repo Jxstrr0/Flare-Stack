@@ -54,7 +54,7 @@ describe('pipe handler in 3D', () => {
   });
 
   it('gets the trough up before the drawn top drive reaches the top of a stand', () => {
-    // The 3D top drive climbs a stand at render.json topDriveMps (pose.ts followQuill).
+    // The 3D top drive climbs a stand at render.json topDriveMps (hoistmotion.ts BlockTravel).
     const shortestStandM = Math.min(...Object.values(RIGS).map((r) => r.standFt).filter((n) => Number.isFinite(n))) * 0.3048;
     expect(tuning.liftSeconds).toBeLessThan(shortestStandM / render.rig.topDriveMps);
   });

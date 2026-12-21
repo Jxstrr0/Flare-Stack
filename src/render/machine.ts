@@ -389,6 +389,8 @@ export interface MachineKit {
   readonly colours: Record<Surface, THREE.Color>;
   /** Placed parts merged into one mesh (one draw call). The kit frees it. */
   mesh(parts: readonly THREE.BufferGeometry[]): THREE.Mesh;
+  /** Hands the kit a shape made some other way (skinned, instanced) to free with the rest. */
+  keep(shape: THREE.BufferGeometry): THREE.BufferGeometry;
   /** The rig's wear, 0 (new) to 1. */
   setWear(share: number): void;
   setLight(light: MachineLight): void;
@@ -448,9 +450,11 @@ export function createMachineKit(small = false, floorHalf = render.rig.floorHalf
     material,
     colours,
     mesh(parts) {
-      const g = merge(parts);
-      made.push(g);
-      return new THREE.Mesh(g, material);
+      return new THREE.Mesh(this.keep(merge(parts)), material);
+    },
+    keep(shape) {
+      made.push(shape);
+      return shape;
     },
     setWear(share) {
       uniforms.uWear.value = Math.min(1, Math.max(0, share));

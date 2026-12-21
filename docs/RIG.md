@@ -3,8 +3,8 @@
 The cab window (milestone 4) shows the rig floor, derrick and lease in 3D.
 The parts that never move are built by a Blender script and lit ahead of
 time ("baked"), so a phone draws them with almost no lighting maths. The
-parts that move (top drive, travelling block, drilling line, pipe, slips)
-are built in code in `src/render/rig.ts` and follow the tour every frame.
+parts that move (top drive, travelling block, drilling line, drawworks, pipe,
+slips) are built in code and follow the tour every frame.
 
 ## How a bake happens
 
@@ -175,14 +175,44 @@ under a second. Drawn as the sim has it, the top drive would leap up the
 mast, which shows most on the double's and triple's 62 and 93 ft stands
 (Kelbo, 19 Dec 2026). The 3D view only ever draws it moving at up to
 `topDriveMps` (1.5 m/s, about a real rig hoisting fast, in `render.json`
-`rig`): `followQuill` in `src/render/pose.ts` eases it after the sim's,
-and while it is still climbing to the top the floor work (below) keeps the
+`rig`): `BlockTravel` in `src/render/hoistmotion.ts` draws it after the
+sim's as something heavy moves, gathering speed and settling, and while it is still climbing to the top the floor work (below) keeps the
 slips set and the new joint back, so it reads as the crew making the
 connection.
 Trips run one stand per `tripCycleSeconds` (stand length x
 `tripSecondsPerMetre`), so a triple's stand takes three times a single's.
 The sim is untouched; with reduced motion the top drive goes straight to
 its place.
+
+## The hoist: top drive, block, lines and drawworks
+
+`src/render/hoist.ts` builds it and `src/render/hoistmotion.ts` works out how
+it moves (pure, tested). Numbers are in render.json `hoist`.
+
+- **One mesh, one draw call.** Each moving part is tied to a bone (three's
+  skinning), and so is each run of the drilling line and each ring of the
+  service loop. Moving a part is moving its bone.
+- **The line can't drift.** Sheaves, drum and lines are all worked out from
+  the block's height. There are 8 falls, so the drum takes in 8 m of line for
+  each metre the block climbs, and each sheave turns faster than the last from
+  the dead line to the fast line. The spool fattens and the fast line walks
+  across the drum as it lays on.
+- **Fast wheels blur.** Above `blurRadS` a wheel's holes swap for a smooth
+  band, or at 30 frames a second it would seem to turn backward.
+- **Weight.** The block gathers speed and settles. When the hook takes the
+  string the lines stretch and it dips and bounces (`stretchM`). The links and
+  the service loop swing on after a stop.
+- **Strain.** From `strainFrom` of the torque limit the turning drags and
+  surges (stick-slip), the top drive shudders and it twists on its rails. A
+  stall winds the pipe up until it lets go.
+- **The baked ones are hidden.** The rig packs still hold a fixed drawworks,
+  crown sheaves and lines. `bakedTwins` says which, and `hideBaked`
+  (`src/render/rigkit/hide.ts`) leaves them out as the rig loads. The next
+  bake can drop them.
+
+For other machines: `setLinks(tilt, closed)` holds the links out for the pipe
+handler, `elevatorAt` says where a pipe is held, and `mudHoseAt` where the mud
+hose joins the gooseneck.
 
 ## Why no Draco or KTX2
 
