@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/eerie.json';
-import { skipEnds, skipMark } from '../../src/sim/clock';
+import { skipMark, skipStop } from '../../src/sim/clock';
 import { forgetSavedWells, useSavedWell, type WellSpec } from '../../src/sim/data';
 import { drawEerie, farLight, type EerieId } from '../../src/sim/eerie';
 import { generateWell, templateById } from '../../src/sim/templates';
@@ -79,7 +79,7 @@ describe('eerie moments', () => {
     const tour = tourWith('farLight');
     const mark = skipMark(tour);
     run(tour, 1);
-    expect(skipEnds(tour, mark)).toBe(true);
+    expect(skipStop(tour, mark)).toEqual({ kind: 'call' });
     const early = farLight(tour);
     run(tour, 30);
     expect(farLight(tour)).toBeGreaterThan(early);

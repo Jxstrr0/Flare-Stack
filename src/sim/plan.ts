@@ -238,8 +238,9 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
     const baseTvd = tvdOfMd(well, baseFt);
     const autoMudPpg = plannedMudPpg(well, shoeFt, baseTvd);
     const pick = picks[i];
-    const mudPpg = typeof pick === 'number' ? pick : autoMudPpg;
-    const overPorePpg = mudPpg - Math.max(...layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg));
+    const mudPpg = typeof pick !== 'number' ? autoMudPpg : i === 0 ? Math.max(pick, autoMudPpg) : pick;
+    const pores = layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg);
+    const overPorePpg = mudPpg - Math.max(...pores);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
     const holeIn = holeInFor(rig, i, points);
@@ -251,7 +252,8 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
       mudPpg,
       autoMudPpg,
       set: typeof pick === 'number',
-      underPore: overPorePpg < 0,
+      // A light start only has to hold the first rock that can flow; a later pick has to hold them all.
+      underPore: overPorePpg < 0 || (i === 0 && typeof pick === 'number' && pick < (pores[0] ?? 0)),
       overPorePpg,
       holeIn,
       shoeFracPpg,
@@ -541,40 +543,72 @@ function operatorsPar(well: WellSpec, plan: PlanChoices): Par {
   return parFor(well, { ...plan, bit: well.bit, bits: [], casingPoints: tidyCasingPoints(well, well.casingPoints) });
 }
 
-const budgetHoursOf = new WeakMap<TourPlan, number>();
+const operatorHoursOf = new WeakMap<TourPlan, number>();
 
 /**
- * The daywork hours paid with the markup, at most: par hours plus the budget
- * slack. A plan slower than the operator's own (more casing strings, a slower
- * bit) gets the operator's par hours and no slack, so it never earns
- * marked-up hours. Kept per plan, as the settlement asks for it often.
+ * Par hours as the operator counts them on daywork: the hours paid with the
+ * markup, at most, and the mark the early bonus is measured from. A plan
+ * slower than the operator's own (more casing strings, a slower bit) gets the
+ * operator's par hours, so it never earns marked-up hours or an early bonus.
+ * Kept per plan, as the settlement asks for it often.
  */
-export function dayworkBudgetHours(well: WellSpec, plan: TourPlan): number {
-  let hours = budgetHoursOf.get(plan);
+export function dayworkParHours(well: WellSpec, plan: TourPlan): number {
+  let hours = operatorHoursOf.get(plan);
   if (hours === undefined) {
     const operators = operatorsPar(well, plan).hours;
     // Par worked out afresh: a well under way may have been planned on an older version's par.
-    hours = parFor(well, plan).hours > operators + 1e-9 ? operators : plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
-    budgetHoursOf.set(plan, hours);
+    hours = parFor(well, plan).hours > operators + 1e-9 ? Math.min(plan.parHours, operators) : plan.parHours;
+    operatorHoursOf.set(plan, hours);
   }
   return hours;
+}
+
+/** Sundog's own cost of a daywork rig hour: plan.rate with the (region-scaled) markup taken back off. */
+export function dayworkCostRate(well: WellSpec, plan: TourPlan): number {
+  return plan.rate / (1 + economy.contracts.dayworkMarkup * markupScale(well));
+}
+
+/**
+ * What daywork pays, for a played well (settle), an off-screen one (fleet.ts)
+ * and the estimate on the plan (parProfit). Every hour worked is paid, even on a lost well: at the rig rate
+ * up to par, then at Sundog's own cost, so a slow hour never earns anything.
+ * A clean well (at TD inside the operator's budget, no lost-time incident)
+ * adds the bonus, and the early bonus for each hour under par.
+ */
+export function dayworkPay(
+  well: WellSpec,
+  plan: TourPlan,
+  w: { worked: number; weatherHours: number; clean: boolean },
+): { fee: number; bonus: number; early: number } {
+  const c = economy.contracts;
+  const m = markupScale(well);
+  const costRate = dayworkCostRate(well, plan);
+  const par = dayworkParHours(well, plan);
+  const paidAtRate = Math.min(w.worked, par) * plan.rate;
+  return {
+    fee: paidAtRate + Math.max(0, w.worked - par) * costRate + w.weatherHours * costRate * economy.weather.standbyShare,
+    bonus: w.clean ? paidAtRate * c.bonusShare * m : 0,
+    early: w.clean ? Math.max(0, par - w.worked) * earlyRate(well, plan) : 0,
+  };
+}
+
+/** The early bonus for an hour under par on daywork, dollars. */
+export function earlyRate(well: WellSpec, plan: TourPlan): number {
+  return plan.rate * economy.contracts.earlyShare * markupScale(well);
 }
 
 /**
  * What Sundog would make on a par well with this plan, dollars: the
  * estimated profit on the plan screen. Daywork: the markup on par rig time
- * plus the bonus. Footage and turnkey: the fee less the par cost. `hours`
+ * plus the bonuses. Footage and turnkey: the fee less the par cost. `hours`
  * past or under par (a crew's pace) move it by the rig time.
  */
 export function parProfit(well: WellSpec, plan: TourPlan, hours = plan.parHours): number {
   const rigRate = rigHourDollars(RIGS[well.rig]);
   const cost = plan.parCost + (hours - plan.parHours) * rigRate;
   if (plan.contract === 'daywork') {
-    const c = economy.contracts;
-    const over = Math.max(0, hours - dayworkBudgetHours(well, plan));
-    const fee = (hours - over) * plan.rate + over * rigRate * (1 + c.dayworkOvertimeMarkup * markupScale(well));
-    const bonus = cost <= plan.budget ? fee * c.bonusShare * markupScale(well) : 0;
-    return fee - hours * rigRate + bonus;
+    const { fee, bonus, early } = dayworkPay(well, plan, { worked: hours, weatherHours: 0, clean: cost <= plan.budget });
+    return fee + bonus + early - hours * rigRate;
   }
   return plan.budget - cost;
 }

@@ -480,7 +480,7 @@
       "armShare": 0.95,
       "blade": "#15171a"
     },
-    "about": "The inside of the doghouse in the landscape cab (src/render/cabin.ts, milestone 9). Metres in the seat's frame: the driller's eyes at 0, -z ahead toward the well, +y up, +x right. glass is the front window's opening (z its plane) with the mullion; roofWindow is the opening in the ceiling over the front of the cab, where the derrick shows when the view tilts up after the block. The console stands under the sill with its two screens (tilted back tiltDeg toward the eyes); the armrests carry the brake handle (left) and the rotary joystick (right). The brake leans back setDeg with the brake set and forward to offDeg fully off (positive leans toward the driller). aim replaces the camera's tableAt and blockAt while the cab shows: the driller looks straighter out of the glass, and up through the roof window as the block climbs. gaze is looking around (src/render/gaze.ts): how far the head turns each way, how much a tap leans in (zoom), and how long after the last touch (returnAfterS) the eyes drift back to the work, easing at returnPerSecond; a touch that moves less than tapPx pixels is a tap. nightLight is how bright the steel stays at night, as a share of daylight; full daylight is a sky light (hemi) of dayHemi. Starting values, tuned by eye.",
+    "about": "The inside of the doghouse in the landscape cab (src/render/cabin.ts, milestone 9). Metres in the seat's frame: the driller's eyes at 0, -z ahead toward the well, +y up, +x right. glass is the front window's opening (z its plane) with the mullion; roofWindow is the opening in the ceiling over the front of the cab, where the derrick shows when the view tilts up after the block. The console under the sill is desk's. The brake leans back setDeg with the brake set and forward to offDeg fully off (positive leans toward the driller). aim replaces the camera's tableAt and blockAt while the cab shows: the driller looks straighter out of the glass, and up through the roof window as the block climbs. gaze is looking around (src/render/gaze.ts): how far the head turns each way, how much a tap leans in (zoom), and how long after the last touch (returnAfterS) the eyes drift back to the work, easing at returnPerSecond; a touch that moves less than tapPx pixels is a tap. nightLight is how bright the steel stays at night, as a share of daylight; full daylight is a sky light (hemi) of dayHemi. Starting values, tuned by eye.",
     "glass": {
       "z": -0.85,
       "left": -0.75,
@@ -500,23 +500,40 @@
       "front": -0.78,
       "back": -0.05
     },
-    "console": {
-      "left": -0.6,
-      "right": 0.6,
-      "front": -0.85,
-      "back": -0.6,
-      "top": -0.4
-    },
-    "screens": {
-      "x": [
-        -0.25,
-        0.25
-      ],
-      "y": -0.38,
-      "z": -0.73,
-      "width": 0.34,
-      "height": 0.13,
-      "tiltDeg": 60
+    "desk": {
+      "about": "The console you see looking down (src/render/console.ts): the desk's top, the two monitors (their glass screenW x screenH, middles at screenX either side, leaning back screenTiltDeg and turned in screenTurnDeg toward the eyes), and the armrest pods (podW x podD, their face plates at podY). The left pod carries the brake lever, the AUTO button and the switches; the right one the joystick, the emergency stop and the knobs for pumps, mud and choke. wallTop is the wall under the glass in the portrait window, low enough to stay out of the view at rest. A lever follows its control as a hand moves it (leverPerSecond); on a rig with the autodriller the lever moves by itself while it holds the weight: open by servoAt plus servoRate of the bit's drilling rate (full at fullFtHr), with a small nudge each time it feeds off, nudgeHz times a second at the slowest and fastest. The monitors repaint once the bottom of the view is seenDeg down; sppFullPsi is the full scale of the pump pressure bar, as on the flat gauge.",
+      "top": -0.518,
+      "wallTop": -0.345,
+      "seenDeg": -21,
+      "screenX": 0.205,
+      "screenY": -0.405,
+      "screenZ": -0.755,
+      "screenW": 0.36,
+      "screenH": 0.2025,
+      "screenTiltDeg": 27,
+      "screenTurnDeg": 12,
+      "podX": 0.34,
+      "podW": 0.2,
+      "podY": -0.52,
+      "podZ": -0.46,
+      "podD": 0.28,
+      "brakeX": -0.31,
+      "autoX": -0.395,
+      "autoZ": -0.555,
+      "toggleX": -0.415,
+      "toggleZ": -0.385,
+      "stickX": 0.295,
+      "stopX": 0.295,
+      "stopZ": -0.385,
+      "knobX": 0.39,
+      "knobZ": [-0.55, -0.475, -0.4],
+      "leverPerSecond": 16,
+      "servoAt": 0.3,
+      "servoRate": 0.3,
+      "fullFtHr": 150,
+      "sppFullPsi": 5000,
+      "nudge": 0.1,
+      "nudgeHz": [0.5, 1.3]
     },
     "annunciator": {
       "count": 12,
@@ -525,21 +542,15 @@
       "y": 0.64,
       "size": 0.05
     },
-    "armrest": {
-      "x": 0.32,
-      "y": -0.55,
-      "front": -0.55,
-      "back": -0.05
-    },
     "brake": {
-      "z": -0.35,
-      "length": 0.2,
-      "setDeg": 40,
+      "z": -0.46,
+      "length": 0.19,
+      "setDeg": 28,
       "offDeg": -25
     },
     "joystick": {
-      "z": -0.3,
-      "length": 0.12,
+      "z": -0.5,
+      "length": 0.13,
       "maxDeg": 25
     },
     "handset": {
@@ -569,6 +580,7 @@
       "lampOn": "#e8e4d8",
       "lampWarn": "#f2c230",
       "lampDanger": "#ff4433",
+      "autoOn": "#54e08a",
       "radio": "#9fd8ff"
     }
   },
@@ -592,7 +604,7 @@
     "gulls": { "count": 9, "radiusM": [18, 55], "heightM": [8, 34], "lapS": [14, 26], "spanM": 1.3, "flapHz": 2.2, "colour": "#eef0f0" }
   },
   "site": {
-    "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck and four columns, the helideck; the Arctic rig's windwalls (windwallM high) round the floor. At sea the lease's berm, road, power poles and guy wires (anchored guyM out along the pad's diagonals, land.py) are hidden and the pad and mats painted deckColour and skidColour (kitRig.ts setSite); railM is the handrail round the deck, posts postEveryM apart. hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the heavy's baked pad is 76 m square, kit.json padHalf, with its flare stack at z -54) and how deep it goes (depthM jackup, semiDepthM semi). Colours by eye; no green.",
+    "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck box and four columns; the Arctic rig's windwalls (windwallM high) round the floor. The deck itself and what stands on it is the offshore kit's (tools/blender/rigkit/afloat.py). hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the same numbers as afloat.py's) and how deep it goes (depthM jackup, semiDepthM semi). heli: where the helicopter lands, the middle of the kit's helideck, upM over the deck. Colours by eye; no green.",
     "hull": { "minX": -38, "maxX": 38, "minZ": -56, "maxZ": 38, "depthM": 7, "semiDepthM": 9 },
     "jackupLegs": [
       { "x": -29, "z": 26 },
@@ -611,15 +623,8 @@
       { "x": -28, "z": -44 }
     ],
     "columnR": 6,
-    "heli": { "x": -22, "z": 30 },
-    "heliR": 11,
+    "heli": { "x": 27, "z": -49, "upM": 16.7 },
     "windwallM": 9,
-    "guyM": 22,
-    "railM": 1.1,
-    "postEveryM": 3,
-    "deckColour": "#5d6a72",
-    "skidColour": "#474e55",
-    "railColour": "#d8b23a",
     "hullColour": "#6f767e",
     "legColour": "#c79f3b",
     "columnColour": "#a8442f",

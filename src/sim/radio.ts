@@ -42,7 +42,11 @@ export function createRadio(): RadioLog {
 
 /**
  * Posts a call unless the same key spoke too recently. Returns true if it went out.
- * `quietSeconds` overrides the default cooldown (0 means always say it).
+ * With no `quietSeconds`, a warning is said once and then holds its tongue for
+ * as long as the sim keeps asking for it: it can speak again only once the
+ * trouble has been gone for cooldownSeconds, or when it turns from a warning
+ * into danger. `quietSeconds` makes a call repeat on that beat instead (0
+ * means always say it).
  */
 export function say(
   log: RadioLog,
@@ -51,13 +55,19 @@ export function say(
   key: string,
   urgency: Urgency,
   params: Record<string, number | string> = {},
-  quietSeconds: number = tuning.radio.cooldownSeconds,
+  quietSeconds?: number,
 ): boolean {
-  const until = log.quietUntil[key];
-  if (until !== undefined && atSeconds < until) return false;
+  // Danger keeps its own time, so a warning already said can't swallow it.
+  const slot = urgency === 'danger' ? `${key}!` : key;
+  const until = log.quietUntil[slot];
+  const quiet = until !== undefined && atSeconds < until;
+  if (!quiet || quietSeconds === undefined) {
+    // Danger said is the warning said too, when it eases back.
+    log.quietUntil[slot] = log.quietUntil[key] = atSeconds + (quietSeconds ?? tuning.radio.cooldownSeconds);
+  }
+  if (quiet) return false;
   log.calls.push({ id: log.nextId++, atSeconds, speaker, key, params, urgency });
   if (log.calls.length > KEEP) log.calls.splice(0, log.calls.length - KEEP);
-  log.quietUntil[key] = atSeconds + quietSeconds;
   return true;
 }
 

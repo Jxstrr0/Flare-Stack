@@ -41,7 +41,8 @@ const lit = (level: LampLevel): boolean => level === 'warn' || level === 'danger
 
 /**
  * A warning repeated within this long of the last one is the same warning
- * still going (the crew repeats one every cooldownSeconds while it holds).
+ * still going (radio.ts say holds one back until it has been gone for
+ * cooldownSeconds).
  * Longer than that and it had cleared: the next call is a new one.
  */
 const REPEAT_GAP_SECONDS = drilling.radio.cooldownSeconds * 1.5;

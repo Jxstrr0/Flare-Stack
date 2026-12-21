@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
+import { t } from '../data/strings';
 import { wallClock } from '../sim/clock';
 import { lamps } from '../sim/alarms';
 import { burnsGas, gasUnits, oilMud, type TourState } from '../sim/tour';
@@ -362,8 +363,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // The cab shake's nudge this frame (pose.ts createCabShake), degrees.
   let shakePitch = 0;
   let shakeYaw = 0;
+  /** The landscape cab: seated inside the whole doghouse (else the portrait window's plain frame, with the console under it). */
+  let whole = false;
+  /** Seated at the console, whatever the window's shape: the head can turn. */
+  let seatedIn = false;
+  const atWork = new THREE.Quaternion();
+  const tilt = new THREE.Euler(0, 0, 0, 'YXZ');
   function aim(): void {
     camera.rotation.set(pitch + (gazePitch + shakePitch) * DEG, yaw + (gazeYaw + shakeYaw) * DEG, 0, 'YXZ');
+    // The window's frame stays where it is as the head turns away from it.
+    if (gazePitch === 0 && gazeYaw === 0) frame.quaternion.identity();
+    else frame.quaternion.copy(camera.quaternion).invert().multiply(atWork.setFromEuler(tilt.set(pitch + shakePitch * DEG, yaw + shakeYaw * DEG, 0)));
   }
   /** The camera's height of view for the gaze's zoom and the lean; the window frame stays on the view's edges. */
   function fitZoom(): void {
@@ -632,7 +642,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // --- The inside of the doghouse (landscape cab only) ---------------------------
   // It sits at the seat and turns with it, but doesn't tilt with the view:
   // look up after the block and the derrick shows through the roof window.
-  const cabin = createCabin();
+  const cabin = createCabin({
+    brake: t('brake.label'),
+    set: t('brake.setMark'),
+    off: t('brake.offMark'),
+    auto: t('console.auto'),
+    rotary: t('fader.rotary'),
+    pumps: t('fader.pumps'),
+    mud: t('fader.mud'),
+    choke: t('fader.choke'),
+    stop: t('console.stop'),
+  });
   cabin.group.position.set(cam.x, cam.y, cam.z);
   cabin.group.rotation.set(0, yaw, 0);
   cabin.group.visible = false;
@@ -716,7 +736,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(rain.points);
   const rainGlass = createRainGlass(small);
   frame.add(rainGlass.view);
-  cabin.group.add(rainGlass.cab);
+  cabin.shell.add(rainGlass.cab);
   const fx = createBlowoutFx(small);
   scene.add(fx.group);
   owned.push(crew, snow, rain, rainGlass, fx);
@@ -725,7 +745,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const night = createNightFx({ floorHeight: R.floorHeight, flare: kitSizes(style).flare });
   scene.add(night.group);
   frame.add(night.frostView);
-  cabin.group.add(night.frostCab);
+  cabin.shell.add(night.frostCab);
   owned.push(night);
   // Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank.
   const mudFlow = createMudFlow(machines, R.floorHeight, R.floorHalf, small);
@@ -1316,7 +1336,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // as far as keeps the crew on the floor in the bottom of the window.
     // Seated in the 3D doghouse the driller looks straighter out of the
     // glass, and up through the roof window as the block climbs.
-    const aimAt = cabin.group.visible ? tuning.cabin.aim : cam;
+    const aimAt = whole ? tuning.cabin.aim : cam;
     const low = pitchFor(0, inBand(aimAt.tableAt));
     const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(aimAt.blockAt));
     const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
@@ -1435,8 +1455,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       return { h, v };
     },
     setGaze(gaze) {
-      // Only seated in the doghouse; the portrait window keeps looking at the work.
-      const on = cabin.group.visible;
+      // Only seated at the console, not in a shot.
+      const on = seatedIn;
       gazeYaw = on ? gaze.yawDeg : 0;
       gazePitch = on ? gaze.pitchDeg : 0;
       gazeZoom = on ? gaze.zoom : 1;
@@ -1455,9 +1475,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setCabin(input) {
       // A shot stands outside the doghouse: no inside, no window frame (or its frost).
       const seated = shot === null && wide === null;
-      cabin.group.visible = seated && input !== null;
-      frame.visible = seated && input === null;
-      if (input && seated) cabin.update(input, skyLight, flickerClock);
+      // Under the portrait window the console is out of sight until the head turns down to it: nothing drawn at rest.
+      const lowest = pitch / DEG + gazePitch - camera.fov / 2;
+      const seen = lowest < tuning.cabin.desk.seenDeg;
+      seatedIn = seated && input !== null;
+      cabin.group.visible = seatedIn && (!!input?.whole || (gazePitch < -1 && seen));
+      whole = seatedIn && !!input?.whole;
+      frame.visible = seated && !whole;
+      // The monitors are only repainted while the view reaches down to them.
+      if (input && seated) cabin.update(input, skyLight, flickerClock, realClock, stillNow, cabin.group.visible && seen);
     },
     setShot(next) {
       const was = shot;
