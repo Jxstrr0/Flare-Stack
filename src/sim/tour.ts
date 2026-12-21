@@ -1957,7 +1957,7 @@ function cutPits(state: TourState, region: RegionSpec, waterBbl: number): void {
   if (!swf || waterBbl <= 0) return;
   const v = drill.mud.activeSystemBbl;
   state.mud.ppg = (state.mud.ppg * v + swf.waterPpg * waterBbl) / (v + waterBbl);
-  say(state.radio, state.seconds, 'mudLogger', 'radio.waterCut', 'warn', {}, drill.radio.cooldownSeconds);
+  say(state.radio, state.seconds, 'mudLogger', 'radio.waterCut', 'warn');
 }
 
 /** Water parcels that the pumps have brought to the surface cut the pits. */
@@ -1992,7 +1992,7 @@ function washOut(state: TourState, well: WellSpec, region: RegionSpec, open: rea
     shoe.washedPpg = washed + more;
     shoe.strengthPpg -= more;
     if (shoe.testedPpg !== null) shoe.testedPpg -= more;
-    say(state.radio, state.seconds, 'toolpush', 'radio.washout', 'warn', {}, drill.radio.cooldownSeconds);
+    say(state.radio, state.seconds, 'toolpush', 'radio.washout', 'warn');
   }
 }
 

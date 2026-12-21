@@ -88,6 +88,22 @@ describe('acknowledging the crew’s warnings', () => {
     expect(ack.calls['radio.lowFlow']).toBeUndefined();
   });
 
+  it('says a standing warning once, and again only after it has cleared or turned to danger', () => {
+    const t = createTour('practice', 'ack-6');
+    const cooldown = drilling.radio.cooldownSeconds;
+    const hold = (from: number, to: number, urgency: 'warn' | 'danger') => {
+      let said = 0;
+      for (let at = from; at < to; at += 60) if (say(t.radio, at, 'mudLogger', 'radio.pitGain', urgency)) said++;
+      return said;
+    };
+    expect(hold(0, 5 * cooldown, 'warn')).toBe(1);
+    // Worse: said at once, once, and easing back to amber isn't news.
+    expect(hold(5 * cooldown, 8 * cooldown, 'danger')).toBe(1);
+    expect(hold(8 * cooldown, 9 * cooldown, 'warn')).toBe(0);
+    // Gone for a while, then back: a new warning.
+    expect(hold(10.5 * cooldown, 11 * cooldown, 'warn')).toBe(1);
+  });
+
   it('only takes warnings from the last few game minutes', () => {
     const t = createTour('practice', 'ack-5');
     t.seconds = 10_000;
