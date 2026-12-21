@@ -66,9 +66,8 @@ const NOT_VOICED = [
   'radio.weatherClear',
   // A refused casing job (21 Dec 2026): text until a voice batch is quoted.
   'radio.casingFlowing',
-  // Healed losses zeroed, and the well flowing back hard (21 Dec 2026): the second goes in the next batch.
+  // Healed losses zeroed (21 Dec 2026).
   'radio.pitRezero',
-  'radio.flowingHard',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',
@@ -269,8 +268,8 @@ describe('crews B and C (docs/VOICES.md, crews)', () => {
   it('recorded every crew line in both new casts, each with its script-sheet row, generation id and credit on the assets host', () => {
     const rows = new Map(sheetRows('script-crews.csv').map((r) => [r.line_id, r]));
     const credited = new Set(ledger.rows.map((r) => r.file));
-    expect(crewLines).toHaveLength(117);
-    expect(rows.size).toBe(117 * crews.sets.length);
+    expect(crewLines).toHaveLength(118);
+    expect(rows.size).toBe(118 * crews.sets.length);
     for (const [id, line] of crewLines) {
       for (const set of crews.sets) {
         const row = rows.get(`${id}-${set.id}`);
