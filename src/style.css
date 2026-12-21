@@ -851,6 +851,7 @@ button {
   border-radius: 4px;
   background: var(--glass);
   color: var(--text);
+  transition: none; /* moves at once: the reduced-motion rule's 0.01 ms would leave it a frame behind */
 }
 
 /* Bit and shoe depths sit just right of the rock column, above their line. */
