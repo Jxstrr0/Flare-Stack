@@ -218,6 +218,28 @@
     "vfovMinDeg": 24,
     "vfovMaxDeg": 62
   },
+  "machine": {
+    "about": "The one material of every machine the game builds (src/render/machine.ts; Kelbo, 21 Dec 2026: new machine textures). surfaces: baked names the baked rig's colour it shares (src/data/rig/kit-materials.json), colour is its own. gloss: how much it mirrors the sky and glints in the sun, 0 to 1. chips: how easily its paint chips to bare steel, worn edges first (0: not painted). grime: how much dirt and grease it holds. rust: how much it rusts; all three grow with the rig's wear. tileM: metres one copy of the wear picture covers. texture and textureSmall: its size in pixels on Full and Lite, drawn in code. Paint follows the player's: yellow with the mast, blue with the machinery.",
+    "tileM": 1.1,
+    "texture": 256,
+    "textureSmall": 128,
+    "bareSteel": "#8d949b",
+    "surfaces": {
+      "yellow": { "baked": "derrick", "gloss": 0.28, "chips": 1, "grime": 0.5, "rust": 0.5 },
+      "blue": { "baked": "blue", "gloss": 0.3, "chips": 1, "grime": 0.55, "rust": 0.5 },
+      "orange": { "baked": "orange", "gloss": 0.3, "chips": 1, "grime": 0.5, "rust": 0.5 },
+      "red": { "baked": "red", "gloss": 0.3, "chips": 0.9, "grime": 0.5, "rust": 0.4 },
+      "white": { "baked": "whitePlain", "gloss": 0.28, "chips": 0.9, "grime": 0.65, "rust": 0.6 },
+      "steel": { "baked": "steel", "gloss": 0.42, "chips": 0, "grime": 0.6, "rust": 0.7 },
+      "steelDark": { "baked": "steelDark", "gloss": 0.35, "chips": 0, "grime": 0.7, "rust": 0.5 },
+      "bright": { "colour": "#979da3", "gloss": 0.8, "chips": 0, "grime": 0.15, "rust": 0 },
+      "pipe": { "baked": "pipe", "gloss": 0.45, "chips": 0, "grime": 0.5, "rust": 0.8 },
+      "brass": { "colour": "#a98545", "gloss": 0.6, "chips": 0, "grime": 0.5, "rust": 0 },
+      "grease": { "colour": "#1d1a14", "gloss": 0.6, "chips": 0, "grime": 0, "rust": 0 },
+      "rubber": { "baked": "hose", "gloss": 0.22, "chips": 0, "grime": 0.5, "rust": 0 },
+      "dark": { "baked": "dark", "gloss": 0.15, "chips": 0, "grime": 0.3, "rust": 0 }
+    }
+  },
   "colours": {
     "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing; machine is the orange of the pipe handler and the iron roughneck.",
     "derrick": "#f2c230",

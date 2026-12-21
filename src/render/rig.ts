@@ -55,6 +55,7 @@ import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type We
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { limitFt } from '../sim/sea';
 import { setSceneAmbient } from '../audio/floorsounds';
+import { createMachineKit } from './machine';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -638,6 +639,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   /** How bright the sky is for the cab's steel, 0 night to 1 day (set in light()). */
   let skyLight = 1;
 
+  // What every machine the game builds is made of (machine.ts): one worn-paint material.
+  const machines = own(createMachineKit(small));
+
   // --- Moving parts: top drive, block, drilling line, pipe, slips -------------
   const hoist = new THREE.Group();
   const topDrive = new THREE.Mesh(own(new THREE.BoxGeometry(0.9, R.topDriveLength, 0.75)), lambert(C.topDrive));
@@ -755,6 +759,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // on a bigger floor the rail is further out.
   painter.board.position.z += R.floorHalf - R0.floorHalf;
   scene.add(painter.board);
+  painter.adoptColour(machines.colours.yellow, 'mast');
+  painter.adoptColour(machines.colours.blue, 'machinery');
   painter.adopt(scene);
   // The rig's wear (render.json wear): grime and rust from the wells since
   // it was bought or last had kit fitted, on rig v2's bake.
@@ -763,6 +769,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     painter.setLook(look, uid);
     wear = (look?.wells ?? 0) / tuning.wear.fullAfterWells;
     baked?.setWear?.(wear);
+    machines.setWear(wear);
   });
   owned.push(painter, { dispose: () => void stopLook() });
 
@@ -842,6 +849,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let shownQuill: number | null = null;
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
+  const machineSun = new THREE.Color();
   const nightTint = new THREE.Color();
   const lit = new THREE.Color();
   const floodNow = new THREE.Color();
@@ -1088,6 +1096,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
     painter.setLight(lit);
+    // The machines mirror the sky and the pad, and glint in the sun (machine.ts).
+    machines.setLight({
+      sky: skyUniforms.uHorizon.value,
+      ground: skyUniforms.uGround.value,
+      sunDir,
+      sun: machineSun.copy(sun.color).multiplyScalar(Math.min(1, look.sun * 0.5)),
+      snow: siteKind === 'jackup' || siteKind === 'semi' ? w.cover * 0.5 : w.cover,
+    });
     // Snow falling, and blown off the ground on a windy day (driven hard along the wind).
     const flakes = Math.max(w.snowfall, w.blow * 0.9);
     snow.points.visible = flakes > 0.01;

@@ -190,6 +190,30 @@ glb and JPEG load with nothing extra and keep the policy strict. The pack
 is about 1 to 3 MB and streams after the first frame, outside the 6 MB
 first-load budget (`npm run size` checks it against its own 8 MB budget).
 
+## What the machines are made of
+
+Every machine the game builds (as opposed to the baked rig) is made of one
+material, `createMachineKit` in `src/render/machine.ts` (Kelbo, 21 Dec 2026).
+It draws worn paint that chips to bare steel on the edges, polished contact
+points, rust, grease and grime running down the sides, and snow on top.
+
+- **One material, one draw call.** Each corner of a mesh carries its surface
+  (`yellow`, `blue`, `steel`, `bright`, `rubber`, `grease`...), so a machine
+  with many paints is still one merged mesh: `kit.mesh([place(box(...),
+  'blue', { at, turn, worn, shade }), ...])`. It also works on instanced and
+  skinned meshes. The wear is laid on before anything moves, so it never
+  swims over a moving part.
+- **One rig.** Colours come from the bake's `kit-materials.json`. Yellow
+  follows the mast's paint and blue the machinery's (`paint.ts`), and the
+  rig's wear, the snow, the sky and the sun reach it each frame (`rig.ts`).
+- **Nothing to download.** The wear picture is drawn in code when the scene
+  is made (256 px, 128 on Lite).
+- **Triangles.** `box` cuts its edges off so they catch the light: 44
+  triangles instead of 12. Pass a bevel of 0 for small or far things: phones
+  on Lite are close to the scene's limit.
+
+Finishes are in render.json `machine`.
+
 ## Changing the rig
 
 - Moving parts: `src/render/rig.ts` and `src/render/pose.ts`.
