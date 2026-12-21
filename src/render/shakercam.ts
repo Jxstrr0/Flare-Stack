@@ -20,6 +20,7 @@
 
 import * as THREE from 'three';
 import tuning from '../data/tuning/lease.json';
+import { approach, ease } from './pose';
 
 const S = tuning.shakerCam;
 
@@ -35,9 +36,11 @@ export interface MonitorBox {
  * Where the monitor goes in a window `width` x `height` CSS pixels whose
  * clear part runs from `clear.bottom` to `clear.top` (-1 the window's bottom,
  * 1 its top): top right of the clear part, `screenFrac` of the window wide
- * (up to maxCss), at the camera's shape. Null when it would not fit.
+ * (up to maxCss), at the camera's shape. `size` is 1 for the full picture, 0
+ * for the small one while nothing is happening (quietShare of it). Null when
+ * the full picture would not fit.
  */
-export function monitorBox(width: number, height: number, clear: { bottom: number; top: number }): MonitorBox | null {
+export function monitorBox(width: number, height: number, clear: { bottom: number; top: number }, size = 1): MonitorBox | null {
   const bandTop = ((1 - clear.top) / 2) * height; // CSS px down from the window's top
   const bandBottom = ((1 - clear.bottom) / 2) * height;
   const room = bandBottom - bandTop - 2 * S.marginCss;
@@ -49,8 +52,9 @@ export function monitorBox(width: number, height: number, clear: { bottom: numbe
     h = room;
     w = h * aspect;
   }
-  w = Math.round(w);
-  h = Math.round(h);
+  const share = S.quietShare + (1 - S.quietShare) * size;
+  w = Math.round(w * share);
+  h = Math.round(h * share);
   const x = Math.round(width - S.marginCss - w);
   const top = Math.round(bandTop + S.marginCss);
   return { x, y: Math.round(height - top - h), w, h };
@@ -71,10 +75,11 @@ export interface ShakerCam {
   /**
    * Draws the monitor over the window just drawn: a new picture of `scene`
    * first when one is due (at `fps` a second). `now` is real seconds;
-   * `time` is the grain's clock (stands still with reduced motion).
+   * `time` is the grain's clock (stands still with reduced motion). With
+   * `busy` the picture grows to its full size over growS; it shrinks back after.
    * Returns whether it drew a new picture.
    */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, now: number, time: number, fps: number): boolean;
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, now: number, time: number, fps: number, busy?: boolean): boolean;
   /** Forget the last picture (the camera is hidden or the scene changed): the next draw takes a new one first. */
   reset(): void;
   /**
@@ -191,6 +196,10 @@ export function createShakerCam(floorHeight: number): ShakerCam {
 
   let box: MonitorBox | null = null;
   let last: number | null = null;
+  // How big the picture is now, 0 (quiet) to 1 (full), and what it sits in.
+  let size = 0;
+  let drawnAt: number | null = null;
+  let fit: () => MonitorBox | null = () => null;
   const keepViewport = new THREE.Vector4();
 
   return {
@@ -199,9 +208,17 @@ export function createShakerCam(floorHeight: number): ShakerCam {
       return box;
     },
     resize(width, height, clear) {
-      box = monitorBox(width, height, clear);
+      fit = () => monitorBox(width, height, clear, ease(size));
+      box = fit();
     },
-    draw(renderer, scene, now, time, fps) {
+    draw(renderer, scene, now, time, fps, busy = false) {
+      const want = busy ? 1 : 0;
+      const step = drawnAt === null ? 0 : (now - drawnAt) / S.growS;
+      drawnAt = now;
+      if (size !== want) {
+        size = approach(size, want, step);
+        box = fit();
+      }
       if (!box) return false;
       let fresh = false;
       if (pictureDue(last === null ? null : now - last, fps)) {

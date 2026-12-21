@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
+import { kitSizes } from './rigkit/style';
 
 const S = tuning.site;
 
@@ -66,6 +67,22 @@ function lattice(x: number, z: number, side: number, y0: number, y1: number, bay
   return parts;
 }
 
+/** A handrail `high` m tall round a rectangle at y0: posts, a mid rail and a top rail. */
+function railing(x0: number, x1: number, z0: number, z1: number, y0: number, high: number): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const t = 0.06;
+  for (const y of [y0 + high / 2, y0 + high]) {
+    for (const z of [z0, z1]) parts.push(box(x1 - x0, t, t, (x0 + x1) / 2, y, z));
+    for (const x of [x0, x1]) parts.push(box(t, t, z1 - z0, x, y, (z0 + z1) / 2));
+  }
+  const post = (x: number, z: number): number => parts.push(box(t, high, t, x, y0 + high / 2, z));
+  const along = Math.round((x1 - x0) / S.postEveryM);
+  const back = Math.round((z1 - z0) / S.postEveryM);
+  for (let i = 0; i <= along; i++) for (const z of [z0, z1]) post(x0 + ((x1 - x0) * i) / along, z);
+  for (let i = 1; i < back; i++) for (const x of [x0, x1]) post(x, z0 + ((z1 - z0) * i) / back);
+  return parts;
+}
+
 function paint(hex: string): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) });
 }
@@ -99,9 +116,15 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
   const w = H.maxX - H.minX;
   const d = H.maxZ - H.minZ;
 
+  if (kind === 'jackup' || kind === 'semi') {
+    // The deck past the end of the baked pad, and the handrail round it all.
+    const padEnd = -kitSizes('heavy').padHalf;
+    add([box(w, 0.1, padEnd - H.minZ, cx, DECK - 0.06, (padEnd + H.minZ) / 2)], S.deckColour);
+    add(railing(H.minX + 0.2, H.maxX - 0.2, H.minZ + 0.2, H.maxZ - 0.2, DECK, S.railM), S.railColour);
+  }
   if (kind === 'jackup') {
     // The hull: a box under the lease deck, its sides down toward the water.
-    add([box(w, H.depthM, d, cx, DECK - H.depthM / 2, cz)], S.hullColour);
+    add([box(w, H.depthM, d, cx, DECK - 0.15 - H.depthM / 2, cz)], S.hullColour);
     // Three legs through the hull, from under the sea to high above the deck,
     // and the helideck out over the doghouse corner.
     const legs = S.jackupLegs.flatMap((p) => lattice(p.x, p.z, S.legSideM, seaM - 30, DECK + S.legAboveDeckM, S.bayM));
@@ -110,7 +133,7 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
   } else if (kind === 'semi') {
     // The deck box, then four columns down into the sea and the braces
     // between them above the water. The pontoons are under the surface.
-    add([box(w, H.semiDepthM, d, cx, DECK - H.semiDepthM / 2, cz)], S.hullColour);
+    add([box(w, H.semiDepthM, d, cx, DECK - 0.15 - H.semiDepthM / 2, cz)], S.hullColour);
     const under = DECK - H.semiDepthM;
     const cols = S.semiColumns.map((p) => column(S.columnR, seaM - 25, under, p.x, p.z));
     const [a, b, c, e] = S.semiColumns.map((p) => new THREE.Vector3(p.x, (seaM + under) / 2 + 2, p.z));

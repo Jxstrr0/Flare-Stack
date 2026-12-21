@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
+import { lamps } from '../sim/alarms';
 import { burnsGas, gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createCabShake, createFloorWork, followQuill, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
@@ -36,7 +37,7 @@ import { createRainGlass } from './rainglass';
 import { NO_FLASH, frozenShare, hash01, lightningAt, weatherAt } from './weather';
 import { postThunder } from '../audio/floorsounds';
 import { createCabin, type CabinInput } from './cabin';
-import type { Gaze } from './gaze';
+import { followTilt, tiltFor, type Gaze } from './gaze';
 import { createNightFx } from './night';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
@@ -338,11 +339,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let clearBand = { bottom: -1, top: 1 };
   /** A point `f` of the way up the clear band, as -1 (bottom) to 1 (top) of the view. */
   const inBand = (f: number): number => clearBand.bottom + (clearBand.top - clearBand.bottom) * f;
-  /** Tilt that puts a point `height` m above the floor at `at` (-1 bottom to 1 top) of the view. */
-  // The view's height in degrees sitting back; leaning in (the gaze's zoom) narrows camera.fov.
+  // The view's height in degrees sitting back; leaning in (the gaze's zoom, the lean at the table) narrows camera.fov.
   let baseFov = camera.fov;
-  const pitchFor = (height: number, at: number): number =>
-    Math.atan2(height - cam.y, reach) - Math.atan(at * Math.tan((baseFov / 2) * DEG));
+  /** How far the driller leans in to watch the crew at the table, 1 sitting back. */
+  let lean = 1;
+  const leanedFov = (zoom: number): number => (2 * Math.atan(Math.tan((baseFov / 2) * DEG) / zoom)) / DEG;
+  /** Tilt that puts a point `height` m above the floor at `at` (-1 bottom to 1 top) of the view. */
+  const pitchFor = (height: number, at: number): number => tiltFor(height, at, cam.y, reach, leanedFov(lean));
   // Where the driller has turned to look, in the doghouse (degrees, and the zoom).
   let gazeYaw = 0;
   let gazePitch = 0;
@@ -353,9 +356,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   function aim(): void {
     camera.rotation.set(pitch + (gazePitch + shakePitch) * DEG, yaw + (gazeYaw + shakeYaw) * DEG, 0, 'YXZ');
   }
-  /** The camera's height of view for the gaze's zoom. */
+  /** The camera's height of view for the gaze's zoom and the lean; the window frame stays on the view's edges. */
   function fitZoom(): void {
-    const fov = 2 * Math.atan(Math.tan((baseFov / 2) * DEG) / gazeZoom) / DEG;
+    const fov = leanedFov(gazeZoom * lean);
+    frame.scale.set(1 / lean, 1 / lean, 1);
     if (Math.abs(fov - camera.fov) > 1e-6) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -694,6 +698,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // The shaker camera (src/render/shakercam.ts): the shakers behind the
   // driller, as a small live picture in the corner of the window.
   const shakerCam = createShakerCam(R.floorHeight);
+  /** Something is up at the shakers (or the BOP is closing): the picture grows. */
+  let shakersBusy = false;
   owned.push(shakerCam);
   /** The window's height in device pixels (the lease's glows are sized by it). */
   let pixelHeight = 600;
@@ -879,6 +885,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setColour(skyUniforms.uGround.value, look.ground);
     // Offshore, the sky's lower half is the sea far out, lit by the sky.
     if (sea) skyUniforms.uGround.value.copy(seaColour).multiplyScalar(0.25 + look.hemi * 0.9).lerp(skyUniforms.uHorizon.value, 0.25);
+    // In fog the ground far out is as grey as the sky over it: no hard line at the horizon.
+    if (murk > 0) skyUniforms.uGround.value.lerp(skyUniforms.uHorizon.value, murk);
     setColour(skyUniforms.uSunColour.value, look.sunColour);
     skyUniforms.uSun.value = look.sun;
     // Sunrise and sunset colour, dimmed under heavy cloud; and the clouds
@@ -923,10 +931,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (scene.fog instanceof THREE.Fog) {
       setColour(scene.fog.color, look.horizon);
       // Falling snow closes the view in; fog and blowing snow close it right in, rain a little.
-      const thick = Math.max(murk, w.rain * 0.3);
+      const thick = Math.max(murk, w.rain * 0.15);
       const Wet = tuning.weather.wet;
-      scene.fog.near = Math.min(60 - 50 * w.snowfall, 60 + (Wet.fogNearM - 60) * thick);
-      scene.fog.far = Math.min(420 - 300 * w.snowfall, 420 + (Wet.fogFarM - 420) * thick);
+      scene.fog.near = Math.min(60 - 50 * w.snowfall, 60 * (Wet.fogNearM / 60) ** thick);
+      scene.fog.far = Math.min(420 - 300 * w.snowfall, 420 * (Wet.fogFarM / 420) ** thick);
     }
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
@@ -1146,6 +1154,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     );
     slipsShown = pose.slips;
     modeShown = state.mode;
+    // The shaker camera's picture grows with the lamps that are about the mud
+    // coming back, never before them: spotting a kick stays the driller's job.
+    const board = lamps(state);
+    shakersBusy = [board.kick, board.gas, board.h2s, board.loss].some((l) => l === 'warn' || l === 'danger') || cellarShowing(wellControl.sinceShutIn);
     shakePitch = felt.pitchDeg;
     shakeYaw = felt.yawDeg;
     jolt = felt.jolt ?? jolt;
@@ -1189,20 +1201,28 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     (snow.uniforms.uCentre!.value as THREE.Vector3).copy(camera.position).addScaledVector(forward, W.flakes.radius * 0.6);
     (rain.uniforms.uCentre!.value as THREE.Vector3).copy(snow.uniforms.uCentre!.value as THREE.Vector3);
 
-    // The driller's eyes follow the top drive up and down the derrick.
+    // The driller's eyes follow the top drive up and down the derrick, only
+    // as far as keeps the crew on the floor in the bottom of the window.
     // Seated in the 3D doghouse the driller looks straighter out of the
     // glass, and up through the roof window as the block climbs.
     const aimAt = cabin.group.visible ? tuning.cabin.aim : cam;
     const low = pitchFor(0, inBand(aimAt.tableAt));
     const high = pitchFor(pose.topM + R.topDriveLength + R.blockLength, inBand(aimAt.blockAt));
     const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
+    // They lean in a little while the crew works at the table (not at Fast or
+    // Skip, where the stands go by too quickly for it).
+    const leanTo = onFloor && !blow && !still && speedUp === 1 ? cam.leanIn : 1;
+    lean = still ? 1 : lean + (leanTo - lean) * Math.min(1, dt * cam.leanPerSecond);
     // In a blowout the view tilts up a little to take in the spray, with the
     // floor and the crew clearing it still in sight.
-    const want = blow ? low + (high - low) * tuning.blowout.lookUp : low + (high - low) * f;
+    const want = blow ? low + (high - low) * tuning.blowout.lookUp : followTilt(low, high, pitchFor(0, inBand(cam.floorAt)), f);
     pitch = pitchKnown ? pitch + (want - pitch) * Math.min(1, dt * cam.followPerSecond) : want;
     pitchKnown = true;
     if (shot) applyShot();
-    else aim();
+    else {
+      fitZoom();
+      aim();
+    }
     spinAngle += (pose.rpm / 60) * Math.PI * 2 * dt;
     pipeGroup.rotation.y = spinAngle;
     spin.rotation.y = spinAngle;
@@ -1315,7 +1335,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       }
     },
     drawMonitor(r, lite) {
-      const fps = lite ? leaseTuning.shakerCam.liteFps : leaseTuning.shakerCam.fps;
+      const fps = lite ? leaseTuning.shakerCam.liteFps : shakersBusy ? leaseTuning.shakerCam.fps : leaseTuning.shakerCam.quietFps;
       if (shot || !useKit() || rigKind !== 'baked' || fps <= 0) {
         shakerCam.reset();
         return false;
@@ -1334,7 +1354,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     rain.uniforms.uScale!.value = pxPerM;
       fx.setScale(pxPerM);
       lease.resize(leaseTuning.shakerCam.heightPx, camFov);
-      shakerCam.draw(r, scene, realClock, flickerClock, fps);
+      shakerCam.draw(r, scene, realClock, flickerClock, fps, shakersBusy);
       cabin.group.visible = cabinWas;
       frame.visible = frameWas;
       scaleParticles();

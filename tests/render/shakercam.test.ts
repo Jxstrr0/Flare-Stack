@@ -26,6 +26,14 @@ describe('where the monitor sits', () => {
     expect(monitorBox(1280, 720, whole)!.w).toBe(S.maxCss);
   });
 
+  it('stays small, in the same corner, while nothing is happening', () => {
+    const quiet = monitorBox(1280, 720, whole, 0)!;
+    const full = monitorBox(1280, 720, whole, 1)!;
+    expect(quiet.w).toBe(Math.round(S.maxCss * S.quietShare));
+    expect(quiet.x + quiet.w).toBe(full.x + full.w);
+    expect(quiet.y + quiet.h).toBe(full.y + full.h);
+  });
+
   it('shrinks to fit a short clear part', () => {
     const box = monitorBox(800, 200, { bottom: -0.2, top: 0.8 })!;
     // The clear part is 100 px tall: the monitor fits inside its margins.
