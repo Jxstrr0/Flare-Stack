@@ -84,7 +84,7 @@ describe('the baked shaker the moving one replaces', () => {
   const [x, up, z] = G.at as [number, number, number];
 
   it('goes on every style, and what stands round it stays', () => {
-    for (const style of ['single', 'double', 'triple', 'heavy'] as const) {
+    for (const style of ['single', 'double', 'triple', 'heavy', 'offshore'] as const) {
       const gone = replacedIn(style);
       const floor = kitSizes(style).floorHeight;
       expect(gone('blue', x, up - floor + 0.6, z)).toBe(true);
