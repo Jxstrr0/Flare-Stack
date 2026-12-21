@@ -10,7 +10,7 @@ import type { PipeLength } from '../../src/render/pipe';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Job = PipeWorkInput['job'];
-const STYLES: KitStyle[] = ['single', 'double', 'triple', 'heavy'];
+const STYLES: KitStyle[] = ['single', 'double', 'triple', 'heavy', 'offshore'];
 const STICK = 0.9;
 
 const at = (p: PipeLength, m: number): V3 => [p.foot[0] + p.up[0] * m, p.foot[1] + p.up[1] * m, p.foot[2] + p.up[2] * m];
