@@ -459,6 +459,19 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 27 } };
     },
   },
+  {
+    // A shut-in remembers the job it stopped, and the pit count zeroes after
+    // cured losses. An older tour's shut-in stopped nothing it knows of, and
+    // its low so far is any loss still on the count.
+    from: 27,
+    to: 28,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.shutIn) || !isRecord(tour.pit) || !isNumber(tour.pit.gainBbl)) throw new SaveFormatError('v27 tour');
+      const pit = { ...tour.pit, lowBbl: Math.min(0, tour.pit.gainBbl), lowAt: tour.seconds, flowingHardSeconds: 0 };
+      return { ...raw, tour: { ...tour, version: 28, pit, shutIn: { ...tour.shutIn, job: null } } };
+    },
+  },
 ];
 
 /**
@@ -530,6 +543,9 @@ function check(raw: Raw): SaveData {
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
   if (heat.lateBreak !== null && (!isRecord(heat.lateBreak) || !isNumber(heat.lateBreak.atSeconds) || !isNumber(heat.lateBreak.ftHr))) throw new SaveFormatError('tour heat');
   if (!isNumber(heat.offSeconds) || !isGelBreak(heat.gel)) throw new SaveFormatError('tour heat gel');
+  const { shutIn } = tour;
+  if (!isRecord(shutIn)) throw new SaveFormatError('tour shutIn');
+  if (shutIn.job !== null && !(isRecord(shutIn.job) && (shutIn.job.mode === 'connection' || shutIn.job.mode === 'trip') && isNumber(shutIn.job.secondsLeft))) throw new SaveFormatError('tour shutIn job');
   if (isRecord(tour.plan) && tour.plan.mud !== undefined && tour.plan.mud !== 'water' && tour.plan.mud !== 'oil') throw new SaveFormatError('tour plan mud');
   const picks = isRecord(tour.plan) ? tour.plan.mudPpg : undefined;
   if (picks !== undefined && (!Array.isArray(picks) || picks.some((p) => p !== null && !(isNumber(p) && p > 0)))) throw new SaveFormatError('tour plan mud weights');

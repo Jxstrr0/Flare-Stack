@@ -870,6 +870,8 @@ function deadLine(state: TourState): string {
 export function drillsOn(state: TourState): boolean {
   const well = getWell(state.wellId);
   const casingFt = state.plan.casingPoints[state.casing.next];
+  // A bit trip the shut-in broke into carries on first; a connection is part of drilling on.
+  if (state.shutIn.job && state.shutIn.job.mode !== 'connection') return false;
   return !state.chair && state.holeDepthFt < well.tdFt && (casingFt === undefined || state.holeDepthFt < casingFt);
 }
 

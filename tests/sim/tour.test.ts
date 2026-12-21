@@ -36,14 +36,19 @@ function placeAt(state: TourState, depthFt: number, mudPpg: number): void {
   state.truth = forecastTruth(well);
   state.holeDepthFt = depthFt;
   state.nextConnectionFt = depthFt + 31;
-  state.mud.ppg = mudPpg;
-  state.mud.targetPpg = mudPpg;
-  state.column = createColumn(geometryOf(state), mudPpg);
+  placeAtMud(state, mudPpg);
   const passed = well.casingPoints.filter((ft) => ft < depthFt);
   const shoeFt = passed.at(-1) ?? well.shoeFt;
   const frac = trueLayerAt(state.truth.layers, shoeFt).fracPpg;
   state.casing = { next: passed.length, paid: false };
   state.shoe = { ft: shoeFt, strengthPpg: frac, testedPpg: frac, forecastPpg: layerAt(well, shoeFt).fracPpg, poorCement: false, broken: false };
+}
+
+/** Swaps all the mud in the well and the pits for one weight (tests only). */
+function placeAtMud(state: TourState, mudPpg: number): void {
+  state.mud.ppg = mudPpg;
+  state.mud.targetPpg = mudPpg;
+  state.column = createColumn(geometryOf(state), mudPpg);
 }
 
 /** Drills on with GOOD settings, running casing at any casing point, until TD. */
@@ -644,5 +649,130 @@ describe("the crew's calls when drilling hard (Kelbo, 21 Dec 2026)", () => {
     const slow = createTour('practice', 'flow-low');
     run(slow, { ...GOOD, gpm: 150 }, 600);
     expect(callsOf(slow, 'radio.lowFlow')).toBeGreaterThan(0);
+  });
+});
+
+describe('jobs, losses and flow (sim audit, 21 Dec 2026)', () => {
+  const callsOf = (s: TourState, key: string): number => s.radio.calls.filter((c) => c.key === key).length;
+  /** Mud that just holds the practice well's pay sand, with the pumps on. */
+  const HOLD: Inputs = { ...GOOD, mudTargetPpg: 11.5 };
+
+  it('picks a connection or a bit trip up where a shut-in left it', () => {
+    for (const mode of ['connection', 'trip'] as const) {
+      const s = createTour('practice', `resume-${mode}`);
+      placeAt(s, 3500, 11.5);
+      s.crew.pace = 'careful';
+      if (mode === 'trip') act(s, 'bitTrip');
+      else {
+        s.mode = 'connection';
+        s.modeSecondsLeft = 300;
+      }
+      run(s, { ...HOLD, pace: 'careful' }, 60);
+      const left = s.modeSecondsLeft;
+      const work = structuredClone(s.crew.work);
+      act(s, 'shutIn');
+      run(s, { ...HOLD, gpm: 0 }, 60);
+      act(s, 'openUp');
+      expect(s.mode, mode).toBe(mode);
+      expect(s.modeSecondsLeft, mode).toBe(left);
+      expect(s.crew.work, mode).toEqual(work);
+      // The pace and the crew's rolls aren't counted a second time.
+      step(s, { ...HOLD, pace: 'careful' }, 1);
+      expect(s.modeSecondsLeft, mode).toBe(left - 1);
+      expect(s.shutIn.job, mode).toBeNull();
+    }
+  });
+
+  it('still makes the connection when the flow check before it is shut in', () => {
+    const s = createTour('practice', 'resume-check');
+    placeAt(s, 3500, 11.5);
+    s.assists.autoFlowCheck = true;
+    while (s.mode === 'drilling') step(s, HOLD, 1);
+    expect(s.mode).toBe('flowCheck');
+    act(s, 'shutIn');
+    run(s, { ...HOLD, gpm: 0 }, 30);
+    act(s, 'openUp');
+    expect(s.mode).toBe('connection');
+    // The driller's own flow check leads nowhere: back to drilling.
+    while ((s.mode as string) !== 'drilling') step(s, HOLD, 1);
+    act(s, 'flowCheck');
+    act(s, 'shutIn');
+    act(s, 'openUp');
+    expect(s.mode).toBe('drilling');
+  });
+
+  it('starts the leak-off test again after a shut-in', () => {
+    const s = createTour('practice', 'resume-lot');
+    placeAt(s, 3500, 11.5);
+    s.shoe.testedPpg = null;
+    step(s, HOLD, 1);
+    expect(s.mode).toBe('leakOff');
+    act(s, 'shutIn');
+    run(s, { ...HOLD, gpm: 0 }, 30);
+    act(s, 'openUp');
+    step(s, HOLD, 1);
+    expect(s.mode).toBe('leakOff');
+  });
+
+  it('zeroes the pit count once losses heal, so the next kick lights KICK on time', () => {
+    const s = createTour('practice', 'healed');
+    placeAt(s, 3900, 14);
+    run(s, { ...GOOD, gpm: 1100, mudTargetPpg: 14 }, 900);
+    expect(pitGain(s)).toBeLessThan(-2);
+    // Still losing: the count keeps falling and stays as it is.
+    expect(callsOf(s, 'radio.pitRezero')).toBe(0);
+    // Mud the limestone takes no more of (the bit off bottom, so no connection comes up).
+    placeAtMud(s, 11.5);
+    run(s, { ...HOLD, wobKlb: 0 }, 900);
+    expect(callsOf(s, 'radio.pitRezero')).toBe(1);
+    expect(Math.abs(pitGain(s))).toBeLessThan(0.2);
+    // Into the pay sand underbalanced: KICK lights within a few barrels.
+    placeAt(s, 4650, 10.6);
+    while (lamps(s).kick === 'off' && pitGain(s) < 80) step(s, { ...GOOD, mudTargetPpg: 10.6 }, 1);
+    expect(pitGain(s)).toBeLessThan(10);
+  });
+
+  it('keeps what the well has gained since the losses stopped', () => {
+    const s = createTour('practice', 'healed-kick');
+    placeAt(s, 3500, 11.5);
+    s.pit.lowBbl = -40;
+    s.pit.gainBbl = -33;
+    s.seconds = 1000;
+    step(s, { ...HOLD, wobKlb: 0 }, 1);
+    expect(pitGain(s)).toBeCloseTo(7, 6);
+  });
+
+  it('has the floorhand call a well flowing back hard, and never on a quiet one', () => {
+    // No pit sensors: the pit count is only read now and then.
+    const s = createTour('practice', 'flowing', undefined, []);
+    placeAt(s, 4650, 10.6);
+    while (callsOf(s, 'radio.flowingHard') === 0 && s.mode !== 'lost') step(s, { ...GOOD, mudTargetPpg: 10.6 }, 1);
+    expect(s.mode).not.toBe('lost');
+    expect(pitGain(s)).toBeLessThan(35);
+
+    const quiet = createTour('practice', 'quiet', undefined, []);
+    placeAt(quiet, 3500, 11.5);
+    run(quiet, HOLD, 3600);
+    expect(callsOf(quiet, 'radio.flowingHard')).toBe(0);
+  });
+
+  it('reads the hook load through a trip as long as this rig and crew really take', () => {
+    // A pipe handler and a careful crew both change how long the trip takes.
+    const s = createTour('practice', 'handler', undefined, [{ id: 'pipeHandler', secondHand: false }]);
+    placeAt(s, 4000, 11.5);
+    s.crew.pace = 'careful';
+    run(s, { ...HOLD, wobKlb: 0, pace: 'careful' }, 2);
+    act(s, 'bitTrip');
+    step(s, { ...HOLD, pace: 'careful' }, 1);
+    const start = s.live.hookLoadKlb;
+    const total = s.modeSecondsLeft;
+    s.modeSecondsLeft = total / 2;
+    step(s, { ...HOLD, pace: 'careful' }, 1);
+    const out = s.live.hookLoadKlb;
+    s.modeSecondsLeft = total * 0.02;
+    step(s, { ...HOLD, pace: 'careful' }, 1);
+    // Heaviest with the whole string on, only the block with the bit at surface.
+    expect(out).toBeLessThan(start * 0.3);
+    expect(s.live.hookLoadKlb).toBeGreaterThan(start * 0.7);
   });
 });

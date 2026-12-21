@@ -4317,10 +4317,20 @@ a.studio__link {
 }
 
 .title__scene,
+.title__still,
 .title__live {
   position: fixed;
   inset: 0;
   pointer-events: none;
+}
+
+/* The still picture of the live view, up while the 3D rig downloads. It is
+   drawn wider than the screen and cropped at the sides, so its rig sits just
+   where the live one fades in. */
+.title__still {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .title__art {

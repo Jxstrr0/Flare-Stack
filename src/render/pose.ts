@@ -10,6 +10,7 @@
 
 import tuning from '../data/tuning/render.json';
 import type { FloorSound } from '../audio/floorsounds';
+import { jobDone } from '../sim/crew';
 import { RIGS } from '../sim/data';
 import { getWell, type TourState } from '../sim/tour';
 
@@ -118,9 +119,8 @@ export function rigPose(state: TourState, realSeconds: number): RigPose {
     case 'connection': {
       // A connection, in order: set the slips, break out and spin off, run
       // the top drive up the derrick, latch the new joint, stab and make up,
-      // pull the slips. The crew does it in rig.connectionMinutes.
-      const total = rig.connectionMinutes * 60;
-      const p = total > 0 ? 1 - Math.min(1, Math.max(0, state.modeSecondsLeft / total)) : 1;
+      // pull the slips.
+      const p = jobDone(state);
       const up = ease(span(p, 0.25, 0.6));
       return {
         quillM: low + (high - low) * up,
