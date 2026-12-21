@@ -11,7 +11,7 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, killedAndDead, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
 import { seaNowFt } from '../sim/seatour';
@@ -450,6 +450,7 @@ function helperLine(
       total: num(sheet.strokesToBit + sheet.strokesBitToSurface),
     });
   }
+  if (killedAndDead(state)) return deadLine(state);
   if (state.mode === 'shutIn') {
     return live.shutInSettled
       ? t('help.shutIn', {
@@ -592,7 +593,7 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
   else if (!kill) {
     status = t('kill.ready', { mix, icp: p(sheet.icpPsi) });
     note = t('kill.readyNote', { mix, icp: p(sheet.icpPsi) });
-  } else if (kill.phase === 'dead') status = t('kill.dead');
+  } else if (kill.phase === 'dead') status = deadLine(state);
   else if (kill.phase === 'check') {
     status = t('kill.check');
     note = t('kill.checkNote');
@@ -790,6 +791,18 @@ function stuckActions(state: TourState): Pick<CabView['actions'], 'casing' | 'bi
   };
 }
 
+/** The well's dead: which button to tap now. */
+function deadLine(state: TourState): string {
+  return t(drillsOn(state) ? 'kill.dead' : 'kill.deadOpenUp');
+}
+
+/** True when opening up goes back to making hole: not at TD, a casing point or a call-out's hand-back. */
+export function drillsOn(state: TourState): boolean {
+  const well = getWell(state.wellId);
+  const casingFt = state.plan.casingPoints[state.casing.next];
+  return !state.chair && state.holeDepthFt < well.tdFt && (casingFt === undefined || state.holeDepthFt < casingFt);
+}
+
 function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
@@ -799,7 +812,11 @@ function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['act
     flowCheck: glycolAction(state) ?? riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
     shutIn:
       m === 'shutIn'
-        ? { label: t('action.openUp'), enabled: !off, hold: true }
+        ? // The kick's killed: one tap opens up and drills on (screen.ts puts the
+          // faders back). Any other shut-in keeps the held Open up.
+          killedAndDead(state)
+          ? { label: t(drillsOn(state) ? 'action.backToDrilling' : 'action.openUp'), enabled: !off, hold: false }
+          : { label: t('action.openUp'), enabled: !off, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
     // A freeze-up turns the casing button into Steam lines until the lines
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.

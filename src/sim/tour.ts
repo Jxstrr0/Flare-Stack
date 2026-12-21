@@ -1074,7 +1074,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   checkBlowout(state, rig.bopPsi);
 
   // 16. The crew speaks up when something changes.
-  crewCalls(state, inputs.sheetYours === true);
+  crewCalls(state, inputs.sheetYours === true, inputs.chokeOpen);
 
   // 17. The report's depth log.
   logDepth(state);
@@ -1139,8 +1139,7 @@ export function act(state: TourState, action: Action): boolean {
       // The riser is off the stack: nothing to open into until it's back.
       if (disconnected(state)) return false;
       riserOffHole(state, well, 'reconnect');
-      const dead = drill.shutIn.deadWithinPsi;
-      const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
+      const stillLive = !gaugesDead(state);
       state.mode = restingMode(state, well);
       const kick = openKick(state);
       if (kick) {
@@ -1869,7 +1868,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
 }
 
 /** The crew's warnings, each with a cooldown so the radio doesn't nag. */
-function crewCalls(state: TourState, sheetYours: boolean): void {
+function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): void {
   const t = state.seconds;
   const live = state.live;
   const shown = state.pit.shownBbl;
@@ -1928,15 +1927,14 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
       say(state.radio, t, 'toolpush', sheet.scrSpm < wellTuning.kill.scrSpm ? 'radio.clfSlow' : 'radio.clfRead', 'warn', params, 0);
     }
   }
-  const dead = drill.shutIn.deadWithinPsi;
-  const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
+  const wellDead = gaugesDead(state) && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
   if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && wellDead) {
     say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
     const kick = openKick(state);
     if (kick && kick.deadAt === null) kick.deadAt = t;
     if (state.kill) state.kill.phase = 'dead';
   }
-  coachKill(state, wellDead);
+  coachKill(state, wellDead, chokeOpen > 0);
 }
 
 /**
@@ -2063,6 +2061,34 @@ export function checkKillSheet(state: TourState, entries: SheetEntries): SheetMa
   return marks;
 }
 
+/** Both gauges read (next to) nothing. On its own that doesn't mean the well is dead: see gaugesDead. */
+function gaugesNearZero(state: TourState): boolean {
+  const near = drill.shutIn.deadWithinPsi;
+  return state.live.sidppPsi <= near && state.live.casingPsi <= near;
+}
+
+/**
+ * Both gauges read nothing and the mud is holding the well. An open choke
+ * with the pumps off bleeds both gauges to zero while the well flows out
+ * through it, so the open rock mustn't be pushing in by more than the
+ * gauges could hide either (the first tour called that "Well's dead" with
+ * the kick untreated; play audit, 21 Dec 2026).
+ */
+function gaugesDead(state: TourState): boolean {
+  const { poreMarginPpg, tvdFt } = state.live;
+  const pushingInPsi = -poreMarginPpg * wellTuning.psiPerFtPerPpg * tvdFt;
+  return gaugesNearZero(state) && pushingInPsi <= drill.shutIn.deadWithinPsi;
+}
+
+/**
+ * True once a kick has been killed and the well is still shut in, dead:
+ * nothing is left to do but open up and drill on (the screen's Back to
+ * drilling). A shut-in that found no kick doesn't count.
+ */
+export function killedAndDead(state: TourState): boolean {
+  return state.mode === 'shutIn' && !!openKick(state)?.deadAt && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl && gaugesDead(state);
+}
+
 /** The kick record for the present shut-in, if the shut-in found a kick. */
 function openKick(state: TourState): KickRecord | undefined {
   const last = state.kicks[state.kicks.length - 1];
@@ -2138,7 +2164,7 @@ function runKill(state: TourState, pumpedBbl: number): void {
  * the schedule. After kill mud is round and the gauges settle with pressure
  * still on, a new kill sheet goes up.
  */
-function coachKill(state: TourState, wellDead: boolean): void {
+function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): void {
   const kill = state.kill;
   const sheet = state.killSheet;
   const k = { ...wellTuning.kill, ...coachTuning(state) };
@@ -2150,6 +2176,12 @@ function coachKill(state: TourState, wellDead: boolean): void {
     if (live.sidppPsi > sheet.sidppPsi + k.bleedAbovePsi) {
       say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachEverySeconds);
     }
+  }
+  // The choke open with the pumps off: both gauges fall to zero, but only
+  // because the well is flowing out through the choke and more is coming in.
+  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && chokeOpen && gaugesNearZero(state) && !gaugesDead(state)) {
+    say(state.radio, t, 'toolpush', 'radio.chokeFlowing', 'warn', {}, k.coachEverySeconds);
+    return;
   }
   if (state.mode !== 'shutIn' || !kill || !sheet) return;
   if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {

@@ -13,7 +13,7 @@ import {
   type KickRecord,
   type KillSheet,
 } from '../../src/sim/kill';
-import { act, createTour, geometryOf, getWell, kickReport, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, geometryOf, getWell, kickReport, killedAndDead, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -227,6 +227,30 @@ describe('kills in the tour (by-the-book bot)', () => {
     expect(s.kill?.phase).toBe('dead');
     const keys = s.radio.calls.map((c) => c.key);
     for (const key of ['radio.killStartDrillers', 'radio.kickOut', 'radio.secondCirculation', 'radio.killMudAtSurface']) expect(keys).toContain(key);
+  });
+
+  it('never calls the well dead with the choke open on a kick still flowing in', () => {
+    // The guided first tour's small kick (play audit, 21 Dec 2026): the choke
+    // opened first, with the pumps off, bleeds both gauges to nothing.
+    const s = createTour('first', 'flowing');
+    const still: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 9.5 };
+    for (let i = 0; i < 20_000 && s.pit.gainBbl < 1; i++) step(s, { ...still, wobKlb: 35, rpm: 170, gpm: 850 }, 1);
+    act(s, 'shutIn');
+    for (let i = 0; i < 1800 && !s.killSheet; i++) step(s, still, 1);
+    expect(s.killSheet).not.toBeNull();
+    let zero = false;
+    for (let i = 0; i < 1800; i++) {
+      step(s, { ...still, chokeOpen: 0.5 }, 1);
+      if (s.live.sidppPsi <= 5 && s.live.casingPsi <= 5) zero = true;
+      expect(killedAndDead(s)).toBe(false);
+    }
+    expect(zero).toBe(true);
+    const keys = s.radio.calls.map((c) => c.key);
+    expect(keys).not.toContain('radio.wellDead');
+    expect(keys).toContain('radio.chokeFlowing');
+    // Opening up now is still opening up live.
+    act(s, 'openUp');
+    expect(s.kicks.at(-1)?.openedLive).toBe(true);
   });
 
   it('coaches a driller who starts the pumps with the choke shut', () => {

@@ -6,6 +6,7 @@ import { advance } from '../../src/sim/clock';
 import { slowRateGpm } from '../../src/sim/kill';
 import { act, createTour, getWell, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth } from '../../src/sim/truth';
+import { cabView } from '../../src/ui/view';
 import { createGuide, dueGuide, GUIDE_ORDER, showGuide, type GuideId, type GuideState } from '../../src/game/guide';
 
 const DRILL: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 };
@@ -100,6 +101,8 @@ describe('the guided first tour, played by the book', () => {
     seen.push(runUntilGuide(s, g, () => shut, 300)!);
     expect(s.kill?.phase).toBe('dead');
     carryOn();
+    // One tap goes back to drilling (no hold: the kick's killed).
+    expect(cabView(s, 'oilfield', shut, 'ecd').actions.shutIn).toEqual({ label: 'Back to drilling', enabled: true, hold: false });
 
     // 6. Open up, drill on to TD: tap Run casing.
     act(s, 'openUp');

@@ -5,6 +5,7 @@
 //   ?scene=killSheet   shut in on the kick, the kill sheet up, Kill tab open
 //   ?scene=seniorSheet the same, as a Senior driller who fills the sheet in
 //   ?scene=kill        circulating kill mud, a minute into the kill
+//   ?scene=dead        the kick killed, still shut in: Back to drilling on the button
 //   ?scene=done        the tour handed over, with the kick on the end card
 //   ?scene=blowout     drilling on through the kick: the well blows out a
 //                      moment after the scene opens (the 3D blowout scene)
@@ -54,7 +55,7 @@ import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'dead', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -265,6 +266,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   const quiet = { ...still, mudTargetPpg: mix };
   runUntil(tour, () => ({ ...quiet, chokeOpen: choke }), () => tour.live.sppPsi <= 1);
   runUntil(tour, () => quiet, () => tour.kill?.phase === 'dead');
+  if (id === 'dead') return { tour, inputs: quiet };
   act(tour, 'openUp');
   runUntil(tour, () => ({ ...DRILL, mudTargetPpg: mix }), () => tour.mode === 'td');
   act(tour, 'runCasing');

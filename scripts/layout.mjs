@@ -139,6 +139,7 @@ const SCENES = [
   },
   { name: 'mid-kill', query: '?scene=kill', open: async () => {} },
   { name: 'mid-kill, metric', query: '?scene=kill', units: 'metric', open: async () => {} },
+  { name: 'well dead', query: '?scene=dead', open: async () => {} },
   {
     name: 'kill sheet open',
     query: '?scene=killSheet',

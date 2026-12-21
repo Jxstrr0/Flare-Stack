@@ -26,7 +26,7 @@ import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
-import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
+import { act, checkKillSheet, getWell, killedAndDead, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { formatter, readNumber } from './format';
@@ -36,6 +36,8 @@ import {
   handleToMatch,
   inputsFrom,
   positionsFor,
+  rememberLevers,
+  resumeLevers,
   sheetState,
   WELL_CHOICES,
   canRetry,
@@ -58,7 +60,7 @@ import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
+import { cabView, casingAction, drillsOn, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -566,7 +568,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const press = (action: Action): void => {
     const session = getSession();
     hooks.onGuideDone(action); // using a control answers the guide card
-    if (act(session.tour, action) && action === 'shutIn') {
+    // The kick's killed and there's hole to make: opening up is Back to drilling.
+    const drillOn = action === 'openUp' && killedAndDead(session.tour) && drillsOn(session.tour);
+    if (action === 'shutIn' && session.tour.mode !== 'shutIn') rememberLevers(session);
+    const done = act(session.tour, action);
+    if (done && drillOn) {
+      resumeLevers(session);
+      for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) faders.get(id)?.set(session.faders[id]);
+      brake.set(session.brake ?? 0);
+      session.settings.view = 'rig';
+    }
+    if (done && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
       for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) {
@@ -1271,7 +1283,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         button.disabled = !a.enabled;
         setData(button, 'hold', a.hold ? 'true' : 'false');
         setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
-        if (id === 'shutIn') setData(button, 'kind', 'danger');
+        // Red for shutting in or opening up live; plain once the well's dead.
+        if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');
       }
 
       // The tour's region colours the menus (style.css, "Menu flair: the look").

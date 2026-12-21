@@ -2,7 +2,7 @@
 // the game, whatever localStorage holds.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inputsFrom, loadSession, loadSettings, newTour, saveSession, sessionFromSave, spud, toSave } from '../../src/game/session';
+import { inputsFrom, loadSession, loadSettings, newTour, rememberLevers, resumeLevers, saveSession, sessionFromSave, spud, toSave } from '../../src/game/session';
 import { step, TOUR_STATE_VERSION } from '../../src/sim/tour';
 
 /** A stand-in for localStorage, as a plain map. */
@@ -32,6 +32,30 @@ describe('fader inputs', () => {
     const inputs = inputsFrom(session);
     expect(inputs.gpm % 10).toBe(0);
     expect(inputs.rpm).toBe(200);
+  });
+});
+
+describe('back to drilling after a kill', () => {
+  it('puts the levers back where they were at the shut in, the mud left alone and the choke shut', () => {
+    const session = newTour();
+    Object.assign(session.faders, { wob: 0.6, rotary: 0.7, pumps: 0.8 });
+    session.brake = 0.4;
+    rememberLevers(session);
+    // Shut in: everything to nothing. Weighted up and killed since.
+    Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0, choke: 0.3, mud: 0.9 });
+    session.brake = 0;
+    rememberLevers(session); // shut in a second time with the levers down: still remembers
+    resumeLevers(session);
+    expect(session.faders).toMatchObject({ wob: 0.6, rotary: 0.7, pumps: 0.8, choke: 0, mud: 0.9 });
+    expect(session.brake).toBe(0.4);
+  });
+
+  it('falls back to the usual drilling settings after a reload', () => {
+    const session = newTour();
+    const usual = { ...session.faders };
+    Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0 });
+    resumeLevers(session);
+    expect(session.faders).toMatchObject({ wob: usual.wob, rotary: usual.rotary, pumps: usual.pumps });
   });
 });
 

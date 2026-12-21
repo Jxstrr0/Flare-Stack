@@ -23,6 +23,8 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // Choke open with the pumps off on a live well: text, as the voice stays modest.
+  'radio.chokeFlowing',
   // Frostbank (milestone 11): the ice road and the cold rule, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
   'radio.roadSoftening',
   'radio.roadGone',
