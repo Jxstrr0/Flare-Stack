@@ -113,58 +113,59 @@ master bushing with its bowl, and three-piece slips with handles (numbers
 in `render.json` `rotary`). Every rig in the game has a top drive, so, as
 on a real top-drive rig, the table never turns while drilling: the top
 drive turns the pipe, and the pipe's stripe shows it turning in the
-table. While drilling the slips stand on the table beside the pipe; when
-the pose sets them (connections, trips, and while the drawn top drive
-climbs) they are lifted in an arc and dropped into the bowl, and the
-stump of pipe stands in them (Kelbo, 19 Dec 2026).
+table. While drilling the slips stand on the table beside the pipe; for a
+connection or a trip stand the slips' hand lifts them in an arc by two of
+their handles (`slipsGrips` says where those are) and sets them in the bowl,
+and the stump of pipe stands in them (Kelbo, 19 Dec 2026).
 
 ## Tongs, iron roughneck and elevators
 
 The tools the floor crew makes a connection with are built by the game so
 they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
 bake no longer has fixed tongs. What they do each frame comes from
-`createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a connection at a believable pace while the sim
-runs ahead:
+`createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a
+connection at a believable pace while the sim runs ahead:
 
-1. **Break out:** with the slips set and the top drive at the table, the top
-   drive's own wrench turns it out of the pipe (`breakOutS`).
-2. **Up:** the top drive climbs at its usual speed, the links leaning back.
-3. **Latch:** at the top the links swing in and the elevators latch the new
+1. **Set the slips:** the top drive finishes drilling the stand down to the
+   table, and the slips go in.
+2. **Break out:** the top drive's own wrench turns it out of the pipe
+   (`breakOutS`).
+3. **Up:** the top drive climbs at its usual speed, the links leaning back.
+4. **Latch:** at the top the links swing in and the elevators latch the new
    stand (`latchS`, with its clank).
-4. **Make up:** the hand tongs swing in from their lines either side of the
-   table, the spinner spins the joint up, the tongs bite and torque it, and
-   swing back out. A rig with the iron roughneck sends it in from its
-   pedestal instead, with its own sound.
-5. The slips come out and the top drive follows the sim back down.
+5. **Make up:** the hand tongs swing in from their lines either side of the
+   table, the spinner spins the joint up, the lead tong bites and torques it,
+   lets off, and both swing back out. A rig with the iron roughneck sends it
+   in from its pedestal instead, with its own sound.
+6. **Pull the slips,** and the top drive follows the sim back down.
 
-The floorhands move with the work (`workSpot` in `src/render/crew.ts`), in
-as few moves as the job needs (Kelbo, 21 Dec 2026: calmer, no one flying
-across the floor):
+A trip or casing run does steps 1, 5 and 6 with each stand, and its clock
+waits at the table meanwhile. **The slips and tongs only move with hands on
+them** (Kelbo, 21 Dec 2026: the crew has to look right): each move waits for
+the crew to say it has hold (`Crew.holding`), but never longer than `waitS`.
+Every tool is a `Glide` (pose.ts), a number that picks up and slows down and
+can be turned round halfway without a jump, so work dropped by a shut-in is
+put away smoothly. With reduced motion everything stays parked. Times and
+places are in render.json `floorTools`.
 
-- They step up to the table as the stand is nearly drilled down
-  (`crew.move.readyM`), so they're there before the slips go in, and work
-  the slips (`slipsAt`) each time they go in or come out (`workS`).
-- With hand tongs they go to the handles (`workAt`) for the make-up and stay
-  there for the rest of that connection or trip, rather than stepping back
-  and forth with each stand.
-- Once the floor is quiet they wait `leaveAfterS` before walking back, so
-  back-to-back stands don't send them to and fro.
-- A hand only walks the way they face: they turn on the spot first (the
-  people step round), pick up speed and slow down onto the spot
-  (`walkMps`, `accelMps2`, `turnRadS`, `faceFirstDeg`), with the walk clip
-  in step with the ground. No sliding sideways, no stopping dead.
+Each of the crew has one job (`job` in render.json `crew.members`), so nobody
+crosses the floor: floorhand 1 has the lead tong, the motorhand the backup
+tong, and floorhand 2 the slips.
+
+- The slips' hand steps up to the table when the stand is `readyM` from
+  drilled down, takes the handles at `gripM`, and stands by between moves.
+- The tong hands stand behind their tong's crossbar and walk with it as it
+  swings, both hands on it.
+- They stay for a whole trip, and wait `leaveAfterS` after the work before
+  walking back (`crew.work`).
 - The machines mean fewer people at the table. With the iron roughneck the
-  floorhand on its side (`clearOfRoughneck`) stays back at their own spot,
-  clear of its head, and the other works the slips. With the pipe handler
+  tong hands stay at their spots, clear of its head. With the pipe handler
   nobody works the table at all.
+- With Fast or Skip on, the block runs and the whole crew stands by, tools
+  parked: nobody could work at that pace, and trying to was what looked
+  jumpy.
 
 No one is ever hurt on screen.
-
-While the crew works, the window holds the top drive and keeps the slips
-set and the new stand hanging, even though the sim is already drilling. On
-a trip or casing run the tongs come in each time the slips are set, squeezed
-into the time they stay set. With reduced motion everything stays parked.
-Times and places are in render.json `floorTools`.
 
 ## How fast the top drive moves on screen
 
@@ -175,8 +176,9 @@ mast, which shows most on the double's and triple's 62 and 93 ft stands
 (Kelbo, 19 Dec 2026). The 3D view only ever draws it moving at up to
 `topDriveMps` (1.5 m/s, about a real rig hoisting fast, in `render.json`
 `rig`): `followQuill` in `src/render/pose.ts` eases it after the sim's,
-and while it is still climbing to the top `shownPose` keeps the slips set
-and the new joint back, so it reads as the crew making the connection.
+and while it is still climbing to the top the floor work (below) keeps the
+slips set and the new joint back, so it reads as the crew making the
+connection.
 Trips run one stand per `tripCycleSeconds` (stand length x
 `tripSecondsPerMetre`), so a triple's stand takes three times a single's.
 The sim is untouched; with reduced motion the top drive goes straight to
@@ -342,19 +344,37 @@ avatars and the animation files named in `crew.py` is enough), then:
 `crew-<hash>` on the assets host, with Rocketbox's MIT notice beside the
 files; `kit-packs.json` names it.
 
-In the game, `src/render/rigkit/kitCrew.ts` wraps the first crew
-(`crew.ts`): the box figures still decide where everyone goes (their spots,
-connections, the blowout escape), and a person stands where each box is,
-playing the move that fits its speed. Rocketbox's walk and run carry the
-body forward and jump back each loop; the game takes that travel out as
-the clips load (`stripDrift`, keeping the hips' bob) and moves the hand
-itself. The walk and run play faster or
-slower to match how fast the hand is going, so feet don't slide (on the
-ladder the derrickhand's steps slow to the climb), and a hand turns to face
-a new way over a moment instead of snapping round. With Fast or Skip on the
-hands hurry between spots too (`crew.hurryMax`, still a walk), so they keep up with the
-floor work. The boxes show until the people load, and stay if they never
-do. Nobody falls or gets hurt on screen.
+In the game, `src/render/rigkit/kitCrew.ts` draws these people where
+`crew.ts` has its hands. The boxes show until the people load, and stay if
+they never do.
+
+### How they move
+
+The first two crews played a recorded walk and slid the figure along the
+floor, so feet skated, hands missed the tools and every change of clip was a
+jolt (Kelbo, 21 Dec 2026: "correct and glassy smooth and not janky or
+jumpy"). Now the feet and hands come first and the body follows:
+
+- **The steps** (`src/render/gait.ts`, pure and tested; numbers in
+  `crew.gait`). The body glides to its spot. A foot on the ground never
+  moves; when the body gets ahead of it, the foot lifts, swings to where the
+  body will be and lands. Walking, turning, side steps and stepping up onto
+  the table housing all come from that one rule.
+- **The body** (`src/render/rigkit/body.ts`; numbers in `crew.posture`). The
+  legs bend to reach the planted feet, heels lifting as the body moves on;
+  the hips ride as high as both legs allow, seeing a long step coming; the
+  arms reach the grips the crew's job gives, the back and knees bending as
+  far as the work is low; the head turns to what they watch. Rocketbox's idle
+  runs underneath for the breathing, and its walk for the swing of the arms,
+  turned by the steps instead of a clock.
+- **Running** from a blowout is the recorded run, in step with the metres
+  covered, taking over from the last pose in about a third of a second
+  (`Runner` in `crew.ts` eases the path).
+
+Two things to know before changing it. The clips are cleaned as they load:
+`stripDrift` takes out the forward travel, and `closeLoop` the hitch where a
+loop starts again. And three.js only writes a bone when its clip has moved,
+so `body.ts` puts every bone back as the clip left it before each frame.
 
 ## The pipe handler in 3D (on rig v2)
 

@@ -19,12 +19,8 @@ export interface CrewMember {
   id: string;
   /** Where they stand while drilling. */
   at: Vec3;
-  /** Where they work the slips at the rotary table during a connection (none: they stay put). */
-  slipsAt?: Vec3;
-  /** Where they work the hand tongs (at the handles). */
-  workAt?: Vec3;
-  /** The iron roughneck travels in on their side: where the rig has one, they stay at their own spot. */
-  clearOfRoughneck?: boolean;
+  /** Their one job at a connection (the derrickhand has none on the floor). */
+  job?: 'leadTong' | 'backupTong' | 'slips';
   /** Seconds after the alarm before they move (looking, shouting, dropping tools). */
   reactS: number;
   /** The way off the rig, from where they stand. */
@@ -32,15 +28,21 @@ export interface CrewMember {
 }
 
 const B = tuning.blowout;
-export const CREW: CrewMember[] = tuning.crew.members.map((m) => ({
-  id: m.id,
-  at: m.at as Vec3,
-  ...('slipsAt' in m ? { slipsAt: m.slipsAt as Vec3 } : {}),
-  ...('workAt' in m ? { workAt: m.workAt as Vec3 } : {}),
-  ...('clearOfRoughneck' in m ? { clearOfRoughneck: m.clearOfRoughneck } : {}),
-  reactS: m.reactS,
-  route: m.route as Vec3[],
-}));
+export const CREW = tuning.crew.members as CrewMember[];
+
+/**
+ * A way off the rig, from the single's floor (render.json) to a rig with a
+ * bigger, higher one: the points past the floor's edges move out with them,
+ * and the ones on the ground go down to it, `ramp` metres further out where
+ * the V-door ramp runs longer.
+ */
+export function routeOn(route: Vec3[], floor: { floorHalf: number; floorHeight: number; ramp: number }): Vec3[] {
+  const out = floor.floorHalf - tuning.rig.floorHalf;
+  const down = floor.floorHeight - tuning.rig.floorHeight;
+  const edge = tuning.rig.floorHalf - 1;
+  const past = (v: number): number => (Math.abs(v) > edge ? v + Math.sign(v) * out : v);
+  return route.map(([x, y, z]) => [past(x), y < -1 ? y - down : y, past(z) - (z < -10 ? floor.ramp : 0)]);
+}
 
 /** Length of a path, metres. */
 export function pathLength(points: Vec3[]): number {

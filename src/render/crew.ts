@@ -1,110 +1,93 @@
-// The floor crew in the 3D window: two floorhands and the motorhand, low-poly
-// figures built here in code (coveralls with reflective stripes, hard hats,
-// boots). They stand at their spots while the pipe turns, step up to the
-// rotary table as a stand is nearly drilled down, work the connection or the
-// trip there, and clear the rig if the well blows out (the route and timing
-// come from src/render/blowout.ts).
+// The floor crew in the 3D window: two floorhands and the motorhand. This
+// decides where each one is, where their feet are and what their hands hold;
+// the people drawn from it are rigkit/kitCrew.ts, and low-poly box figures
+// built here in code (coveralls with reflective stripes, hard hats, boots)
+// stand in until those have loaded. If the well blows out they clear the rig
+// (the route and timing come from src/render/blowout.ts).
 //
-// Fewer, calmer moves (Kelbo, 21 Dec 2026): a hand walks only the way they
-// face (turning on the spot first), eases in and out of each walk, stays at
-// the table through a trip instead of going back and forth with each stand,
-// and waits a moment before walking back. Where the rig has bought the
-// machines, the hands stand back: the iron roughneck sends one floorhand
-// clear of its arm, and with the pipe handler nobody works at the table.
+// One job each, in one spot (Kelbo, 21 Dec 2026: fewer moves, and the ones
+// left right and glassy smooth). Two hands stand behind their own tong all
+// the time and walk it in and out of the pipe; the third stands by the table
+// and handles the slips. The tools move with their hands on them, so the
+// floor work (pose.ts createFloorWork) waits for `holding`. Where the rig has
+// bought the machines the hands stand back: the iron roughneck does the
+// tongs' work, and with the pipe handler nobody works at the table.
 //
-// Never graphic: the figures only stand, walk and run. Nobody falls or gets
-// hurt on screen (Kelbo, 17 Dec 2026).
+// Never graphic: the figures only stand, work, walk and run. Nobody falls or
+// gets hurt on screen (Kelbo, 17 Dec 2026).
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import { CREW, crewAt, type CrewMember, type Vec3 } from './blowout';
-import { approach } from './pose';
+import { angleTo, floorUnder, Gait, type GaitGoal, type Ground } from './gait';
+import { Glide, smooth, type FloorWork, type Holding } from './pose';
+import { slipsGrips, TONGS, tongPlace } from './rotary';
 
 const K = tuning.crew;
-const M = K.move;
-const FACE_FIRST = (M.faceFirstDeg * Math.PI) / 180;
+const W = K.work;
+const UP = new THREE.Vector3(0, 1, 0);
 
-/** The signed short way from angle `from` to angle `to`, radians. */
-function angleTo(from: number, to: number): number {
-  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** Where a hand holds something: the middle of the palm, the way the fingers point and the way the palm faces (unit vectors). */
+export interface Grip {
+  at: THREE.Vector3;
+  fingers: THREE.Vector3;
+  palm: THREE.Vector3;
+}
+export const newGrip = (): Grip => ({ at: new THREE.Vector3(), fingers: new THREE.Vector3(0, 0, 1), palm: new THREE.Vector3(0, -1, 0) });
+
+/** One of the crew this frame: all a body needs to be drawn (rigkit/body.ts, or the box figures). */
+export interface BodyPose {
+  /** Where they stand and where their feet are. */
+  gait: Pick<Gait, 'x' | 'z' | 'vx' | 'vz' | 'heading' | 'forward' | 'cycle' | 'feet'>;
+  /** What the left and right hands hold, or held last (they let go of it gently). */
+  grips: readonly [Grip, Grip];
+  /** 0 hands at their sides, 1 on the grips. */
+  hold: number;
+  /** Leaning into the work, radians. */
+  lean: number;
+  /** The point they are watching. */
+  look: THREE.Vector3;
 }
 
-/** `from` turned toward `to` (radians) by at most `step`, the short way round. */
-export function turnToward(from: number, to: number, step: number): number {
-  return from + approach(0, angleTo(from, to), step);
-}
+/** The rig floor with the rotary table's housing on it: a step up, and no foot half over its edge. */
+export const FLOOR: Ground = (x, z) => {
+  const half = tuning.rotary.housingHalf;
+  const boot = 0.13;
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  if (ax < half && az < half) {
+    const inside = (v: number): number => Math.sign(v) * Math.min(Math.abs(v), half - boot);
+    return { x: inside(x), y: tuning.rotary.tableTop, z: inside(z) };
+  }
+  if (ax < half + boot && az < half + boot) return ax > az ? { x: Math.sign(x) * (half + boot), y: 0, z } : { x, y: 0, z: Math.sign(z) * (half + boot) };
+  return { x, y: 0, z };
+};
 
-/**
- * What the floor needs from the floorhands this frame (rig.ts works it out
- * from the floor's work, src/render/pose.ts).
- */
-export interface FloorJob {
-  /** Hands wanted at the table: a connection or a trip by hand is on, or the stand is nearly drilled down. */
-  table: boolean;
-  /** The slips are set (a hand works them each time they go in or come out). */
-  slips: boolean;
-  /** The hand tongs are on the pipe: the hands go to the handles. */
-  tongs: boolean;
-  /** The rig has the iron roughneck: it makes the joints up, and the hand on its side stays clear. */
-  roughneck: boolean;
-}
+/** Facing the well from (x, z), radians. */
+const facing = (x: number, z: number): number => Math.atan2(-x, -z);
 
-/** No work for the floorhands: everyone at their own spot. */
-export const NO_JOB: FloorJob = { table: false, slips: false, tongs: false, roughneck: false };
-
-/**
- * Where a hand stands for a job at the table, or null when it isn't theirs
- * (they stay at their own spot). `onTongs`: this job has had them on the
- * hand tongs, and they stay at the handles until it's over rather than
- * stepping back and forth to the slips with each stand.
- */
-export function workSpot(m: CrewMember, job: FloorJob, onTongs = job.tongs): Vec3 | null {
-  if (!job.table || !m.slipsAt) return null;
-  if (job.roughneck && m.clearOfRoughneck) return null;
-  return tableSpot(m, onTongs && !job.roughneck);
-}
-
-/** Where a hand with work at the table stands: at the tong handles, or the slips. */
-function tableSpot(m: CrewMember, onTongs: boolean): Vec3 | null {
-  return (onTongs && m.workAt) || m.slipsAt || null;
-}
-
-/**
- * The next walking speed (m/s) for a hand `dist` metres from where they're
- * going and facing `off` radians away from it: up to `top`, picking up and
- * slowing at `accel` (so they come to a stop on the spot, not past it), and
- * only once they face roughly the right way.
- */
-export function walkSpeed(speed: number, dist: number, off: number, top: number, accel: number, dt: number): number {
-  const facing = Math.abs(off) > FACE_FIRST ? 0 : Math.cos(off) ** 2;
-  const want = Math.min(top, Math.sqrt(2 * accel * Math.max(0, dist))) * facing;
-  return approach(speed, want, accel * dt);
-}
-
-/** What one hand is doing, for the people drawn over the figures (rigkit/kitCrew.ts). */
-export interface HandState {
-  /** Working at the table (the slips going in or out, the tong handles). */
-  working: boolean;
-  /** Turning on the spot, radians a second (0 when walking or standing). */
-  turning: number;
-  /** Walking speed, m/s (eased: the walk clip keeps step with it). */
-  speed: number;
+/** Where a tong's hand stands to work it: behindBarM behind the middle of its crossbar, facing it. */
+export function atTong(id: keyof typeof TONGS, reach: number, torque: number): GaitGoal {
+  const p = tongPlace(id, reach, torque);
+  const ux = Math.cos(p.angle);
+  const uz = -Math.sin(p.angle);
+  const out = tuning.floorTools.tongHandleM + W.behindBarM;
+  return { x: p.x + ux * out, z: p.z + uz * out, heading: Math.atan2(-ux, -uz) };
 }
 
 export interface Crew {
   group: THREE.Group;
-  /** Where each hand stands now, for the blowout to start their routes from. */
+  /** Where each hand stands now, in the order of CREW: for the blowout to start their routes from, and their shadows. */
   positions(): Vec3[];
   /**
-   * Moves the crew. `job` is what the floor needs from the floorhands (they
-   * step up to the table or the tongs); `blowout` is the crew's escape, if
-   * the well is lost. `speedUp` is how much Fast or Skip hurry
-   * the floor work (stage.ts); the hands hurry between spots too, up to
-   * crew.hurryMax times a walk, so they keep up instead of turning round
-   * halfway.
+   * Moves the crew. `work` is what the floor is doing (they work the slips
+   * and the tongs with it); `blowout` is the crew's escape, if the well is
+   * lost. They always move at a person's pace, whatever the game's speed.
    */
-  update(dt: number, clock: number, job: FloorJob, blowout: { crew: CrewMember[]; t: number } | null, still: boolean, speedUp: number): void;
+  update(dt: number, clock: number, work: FloorWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void;
+  /** Which tools the crew has hold of, for the floor work's next frame. */
+  holding(): Holding;
   /**
    * Rig v2 only (rigkit/kitCrew.ts): sends the derrickhand up to the monkey
    * board (`aloft`) or back down. `share` is how far up its stand the top
@@ -117,6 +100,191 @@ export interface Crew {
   /** Longlight-coloured hard hats for a Supporter (looks only), or the everyday ones. */
   setSupporter(yes: boolean): void;
   dispose(): void;
+}
+
+/** Running from the rig in a blowout: follows the escape's timeline (blowout.ts crewAt), easing off its marks and round its corners. */
+export class Runner {
+  readonly at = new THREE.Vector3();
+  /** Metres run so far, for the stride. */
+  metres = 0;
+  running = false;
+  off = false;
+  private readonly glides: [Glide, Glide, Glide];
+  private readonly turn: Glide;
+
+  constructor(
+    [x, y, z]: Vec3,
+    heading: number,
+    private readonly ground: Ground = FLOOR,
+  ) {
+    this.at.set(x, y, z);
+    this.glides = [new Glide(x, Infinity, 11), new Glide(y, Infinity, 11), new Glide(z, Infinity, 11)];
+    this.turn = new Glide(heading, 6, 11);
+  }
+  get heading(): number {
+    return this.turn.x;
+  }
+  step(to: { at: Vec3; heading: number; running: boolean; off: boolean }, dt: number): void {
+    this.off = to.off;
+    this.running = to.running;
+    if (!to.running) return;
+    const [x, y, z] = to.at;
+    const [gx, gy, gz] = this.glides;
+    const wasX = gx.x;
+    const wasZ = gz.x;
+    gx.step(x, dt);
+    gz.step(z, dt);
+    gy.step(y + (y > -0.25 ? this.ground(gx.x, gz.x).y : 0), dt);
+    this.at.set(gx.x, gy.x, gz.x);
+    const step = Math.hypot(gx.x - wasX, gz.x - wasZ);
+    this.metres += step;
+    if (step > 1e-4) this.turn.step(this.heading + angleTo(this.heading, to.heading), dt);
+  }
+}
+
+/** One hand: their body for this frame, and their run once the well is lost. */
+export interface Hand extends BodyPose {
+  gait: Gait;
+  run: Runner | null;
+}
+
+/** The figures' own crew, and the hands behind them (for the people drawn over the figures). */
+export interface FigureCrew extends Crew {
+  hands(): readonly Hand[];
+}
+
+/** What a hand remembers between frames. */
+interface Worker extends Hand {
+  member: CrewMember;
+  holdGlide: Glide;
+  leanGlide: Glide;
+  /** Seconds since the floor last needed them. */
+  idleFor: number;
+  /** Where their tong's spot was last frame (null away from it), to walk with it instead of after it. */
+  last: GaitGoal | null;
+  /** What they watch when idle, and for how much longer. */
+  watch: THREE.Vector3;
+  watchFor: number;
+}
+
+function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void; holding(): Holding } {
+  const hands = CREW.map((member): Worker => {
+    const [x, , z] = member.at;
+    return {
+      member,
+      gait: new Gait(x, z, facing(x, z), FLOOR),
+      grips: [newGrip(), newGrip()],
+      hold: 0,
+      lean: 0,
+      look: new THREE.Vector3(0, 1, 0),
+      run: null,
+      holdGlide: new Glide(0, 1.5 / W.holdS, 10),
+      leanGlide: new Glide(0, 0.4, 8),
+      idleFor: Infinity,
+      last: null,
+      watch: new THREE.Vector3(0, 1, 0),
+      watchFor: 1 + Math.random() * 3,
+    };
+  });
+  const across = new THREE.Vector3();
+  const toward = new THREE.Vector3();
+
+  /** Puts both hands on a tong's crossbar: palms on the back of it, fingers over the top. */
+  function gripBar(h: Worker, at: GaitGoal, y: number): void {
+    toward.set(Math.sin(at.heading), 0, Math.cos(at.heading));
+    across.set(toward.z, 0, -toward.x);
+    h.grips.forEach((g, i) => {
+      g.fingers.copy(toward).multiplyScalar(0.72).addScaledVector(UP, 0.69);
+      g.palm.copy(toward).multiplyScalar(0.69).addScaledVector(UP, -0.72);
+      g.at.set(at.x, y, at.z).addScaledVector(toward, W.behindBarM).addScaledVector(across, i === 0 ? W.handsApartM : -W.handsApartM).addScaledVector(g.palm, -0.03);
+    });
+  }
+  /** Puts a hand on each of the slips' two near handles, thumbs up. */
+  function gripSlips(h: Worker, t: number): void {
+    slipsGrips(t, h.grips[0].at, h.grips[1].at);
+    h.grips.forEach((g, i) => {
+      g.fingers.set(-1, 0, 0);
+      g.palm.set(0, 0, i === 0 ? -1 : 1);
+      g.at.addScaledVector(g.palm, -0.016);
+    });
+  }
+
+  function idleWatch(h: Worker, i: number, dt: number): void {
+    h.watchFor -= dt;
+    if (h.watchFor > 0) return;
+    const [from, to] = W.lookS as [number, number];
+    h.watchFor = from + Math.random() * (to - from);
+    const mate = hands[(i + 1 + Math.floor(Math.random() * 2)) % hands.length]!;
+    const choice = Math.random();
+    if (choice < 0.45) h.watch.set(0, 0.9, 0); // the pipe in the table
+    else if (choice < 0.65) h.watch.set(0, 9, 0); // up at the block
+    else if (choice < 0.85) h.watch.set(mate.gait.x, 1.6, mate.gait.z);
+    else h.watch.set(tuning.camera.x, tuning.camera.y, tuning.camera.z); // the driller
+  }
+
+  return {
+    hands,
+    holding() {
+      const has = (h: Worker): boolean => h.hold > 0.97;
+      return { slips: hands.every((h) => h.member.job !== 'slips' || has(h)), tongs: hands.every((h) => h.member.job === 'slips' || has(h)) };
+    },
+    update(dt, work, blowout, still) {
+      const escape = blowout ? crewAt(blowout.t, blowout.crew) : null;
+      hands.forEach((h, i) => {
+        const { member: m, gait } = h;
+        const job = m.job!;
+        if (escape) {
+          // They let go and look, then run.
+          h.run ??= new Runner([gait.x, FLOOR(gait.x, gait.z).y, gait.z], gait.heading);
+          h.run.step(escape[i]!, dt);
+          h.hold = h.holdGlide.step(0, dt);
+          h.lean = h.leanGlide.step(0, dt);
+          h.look.set(0, 1.5, 0);
+          return;
+        }
+        if (h.run) {
+          // A new tour: back at their spot.
+          h.run = null;
+          gait.place(m.at[0], m.at[2], facing(m.at[0], m.at[2]));
+        }
+        const call = job === 'slips' ? work.crew.slips : work.crew.tongs ? 'on' : 'off';
+        // The tong hands come to their tongs, too, when the slips' hand is called to the table.
+        const wanted = call !== 'off' || (work.tongs && work.crew.slips !== 'off');
+        h.idleFor = wanted ? 0 : h.idleFor + dt;
+        const atWork = h.idleFor < W.leaveAfterS;
+        const bar = job === 'slips' ? null : atTong(job, work.reach, work.torque);
+        const [slipsX, slipsZ] = W.slipsAt as [number, number];
+        const goal: GaitGoal = !atWork ? { x: m.at[0], z: m.at[2], heading: facing(m.at[0], m.at[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });
+        if (bar) gripBar(h, bar, TONGS[job as keyof typeof TONGS].y);
+        else gripSlips(h, work.slips);
+        const near = Math.hypot(goal.x - gait.x, goal.z - gait.z) < W.reachM;
+        const holds = call === 'on' && (near || h.hold > 0.5) ? 1 : 0;
+        const push = work.torque * (bar ? W.pushRad : 0);
+        if (still) {
+          // Reduced motion: at their spots, hands at their sides, looking at the work.
+          gait.place(goal.x, goal.z, goal.heading);
+          h.holdGlide.snap(0);
+          h.leanGlide.snap(0);
+          h.hold = h.lean = 0;
+          h.look.set(0, 0.9, 0);
+          return;
+        }
+        // Walk with the tong as it moves, not after it.
+        if (h.last && atWork && dt > 0) {
+          goal.vx = (goal.x - h.last.x) / dt;
+          goal.vz = (goal.z - h.last.z) / dt;
+        }
+        h.last = bar && atWork ? goal : null;
+        gait.step(goal, dt);
+        h.hold = h.holdGlide.step(holds, dt);
+        h.lean = h.leanGlide.step(push, dt);
+        idleWatch(h, i, dt);
+        if (holds || h.hold > 0.1) h.look.addVectors(h.grips[0].at, h.grips[1].at).multiplyScalar(0.5).lerp(UP, bar ? 0.75 : 0.1);
+        else if (call === 'by') h.look.set(0, work.step === 'up' ? 6 : 1, 0);
+        else h.look.copy(h.watch);
+      });
+    },
+  };
 }
 
 /** A box with one colour painted on its vertices, ready to merge. */
@@ -135,28 +303,9 @@ interface Figure {
   legs: [THREE.Object3D, THREE.Object3D];
   arms: [THREE.Object3D, THREE.Object3D];
   body: THREE.Object3D;
-  pos: THREE.Vector3;
-  heading: number;
-  phase: number;
-  /** Walking speed now, m/s. */
-  speed: number;
-  /** At the table for this job (kept for leaveAfterS after the work stops). */
-  atTable: boolean;
-  /** Seconds since the table last needed them. */
-  idleFor: number;
-  /** This job has had them on the hand tongs. */
-  onTongs: boolean;
-  /** Seconds left working the slips. */
-  workLeft: number;
-  state: HandState;
   /** The body geometry and where its hard hat's vertices start (the hat is painted last). */
   bodyGeometry: THREE.BufferGeometry;
   hatFrom: number;
-}
-
-/** The figures' own crew, which also says what each hand is doing (for the people drawn over them). */
-export interface FigureCrew extends Crew {
-  states(): HandState[];
 }
 
 export function createCrew(): FigureCrew {
@@ -166,7 +315,7 @@ export function createCrew(): FigureCrew {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   owned.push(material);
 
-  const figures: Figure[] = CREW.map((m, i) => {
+  const figures: Figure[] = CREW.map((_, i) => {
     const coveralls = K.colours.coveralls[i % K.colours.coveralls.length]!;
     const hat = K.colours.hat[i % K.colours.hat.length]!;
     const stripe = K.colours.stripe;
@@ -204,98 +353,47 @@ export function createCrew(): FigureCrew {
     body.add(...arms);
     root.add(body, ...legs);
     group.add(root);
-    const pos = new THREE.Vector3(...m.at);
-    // Facing the table from the start.
-    const heading = Math.atan2(-pos.x, -pos.z);
-    return { root, legs, arms, body, pos, heading, phase: i * 1.7, speed: 0, atTable: false, idleFor: 0, onTongs: false, workLeft: 0, state: { working: false, turning: 0, speed: 0 }, bodyGeometry, hatFrom };
+    return { root, legs, arms, body, bodyGeometry, hatFrom };
   });
 
-  const target = new THREE.Vector3();
-  const states = figures.map((f) => f.state);
-  let slipsWere: boolean | null = null;
+  const crew = createHands();
 
-  function pose(f: Figure, swing: number, lean: number): void {
-    f.legs[0].rotation.x = swing;
-    f.legs[1].rotation.x = -swing;
-    f.arms[0].rotation.x = -swing * 0.9;
-    f.arms[1].rotation.x = swing * 0.9;
-    f.body.rotation.x = lean;
-    f.root.position.copy(f.pos);
-    f.root.rotation.y = f.heading;
+  function draw(f: Figure, h: Hand, clock: number, still: boolean): void {
+    const { run, gait } = h;
+    if (run?.running || run?.off) {
+      const swing = still ? 0 : Math.sin(run.metres * 3) * 0.75;
+      f.root.visible = !run.off;
+      f.root.position.copy(run.at);
+      f.root.rotation.y = run.heading;
+      f.body.rotation.x = 0.18;
+      f.legs.forEach((l, i) => (l.rotation.x = i === 0 ? swing : -swing));
+      f.arms.forEach((a, i) => (a.rotation.x = i === 0 ? -swing : swing));
+      return;
+    }
+    f.root.visible = true;
+    const sin = Math.sin(gait.heading);
+    const cos = Math.cos(gait.heading);
+    f.root.position.set(gait.x, floorUnder(gait.feet), gait.z);
+    f.root.rotation.y = gait.heading;
+    // The legs point at the feet the gait has planted; the arms swing with them, or go out to the work.
+    f.legs.forEach((leg, i) => {
+      const foot = gait.feet[i === 0 ? 1 : 0]; // the box figure's first leg is at -x, its right
+      const swing = Math.asin(THREE.MathUtils.clamp(((foot.x - gait.x) * sin + (foot.z - gait.z) * cos) / 0.9, -0.9, 0.9));
+      leg.rotation.x = -swing;
+      f.arms[i]!.rotation.x = swing * 0.9 * (1 - h.hold) - 1.1 * h.hold;
+    });
+    f.body.rotation.x = h.lean + 0.3 * smooth(h.hold) + (still ? 0 : Math.sin(clock * 0.7 + gait.x) * 0.02);
   }
 
   return {
     group,
-    positions: () => figures.map((f) => [f.pos.x, f.pos.y, f.pos.z] as Vec3),
-    states: () => states,
-    update(dt, clock, job, blowout, still, speedUp) {
-      const pace = Math.min(Math.max(1, speedUp), K.hurryMax);
-      if (blowout) {
-        const poses = crewAt(blowout.t, blowout.crew);
-        poses.forEach((p, i) => {
-          const f = figures[i];
-          if (!f) return; // the derrickhand (rig v2) draws themselves
-
-          f.root.visible = !p.off;
-          f.pos.set(...p.at);
-          f.heading = p.heading;
-          f.speed = 0;
-          f.state.working = false;
-          f.state.turning = 0;
-          f.state.speed = 0;
-          f.phase += dt * 11;
-          pose(f, p.running && !still ? Math.sin(f.phase) * 0.75 : 0, p.running ? 0.18 : 0);
-        });
-        return;
-      }
-      // The slips going in or coming out: the hands at the slips work them.
-      const slipsMoved = slipsWere !== null && job.slips !== slipsWere;
-      slipsWere = job.slips;
-      figures.forEach((f, i) => {
-        const m = CREW[i]!;
-        f.root.visible = true;
-        // Stay at the table through the job, and a moment after it, so a
-        // trip or back-to-back connections don't send them to and fro.
-        const wanted = workSpot(m, job) !== null;
-        f.idleFor = wanted ? 0 : f.idleFor + dt * pace;
-        if (wanted) f.atTable = true;
-        else if (f.idleFor >= M.leaveAfterS || still) f.atTable = false;
-        if (!f.atTable) f.onTongs = false;
-        else if (job.tongs && !job.roughneck) f.onTongs = true;
-        const spot = f.atTable ? tableSpot(m, f.onTongs) : null;
-        target.set(...(spot ?? m.at));
-        if (spot && slipsMoved && !f.onTongs) f.workLeft = M.workS;
-        f.workLeft = Math.max(0, f.workLeft - dt);
-        f.state.working = !!spot && (f.workLeft > 0 || (f.onTongs && job.tongs));
-        const dx = target.x - f.pos.x;
-        const dz = target.z - f.pos.z;
-        const dist = Math.hypot(dx, dz);
-        const before = f.heading;
-        if (still || dist < 0.01) {
-          f.pos.copy(target);
-          f.speed = 0;
-          f.state.speed = 0;
-          // Face the table (turning to it, not snapping round), with a small idle sway.
-          const toTable = Math.atan2(-f.pos.x, -f.pos.z);
-          f.heading = still ? toTable : turnToward(f.heading, toTable, M.turnRadS * dt);
-          f.state.turning = still || dt <= 0 ? 0 : angleTo(before, f.heading) / dt;
-          const lean = f.state.working ? 0.35 + Math.sin(clock * 2.2 + f.phase) * 0.08 : 0;
-          pose(f, 0, still ? 0 : lean + Math.sin(clock * 0.7 + f.phase) * 0.02);
-          return;
-        }
-        // Turn toward the spot, and walk only once roughly facing it.
-        const want = Math.atan2(dx, dz);
-        f.heading = turnToward(f.heading, want, M.turnRadS * pace * dt);
-        f.speed = walkSpeed(f.speed, dist, angleTo(f.heading, want), M.walkMps * pace, M.accelMps2 * pace * pace, dt);
-        const step = Math.min(dist, f.speed * dt);
-        f.pos.x += (dx / dist) * step;
-        f.pos.z += (dz / dist) * step;
-        f.state.speed = f.speed;
-        f.state.turning = f.speed < 0.05 && dt > 0 ? angleTo(before, f.heading) / dt : 0;
-        // The box figures' stride follows the ground they cover.
-        f.phase += step * 5;
-        pose(f, Math.sin(f.phase) * 0.4 * Math.min(1, f.speed / 0.6), 0.04);
-      });
+    positions: () => crew.hands.map(({ gait, run }): Vec3 => (run ? [run.at.x, run.at.y, run.at.z] : [gait.x, floorUnder(gait.feet), gait.z])),
+    hands: () => crew.hands,
+    holding: () => crew.holding(),
+    update(dt, clock, work, blowout, still) {
+      crew.update(dt, work, blowout, still);
+      // Once the people have loaded these figures are off the scene, and only their hands go on working.
+      if (group.parent) figures.forEach((f, i) => draw(f, crew.hands[i]!, clock, still));
     },
     setSupporter(yes) {
       const hats = yes ? K.colours.supporterHat : K.colours.hat;
