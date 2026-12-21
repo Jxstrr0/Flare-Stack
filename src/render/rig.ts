@@ -61,6 +61,7 @@ import { createMachineKit } from './machine';
 import { TWIN_PAINTS, bakedTwins, createHoist } from './hoist';
 import { BlockTravel } from './hoistmotion';
 import { hideBaked } from './rigkit/hide';
+import { drawInView } from './rigkit/inview';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -603,6 +604,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       baked = rig;
       // The game's own moving drawworks and sheaves stand where the bake's did.
       if (useKit()) hideBaked(rig.group, TWIN_PAINTS, bakedTwins(R.mastHeight));
+      // Only what's in the window is drawn, cut to suit the view from the driller's seat.
+      const seat = new THREE.PerspectiveCamera(baseFov, camera.aspect, camera.near, camera.far);
+      seat.position.set(cam.x, cam.y, cam.z);
+      seat.rotation.set(pitch, yaw, 0, 'YXZ');
+      drawInView(rig.group, seat);
       rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
@@ -674,10 +680,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(hoist.group);
 
   // Rotary table, master bushing and slips (rotary.ts).
-  const rotary = own(createRotary(C));
+  const rotary = own(createRotary(machines));
   scene.add(rotary.group);
   // Tongs and iron roughneck (rotary.ts), worked by the floor crew (pose.ts).
-  const tools = own(createFloorTools(C, R.mastHeight * 0.35));
+  const tools = own(createFloorTools(R.mastHeight * 0.35, machines));
   scene.add(tools.group);
   const floorWork = createFloorWork();
   // Gas cut mud at the table and the BOP closing in the cellar (wellcontrol.ts).
