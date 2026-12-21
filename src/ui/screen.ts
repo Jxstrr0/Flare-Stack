@@ -21,7 +21,7 @@
 import { t, tDynamic, type StringKey } from '../data/strings';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { PACES } from '../sim/crew';
-import { speedNow, type HeldBy } from '../sim/clock';
+import { speedNow, type HeldBy, type KickSign, type SkipStop } from '../sim/clock';
 import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
@@ -61,7 +61,7 @@ import { createGauge, type Gauge } from './gauge';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
+import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -243,13 +243,35 @@ const CALL_LIGHT_MS = 4000;
 /** How long the speed switch stays bright after a tap or a change, ms (then it fades back). */
 const SPEED_FADE_MS = 4000;
 
+/** A kick's sign in a word or two; `connecting` says it showed on a connection. */
+function signLabel(sign: KickSign, connecting: boolean): string {
+  if (sign === 'flow') return t(connecting ? 'speed.why.flowConnection' : 'speed.why.flow');
+  return t(sign === 'pit' ? 'speed.why.pit' : 'speed.why.gas');
+}
+
+/** The mode chip's words just after Skip stopped by itself: what the driller should look at (clock.ts skipStop). */
+function stoppedLabel(stop: SkipStop, mode: string, connecting: boolean): string {
+  switch (stop.kind) {
+    case 'lamp':
+      return t('speed.stoppedBy', { why: t(`lamp.${stop.lamp}`) });
+    case 'sign':
+      return t('speed.stoppedBy', { why: signLabel(stop.sign, connecting) });
+    case 'call':
+      return t('speed.stoppedBy', { why: t('speed.whyCall') });
+    case 'directional':
+      return t('speed.stoppedBy', { why: t('speed.why.directional') });
+    case 'rig':
+      return t('speed.stoppedBy', { why: mode });
+  }
+}
+
 /** The mode chip's words when Fast or Skip is held at 1× (clock.ts speedNow). */
 function heldLabel(held: HeldBy, mode: string): string {
   switch (held.kind) {
     case 'lamp':
       return t('speed.heldBy', { why: t(`lamp.${held.lamp}`) });
     case 'sign':
-      return t('speed.heldBy', { why: t('speed.whySign') });
+      return t('speed.heldBy', { why: signLabel(held.sign, false) });
     case 'call':
       return t('speed.heldBy', { why: t('speed.whyCall') });
     case 'rig':
@@ -1137,7 +1159,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       // Fast or Skip held back to the played clock: the mode chip says why, in amber.
       const { held } = speedNow(tour, settings.speed, ackFor(tour));
-      const heldText = held === null ? null : heldLabel(held, view.mode);
+      const stopped = session.skipStopped;
+      const heldText = held !== null ? heldLabel(held, view.mode) : stopped ? stoppedLabel(stopped.stop, view.mode, tour.mode === 'connection') : null;
       cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
@@ -1324,16 +1347,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         brake.setDisabled(view.brake.disabled, view.brake.readout);
         if (!view.brake.disabled) brake.show(view.brake.readout, view.brake.spoken);
       }
-      cabinNow =
-        layout === 'cab'
-          ? {
+      // The 3D console: the whole doghouse in the landscape cab, the desk and
+      // pods alone under the portrait window (drag the window to look down).
+      cabinNow = {
+              whole: layout === 'cab',
+              knobs: [session.faders.pumps, session.faders.mud, session.faders.choke],
+              ropFtHr: tour.live.ropFtHr,
+              panel: consoleView(tour, formatter(settings.units), inputs, brakeOn),
               brake: brakeOn ? (session.brake ?? 0) : session.faders.wob,
               rotary: session.faders.rotary,
               lamps: LAMPS.map((id) => view.lamps[id].level),
               steady: LAMPS.map((id) => view.lamps[id].acked),
               talking: performance.now() - radioAtMs < CALL_LIGHT_MS,
-            }
-          : null;
+            };
 
       for (const [id, button] of Object.entries(actions)) {
         const a = view.actions[id as keyof typeof actions];
