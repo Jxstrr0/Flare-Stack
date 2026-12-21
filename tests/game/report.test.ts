@@ -167,9 +167,9 @@ describe('the report card in words', () => {
     expect(v.hero.value).toMatch(/^\$[\d,]+$/);
     expect(v.heroNote).toMatch(/ h on the well, 2\.0 h under par$/);
     expect(v.money.total[1]).toBe(formatter('oilfield').money(r.settlement.profit));
-    expect(v.tiles.map(([k]) => k)).toEqual(['Depth', 'Rig time', 'Kicks shut in', 'Biggest pit gain']);
-    // Two clean kills read as one line with a count.
-    expect(v.reputation.reasons).toContain('Kick killed cleanly × 2: +6');
+    expect(v.tiles.map(([k]) => k)).toEqual(['Depth', 'Rig time', 'Kicks', 'Biggest pit gain']);
+    // The clean-kill bonus counts once a well, however many were killed.
+    expect(v.reputation.reasons).toContain('Kick killed cleanly: +3');
     checkWords(v);
   });
 

@@ -125,6 +125,17 @@ describe('reputation', () => {
     expect(s.reputation.change).toBe(r.kickKilledCleanly + r.bigKick);
   });
 
+  it('pays the clean-kill bonus once a well, and takes 3 for a kick never shut in', () => {
+    const killed = atPar('daywork');
+    killed.kicks = [kick(4, true), kick(5, true), kick(6, true)];
+    expect(settle(killed).reputation.change).toBe(r.cleanWell + r.underPar + r.kickKilledCleanly);
+    const ignored = atPar('daywork');
+    ignored.kicks = [{ ...kick(21, true), ignored: true }];
+    const s = settle(ignored);
+    expect(s.reputation.reasons.map((x) => x.id)).toEqual(['underPar', 'kickIgnored']);
+    expect(s.reputation.change).toBe(r.underPar + r.kickIgnored);
+  });
+
   it('adds +2 for a lateral kept 90% in zone and takes 3 under 70% (Fireweed)', () => {
     const tour = atPar('daywork');
     tour.path = { ...createPath(0), lateralFt: 1000, inZoneFt: 950 };

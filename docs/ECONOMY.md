@@ -93,8 +93,8 @@ will add it to Sundog's money.
 
 ## Reputation
 
-Starts at 20. A clean well (no kick written up) +4, under par +2, each kick
-killed cleanly +3, a kick over 25 bbl −5, a blowout −30. Recordables, spills,
+Starts at 20. A clean well (no kick written up) +4, under par +2, a kick
+killed cleanly +3 (once a well), a kick never shut in −3, a kick over 25 bbl −5, a blowout −30. Recordables, spills,
 H2S and lost-time incidents arrive with milestone 6.
 
 ## Kick tolerance
