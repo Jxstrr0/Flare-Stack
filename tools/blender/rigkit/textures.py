@@ -103,7 +103,15 @@ def main() -> None:
     planks(src).save(out / "planks.jpg", quality=90)
     siding(src).save(out / "siding.jpg", quality=90)
     grime(src).save(out / "grime.jpg", quality=90)
-    grating().save(out / "grating.png")
+    bars = grating()
+    bars.save(out / "grating.png")
+    # The one the game downloads. The colour under the holes never shows on its
+    # own, only blended in at the edges far away, so it is evened out to the
+    # bars' average: the same look at an eighth of the size.
+    flat = np.array(bars)
+    holes = flat[..., 3] == 0
+    flat[holes, :3] = flat[~holes, :3].mean(axis=0)
+    Image.fromarray(flat, "RGBA").save(out / "grating.webp", lossless=True, quality=100, method=6, exact=True)
     hazard().save(out / "hazard.jpg", quality=90)
     for f in sorted(out.iterdir()):
         print(f.name, f.stat().st_size)

@@ -82,8 +82,11 @@
     "creepMinutes": 20
   },
   "pit": {
-    "about": "Without electronic sensors the pit gauge reads every readEverySeconds.",
+    "about": "Without electronic sensors the pit gauge reads every readEverySeconds. Once a loss of rezeroLossBbl or more has stopped (it falls no more than steadyWithinBbl) for rezeroMinutes of pumping, the count starts again from zero.",
     "readEverySeconds": 30,
+    "rezeroLossBbl": 2,
+    "rezeroMinutes": 5,
+    "steadyWithinBbl": 0.1,
     "flowCheckFlowPct": 1
   },
   "temperature": {
@@ -107,7 +110,7 @@
   "drillingBreakLookbackFt": 20,
   "gasGradientPsiPerFt": 0.1,
   "calls": {
-    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps. rushLeftShare: a rush job's clock is called with this share of it left.",
+    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps. rushLeftShare: a rush job's clock is called with this share of it left. Flowing back hard: more than flowingHardBblPerMin over what the pumps put in, for flowingHardSeconds in a row.",
     "rushLeftShare": 0.2,
     "pitGainBbl": 5,
     "pitLossBbl": 10,
@@ -115,6 +118,8 @@
     "bitPct": 25,
     "fracMarginPpg": 0.25,
     "lowFlowShareOfMaxPumps": 0.9,
+    "flowingHardBblPerMin": 4,
+    "flowingHardSeconds": 45,
     "lookaheadFt": 150,
     "lookaheadMarginPpg": 0.2
   },

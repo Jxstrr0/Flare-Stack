@@ -83,9 +83,8 @@ export function updateEerie(state: TourState, well: WellSpec, dt: number): void 
   if (e.id === 'strangeGas' && tuning.strangeGas.pulsesAt.some(passed)) state.gas.arrivedUnits += tuning.strangeGas.units;
   if (e.id === 'oldMine') {
     const { lossBbl, lossMinutes } = tuning.oldMine;
+    // Once it stops, the derrickhand zeroes the count as after any cured loss (tour.ts zeroCuredLosses), so a later kick still shows.
     if (minutes < lossMinutes) state.pit.gainBbl -= (lossBbl / lossMinutes) * (dt / 60);
-    // Topped up: the pits read true again, so a later kick shows as it should.
-    if (passed(linesAt[linesAt.length - 1] as number)) state.pit.gainBbl += lossBbl;
   }
 
   // With the well shut in, nobody is telling stories.

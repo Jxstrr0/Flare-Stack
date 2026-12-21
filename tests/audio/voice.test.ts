@@ -66,6 +66,9 @@ const NOT_VOICED = [
   'radio.weatherClear',
   // A refused casing job (21 Dec 2026): text until a voice batch is quoted.
   'radio.casingFlowing',
+  // Healed losses zeroed, and the well flowing back hard (21 Dec 2026): the second goes in the next batch.
+  'radio.pitRezero',
+  'radio.flowingHard',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',

@@ -34,8 +34,8 @@ export const PACKS_STORE = 'flarestack-packs';
 export const MUSIC_STORE = 'flarestack-music';
 
 /** The folders (full addresses, ending in a slash) of the rig v2 packs the game uses, from kit-packs.json. */
-export function packFolders(packs: { base: string; packs: Record<string, string>; crew?: string }): string[] {
-  const names = [...Object.values(packs.packs), ...(packs.crew ? [packs.crew] : [])];
+export function packFolders(packs: { base: string; packs: Record<string, string>; textures?: string; crew?: string }): string[] {
+  const names = [...Object.values(packs.packs), ...[packs.textures, packs.crew].filter((n) => n !== undefined)];
   return [...new Set(names)].map((n) => `${packs.base}${n}/`).sort();
 }
 

@@ -345,21 +345,21 @@ export function crewWork(state: TourState, well: WellSpec, rng: Rng, targetPpg: 
       if (mode === 'casing') rolls = Math.max(1, Math.round(state.holeDepthFt / safety.tasks.casingJointFt));
       // The crew's pace: a careful crew takes longer over the job, a pushed one less.
       state.modeSecondsLeft *= paceFactors(crew.pace).time;
-      const seconds = Math.max(1, state.modeSecondsLeft);
-      crew.work = { mode, rolls, done: 0, seconds };
       // A crew member short: connections take longer until the crew change.
       if (mode === 'connection' && crew.downUntil !== null) state.modeSecondsLeft *= safety.recordableSlowdown;
       // On breathing air every connection takes longer.
       if (mode === 'connection' && state.h2s.masks === 'on') state.modeSecondsLeft *= h2sTuning.maskConnectionFactor;
+      crew.work = { mode, rolls, done: 0, seconds: Math.max(1, state.modeSecondsLeft) };
     }
     const work = crew.work;
     const task: CrewTask = mode === 'connection' ? 'connection' : mode === 'trip' ? 'tripStand' : 'casingJoint';
-    const due = mode === 'connection' ? 1 : Math.min(work.rolls, Math.floor((1 - state.modeSecondsLeft / work.seconds) * work.rolls) + 1);
+    const due = mode === 'connection' ? 1 : Math.min(work.rolls, Math.floor(jobDone(state) * work.rolls) + 1);
     while (work.done < due) {
       work.done += 1;
       rollTask(state, well, task, rng);
     }
-  } else {
+  } else if (mode !== 'shutIn') {
+    // A shut-in keeps the job it stopped (openUp picks it up again).
     crew.work = null;
   }
 
@@ -367,6 +367,15 @@ export function crewWork(state: TourState, well: WellSpec, rng: Rng, targetPpg: 
   const mixing = targetPpg - state.mud.ppg > safety.tasks.mixAbovePpg;
   if (mixing && !crew.mixing) rollTask(state, well, 'mixMud', rng);
   crew.mixing = mixing;
+}
+
+/**
+ * How far through its job (a connection, a trip, casing) the crew is, 0 to 1,
+ * from the time this job really takes: the rig's kit, the pace, a hand down.
+ */
+export function jobDone(state: TourState): number {
+  const work = state.crew.work;
+  return work && work.mode === state.mode ? Math.min(1, Math.max(0, 1 - state.modeSecondsLeft / work.seconds)) : 0;
 }
 
 /** The CREW lamp (rules page, section 5): red through a lost-time stop; amber for the cold or a crew member down. */

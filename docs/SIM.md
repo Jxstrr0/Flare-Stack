@@ -217,7 +217,8 @@ straight, as before. A connection, flow check, shut-in or trip leaves the bit
 
 The weight indicator through a connection: picking up (heavy, with drag),
 in the slips (the block alone), then slacking off. On a trip the string
-shortens on the way out and grows on the way back in. At its deepest the
+shortens on the way out and grows on the way back in, over the time this trip
+really takes (`jobDone` in `crew.ts`: the pipe handler, the crew's pace). At its deepest the
 single nears its 150 klb hook load when picking up with drag.
 
 ## Directional wells (`path.ts`)
@@ -422,8 +423,8 @@ a well. Its radio lines hand the clock back from Skip.
   can't flow. The gas is on the gauge (55 units a peak); the pits stay steady.
   Never on a helium well.
 - **Old mine:** Esker, above 3,600 ft. The bit drops, the pits lose 12 bbl in a
-  minute, and wood comes over the shakers. The crew tops the pits up after 20
-  minutes, so a later kick still shows.
+  minute, and wood comes over the shakers. The derrickhand then zeroes the count, as
+  after any cured loss, so a later kick still shows.
 - **Light on the horizon:** land rigs, from 22:00 to 04:00. A glow far past the
   lease grows, turns out to be another rig's flare, and goes out about an hour
   later (`farLight()`, drawn by `src/render/night.ts`; `?scene=eerie&at=1`).
@@ -511,7 +512,11 @@ Each step, in order:
     overbalance gives a spike a bottoms-up after the connection) and kick
     gas as it leaves the hole.
 11. The pit gauge reads the true gain (what came out less what was pumped)
-    every 30 s (no electronic sensors yet).
+    every 30 s (no electronic sensors yet). Once a loss of 2 bbl or more has
+    stopped for 5 minutes of pumping, the derrickhand zeroes the count where
+    it stopped, so the next kick shows at once (`zeroCuredLosses`). The
+    floorhand calls a well that gives back over 4 bbl a minute more than the
+    pumps put in for 45 s, whatever the pit gauge last read.
 12. The rig's day rate runs.
 13. The drillpipe gauge: pump pressure while pumping, SIDPP with the pumps
     off and the well shut in. It follows the true pressure about 1 game
@@ -523,9 +528,15 @@ Shut in, the pressures count as settled once the drillpipe gauge moves less
 than 3 psi a minute for 30 game seconds (or after 8 minutes, since migrating
 gas keeps them creeping). Then SIDPP, SICP and kill mud weight are read.
 
+A shut-in never skips a job. A connection or bit trip it stops is kept
+(`shutIn.job`), and the crew picks it up where it was once the well is open;
+a shut-in on an automatic flow check still leads to its connection. A casing
+job goes back to its casing point, already paid for, and a leak-off test
+starts again.
+
 The well is lost (a blowout, plan v2) if surface pressure passes the rig's
 BOP rating (3,000 psi on the single), if an open well gives back more than
-80 bbl, or if 150 bbl goes into broken rock while the well kicks below it.
+80 bbl (from where any healed losses stopped), or if 150 bbl goes into broken rock while the well kicks below it.
 Nobody is hurt: the crew gets off the rig and the well is gone.
 
 ## Clock (`clock.ts`)

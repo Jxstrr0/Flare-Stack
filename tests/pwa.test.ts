@@ -37,6 +37,7 @@ describe('service worker', () => {
     expect(MUSIC_STORE.startsWith(CACHE_PREFIX)).toBe(true);
     expect(folders).toContain(`${kitPacks.base}${kitPacks.packs.single}/`);
     expect(folders).toContain(`${kitPacks.base}${kitPacks.crew}/`);
+    expect(folders).toContain(`${kitPacks.base}${kitPacks.textures}/`);
     for (const f of folders) expect(f).toMatch(/^https:\/\/assets\.longlight\.games\/flarestack\/rigkit\/[a-z]+-[0-9a-f]+\/$/);
     const source = serviceWorkerSource('b', ['a.js'], folders);
     expect(source).toContain(JSON.stringify(folders));
