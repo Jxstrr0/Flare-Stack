@@ -26,8 +26,6 @@ import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
-import { hideBaked } from './hide';
-import { derrickPath } from './kitCrew';
 import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
 
@@ -138,54 +136,6 @@ const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
 
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
-/**
- * Makes way for the derrickhand (kitCrew.ts), until the next bake does
- * (tools/blender/rigkit/): turns the ladder's safety cage round to go behind
- * them, opens the handrail beside their stand, and lays a plank of `grating`
- * outside the mast from the ladder to it.
- */
-function openBoard(group: THREE.Group, style: KitStyle, grating: THREE.Material): THREE.BufferGeometry {
-  const { points, ladder: foot, boardY, half } = derrickPath(style);
-  const [ladderX, , ladderZ] = points[foot]!;
-  const plankZ = points[foot + 2]![2];
-  hideBaked(group, ['rail'], (_, x, y, z) => Math.abs(x + 0.38) < 0.06 && y > boardY && y < boardY + 1.3 && z < -half && z > -half - 0.85);
-  // The bake drew each hoop from the rungs outward the wrong way: mirror it in its own depth (cageM), and end it at the board.
-  const { cageM, reachM } = render.crew.derrickhand;
-  const rungs = ladderX - reachM;
-  const v = new THREE.Vector3();
-  const back = new THREE.Matrix4();
-  group.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || (mesh.material as THREE.Material).name !== 'rail') return;
-    const at = mesh.geometry.getAttribute('position');
-    back.copy(mesh.matrixWorld).invert();
-    for (let i = 0; i < at.count; i++) {
-      v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
-      const aside = Math.abs(v.z - ladderZ);
-      const depth = v.x - rungs;
-      const ladder = aside > 0.215 && depth < 0.035;
-      if (ladder || aside > 0.4 || depth < -0.03 || depth > cageM / 2 + 0.05 || v.y < 2 || v.y > boardY + 1.25) continue;
-      v.x = rungs + cageM - depth;
-      v.y = Math.min(v.y, boardY);
-      v.applyMatrix4(back);
-      at.setXYZ(i, v.x, v.y, v.z);
-    }
-    at.needsUpdate = true;
-  });
-  const from = ladderX - reachM + cageM;
-  const to = -0.36;
-  const plank = new THREE.BoxGeometry(to - from, 0.04, 0.6);
-  const uv = plank.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (to - from) * 2, uv.getY(i) * 1.2);
-  // Lit like the thin steel round it: day in the colour, the floods in its alpha.
-  plank.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(uv.count * 4).fill(0.6), 4));
-  const mesh = new THREE.Mesh(plank, grating);
-  mesh.position.set((from + to) / 2, boardY + 0.01, plankZ);
-  group.add(mesh);
-  mesh.updateMatrixWorld(true);
-  return plank;
-}
-
 export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): Promise<BakedRig> {
   const pack = packUrl(style);
   const res = await fetch(`${pack}rig.json`, { mode: 'cors' });
@@ -324,8 +274,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     owned.push(mesh.geometry);
   });
   group.updateMatrixWorld(true);
-  const plankPaint = made.get('grating|vl') ?? build('grating', true);
-  owned.push(plankPaint, openBoard(group, style, plankPaint));
   const meshes: THREE.Mesh[] = [];
   group.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);

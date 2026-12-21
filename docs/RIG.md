@@ -458,9 +458,8 @@ jumpy"). Now the feet and hands come first and the body follows:
   while, and one at a time they stand with hands on hips. A gesture and a
   hold never share a hand: whoever is needed puts their hands down first.
 - **The derrickhand** walks round the outside of the mast on a plank to the
-  ladder. Until the rig packs are baked again, `openBoard` in `kitRig.ts` lays
-  that plank and turns the ladder's cage the right way round; delete it, and
-  set `crew.derrickhand` `ladder` and `cageM` to suit, with the new packs.
+  ladder. The plank, the ladder and its cage are `land.py`'s; `crew.derrickhand`
+  `ladder` and `cageM` repeat where they are.
 - **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
   the table housing (the slips hand only) or clear of its edge, and round the
   rathole and the mousehole (`crew.holes`). New things that stand on the floor
