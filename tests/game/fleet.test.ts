@@ -268,7 +268,7 @@ describe('off-screen wells', () => {
     expect(three.hours / par).toBeLessThan(1.3);
     expect(one.hours).toBeGreaterThan(three.hours);
     expect(one.kicks).toBeGreaterThan(three.kicks);
-  }, 20_000); // 800 wells: over 5 s on a busy check runner
+  });
 
   it('make money on daywork, and blow out rarely', () => {
     const three = many(3);
