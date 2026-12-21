@@ -20,17 +20,18 @@
 
 import drillTuning from '../../src/data/tuning/drilling.json';
 import wellTuning from '../../src/data/tuning/well.json';
+import arcticTuning from '../../src/data/tuning/arctic.json';
 import { lamps } from '../../src/sim/alarms';
 import { setAssists } from '../../src/sim/assists';
 import { advance, timeScale, warningSign, type Speed } from '../../src/sim/clock';
 import { freezeWarning, linesFrozen, type CrewTrait, type Pace } from '../../src/sim/crew';
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
-import { chillUseful, glycolOffered } from '../../src/sim/arctictour';
+import { TEACH_OFF_SECONDS, chillUseful, glycolOffered } from '../../src/sim/arctictour';
 import { disconnected, disconnectOffered } from '../../src/sim/riser';
 import { useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
-import { defaultChoices, makePlan, plannedMudPpg, sectionsOf } from '../../src/sim/plan';
+import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem } from '../../src/sim/plan';
 import { act, createTour, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle, type Settlement } from '../../src/game/economy';
 import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
@@ -124,11 +125,23 @@ export interface WellRun {
   /** Frostbank: how far the permafrost thawed (%), the hydrate plugs in the choke. */
   thawPct: number;
   chokePlugs: number;
+  /** Mud lost to the rock, bbl, and whether the MWD went dark (super-deep wells, OSSARA.md section 11). */
+  lossBbl: number;
+  mwdDark: boolean;
   settlement: Settlement;
   tour: TourState;
 }
 
 const TICK = 0.25; // real seconds between looks at the cab
+
+/** Breaking circulation easy: the pumps were off half an hour or more, or a slow start is still under way. */
+function breakEasy(tour: TourState, style: Style): boolean {
+  if (!style.heedsCalls) return false;
+  const holder = tour.arctic ?? tour.heat;
+  const started = holder.gel;
+  if (started) return started.slow && (tour.seconds - started.startedAt) / 60 < arcticTuning.slowStartMinutes;
+  return holder.offSeconds >= TEACH_OFF_SECONDS && tour.mode === 'drilling';
+}
 
 /** The bot's real clock, with the time split by what the rig was doing. */
 interface Clock {
@@ -235,10 +248,11 @@ export function playWell(
   kit: readonly KitItem[] = [],
   contract?: ContractType,
   crew: { stars?: number; traits?: readonly CrewTrait[] } = {},
+  mud?: MudSystem,
 ): WellRun {
   useSavedWell(well);
   const style = STYLES[driver];
-  const choices = defaultChoices(well);
+  const choices = { ...defaultChoices(well), ...(mud ? { mud } : {}) };
   // The crew's stars and the named hands' working traits (the whole-career run passes them; 3 stars and none otherwise).
   const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit, crew.stars, crew.traits);
   tour.crew.pace = style.pace;
@@ -266,6 +280,7 @@ export function playWell(
   let cleaningSince: number | null = null; // game seconds the driver started circulating clean for a trip
   let stormShut = false; // shut in for a storm disconnect, to open up once the riser is back
   let chokePlugs = 0;
+  let mwdDark = false;
   let gasPast = false;
   const floor = { unloads: 0 };
 
@@ -292,6 +307,7 @@ export function playWell(
     // glycol into a plugging choke (everyone).
     if (tour.arctic && style.heedsCalls && tour.arctic.chill !== chillUseful(tour, well)) act(tour, 'chill');
     if (glycolOffered(tour) && act(tour, 'glycol')) chokePlugs += 1;
+    if (tour.heat.mwdDark) mwdDark = true;
     if (tour.riser?.gas) gasPast = true;
     // The semi in a storm: disconnect on the call (careful), and open up
     // again once the riser is latched back on.
@@ -342,7 +358,9 @@ export function playWell(
       // triple at the same share of its range as the double.
       wobKlb: cleaningSince !== null ? 0 : Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1]),
       rpm: Math.min(style.rpm, rig.rpm[1]),
-      gpm: Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),
+      // Gelled mud (Frostbank's cold, a super-deep well's heat): a careful
+      // hand brings the pumps up easy after a long stop, as the toolpush says.
+      gpm: breakEasy(tour, style) ? Math.floor(arcticTuning.slowStartShare * rig.gpm[1]) : Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),
       mudTargetPpg: losing && driver === 'careful' ? Math.max(well.startMudPpg, mud - 0.2) : mud,
       chokeOpen: 0,
     };
@@ -388,6 +406,8 @@ export function playWell(
     floorUnloads: floor.unloads,
     thawPct: tour.arctic?.thawPct ?? 0,
     chokePlugs,
+    lossBbl: tour.pit.lossBbl,
+    mwdDark,
     settlement,
     tour,
   };

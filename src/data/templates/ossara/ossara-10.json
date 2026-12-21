@@ -1,0 +1,188 @@
+{
+  "about": "Super-deep: 22,500 ft at 1.4° per 100 ft (about 365 °F at TD standing still), a 3,800 ft salt, a possible transition flagged over the Ossara gas sand, then a liner, the ramp and a sour dolomite. Past the standard MWD even circulating, and hot enough that water-based mud gels on a trip.",
+  "id": "ossara-10",
+  "region": "ossara",
+  "operator": "ossara",
+  "rig": "heavy",
+  "bit": "pdc",
+  "tdFt": 22500,
+  "shoeFt": 1400,
+  "startDepthFt": 1400,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    8,
+    12
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 85
+  },
+  "tempGradientPer100Ft": 1.4,
+  "possibleTransition": {
+    "topFt": 17800,
+    "baseFt": 18600
+  },
+  "vary": {
+    "depthPct": 0.012,
+    "boundaryFt": 40,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3,
+      4,
+      11,
+      12
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "quietDrillingScale": 3,
+  "killCirculationMaxRealMinutes": 2.5,
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1500,
+      "porePpg": 8.6,
+      "fracPpg": 12.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1500,
+      "baseFt": 1800,
+      "porePpg": 8.8,
+      "fracPpg": 12.8,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1800,
+      "baseFt": 6100,
+      "porePpg": 9.0,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 6100,
+      "baseFt": 6500,
+      "porePpg": 9.3,
+      "fracPpg": 14.0,
+      "cPerm": 0.01,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 6500,
+      "baseFt": 7050,
+      "porePpg": 9.4,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 7050,
+      "baseFt": 7200,
+      "porePpg": 9.5,
+      "fracPpg": 16.5,
+      "cPerm": 0
+    },
+    {
+      "rock": "salt",
+      "topFt": 7200,
+      "baseFt": 11000,
+      "porePpg": 9.5,
+      "fracPpg": 18.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 11000,
+      "baseFt": 11200,
+      "porePpg": 10.0,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 11200,
+      "baseFt": 12000,
+      "porePpg": 12.2,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 12000,
+      "baseFt": 17400,
+      "porePpg": 14.0,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 17400,
+      "baseFt": 17700,
+      "porePpg": 14.4,
+      "fracPpg": 17.6,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 17700,
+      "baseFt": 19400,
+      "porePpg": 14.6,
+      "fracPpg": 17.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 19400,
+      "baseFt": 21200,
+      "porePpg": 15.4,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    },
+    {
+      "rock": "anhydrite",
+      "topFt": 21200,
+      "baseFt": 21400,
+      "porePpg": 15.6,
+      "fracPpg": 18.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "dolomite",
+      "topFt": 21400,
+      "baseFt": 22900,
+      "porePpg": 15.8,
+      "fracPpg": 17.6,
+      "cPerm": 0.02,
+      "fluid": "gas",
+      "sour": [
+        1.5,
+        3.0
+      ],
+      "hard": [
+        1.4,
+        1.7
+      ]
+    },
+    {
+      "rock": "shale",
+      "topFt": 22900,
+      "baseFt": 24000,
+      "porePpg": 15.8,
+      "fracPpg": 17.9,
+      "cPerm": 0
+    }
+  ]
+}

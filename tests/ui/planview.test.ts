@@ -2,7 +2,8 @@
 // "at par" table say for a plan, in either units.
 
 import { describe, expect, it } from 'vitest';
-import { WELLS } from '../../src/sim/data';
+import { WELLS, useSavedWell, forgetSavedWells } from '../../src/sim/data';
+import { generateWell, templateById } from '../../src/sim/templates';
 import { defaultChoices, makePlan, parProfit } from '../../src/sim/plan';
 import { formatter } from '../../src/ui/format';
 import { planView } from '../../src/ui/planview';
@@ -194,5 +195,16 @@ describe('the mud steppers (Kelbo, 20 Dec 2026)', () => {
     expect(metric.sections[1]?.mud).toMatchObject({ lighter: false, set: true });
     expect(metric.sections[1]?.mud.text).toMatch(/kg\/m/);
     expect(metric.sections[1]?.note).toMatch(/expect kicks/);
+  });
+
+  it('names a super-deep well and says how hot its bottom is, in either units', () => {
+    const deep = generateWell(templateById('ossara-12')!, 'plan');
+    useSavedWell(deep);
+    const v = planView(deep, defaultChoices(deep), 'oilfield');
+    expect(v.well.startsWith('Super-deep well')).toBe(true);
+    expect(v.facts).toMatch(/about 4\d\d °F at the bottom/);
+    expect(planView(deep, defaultChoices(deep), 'metric').facts).toMatch(/about 2\d\d °C at the bottom/);
+    expect(planView(practice, defaultChoices(practice), 'oilfield').well.startsWith('Super-deep')).toBe(false);
+    forgetSavedWells();
   });
 });

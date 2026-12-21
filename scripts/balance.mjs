@@ -17,6 +17,9 @@
 //                                        Grey Banks and Frostbank, plus the
 //                                        heavy rig and jackup price check:
 //                                        docs/BALANCE-OFFSHORE.md
+//   BALANCE_REGION=superdeep npm run balance
+//                                        Ossara's super-deep wells, water- and
+//                                        oil-based mud: docs/BALANCE-SUPERDEEP.md
 
 import { spawnSync } from 'node:child_process';
 
@@ -24,7 +27,7 @@ const result = spawnSync('npx', ['vitest', 'run', 'tests/balance/balance.test.ts
   stdio: 'inherit',
   env: { ...process.env, BALANCE: 'full' },
 });
-const FILES = { coldspring: 'docs/BALANCE-COLDSPRING.md', legends: 'docs/BALANCE-LEGENDS.md', offshore: 'docs/BALANCE-OFFSHORE.md', career: 'docs/BALANCE-CAREER.md' };
+const FILES = { superdeep: 'docs/BALANCE-SUPERDEEP.md', coldspring: 'docs/BALANCE-COLDSPRING.md', legends: 'docs/BALANCE-LEGENDS.md', offshore: 'docs/BALANCE-OFFSHORE.md', career: 'docs/BALANCE-CAREER.md' };
 const file = FILES[process.env.BALANCE_REGION] ?? 'docs/BALANCE.md';
 if (result.status === 0) console.log(`Balance report written to ${file}`);
 process.exit(result.status ?? 1);

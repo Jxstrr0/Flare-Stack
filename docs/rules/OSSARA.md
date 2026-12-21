@@ -282,3 +282,90 @@ the salt holding weight (14.5 ppg at 200 °F) and how fast it creeps; crew
 heat (×1.25 incidents over 104 °F), which plan v2 doesn't ask for; the
 crew star effects and wages; Toolpush's reputation 70 bar; turnkey moved
 to Rig manager.
+
+## 11. Super-deep wells
+
+Kelbo, 21 Dec 2026: "do we have any super-deep wells yet? like in
+Kazakhstan". The deepest well before this was the legend Black Dune Deep at
+20,000 ft (about 6,100 m). Real super-deep wells go far deeper: China's
+Shenditake 1 in the Tarim desert reached 10,910 m in 2025, and the Kola
+borehole holds the record at 12,262 m. The Kazakh giants (Tengiz, Kashagan)
+are 4 to 5.5 km down but famous for crushing pressure and very sour gas
+under salt. Ossara is a desert salt basin like Tarim, so the super-deep
+wells are Ossara's: four late-career templates, `ossara-09` to `ossara-12`,
+21,500 to 24,200 ft (6,550 to 7,380 m) on the heavy desert rig, which
+reaches 25,000 ft. A bigger rig for deeper still is for later.
+
+A well is **super-deep** when its TD is 21,000 ft TVD or deeper
+(`wells.json` `superDeepFt`). The job board's card starts "Super-deep" and
+the plan screen names it and says how hot the bottom is with the pumps off.
+They need reputation 85 (the heavy rig, so Toolpush, as every Ossara well).
+
+What makes them hard, almost all from systems already in the game:
+
+| Trouble | Where it comes from |
+| --- | --- |
+| **Heat**: 330 to over 400 °F at TD standing still (1.3 to 1.5° per 100 ft) | section 4: the standard MWD goes dark early; the high-temperature MWD (350 °F) only holds if the mud keeps the bottom cool |
+| **Pump harder to cool, and the ECD climbs** | new, below |
+| **Hot-gelled mud** | new, below |
+| **Long trips**: about a day each way at 24,000 ft | the trip clock (`drilling.json` `bit.tripHoursPer1000Ft`); the bottom reheats to static while the pumps are off, so the MWD comes back dark and the mud gels |
+| **Sour gas at the bottom** | Coldspring's H2S (`docs/rules/COLDSPRING.md`, section 3): a hard, sour dolomite at 15.8 ppg (the deepest well sourest) |
+| **High pressure, two strings of casing** | intermediate under the salt as in every Ossara well, then a liner over a 15.4 ppg ramp; mud up to about 16.5 ppg in the bottom section against 17.6 ppg rock, with the region's ±0.6 ppg truth band |
+
+### Cooling with more mud
+
+Circulating mud carries heat out of the hole, and more mud carries more.
+Section 4's cooling share now grows past a reference rate:
+
+```
+share = coolShare × min(coolMaxScale, max(1, gpm / coolRefGpm))     (0.25 at 800 gpm or less, up to 0.4 at 1,280 gpm)
+T     = T_static − share × (T_static − T_flowline)
+```
+
+Under 800 gpm nothing changes from before, so no earlier well plays
+differently unless it was pumped harder (then it runs a little cooler).
+The catch is the annular friction: pumping 1,300 gpm through 24,000 ft of
+8.5 in hole adds hundreds of psi to the ECD in a window that may be under a
+ppg wide. Keeping the MWD alive and keeping the hole whole pull against
+each other.
+
+### Hot-gelled mud
+
+Water-based mud left standing in a very hot hole gels (bentonite
+flocculates in the heat). It is Frostbank's cold gel
+(`docs/rules/FROSTBANK.md`, section 6) with the heat as the multiplier:
+
+```
+gel  = gelPsiPer1000Ft × MD / 1000 × min(1, pumps-off minutes / gelFullMinutes) × scale
+scale = max(0, T_static − hotGelFromF) / hotGelPerF                  (0 under 330 °F, 1 at 355 °F, about 3 at 410 °F)
+      × oilGelShare (0.25) with oil-based mud
+```
+
+It pushes on the hole as the pumps start and fades over one string volume;
+a slow start (under 30% of the pumps' rate for the first 2 minutes) halves
+it, and the toolpush says to break circulation easy once the pumps have
+been off half an hour. After a day-long trip at 24,000 ft that is several
+hundred psi on a hole that may have little room: oil-based mud, which
+handles the heat, or a slow start keeps returns. No well before these is
+hot enough to gel (a test holds every older template under 330 °F).
+
+### Save
+
+The tour's heat keeps the pumps-off clock and any gel breaking
+(`tour.heat.offSeconds`, `tour.heat.gel`): save version 26. An older save
+starts with the clock at zero and no gel.
+
+### Targets for the balance bot
+
+`BALANCE_REGION=superdeep npm run balance` writes
+`docs/BALANCE-SUPERDEEP.md`: careful on water-based and oil-based mud and
+greedy on water-based, the heavy rig with its autodriller and the
+high-temperature MWD.
+
+| Target | Value |
+| --- | --- |
+| Careful | hands over at least 5 of 6 on every template, either mud |
+| Greedy | loses returns or the well on at least 1 in 4 |
+| Oil-based mud | loses less mud than water-based for a careful driver |
+| Time | a careful well plays in 45 to 70 real minutes on oil-based mud; the deepest (ossara-12) may run to 90 on water-based, its two kills taking most of it |
+| Money | a super-deep well pays more than ossara-08 |

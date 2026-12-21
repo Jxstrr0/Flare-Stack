@@ -75,6 +75,9 @@
 //                  v23's Thunderhead Deep practice run on Push pace, the
 //                  career two clean wells into a streak with 12 reputation
 //                  to win back
+//   v26.json       the first save with hot-gelled mud: a free-play
+//                  super-deep Ossara well (ossara-11), drilled 20 minutes
+//                  then 40 minutes with the pumps off
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -363,7 +366,7 @@ describe('the depth log (version 7)', () => {
       const raw = JSON.parse(fixture(name));
       const save = migrate(raw);
       expect(save.tour.salt).toEqual({ tightPct: 0, washoutPct: 0 });
-      expect(save.tour.heat).toEqual({ bottomF: raw.tour.live.temperatureF, mwdDark: false, lateBreak: null, crewHot: false });
+      expect(save.tour.heat).toEqual({ bottomF: raw.tour.live.temperatureF, mwdDark: false, lateBreak: null, crewHot: false, offSeconds: 0, gel: null });
       expect(save.tour.plan.mud).toBeUndefined();
     }
   });
@@ -585,6 +588,29 @@ describe('the depth log (version 7)', () => {
       expect('fast' in old.tour.crew, name).toBe(false);
       if (old.career) expect(old.career.safety, name).toMatchObject({ cleanStreak: 0, repToWin: 0 });
     }
+  });
+
+  it('loads v26.json with its pumps-off clock, and every older save with none and no gel', () => {
+    const save = migrate(JSON.parse(fixture('v26.json')));
+    expect(save.well.id).toBe('ossara-11~deep-26');
+    expect(save.tour.heat).toMatchObject({ offSeconds: 2400, gel: null });
+    for (const name of ['v25.json', 'v14.json', 'v9.json']) expect(migrate(JSON.parse(fixture(name))).tour.heat, name).toMatchObject({ offSeconds: 0, gel: null });
+  });
+
+  it('refuses a bent hot gel', () => {
+    for (const heat of [{ offSeconds: 'long' }, { gel: { fullPsi: 'lots', pumpedBbl: 0, slow: true, startedAt: 0 } }, { gel: 5 }]) {
+      const bent = JSON.parse(fixture('v26.json'));
+      bent.tour.heat = { ...bent.tour.heat, ...heat };
+      expect(() => migrate(bent), JSON.stringify(heat)).toThrow(SaveFormatError);
+    }
+  });
+
+  it('plays v26.json on after loading', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v26.json'))), settings());
+    const before = session.tour.seconds;
+    for (let i = 0; i < 60; i++) step(session.tour, { wobKlb: 30, rpm: 120, gpm: 900, mudTargetPpg: session.tour.mud.ppg, chokeOpen: 0 }, 1);
+    expect(session.tour.seconds).toBeGreaterThan(before);
+    expect(session.tour.heat.offSeconds).toBe(0);
   });
 
   it('refuses a bent pace or clean streak', () => {
