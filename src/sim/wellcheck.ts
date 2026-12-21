@@ -101,6 +101,13 @@ export function checkWell(w: WellSpec): string[] {
       }
     }
   });
+  // A helium well (docs/rules/ESKER.md, section 7): a gas zone to make the
+  // helium, and no sour layer (the gas detector can't read helium, so an H2S
+  // reading would mean a different gas).
+  if (w.helium) {
+    if (!layers.some((l) => permeable(l) && l.fluid === 'gas')) say('a helium well needs a permeable gas layer');
+    if (layers.some((l) => l.sour !== undefined)) say("a helium well can't have a sour layer");
+  }
   const last = layers[layers.length - 1] as WellLayer;
   if (last.baseFt < bottomTvd) say(`the layers stop at ${last.baseFt} ft, above TD`);
   checkPath(w, region, say);

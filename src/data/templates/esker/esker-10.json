@@ -1,0 +1,124 @@
+{
+  "about": "Helium in winter: 6,400 ft, an oil sand on the way down (which the gas detector does read) and the helium sand at the bottom a step heavier. Two kinds of warning on one well, and only one of them shows on the gas gauge.",
+  "id": "esker-10",
+  "region": "esker",
+  "operator": "gullwing",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 6400,
+  "shoeFt": 800,
+  "startDepthFt": 800,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    3
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 40
+  },
+  "helium": true,
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      1,
+      2,
+      3,
+      11,
+      12
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1200,
+      "porePpg": 9.0,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1200,
+      "baseFt": 2800,
+      "porePpg": 9.1,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 2800,
+      "baseFt": 3100,
+      "porePpg": 9.3,
+      "fracPpg": 13.6,
+      "cPerm": 0.02,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 3100,
+      "baseFt": 4200,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 4200,
+      "baseFt": 4380,
+      "porePpg": 9.6,
+      "fracPpg": 13.8,
+      "cPerm": 0.02,
+      "fluid": "oil"
+    },
+    {
+      "rock": "shale",
+      "topFt": 4380,
+      "baseFt": 5500,
+      "porePpg": 9.6,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 5500,
+      "baseFt": 6200,
+      "porePpg": 9.8,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 6200,
+      "baseFt": 6550,
+      "porePpg": 10.2,
+      "fracPpg": 14.0,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 6550,
+      "baseFt": 7200,
+      "porePpg": 10.2,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    }
+  ]
+}

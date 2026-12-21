@@ -18,7 +18,7 @@
 // whenever the 3D window can't draw, the cab window still shows the rig.
 
 import * as THREE from 'three';
-import type { TourState } from '../sim/tour';
+import { burnsGas, type TourState } from '../sim/tour';
 import { blowoutTimes } from './blowout';
 import { isSupporter, onSupporter } from '../game/supporter';
 import { createRigScene, rigStyleFor, type RigScene } from './rig';
@@ -320,7 +320,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       // lost graphics show the card at once.
       if (!state.lost || lost || tier === 'flat' || lastView !== 'rig' || shot !== null) return false;
       if (sceneT === null) return lastDrawMs !== null; // starts on the next drawn frame
-      return sceneT < (rig?.cardAt ?? blowoutTimes(state.lost.reason).cardAt);
+      return sceneT < (rig?.cardAt ?? blowoutTimes(state.lost.reason, undefined, burnsGas(state)).cardAt);
     },
     attach(next) {
       if (next === host) return;

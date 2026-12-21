@@ -30,7 +30,7 @@ import floorTuning from '../data/tuning/floorsound.json';
 import { sceneAmbient, takeFloorSounds, takeThunder, type Thunder } from './floorsounds';
 import { createAmbience, type Ambience } from './ambience';
 import { FlareMeter } from '../render/flareburn';
-import { gasUnits } from '../sim/tour';
+import { burnsGas, gasUnits } from '../sim/tour';
 
 export type Bus = 'alarms' | 'radio' | 'machinery' | 'music';
 
@@ -289,7 +289,7 @@ export function createSound(): Sound {
         thunderClap(e, rolling[i]!.clap);
         rolling.splice(i, 1);
       }
-      const burn = flare.read({ seconds: state.seconds, ventedBbl: state.pit.ventedBbl, gasUnits: gasUnits(state) });
+      const burn = flare.read({ seconds: state.seconds, ventedBbl: burnsGas(state) ? state.pit.ventedBbl : 0, gasUnits: gasUnits(state) });
       e.ambience.frame(state, scene, burn, floorSounds);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
       // With only H2S red, the reminder is one rise and fall of the siren.

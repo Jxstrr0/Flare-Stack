@@ -692,6 +692,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   // A sour well: the toolpush says where the H2S zone is and to treat early.
   const sourFt = firstSourFt(well);
   if (sourFt !== null) say(state.radio, 0, 'toolpush', 'radio.h2sBriefing', 'info', { depthFt: Math.round(sourFt / 100) * 100 }, 0);
+  // A helium well: the gas detector won't see it coming (ESKER.md, section 7).
+  if (well.helium) say(state.radio, 0, 'toolpush', 'radio.heliumBriefing', 'info', {}, 0);
   return state;
 }
 
@@ -826,7 +828,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
   state.surfacePsi = surfacePsi;
-  const outBbl = takeReturns(state, out, pumpedBbl, region);
+  const outBbl = takeReturns(state, well, out, pumpedBbl, region);
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
@@ -968,7 +970,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   updateStuck(state, well, hole, gpm, dt, streams.stuck);
 
   // 10. Gas at the shakers.
-  updateGas(state, streams, bitMarginPpg(state), dt);
+  updateGas(state, well, streams, bitMarginPpg(state), dt);
 
   // 11. The pit gauge and gas readout: live with the kit, else the crew's readings.
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
@@ -1382,6 +1384,11 @@ function handBackChair(state: TourState): void {
   say(state.radio, state.seconds, 'toolpush', 'radio.chairBack', 'info', { rig: state.chair?.uid ?? 0 }, 0);
 }
 
+/** Whether the well's gas burns: everywhere but a helium well (ESKER.md, section 7), whose blowout and flare don't light. */
+export function burnsGas(state: TourState): boolean {
+  return getWell(state.wellId).helium !== true;
+}
+
 export function getWell(id: string): WellSpec {
   const well = wellById(id);
   if (!well) throw new Error(`Unknown well ${id}`);
@@ -1416,7 +1423,7 @@ function mudDollarsPerBbl(state: TourState): number {
  * (the gain is what came out less what was pumped), gas leaves through the
  * shakers or the flare and shows as gas units. Returns the bbl that came out.
  */
-function takeReturns(state: TourState, out: Slug[], pumpedBbl: number, region: RegionSpec): number {
+function takeReturns(state: TourState, well: WellSpec, out: Slug[], pumpedBbl: number, region: RegionSpec): number {
   const g = drill.gas;
   let total = 0;
   let liquid = 0;
@@ -1424,7 +1431,8 @@ function takeReturns(state: TourState, out: Slug[], pumpedBbl: number, region: R
     total += slug.bbl;
     if (slug.fluid === 'gas') {
       state.pit.ventedBbl += slug.bbl;
-      state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+      // Helium and nitrogen don't show on the gas detector (ESKER.md, section 7).
+      if (!well.helium) state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
     } else {
       liquid += slug.bbl;
       if (slug.fluid === 'oil') state.gas.arrivedUnits += slug.bbl * g.unitsPerOilBbl;
@@ -1703,10 +1711,11 @@ function bitMarginPpg(state: TourState): number {
   return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
-function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt: number): void {
+function updateGas(state: TourState, well: WellSpec, streams: RngStreams, bitMargin: number, dt: number): void {
   const g = drill.gas;
-  // Background creeps up while the overbalance at the bit is thin.
-  const thin = 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
+  // Background creeps up while the overbalance at the bit is thin; a helium
+  // well's gas doesn't show on the detector, so nothing creeps (ESKER.md, section 7).
+  const thin = well.helium ? 0 : 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
   state.gas.creepUnits += (g.creepUnits * thin - state.gas.creepUnits) * Math.min(1, dt / (g.creepMinutes * 60));
   if (state.seconds >= state.gas.nextWanderAt) {
     state.gas.backgroundUnits = clamp(

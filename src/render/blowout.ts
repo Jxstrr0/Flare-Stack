@@ -90,13 +90,16 @@ export interface BlowoutTimes {
   cardAt: number;
 }
 
-export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW): BlowoutTimes {
+export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW, burns = true): BlowoutTimes {
   const allOff = allOffAt(crew);
   if (reason === 'underground') {
     // The well breaks down below the shoe: the crew still clears the rig,
     // but nothing comes out at the surface and nothing burns.
     return { sprayAt: null, allOff, fireAt: null, cardAt: allOff + B.cardAfterS };
   }
+  // A helium well (docs/rules/ESKER.md, section 7): the spray, the crew
+  // clearing, and no fire, since helium and nitrogen don't burn.
+  if (!burns) return { sprayAt: B.sprayAtS, allOff, fireAt: null, cardAt: allOff + B.fireAfterAllOffS + B.cardAfterS };
   const fireAt = allOff + B.fireAfterAllOffS;
   return { sprayAt: B.sprayAtS, allOff, fireAt, cardAt: fireAt + B.cardAfterS };
 }
@@ -141,8 +144,8 @@ export interface BlowoutLook {
 }
 
 /** How much spray, fire and smoke show `t` seconds after the alarm. */
-export function blowoutLook(reason: LostReason, t: number, crew: CrewMember[] = CREW): BlowoutLook {
-  const times = blowoutTimes(reason, crew);
+export function blowoutLook(reason: LostReason, t: number, crew: CrewMember[] = CREW, burns = true): BlowoutLook {
+  const times = blowoutTimes(reason, crew, burns);
   const ramp = (start: number | null, over: number): number =>
     start === null ? 0 : Math.min(1, Math.max(0, (t - start) / over));
   const spray = ramp(times.sprayAt, B.sprayRiseS);
