@@ -46,7 +46,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { fps, b };
   });
 
-  // On-off pairs: plain gauges, keeping the screen awake, and gloves mode.
+  // On-off pairs: plain gauges, keeping the screen awake, gloves mode and cab shake.
   const pair = (on: StringKey, off: StringKey, set: (v: boolean) => void): { on: HTMLButtonElement; off: HTMLButtonElement } => {
     const make = (label: StringKey, v: boolean): HTMLButtonElement => {
       const b = el('button', { class: 'choice', type: 'button' }, [t(label)]);
@@ -61,6 +61,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
   const plain = pair('display.gaugesPlain', 'display.gaugesOwn', (v) => (getSession().settings.plainGauges = v));
   const awake = pair('display.awakeOn', 'display.awakeOff', (v) => (getSession().settings.awake = v));
   const gloves = pair('display.glovesOn', 'display.glovesOff', (v) => (getSession().settings.gloves = v));
+  const shake = pair('display.shakeOn', 'display.shakeOff', (v) => (getSession().settings.shake = v));
 
   const root = el('div', { class: 'graphics' }, [
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
@@ -90,6 +91,12 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       gloves.on,
     ]),
     el('p', { class: 'overlay__fine' }, [t('display.glovesNote')]),
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.shake') }, [
+      el('span', { class: 'choices__label' }, [t('display.shake')]),
+      shake.on,
+      shake.off,
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.shakeNote')]),
   ]);
 
   return {
@@ -105,6 +112,8 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       setAttr(awake.off, 'aria-pressed', s.awake ? 'false' : 'true');
       setAttr(gloves.on, 'aria-pressed', s.gloves ? 'true' : 'false');
       setAttr(gloves.off, 'aria-pressed', s.gloves ? 'false' : 'true');
+      setAttr(shake.on, 'aria-pressed', s.shake ? 'true' : 'false');
+      setAttr(shake.off, 'aria-pressed', s.shake ? 'false' : 'true');
     },
   };
 }

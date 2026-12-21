@@ -94,6 +94,15 @@ tune by ear.
   With the window shut or Flat graphics, the loops fade out after a second.
 - **Snow muffles.** A low-pass sits after the duck on the whole machinery
   bus; falling snow closes it from 18 kHz toward 3.5 kHz.
+- **Rain, sleet and thunder** (21 Dec 2026). The rain and sleet loops also
+  follow the rain and sleet the window shows on land, and blowing snow or a
+  storm push the wind up. Thunder is synthesised (no file): the scene posts
+  it as lightning flashes (`postThunder`), and `thunderClap` in `synth.ts`
+  rolls filtered noise after the flash's delay, with a crack first when the
+  strike is close (`audio.json` `thunder`).
+- **The doghouse rattles** (cab shake, 21 Dec 2026): a stall or a torque
+  spike plays a few quick taps of band-passed noise on the machinery bus
+  (`audio.json` `rattle`), with the Cab shake switch.
 - **The slips are timed by the scene.** `src/render/rotary.ts` posts
   slipsSet or slipsPull as the slips start to move, so the clank lands on
   what you see. While the scene draws, the older slips cue from the sim stays

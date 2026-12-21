@@ -129,6 +129,7 @@ import { wellById } from './sim/data';
 import type { Stage } from './render/stage';
 import { keyCommand, padCommands, type Command, type PadReading } from './ui/controls';
 import controlsTuning from './data/tuning/controls.json';
+import hapticsTuning from './data/tuning/haptics.json';
 import type { PlanChoices } from './sim/plan';
 
 /** Longest real time one frame may cover, s (a slow frame doesn't skip a kick). */
@@ -1225,7 +1226,7 @@ async function boot(): Promise<void> {
     // plan screen already stop it (still), and a shot (the start screen, photo
     // mode) still draws.
     const menuUp = document.querySelector('.overlay:not([hidden])') !== null;
-    stage?.frame({ state: session.tour, view: session.settings.view, paused: still || menuUp, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed) }, now);
+    stage?.frame({ state: session.tour, view: session.settings.view, paused: still || menuUp, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed), shake: session.settings.shake }, now);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1238,6 +1239,14 @@ async function boot(): Promise<void> {
         onAutoTier(tier) {
           session.settings.graphics.autoTier = tier;
           saveSession(session);
+        },
+        // Cab shake (Settings, Display): the doghouse felt the floor. A stall
+        // or a torque spike rattles the cab's panels; each buzzes the phone
+        // a little when buzz is on (never in a test scene).
+        onJolt(jolt) {
+          if (!session.settings.shake) return;
+          if (jolt !== 'slips') sound.rattle(jolt);
+          if (session.settings.haptics && !session.scene) haptics.tick(hapticsTuning.jolts[jolt], performance.now());
         },
       });
     });

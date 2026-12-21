@@ -75,6 +75,8 @@ export interface Settings {
   gloves: boolean;
   /** Auto-slow: the speed button drops to played speed when the crew starts a connection, trip or casing run (Settings, Game). */
   autoSlow: boolean;
+  /** Cab shake: the view rattles and jolts with the top drive and the slips (Settings, Display; off with reduced motion). */
+  shake: boolean;
   /** The crew's pace on routine jobs (pause card; safety.json pace). The speed button never changes it. */
   pace: Pace;
 }
@@ -137,6 +139,7 @@ const DEFAULT_SETTINGS: Settings = {
   awake: true,
   gloves: false,
   autoSlow: false,
+  shake: true,
   pace: 'steady',
 };
 
@@ -662,9 +665,10 @@ export function loadSettings(): Settings {
   const awake = saved.awake !== false;
   const gloves = saved.gloves === true;
   const autoSlow = saved.autoSlow === true;
+  const shake = saved.shake !== false;
   // Steady unless the player picked another pace (junk is Steady too).
   const pace: Pace = PACES.includes(saved.pace as Pace) ? (saved.pace as Pace) : 'steady';
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, pace };
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

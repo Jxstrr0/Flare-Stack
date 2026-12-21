@@ -18,9 +18,9 @@ import tuning from '../data/tuning/render.json';
 import { wallClock } from '../sim/clock';
 import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { createFloorWork, followQuill, isCatchingUp, rigPose, shownPose } from './pose';
+import { createCabShake, createFloorWork, followQuill, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
-import { postFloorSound } from '../audio/floorsounds';
+import { postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
@@ -31,8 +31,10 @@ import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, blowoutTimes, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew } from './crew';
-import { createBlowoutFx, createSnow } from './effects';
-import { hash01, weatherAt } from './weather';
+import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
+import { createRainGlass } from './rainglass';
+import { NO_FLASH, frozenShare, hash01, lightningAt, weatherAt } from './weather';
+import { postThunder } from '../audio/floorsounds';
 import { createCabin, type CabinInput } from './cabin';
 import type { Gaze } from './gaze';
 import { createNightFx } from './night';
@@ -119,6 +121,10 @@ export interface RigScene {
   setCabin(input: CabinInput | null): void;
   /** Turns the head away from the work and leans in (src/render/gaze.ts); the inside of the doghouse only. */
   setGaze(gaze: Gaze): void;
+  /** The Settings switch for the cab shake (on unless turned off); reduced motion turns it off too. */
+  setShake(on: boolean): void;
+  /** What the doghouse felt since the last call (a stall, a torque spike, the slips), for a buzz; then forgets it. */
+  takeJolt(): Jolt | null;
   /** The view's full angles now, degrees, sitting back (for turning drags and taps into a gaze). */
   readonly fovDeg: { h: number; v: number };
   /** The Longlight Supporter crew kit (looks only): purple hard hats and the pennant on the crown. */
@@ -341,8 +347,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let gazeYaw = 0;
   let gazePitch = 0;
   let gazeZoom = 1;
+  // The cab shake's nudge this frame (pose.ts createCabShake), degrees.
+  let shakePitch = 0;
+  let shakeYaw = 0;
   function aim(): void {
-    camera.rotation.set(pitch + gazePitch * DEG, yaw + gazeYaw * DEG, 0, 'YXZ');
+    camera.rotation.set(pitch + (gazePitch + shakePitch) * DEG, yaw + (gazeYaw + shakeYaw) * DEG, 0, 'YXZ');
   }
   /** The camera's height of view for the gaze's zoom. */
   function fitZoom(): void {
@@ -653,9 +662,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   own(handler);
   const snow = createSnow(small);
   scene.add(snow.points);
+  // Rain and sleet falling, and on the doghouse glass with its wiper (rainglass.ts).
+  const rain = createRain(small);
+  scene.add(rain.points);
+  const rainGlass = createRainGlass(small);
+  frame.add(rainGlass.view);
+  cabin.group.add(rainGlass.cab);
   const fx = createBlowoutFx(small);
   scene.add(fx.group);
-  owned.push(crew, snow, fx);
+  owned.push(crew, snow, rain, rainGlass, fx);
   // Night shift lighting (src/render/night.ts): the sodium floods warming up,
   // their beams, the flare and frost on the glass.
   const night = createNightFx({ floorHeight: R.floorHeight, flare: kitSizes(style).flare });
@@ -752,6 +767,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const cloudDay = colour(tuning.sky.golden.cloudDay);
   const cloudLit = colour(tuning.sky.golden.cloudLit);
   const snowColour = colour(W.snowColour);
+  const dropColour = colour(W.drops.colour);
+  const fogColour = colour(W.wet.fogColour);
+  const murkGrey = new THREE.Color();
+  const flashColour = colour(tuning.sky.lightning.colour);
   const fireColour = colour(tuning.blowout.fireColour);
   const floodLight = colour(tuning.floods.colour).multiplyScalar(0.45);
   // The baked night map already carries the floods' orange: tint it only by
@@ -786,6 +805,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let fire = 0;
   /** The clock flames flicker by; it stands still with reduced motion. */
   let flickerClock = 0;
+  /** Reduced motion this frame: no lightning flashes, the glass holds still. */
+  let stillNow = false;
+  /** The last storm slot that flashed (lightningAt), so its thunder is sent once. */
+  let thunderSlot = -1;
 
   function light(state: TourState, dt: number): void {
     const clock = wallClock(state);
@@ -804,7 +827,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
     const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
     // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
-    const w = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0 } : drawn;
+    const offshoreSite = siteKind === 'jackup' || siteKind === 'semi';
+    const base = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0, rain: 0, storm: 0, fog: 0, blow: 0 } : drawn;
+    // Rain turns to sleet as the air on the floor nears freezing, and to snow below that.
+    const airF = state.live.airTempF;
+    // (?weather=rain, storm or sleet pins the look whatever the air.)
+    const pinnedWet = weatherPin === 'rain' || weatherPin === 'storm' || weatherPin === 'sleet';
+    const frozen = weatherPin === 'sleet' ? 0.7 : pinnedWet ? 0 : frozenShare(airF);
+    const toSnow = !pinnedWet && airF < tuning.weather.wet.sleetF[0]! - 3;
+    const w = {
+      ...base,
+      snowfall: toSnow ? Math.max(base.snowfall, base.rain) : base.snowfall,
+      rain: toSnow ? 0 : base.rain,
+      // Nothing lies on a deck at sea to blow about.
+      blow: offshoreSite ? 0 : base.blow,
+    };
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -814,6 +851,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       look.hemiColour = mixRGB(look.hemiColour, overcast, w.cloud * 0.5);
       look.sun *= 1 - w.cloud * 0.9;
       look.stars *= 1 - w.cloud;
+    }
+    // Fog and blowing snow wash the sky out toward a grey as bright as it was.
+    // Fog or blowing snow: how much of the distance is lost (render.json weather.wet).
+    const murk = Math.max(w.fog, w.blow * tuning.weather.wet.blowMurk);
+    if (murk > 0) {
+      const grey = murkGrey.copy(fogColour).multiplyScalar(Math.min(1.1, luma(look.horizon) * 1.2 + 0.03));
+      look.top = mixRGB(look.top, grey, murk * 0.95);
+      look.horizon = mixRGB(look.horizon, grey, murk * 0.9);
+      look.sun *= 1 - murk * 0.7;
+      look.stars *= 1 - murk;
     }
     // The prairie's season tints its colour; the sky still sets how bright it is.
     if (siteKind === 'land') {
@@ -839,7 +886,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const goldenNow = goldenAt(elev) * (1 - w.cloud * 0.6);
     skyUniforms.uGolden.value = goldenNow;
     const clearShare = G.clearCloud[0]! + hash01(`${state.seed}:${clock.month}:${clock.day}:sky`) * (G.clearCloud[1]! - G.clearCloud[0]!);
-    skyUniforms.uCloud.value = Math.min(0.95, clearShare + w.cloud * 0.6);
+    // In fog or blowing snow the clouds above are lost in the murk.
+    skyUniforms.uCloud.value = Math.min(0.95, clearShare + w.cloud * 0.6) * (1 - murk);
     const shade = skyUniforms.uCloudShade.value;
     setColour(shade, look.hemiColour).multiplyScalar(look.hemi * look.hemi * 0.5).lerp(skyUniforms.uHorizon.value, 0.3);
     skyUniforms.uCloudLit.value.copy(cloudDay).multiplyScalar(Math.min(1, look.hemi * look.hemi)).lerp(cloudLit, goldenNow * 0.8);
@@ -852,8 +900,19 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     sun.position.copy(sunDir).multiplyScalar(60);
     sun.intensity = look.sun;
     setColour(sun.color, look.sunColour);
-    hemi.intensity = look.hemi;
+    // Lightning in a summer storm after dark: the sky and the pad flash, and thunder follows.
+    const flash = stillNow ? NO_FLASH : lightningAt(realClock, w.storm, 1 - skyLight, state.seed);
+    if (flash.slot >= 0 && flash.slot !== thunderSlot && flash.sinceS >= 0) {
+      thunderSlot = flash.slot;
+      postThunder(flash.thunderDelayS, w.storm);
+    }
+    if (flash.light > 0) {
+      skyUniforms.uTop.value.lerp(flashColour, flash.light * 0.6);
+      skyUniforms.uHorizon.value.lerp(flashColour, flash.light * 0.75);
+    }
+    hemi.intensity = look.hemi + flash.light * tuning.sky.lightning.hemi;
     setColour(hemi.color, look.hemiColour);
+    if (flash.light > 0) hemi.color.lerp(flashColour, flash.light);
     setColour(hemi.groundColor, look.ground);
     setColour(groundMaterial.color, look.ground);
     // Low sun gives the prairie almost no direct light: let it carry some of
@@ -861,9 +920,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     groundMaterial.emissive.copy(groundMaterial.color).multiplyScalar(Math.max(0, 1 - look.sun / 1.6));
     if (scene.fog instanceof THREE.Fog) {
       setColour(scene.fog.color, look.horizon);
-      // Falling snow closes the view in.
-      scene.fog.near = 60 - 50 * w.snowfall;
-      scene.fog.far = 420 - 300 * w.snowfall;
+      // Falling snow closes the view in; fog and blowing snow close it right in, rain a little.
+      const thick = Math.max(murk, w.rain * 0.3);
+      const Wet = tuning.weather.wet;
+      scene.fog.near = Math.min(60 - 50 * w.snowfall, 60 + (Wet.fogNearM - 60) * thick);
+      scene.fog.far = Math.min(420 - 300 * w.snowfall, 420 + (Wet.fogFarM - 420) * thick);
     }
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
@@ -871,7 +932,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // (src/render/night.ts), which also moves the beams, flare and frost on.
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodLight);
-    const wind = windOver(w.cloud, w.snowfall);
+    const wind = windOver(w.cloud, Math.max(w.snowfall, w.blow, w.storm));
     const sodium = night.update({
       seconds: state.seconds,
       floods: look.floods,
@@ -949,8 +1010,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
     painter.setLight(lit);
-    snow.points.visible = w.snowfall > 0.01;
-    snow.uniforms.uAmount!.value = w.snowfall;
+    // Snow falling, and blown off the ground on a windy day (driven hard along the wind).
+    const flakes = Math.max(w.snowfall, w.blow * 0.9);
+    snow.points.visible = flakes > 0.01;
+    snow.uniforms.uAmount!.value = flakes;
+    const gale = 1 + w.blow * tuning.weather.wet.blowWind;
+    const moving = stillNow ? 0 : dt;
+    if (snow.points.visible) moveParticles(snow, W.flakes.windMPerS * gale, W.flakes.windMPerS * 0.3 * gale, W.flakes.fallMPerS, moving);
+    // Rain, or sleet falling slower and whiter.
+    rain.points.visible = w.rain > 0.01;
+    if (rain.points.visible) {
+      rain.uniforms.uAmount!.value = w.rain;
+      moveParticles(rain, wind.x * 0.5, wind.z * 0.5, W.drops.fallMPerS + (W.drops.sleetFallMPerS - W.drops.fallMPerS) * frozen, moving);
+      (rain.uniforms.uColour!.value as THREE.Color).copy(dropColour).lerp(snowColour, frozen * 0.6).multiply(lit).multiplyScalar(1.5);
+    }
+    rainGlass.update({ rain: w.rain, sleet: frozen, time: flickerClock, lit, camera, still: stillNow });
     // Flakes catch the light brightly (they are lit from every side).
     (snow.uniforms.uColour!.value as THREE.Color).copy(snowColour).multiply(lit).multiplyScalar(1.8);
     if (pennant.visible) flagMaterial.color.copy(lit).multiplyScalar(S.litGain);
@@ -959,8 +1033,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // (src/audio/floorsounds.ts).
     const drillLimitFt = siteWell ? limitFt(siteWell.rig, 'drill') : null;
     const seaShare = sea && siteWell && siteRegion && drillLimitFt ? seaNowFt(state, siteWell, siteRegion) / drillLimitFt : 0;
-    setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare }, performance.now() / 1000);
+    setSceneAmbient({ cloud: w.cloud, snowfall: w.snowfall, seaShare, rain: w.rain * (1 - frozen), sleet: w.rain * frozen, blow: w.blow, storm: w.storm }, performance.now() / 1000);
   }
+
+  const cabShake = createCabShake();
+  let shakeOn = true;
+  /** The slips as last drawn (null before the first frame). */
+  let slipsShown: boolean | null = null;
+  /** The last jolt not yet taken by takeJolt. */
+  let jolt: Jolt | null = null;
 
   function update(state: TourState, dt: number, still: boolean, sceneClock: number | null, speedUp = 1): void {
     realClock += dt;
@@ -979,6 +1060,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const blow = lost && state.lost ? blowoutLook(state.lost.reason, sceneT, lost.crew) : null;
     fire = blow?.fire ?? 0;
     flickerClock = still ? 1.7 : realClock;
+    stillNow = still;
 
     placeSite(state);
     light(state, dt);
@@ -1036,6 +1118,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
     rotary.update(pose.slips, dt, still);
+    // The doghouse feels the floor: a rattle near the torque limit, a jolt
+    // on a stall or spike, a thump as the slips go in (not on the first frame).
+    const felt = cabShake.step(
+      { share: torqueShare(state), stalled: state.stalled, slipsSet: slipsShown !== null && pose.slips && !slipsShown },
+      dt,
+      shakeOn && !still && !shot && !blow,
+    );
+    slipsShown = pose.slips;
+    shakePitch = felt.pitchDeg;
+    shakeYaw = felt.yawDeg;
+    jolt = felt.jolt ?? jolt;
     tools.update(work, roughneck);
     wellControl.update({
       flowOutBblMin: state.live.flowOutBblMin,
@@ -1069,8 +1162,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     fx.group.visible = !!blow;
     if (blow && state.lost) fx.update(flickerClock, blow.spray, blow.fire, blow.smoke, lit, state.lost.reason === 'bop');
     snow.uniforms.uTime!.value = still ? 0 : realClock;
+    rain.uniforms.uTime!.value = snow.uniforms.uTime!.value;
     camera.getWorldDirection(forward);
     (snow.uniforms.uCentre!.value as THREE.Vector3).copy(camera.position).addScaledVector(forward, W.flakes.radius * 0.6);
+    (rain.uniforms.uCentre!.value as THREE.Vector3).copy(snow.uniforms.uCentre!.value as THREE.Vector3);
 
     // The driller's eyes follow the top drive up and down the derrick.
     // Seated in the 3D doghouse the driller looks straighter out of the
@@ -1122,6 +1217,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   function scaleParticles(): void {
     const pxPerM = (viewPx.height * viewPx.pixelRatio) / (2 * Math.tan((camera.fov / 2) * DEG));
     snow.uniforms.uScale!.value = pxPerM;
+    rain.uniforms.uScale!.value = pxPerM;
     fx.setScale(pxPerM);
     seaLife?.setScale(pxPerM);
   }
@@ -1161,6 +1257,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       if (shot) return;
       fitZoom();
       aim();
+    },
+    setShake(on) {
+      shakeOn = on;
+    },
+    takeJolt() {
+      const was = jolt;
+      jolt = null;
+      return was;
     },
     setCabin(input) {
       // A shot stands outside the doghouse: no inside, no window frame (or its frost).
@@ -1205,6 +1309,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const camFov = shakerCam.camera.fov;
       const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
       snow.uniforms.uScale!.value = pxPerM;
+    rain.uniforms.uScale!.value = pxPerM;
       fx.setScale(pxPerM);
       lease.resize(leaseTuning.shakerCam.heightPx, camFov);
       shakerCam.draw(r, scene, realClock, flickerClock, fps);

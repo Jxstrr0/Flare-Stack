@@ -25,6 +25,7 @@ import { createRigScene, rigStyleFor, type RigScene } from './rig';
 import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
+import type { Jolt } from './pose';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import renderTuning from '../data/tuning/render.json';
 import { TIER_SETTINGS, TierGovernor, dueForFrame, startTier, type Graphics, type Tier } from './tiers';
@@ -43,6 +44,8 @@ export interface StageInput {
    * much, so they keep up with the crew instead of falling behind.
    */
   speedUp?: number;
+  /** The Settings switch for the cab shake (default on). */
+  shake?: boolean;
 }
 
 export interface Stage {
@@ -75,6 +78,8 @@ export interface Stage {
 export interface StageHooks {
   /** Auto stepped down a tier: remember it for the next visit. */
   onAutoTier(tier: Tier): void;
+  /** The doghouse felt the floor (src/render/pose.ts Jolt): a stall, a torque spike or the slips. */
+  onJolt?(jolt: Jolt): void;
 }
 
 /** More graphics losses than this in a visit, and the window stays flat until reload. */
@@ -359,7 +364,10 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const dt = Math.min(0.25, since);
       // The blowout scene's clock runs only while it is on screen.
       if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
+      scene.setShake(input.shake ?? true);
       scene.update(input.state, dt, reducedMotion.matches, sceneT, input.speedUp ?? 1);
+      const jolt = scene.takeJolt();
+      if (jolt) hooks.onJolt?.(jolt);
       scene.setCabin(input.cabin ?? null);
       cabinOn = !!input.cabin && shot === null;
       if (!cabinOn) Object.assign(gaze, createGaze());

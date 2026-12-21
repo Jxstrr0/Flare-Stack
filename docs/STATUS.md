@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.27.0 (tutorial cards for TD, weighting up and the career screen), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.27.0 (tutorial cards for TD, weighting up and the career screen; after 1.2.26.0's weather and cab shake), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -623,9 +623,16 @@ detents, precision drag and − / + buttons).
       to normal speed when the crew starts a connection, a trip or a casing
       run, so the player can watch the work. Fast only skips time, so this
       is for the view, not safety (1.2.16.0)
-- [ ] Rain and sleet on the cab glass, with wipers
-- [ ] Blowing snow, fog and summer lightning
-- [ ] Cab shake on torque spikes and stalls, a thump when the slips set
+- [x] Rain and sleet on the cab glass, with wipers: rain days in the warm
+      months, sleet near freezing, streaks past the window, drops gathering
+      on the glass and a wiper that speeds up with the rain (1.2.26.0)
+- [x] Blowing snow, fog and summer lightning: morning fog, snow blowing on
+      windy snowy days, storms with lightning and thunder on summer
+      evenings; all three thin out how far you can see (1.2.26.0)
+- [x] Cab shake (Settings, Display, on by default; always off with reduce
+      motion): a rattle near the torque limit, a jolt on a stall or spike,
+      a thump when the slips set, with a panel rattle and a short buzz
+      (1.2.26.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

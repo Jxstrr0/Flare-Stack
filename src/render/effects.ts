@@ -43,6 +43,23 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+// Rain: a thin bright streak down the middle of the point, slanted a little by the wind.
+const RAIN_FRAGMENT = /* glsl */ `
+  uniform vec3 uColour;
+  uniform float uOpacity;
+  uniform float uSlant;
+  varying float vAlpha;
+  varying vec3 vTint;
+  void main() {
+    vec2 d = gl_PointCoord - 0.5;
+    float x = d.x - d.y * uSlant;
+    float a = (1.0 - smoothstep(0.03, 0.09, abs(x))) * (1.0 - smoothstep(0.3, 0.5, abs(d.y))) * vAlpha * uOpacity;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(uColour * vTint, a);
+    #include <colorspace_fragment>
+  }
+`;
+
 const HEAD = /* glsl */ `
   attribute vec4 aSeed;
   uniform float uTime;
@@ -67,17 +84,34 @@ const KINDS = {
   snow: /* glsl */ `
     uniform vec3 uCentre;
     uniform float uRadius;
-    uniform vec2 uWind;
-    uniform float uFall;
+    uniform vec3 uDrift;
     void main() {
       vec3 box = vec3(uRadius, uRadius * 0.6, uRadius);
-      vec3 drift = vec3(uWind.x, -uFall * (0.8 + aSeed.w * 0.4), uWind.y) * uTime;
+      // uDrift: how far the wind and the fall have carried the air (moveParticles).
+      vec3 drift = vec3(uDrift.x, -uDrift.y, uDrift.z);
       drift.x += sin(uTime * 1.3 + aSeed.w * 40.0) * 0.3;
       vec3 local = mod(aSeed.xyz * box * 2.0 + drift, box * 2.0) - box;
       vec3 p = uCentre + local;
       float show = step(aSeed.w, uAmount);
       float size = uSize * (0.6 + aSeed.x * 0.8);
       vAlpha = 0.9;
+      vTint = vec3(1.0);
+      ${PLACE}
+    }
+  `,
+  // Rain (and sleet) in the same box, falling fast and blown by the wind.
+  rain: /* glsl */ `
+    uniform vec3 uCentre;
+    uniform float uRadius;
+    uniform vec3 uDrift;
+    void main() {
+      vec3 box = vec3(uRadius, uRadius * 0.6, uRadius);
+      vec3 drift = vec3(uDrift.x, -uDrift.y, uDrift.z);
+      vec3 local = mod(aSeed.xyz * box * 2.0 + drift, box * 2.0) - box;
+      vec3 p = uCentre + local;
+      float show = step(aSeed.w, uAmount);
+      float size = uSize * (0.7 + aSeed.x * 0.6);
+      vAlpha = 0.55;
       vTint = vec3(1.0);
       ${PLACE}
     }
@@ -143,7 +177,7 @@ export interface Particles {
   dispose(): void;
 }
 
-function particles(kind: Kind, count: number, colour: string, opts: { additive?: boolean; size: number; seed: number; maxPx?: number }): Particles {
+function particles(kind: Kind, count: number, colour: string, opts: { additive?: boolean; size: number; seed: number; maxPx?: number; fragment?: string }): Particles {
   const geometry = seeds(count, opts.seed);
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: { value: 0 },
@@ -156,13 +190,13 @@ function particles(kind: Kind, count: number, colour: string, opts: { additive?:
     uOrigin: { value: new THREE.Vector3() },
     uCentre: { value: new THREE.Vector3() },
     uRadius: { value: F.radius },
-    uWind: { value: new THREE.Vector2(F.windMPerS, F.windMPerS * 0.3) },
-    uFall: { value: F.fallMPerS },
+    uDrift: { value: new THREE.Vector3() },
+    uSlant: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: HEAD + KINDS[kind],
-    fragmentShader: FRAGMENT,
+    fragmentShader: opts.fragment ?? FRAGMENT,
     transparent: true,
     depthWrite: false,
     blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -185,6 +219,27 @@ function particles(kind: Kind, count: number, colour: string, opts: { additive?:
 /** Falling snow: `amount` 0 to 1 sets how many flakes fall. */
 export function createSnow(small: boolean): Particles {
   return particles('snow', small ? F.lite : F.full, tuning.weather.snowColour, { size: F.sizeM, seed: 7, maxPx: 18 });
+}
+
+/** Falling rain (render.json weather.drops): `amount` 0 to 1 sets how many drops fall. */
+export function createRain(small: boolean): Particles {
+  const D = tuning.weather.drops;
+  return particles('rain', small ? D.lite : D.full, D.colour, { size: D.sizeM, seed: 19, maxPx: D.maxPx, fragment: RAIN_FRAGMENT });
+}
+
+/**
+ * Carries falling snow or rain along: the wind (m/s along x and z) and the
+ * fall (m/s down) over `dt` seconds, added up here rather than in the shader
+ * so a change of wind or fall speed never makes the particles jump. Kept
+ * inside one wrap of the particles' box (the shader wraps by the same box),
+ * so the numbers stay small however long it falls.
+ */
+const wrap = (v: number, size: number): number => ((v % size) + size) % size;
+
+export function moveParticles(p: Particles, windX: number, windZ: number, fall: number, dt: number): void {
+  const d = p.uniforms.uDrift!.value as THREE.Vector3;
+  const r = p.uniforms.uRadius!.value as number;
+  d.set(wrap(d.x + windX * dt, 2 * r), wrap(d.y + fall * dt, 1.2 * r), wrap(d.z + windZ * dt, 2 * r));
 }
 
 export interface BlowoutFx {

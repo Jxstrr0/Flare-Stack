@@ -35,7 +35,7 @@ export interface Haptics {
    * A fader's detent (src/ui/fader.ts): a tiny buzz of `ms`, unless an alarm's
    * buzz is still running (a new vibrate call would cut it short).
    */
-  tick(ms: number, nowMs: number): void;
+  tick(ms: number | number[], nowMs: number): void;
 }
 
 export function createHaptics(): Haptics {
