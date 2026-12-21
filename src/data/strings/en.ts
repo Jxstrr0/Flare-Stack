@@ -201,6 +201,10 @@ export const en = {
   'pause.weight.brake': 'Brake handle',
   'pause.weight.fader': 'WOB fader',
   'pause.weightNote': 'Turn the phone on its side for the full cab. A rig with an autodriller holds the weight for you.',
+  'pause.autoSlow': 'Auto-slow for crew work',
+  'pause.autoSlowOn': 'On',
+  'pause.autoSlowOff': 'Off',
+  'pause.autoSlowNote': 'Fast and Skip drop back to normal speed when the crew starts a connection, a trip or a casing run, so you can watch the work. Fast never adds risk either way.',
   'pause.pace': 'Crew pace',
   'pause.pace.careful': 'Careful',
   'pause.pace.steady': 'Steady',
@@ -457,6 +461,12 @@ export const en = {
 
   // Pause and settings
   'update.ready': 'New version ready.',
+  'news.title': 'New in {version}',
+  'news.ok': 'Got it',
+  'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
+  'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',
+  'news.autoSlow': 'Auto-slow (Settings, Game): Fast drops to normal speed when the crew starts a job, if you want to watch.',
+  'news.digital': 'The Hole and Kill views now look like a control screen: dark glass, a grid and digital readings. Tap Rig to go back.',
   'update.reload': 'Reload',
   'update.later': 'Later',
   'pause.title': 'Paused',

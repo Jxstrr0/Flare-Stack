@@ -11,7 +11,8 @@
 // Like every screen, it only reads the session (through the view main.ts
 // hands it) and calls back; it never changes the game itself.
 
-import { t } from '../data/strings';
+import news from '../data/news.json';
+import { t, type StringKey } from '../data/strings';
 import { el, setText } from './dom';
 import { icon, type IconName } from './icons';
 import { mapleLeaf } from './screen';
@@ -25,6 +26,8 @@ export interface TitleHooks {
   onSettings(): void;
   /** The credits; no Credits link without it. */
   onCredits?: () => void;
+  /** The player read (or dismissed) the What's new note. */
+  onNewsSeen?: () => void;
 }
 
 /** What the menu says, worked out by main.ts. */
@@ -39,6 +42,32 @@ export interface TitleView {
   daily: boolean;
   /** The line under Saves: the slot being played. */
   savesDetail: string;
+  /** What's new since the player's last visit (newsSince), or null for nothing to show. */
+  news?: { version: string; lines: StringKey[] } | null;
+}
+
+/** Compares two dotted versions number by number (1.2.10.0 is after 1.2.9.0). Pure. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return Math.sign(d);
+  }
+  return 0;
+}
+
+/**
+ * What's new for a player last here on `seen` and now on `current`: the
+ * lines of every release after `seen` up to `current`, newest first, at most
+ * `max` lines, under the newest release's number; null if there's nothing
+ * new. `seen` null is a player from before the note existed: every listed
+ * release counts as new. Pure.
+ */
+export function newsSince(seen: string | null, current: string, max = 3): { version: string; lines: StringKey[] } | null {
+  const due = news.releases.filter((r) => compareVersions(r.version, current) <= 0 && (seen === null || compareVersions(r.version, seen) > 0));
+  const lines = due.flatMap((r) => r.lines as StringKey[]).slice(0, max);
+  return lines.length ? { version: due[0]!.version, lines } : null;
 }
 
 export interface TitleScreen {
@@ -90,6 +119,25 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   const creditsDot = el('span', {}, [' · ']);
   credits.hidden = creditsDot.hidden = !hooks.onCredits;
 
+  // What's new: a short note after an update, until the player taps Got it or plays on.
+  const newsTitle = el('h2', { class: 'title__news-title', id: 'title-news' });
+  const newsList = el('ul', { class: 'title__news-list' });
+  const newsOk = el('button', { class: 'title__news-ok', type: 'button' }, [t('news.ok')]);
+  const newsBox = el('aside', { class: 'title__news', 'aria-labelledby': 'title-news', hidden: true }, [
+    el('div', { class: 'title__news-head' }, [newsTitle, newsOk]),
+    newsList,
+  ]);
+  const newsSeen = (): void => {
+    if (newsBox.hidden) return;
+    newsBox.hidden = true;
+    hooks.onNewsSeen?.();
+  };
+  newsOk.addEventListener('click', () => {
+    newsSeen();
+    go.button.focus({ preventScroll: true });
+  });
+  go.button.addEventListener('click', newsSeen);
+
   const root = el('section', { class: 'title', 'aria-labelledby': 'title-name', hidden: true }, [
     art,
     sceneHost,
@@ -97,6 +145,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
       el('p', { class: 'title__studio' }, [t('game.studio')]),
       el('h1', { class: 'title__wordmark', id: 'title-name' }, [t('game.title')]),
       el('p', { class: 'title__tagline' }, [t('title.tagline')]),
+      newsBox,
     ]),
     el('nav', { class: 'title__menu', 'aria-label': t('title.menu') }, [
       go.button,
@@ -135,6 +184,11 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
       career.detail.hidden = view.careerDetail === '';
       daily.button.hidden = !view.daily;
       setText(saves.detail, view.savesDetail);
+      if (view.news && !shown) {
+        setText(newsTitle, t('news.title', { version: view.news.version }));
+        newsList.replaceChildren(...view.news.lines.map((key) => el('li', {}, [t(key)])));
+        newsBox.hidden = false;
+      } else if (!view.news) newsBox.hidden = true;
       if (!shown) {
         shown = true;
         root.hidden = false;

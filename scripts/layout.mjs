@@ -103,6 +103,8 @@ const SCENES = [
   // The start screen, for a new player and for one with a career under way.
   { name: 'start screen', title: true, root: '.title', open: async () => {} },
   { name: 'start screen, metric', title: true, units: 'metric', root: '.title', open: async () => {} },
+  // What's new after an update (a player last here on an older version).
+  { name: "start screen, what's new", title: true, news: true, root: '.title', open: async () => {} },
   {
     name: 'start screen, from the pause card',
     root: '.title',
@@ -437,10 +439,11 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * scale), fixed: Math.round(13 * scale) } });
   // Each scene gets a new, empty browser profile, so a fresh tour loads.
   // Play counts off, and the chosen units.
-  await page.addInitScript((settings) => {
+  await page.addInitScript(([settings, news]) => {
     localStorage.setItem('flarestack.analytics', 'off');
+    if (news) localStorage.setItem('flarestack.news.v1', '0.1.0.0');
     if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-  }, { ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}), ...(scene.gloves ? { gloves: true } : {}) });
+  }, [{ ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}), ...(scene.gloves ? { gloves: true } : {}) }, !!scene.news]);
   // Flat graphics: this check is about the page's words and boxes, and a
   // software-drawn 3D view (the start screen's is full-screen) only slows
   // it down. The 3D window check (render-check.mjs) covers the 3D view.

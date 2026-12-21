@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.16.0 (the Hole and Kill screens go digital; after 1.2.15.0's gloves mode and tactile faders), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.19.0 (the Hole and Kill screens go digital; after 1.2.16.0's What's new note and auto-slow), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -587,7 +587,7 @@ wells (docs/LOOK.md, "Menu flair").
       mockups): on the Hole and Kill views the window becomes a dark monitor
       with a grid, scanlines and a slow scan sweep, and the gauges, readouts
       and window buttons switch to dark faces with digital readings and tick
-      marks. Back on Rig it all turns warm again (docs/LOOK.md) (1.2.16.0)
+      marks. Back on Rig it all turns warm again (docs/LOOK.md) (1.2.19.0)
 
 ## After 1.0: weather, cab shake and QOL extras (from 1.2.15.0)
 
@@ -602,8 +602,15 @@ detents, precision drag and − / + buttons).
 - [x] Gloves mode (Settings, Display, off by default): faders three to a
       row with − and + buttons, one step a tap, repeating while held; the
       page scrolls if the panel no longer fits (1.2.15.0)
-- [ ] "What's new" note after an update
-- [ ] Auto-slow to normal speed before crew work (setting, off by default)
+- [x] What's new: after an update the start screen shows a short note of
+      what changed since the player's last visit (`src/data/news.json`, at
+      most three lines, newest first) until they tap Got it or Continue.
+      A brand-new player sees none. Each release that players will notice
+      adds its lines there (1.2.16.0)
+- [x] Auto-slow (Settings, Game, off by default): Fast and Skip drop back
+      to normal speed when the crew starts a connection, a trip or a casing
+      run, so the player can watch the work. Fast only skips time, so this
+      is for the view, not safety (1.2.16.0)
 - [ ] Rain and sleet on the cab glass, with wipers
 - [ ] Blowing snow, fog and summer lightning
 - [ ] Cab shake on torque spikes and stalls, a thump when the slips set

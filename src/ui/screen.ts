@@ -568,6 +568,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     });
     return button;
   });
+  // Auto-slow (Settings, Game): the speed button drops to played speed when the crew starts a job.
+  const autoSlowChoices = ([true, false] as const).map((on) => {
+    const button = el('button', { class: 'choice', type: 'button' }, [t(on ? 'pause.autoSlowOn' : 'pause.autoSlowOff')]);
+    button.addEventListener('click', () => {
+      getSession().settings.autoSlow = on;
+      hooks.onSettings();
+    });
+    return { on, button };
+  });
   const pct = (x: number): string => String(Math.round(Math.abs(x - 1) * 100));
   const paceNote = el('p', { class: 'overlay__fine' }, [
     t('pause.paceNote', {
@@ -698,6 +707,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             ...weightChoices,
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.autoSlow') }, [
+            el('span', { class: 'choices__label' }, [t('pause.autoSlow')]),
+            ...autoSlowChoices.map((c) => c.button),
+          ]),
+          el('p', { class: 'overlay__fine' }, [t('pause.autoSlowNote')]),
           keysHelp,
         ],
         sound: [sound.root],
@@ -1155,6 +1169,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       newTourItem.detail(tDynamic(`pause.next.${settings.well}`));
       for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
       for (const b of paceChoices) setAttr(b, 'aria-pressed', b.dataset.pace === settings.pace ? 'true' : 'false');
+      for (const c of autoSlowChoices) setAttr(c.button, 'aria-pressed', c.on === settings.autoSlow ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');
       if (paused) {
