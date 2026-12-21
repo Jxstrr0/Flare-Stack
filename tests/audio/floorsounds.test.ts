@@ -113,6 +113,14 @@ describe('the ambience mix', () => {
     expect(ambientLevels(tour(0, 0), { ...CLEAR, seaShare: 1 }, 0).loops.rain).toBeCloseTo(t.levels.rain);
   });
 
+  it('rains and sleets on the roof as the window shows it, and blows harder in a storm', () => {
+    expect(ambientLevels(tour(0, 0), { ...CLEAR, rain: 1 }, 0).loops.rain).toBeCloseTo(t.levels.rain);
+    expect(ambientLevels(tour(0, 0), { ...CLEAR, sleet: 1 }, 0).loops.sleet).toBeCloseTo(t.levels.sleet);
+    const calm = ambientLevels(tour(0, 0), CLEAR, 0).loops.wind!;
+    expect(ambientLevels(tour(0, 0), { ...CLEAR, storm: 1 }, 0).loops.wind).toBeGreaterThan(calm);
+    expect(ambientLevels(tour(0, 0), { ...CLEAR, blow: 1 }, 0).loops.wind).toBeGreaterThan(calm);
+  });
+
   it('runs the shaker and flowline with the returns, and hisses on a kick', () => {
     const steady = ambientLevels(tour(t.returns.fullBblMin, 100), CLEAR, 0);
     expect(steady.loops.shaker).toBeCloseTo(t.levels.shaker);

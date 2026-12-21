@@ -29,6 +29,31 @@ export interface SceneAmbient {
   snowfall: number;
   /** Offshore: the sea's height over the rig's drilling weather limit (1 = at the limit); 0 on land. */
   seaShare: number;
+  /** 0 to 1: rain, and sleet, falling (render weather.ts). Left out: none. */
+  rain?: number;
+  sleet?: number;
+  /** 0 to 1: the wind blowing the snow about. */
+  blow?: number;
+  /** 0 to 1: a thunderstorm's strength. */
+  storm?: number;
+}
+
+/** A thunderclap the scene asked for: `delayS` after now, `strength` 0 to 1. */
+export interface Thunder {
+  delayS: number;
+  strength: number;
+}
+
+const thunder: Thunder[] = [];
+
+/** The 3D scene: lightning just flashed, so thunder follows after `delayS` seconds. */
+export function postThunder(delayS: number, strength: number): void {
+  if (thunder.length < 4) thunder.push({ delayS, strength });
+}
+
+/** The sound engine, once a frame: thunder asked for since last time. */
+export function takeThunder(): Thunder[] {
+  return thunder.splice(0);
 }
 
 const queue: FloorSound[] = [];
@@ -86,7 +111,7 @@ export function ambientLevels(state: TourState, ambient: SceneAmbient | null, fl
   const a = ambient ?? { cloud: 0, snowfall: 0, seaShare: 0 };
   const on = ambient ? 1 : 0;
   const overLimit = clamp01(a.seaShare - 0.7) / 0.3; // 0 below 70% of the limit, 1 at it
-  const wind = clamp01(t.wind.base + t.wind.cloud * a.cloud + t.wind.snow * a.snowfall + t.wind.seaOverLimit * overLimit);
+  const wind = clamp01(t.wind.base + t.wind.cloud * a.cloud + t.wind.snow * Math.max(a.snowfall, a.blow ?? 0, a.storm ?? 0) + t.wind.seaOverLimit * overLimit);
   const roar = t.flarePilot + (1 - t.flarePilot) * clamp01(flare);
   // Returns over the shakers; a kick shows as returns over the pump rate.
   const live = state.live;
@@ -101,8 +126,8 @@ export function ambientLevels(state: TourState, ambient: SceneAmbient | null, fl
   return {
     loops: {
       wind: on * L.wind * wind,
-      rain: on * L.rain * overLimit,
-      sleet: on * L.sleet * clamp01(a.snowfall),
+      rain: on * L.rain * Math.max(overLimit, clamp01(a.rain ?? 0)),
+      sleet: on * L.sleet * Math.max(clamp01(a.snowfall), clamp01(a.sleet ?? 0)),
       shaker: on * L.shaker * returns,
       flowline: on * L.flowline * Math.max(returns, kick),
       flare: on * L.flare * roar,

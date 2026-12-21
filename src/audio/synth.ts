@@ -25,7 +25,7 @@ import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicpla
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
 import handlerTuning from '../data/tuning/handler.json';
 import floorTuning from '../data/tuning/floorsound.json';
-import { sceneAmbient, takeFloorSounds } from './floorsounds';
+import { sceneAmbient, takeFloorSounds, takeThunder, type Thunder } from './floorsounds';
 import { createAmbience, type Ambience } from './ambience';
 import { FlareMeter } from '../render/flareburn';
 import { gasUnits } from '../sim/tour';
@@ -60,6 +60,8 @@ export interface Sound {
   music(input: MusicInput): void;
   /** A fader's soft click as it steps (src/ui/fader.ts detents). */
   detent(): void;
+  /** The doghouse rattling on a stall or a torque spike (cab shake). */
+  rattle(jolt: 'stall' | 'torque'): void;
   /** Which cast speaks for each crew role on this rig (src/game/session.ts crewVoicesFor); call when the career or tour changes. */
   crew(voices: CrewVoices): void;
 }
@@ -234,6 +236,8 @@ export function createSound(): Sound {
       const handlerSounds = takeHandlerSounds();
       // The same for the rig floor (the slips and, later, the tongs).
       const floorSounds = takeFloorSounds();
+      // Thunder after the scene's lightning (render weather.ts lightningAt).
+      const claps = takeThunder();
       // The music plays on the menus and plan screen too, where the rest is still.
       if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
       if (paused) {
@@ -264,6 +268,7 @@ export function createSound(): Sound {
       sceneDrawing = scene !== null;
       for (const cue of cues) play(e, cue);
       for (const sound of handlerSounds) handler.play(e, sound);
+      for (const clap of claps) thunderClap(e, clap);
       const burn = flare.read({ seconds: state.seconds, ventedBbl: state.pit.ventedBbl, gasUnits: gasUnits(state) });
       e.ambience.frame(state, scene, burn, floorSounds);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
@@ -309,6 +314,15 @@ export function createSound(): Sound {
       if (!engine || engine.ctx.state !== 'running') return;
       const d = t.detent;
       hiss(engine, engine.ctx.currentTime, 'alarms', d.seconds, d.level, 'bandpass', d.hz, d.q);
+    },
+    rattle(jolt) {
+      if (!engine || engine.ctx.state !== 'running') return;
+      const r = t.rattle;
+      const strength = r.strength[jolt];
+      const now = engine.ctx.currentTime;
+      for (let i = 0; i < r.taps; i++) {
+        hiss(engine, now + i * r.gapS, 'machinery', r.seconds, r.level * strength * r.fade ** i, 'bandpass', r.hz, r.q);
+      }
     },
     music(input) {
       // Nothing plays before the first tap allows sound, and nothing is missed:
@@ -697,6 +711,40 @@ function hiss(
   src.connect(filter).connect(envelope(e, bus, at, seconds, level, 0.002, Math.min(0.05, seconds / 2)));
   src.start(at, Math.random());
   src.stop(at + seconds + 0.02);
+}
+
+/**
+ * Thunder: a low rumble of filtered noise that swells and rolls away, with a
+ * sharp crack first when the strike is close (a short delay). On the
+ * machinery bus behind the muffle, so heavy weather softens it like the rest.
+ */
+function thunderClap(e: Engine, clap: Thunder): void {
+  const T = t.thunder;
+  const at = e.ctx.currentTime + clap.delayS;
+  // Far strikes are quieter, longer and deeper.
+  const near = Math.max(0, 1 - clap.delayS / T.farS);
+  const level = T.level * (0.4 + 0.6 * near) * (0.5 + 0.5 * clap.strength);
+  const seconds = T.rollS[0]! + (T.rollS[1]! - T.rollS[0]!) * (1 - near);
+  const src = e.ctx.createBufferSource();
+  src.buffer = e.noise;
+  src.loop = true;
+  const low = e.ctx.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.setValueAtTime(T.rumbleHz * (1 + near), at);
+  low.frequency.exponentialRampToValueAtTime(T.rumbleHz * 0.5, at + seconds);
+  const g = e.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(level, at + T.swellS);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+  src.connect(low).connect(g).connect(e.hum.duck);
+  src.start(at, Math.random());
+  src.stop(at + seconds + 0.1);
+  src.onended = () => {
+    src.disconnect();
+    low.disconnect();
+    g.disconnect();
+  };
+  if (near > T.crackNear) hiss(e, at, 'machinery', 0.12, level * 0.8, 'bandpass', T.crackHz, 0.8);
 }
 
 /** The BOP rams closing: a low note dropping fast, with a dull knock of noise. */

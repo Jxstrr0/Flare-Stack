@@ -7,6 +7,17 @@
     "floodsBelowDeg": 4
   },
   "sky": {
+    "lightning": {
+      "about": "Lightning in a summer thunderstorm, once the sky is darker than minDark (src/render/weather.ts lightningAt, Kelbo 21 Dec 2026). Time is cut into slots of slotS seconds; a slot flashes with the chance storm x chance, at a time inside its first two thirds, as two quick pulses (pulseS apart) that fade over fadeS. Never more than one flash a slot, so flashes stay at least a few seconds apart, and none at all with reduced motion. The flash lights the sky toward colour and adds up to hemi to the sky light. Thunder follows after thunderS [nearest, farthest] seconds.",
+      "slotS": 9,
+      "chance": 0.75,
+      "minDark": 0.35,
+      "pulseS": 0.12,
+      "fadeS": 0.4,
+      "colour": "#dfe4ff",
+      "hemi": 2.2,
+      "thunderS": [0.6, 5]
+    },
     "about": "Sky and light keyed to the sun's height (deg). Between two keys the colours blend. top and horizon paint the sky, ground is the prairie, hemi is the soft light from the sky, sun is the direct sunlight (0 = none).",
     "keys": [
       {
@@ -116,6 +127,19 @@
     "blockLength": 1.6,
     "topDriveMps": 1.5,
     "tripSecondsPerMetre": 2
+  },
+  "shake": {
+    "about": "Cab shake (src/render/pose.ts createCabShake). The view rattles by up to rattleDeg while the top drive's torque runs from rattleFrom of its limit up to the limit, and jolts by kick x kickDeg when it stalls or the torque climbs past spikeShare, fading over decayS. The slips going in dip it by thumpDeg over thumpS. hz: the shake's tones (pitch uses the first two, yaw the last two, at yawShare of the size). Off with reduced motion or the Settings switch.",
+    "rattleFrom": 0.75,
+    "rattleDeg": 0.12,
+    "spikeShare": 0.9,
+    "kick": { "stall": 1, "torque": 0.5 },
+    "kickDeg": 0.6,
+    "decayS": 0.35,
+    "thumpDeg": 0.35,
+    "thumpS": 0.16,
+    "hz": [11, 17, 7],
+    "yawShare": 0.6
   },
   "rotary": {
     "about": "The rotary table at the well centre (src/render/rotary.ts): the turntable on the rig kit's housing (tableTop, metres above the rig floor), the master bushing with its bowl and the three-piece slips. While drilling the slips stand on the table parkX metres from the pipe, leaning parkTilt radians; at a connection they are lifted liftM clear and dropped into the bowl in moveSeconds (Kelbo, 19 Dec 2026). All rigs have a top drive, so the table does not turn.",
@@ -279,7 +303,29 @@
     "cloudy": [0.35, 0.9],
     "overcast": "#8d949c",
     "snowColour": "#eef3f8",
-    "flakes": { "full": 1800, "lite": 700, "radius": 10, "fallMPerS": 1.1, "windMPerS": 2.2, "sizeM": 0.08 }
+    "flakes": { "full": 1800, "lite": 700, "radius": 10, "fallMPerS": 1.1, "windMPerS": 2.2, "sizeM": 0.08 },
+    "drops": { "full": 1400, "lite": 500, "fallMPerS": 9, "sizeM": 0.35, "maxPx": 28, "colour": "#c9d4de", "sleetFallMPerS": 4 },
+    "wet": {
+      "about": "Rain, sleet, fog, blowing snow and summer storms (Kelbo, 21 Dec 2026), all presentation only like the snow. Per month, January to December: rainChance is the chance a day without snow has a spell of rain (lasting rainHours at a strength in rainStrength, easing like snow), stormChance the share of rain days that are thunderstorms (stormStrength, with lightning when dark), fogChance the chance of a fog that forms some hour in fogStart, lasts fogHours and burns off, blowChance the chance a day with snow on the ground (cover over blowCover) is windy enough to blow it about (blowStrength). Rain turns to sleet as the air on the floor goes from sleetF[1] down to sleetF[0] (°F), and to snow below that. Fog and blowing snow pull the view in to fogNearM/fogFarM at full strength. ?weather=rain, sleet, storm, fog or blow forces a look.",
+      "rainChance": [0.02, 0.02, 0.08, 0.2, 0.3, 0.35, 0.3, 0.28, 0.25, 0.18, 0.06, 0.02],
+      "stormChance": [0, 0, 0, 0, 0.15, 0.4, 0.5, 0.4, 0.1, 0, 0, 0],
+      "fogChance": [0.05, 0.05, 0.1, 0.15, 0.12, 0.1, 0.08, 0.12, 0.18, 0.2, 0.12, 0.08],
+      "blowChance": [0.3, 0.3, 0.25, 0.1, 0, 0, 0, 0, 0, 0.05, 0.2, 0.3],
+      "rainHours": [1, 6],
+      "rainStrength": [0.3, 1],
+      "stormStrength": [0.75, 1],
+      "fogStart": [2, 6],
+      "fogHours": [2, 5],
+      "fogStrength": [0.4, 1],
+      "blowCover": 0.5,
+      "blowMurk": 0.85,
+      "blowStrength": [0.4, 1],
+      "sleetF": [28, 35],
+      "fogNearM": 6,
+      "fogFarM": 70,
+      "fogColour": "#9aa1a8",
+      "blowWind": 4
+    }
   },
   "supporter": {
     "about": "The Longlight Supporter crew kit (Kelbo, 18 Dec 2026): looks only, shown when this phone knows the player is a Supporter (src/game/supporter.ts). The crew's hard hats take crew.colours.supporterHat (Longlight lilac, which reads under the sodium floods; the motorhand in purple), and a pennant flies from a short staff clamped to the derrick's front left leg, heightM up it where the driller sees it from the doghouse (the crown is out of sight overhead): staffM tall, flagM long and flagHighM high at the staff, purple (flag) with an ivory stripe (stripe). It is lit like the snow (the sky, plus the floods at night) times litGain. waveHz and waveM are its flutter, which holds still with reduced motion.",
@@ -295,6 +341,21 @@
     "waveM": 0.12
   },
   "cabin": {
+    "rainGlass": {
+      "about": "Rain and sleet on the doghouse glass with a wiper (src/render/rainglass.ts, Kelbo 21 Dec 2026). Drops sit one to a cell of cell (cellLite on Lite) glass-heights; after the blade clears a cell, its drop lands within fillS seconds. The glass wets and dries over easeS seconds. The wiper runs once the glass is wetter than wipeAbove: a stroke out and back takes strokeS, then it parks for dwellS [fast, slow, intermittent] seconds (fast above fastAbove, slow above slowAbove). It sweeps sweepDeg either side of straight up from a pivot under the middle of the glass, armShare glass-heights long; blade is its colour.",
+      "cell": 0.045,
+      "cellLite": 0.06,
+      "fillS": 2.5,
+      "easeS": 4,
+      "wipeAbove": 0.12,
+      "strokeS": 1.6,
+      "dwellS": [0.15, 1.2, 4],
+      "fastAbove": 0.65,
+      "slowAbove": 0.35,
+      "sweepDeg": 70,
+      "armShare": 0.95,
+      "blade": "#15171a"
+    },
     "about": "The inside of the doghouse in the landscape cab (src/render/cabin.ts, milestone 9). Metres in the seat's frame: the driller's eyes at 0, -z ahead toward the well, +y up, +x right. glass is the front window's opening (z its plane) with the mullion; roofWindow is the opening in the ceiling over the front of the cab, where the derrick shows when the view tilts up after the block. The console stands under the sill with its two screens (tilted back tiltDeg toward the eyes); the armrests carry the brake handle (left) and the rotary joystick (right). The brake leans back setDeg with the brake set and forward to offDeg fully off (positive leans toward the driller). aim replaces the camera's tableAt and blockAt while the cab shows: the driller looks straighter out of the glass, and up through the roof window as the block climbs. gaze is looking around (src/render/gaze.ts): how far the head turns each way, how much a tap leans in (zoom), and how long after the last touch (returnAfterS) the eyes drift back to the work, easing at returnPerSecond; a touch that moves less than tapPx pixels is a tap. nightLight is how bright the steel stays at night, as a share of daylight; full daylight is a sky light (hemi) of dayHemi. Starting values, tuned by eye.",
     "glass": {
       "z": -0.85,
