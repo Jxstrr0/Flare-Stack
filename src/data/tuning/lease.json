@@ -30,7 +30,7 @@
     "cuttings": "#8a8172"
   },
   "exhaust": {
-    "about": "Diesel exhaust, steam and heat shimmer round the lease (src/render/exhaust.ts). Where they come from, on rig v2 (tools/blender/rigkit/land.py; heights above the pad): the gen sets' stacks (genSetX across, one per gen set as kit.json genSets says, stackDx either side, at stackZ and stackUpM), the boiler house stack (boiler: x, z, up), the shacks' heater vents (heaters) and the warm mud at the shaker (warmMud) and round the rotary table (rotaryUpM above the rig floor). Diesel haze always drifts off the gen sets, thicker under load (hoisting, or pumping toward fullGpm). Below steamF the cold makes steam: the gen sets' exhaust and the boiler and heaters turn into white plumes, full by fullF; warm mud steams while it comes back (fullBblMin is the most). Each plume is a src/render/plume.ts look; steam scatters light, so it is lit steamGain times brighter than a solid surface (like the snow). The mirage shows the sky overhead, bluer than the hazy horizon. Heat shimmer: above shimmerF (full by shimmerFullF) and by day, sky-coloured mirage pools wobble on the far ground (a ring mirageM out, mirageHighM tall).",
+    "about": "Diesel exhaust, steam and heat shimmer round the lease (src/render/exhaust.ts). Where they come from, on rig v2 (tools/blender/rigkit/land.py; heights above the pad): the gen sets' stacks (genSetX across, one per gen set as kit.json genSets says, stackDx either side, at stackZ and stackUpM), the boiler house stack (boiler: x, z, up), the shacks' heater vents (heaters) and the warm mud at the shaker (warmMud) and round the rotary table (rotaryUpM above the rig floor). Diesel haze drifts off each gen set that is running, thicker with its load, and its puffs come out as black as sootColour (sootOpacity times as solid) while its turbo catches up (see engines). Below steamF the cold makes steam: the gen sets' exhaust and the boiler and heaters turn into white plumes, full by fullF; warm mud steams while it comes back (fullBblMin is the most). Each plume is a src/render/plume.ts look; steam scatters light, so it is lit steamGain times brighter than a solid surface (like the snow). The mirage shows the sky overhead, bluer than the hazy horizon. Heat shimmer: above shimmerF (full by shimmerFullF) and by day, sky-coloured mirage pools wobble on the far ground (a ring mirageM out, mirageHighM tall).",
     "genSetX": [
       -22.5,
       -17.0,
@@ -39,7 +39,7 @@
     ],
     "stackDx": 0.8,
     "stackZ": -21.0,
-    "stackUpM": 5.6,
+    "stackUpM": 6.1,
     "boiler": [
       20.0,
       -8.0,
@@ -69,7 +69,6 @@
     ],
     "steamF": 40,
     "fullF": 0,
-    "fullGpm": 800,
     "fullBblMin": 16,
     "shimmerF": 85,
     "shimmerFullF": 100,
@@ -77,15 +76,17 @@
     "mirageHighM": 7,
     "mirageStrength": 0.5,
     "diesel": {
-      "puffs": 10,
+      "puffs": 18,
       "lifeS": 4,
       "riseMps": 2.5,
       "spreadM": 1.0,
-      "startM": 0.5,
+      "startM": 0.75,
       "endM": 3.2,
-      "opacity": 0.12,
+      "opacity": 0.09,
       "colour": "#77736c"
     },
+    "sootColour": "#1c1a18",
+    "sootOpacity": 5,
     "steam": {
       "puffs": 14,
       "lifeS": 5,
@@ -108,6 +109,37 @@
     },
     "rotaryUpM": 0.4,
     "steamGain": 1.8
+  },
+  "engines": {
+    "about": "The gen sets at work (src/render/engines.ts), on rig v2's baked houses (tools/blender/rigkit/land.py power(): one per kit.json genSets, at exhaust.genSetX; frontZ is the radiator end facing the driller, padUpM the boards they stand on). Power asked for, kW: houseKw for lights and heaters, plus the pumps, the top drive and the drawworks by the textbook horsepower formulas over their efficiencies. Each engine makes eachKw. At least minRunning run; another starts when the rest pass startShare for startAfterS and the last stops once the others could carry it under stopShare for stopAfterS (real seconds). An engine spools up and down over spoolS. Its turbo lags a load step by turboS, and until it catches up the exhaust is black: soot is sootGain times the gap. Fans turn fanRps a second at full speed, but are drawn no faster than shownRps (six blades would strobe on a 30 fps phone) behind a blur disc of discOpacity. capDeg is how far a rain cap stands open at idle and at full load, flapping flapDeg; shakeM is how far an engine shudders at full load. floodGain is how much the floods brighten the parts at night, to match the bake's night light on the houses.",
+    "frontZ": -16.9,
+    "padUpM": 0.2,
+    "houseKw": 250,
+    "pumpEff": 0.85,
+    "driveEff": 0.85,
+    "hoistEff": 0.75,
+    "eachKw": 1100,
+    "minRunning": 2,
+    "startShare": 0.85,
+    "stopShare": 0.6,
+    "startAfterS": 1.5,
+    "stopAfterS": 30,
+    "spoolS": 3,
+    "turboS": 1.4,
+    "sootGain": 2.6,
+    "fanX": 1.02,
+    "fanUpM": 1.5,
+    "fanR": 0.95,
+    "fanRps": 9,
+    "shownRps": 1.5,
+    "discOpacity": 0.8,
+    "capDeg": [
+      18,
+      62
+    ],
+    "flapDeg": 9,
+    "shakeM": 0.012,
+    "floodGain": 7
   },
   "lights": {
     "about": "Lease lights coming on at dusk (src/render/lease.ts), on rig v2 (tools/blender/rigkit/land.py lease_kit; heights above the pad). Each light has its own photocell: it comes on when the sun drops below render.json's floodsBelowDeg plus its offsetDeg (positive = earlier), so they come on one by one through dusk and go off in turn at dawn. A light tower's metal-halide lamps strike: they flicker for flickerS real seconds and take strikeS to reach full; a porch light just comes on. towers: the two light plants (x, z, lamp height, offsetDeg), each with four lamps spaceM apart and a pool of light poolM wide on the pad under it; porches: the shacks' door lights (x, z, height, offsetDeg). Colours by eye.",

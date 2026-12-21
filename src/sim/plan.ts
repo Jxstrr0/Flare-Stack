@@ -13,8 +13,8 @@ import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
-import { REGIONS, RIGS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
-import { bitWearPct, ropFtPerHr } from './drilling';
+import { REGIONS, RIGS, ROCKS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
+import { bitEdge, bitWearPct, ropFtPerHr } from './drilling';
 import { expectedWeatherShare } from './sea';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
 
@@ -433,11 +433,14 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
       // Rock by TVD; a directional expert lands in the target, so the plan's path is par's.
       const layer = layerAt(well, tvdOfMd(well, depth + ft / 2));
       const overbalancePsi = Math.max(0, hydrostaticPsi(mud - layer.porePpg, tvdOfMd(well, depth + ft)));
-      const rop = ropFtPerHr({
+      // Riding just inside the rock's edges, as the expert feels them.
+      const wobKlb = Math.min(p.wobKlb, p.edgeShare * ROCKS[layer.rock].edgeWob * rig.wobKlb[1]);
+      const rpm = Math.min(p.rpm, p.edgeShare * ROCKS[layer.rock].edgeRpm * rig.rpm[1]);
+      const rop = bitEdge(layer.rock, wobKlb, rpm, rig).rate * ropFtPerHr({
         rock: layer.rock,
         bit,
-        wobKlb: p.wobKlb,
-        rpm: p.rpm,
+        wobKlb,
+        rpm,
         bitLifePct: life,
         overbalancePsi,
         holePct: 100,
@@ -445,7 +448,7 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
       });
       hours += ft / rop;
       depth += ft;
-      life -= bitWearPct({ rock: layer.rock, bit, wobKlb: p.wobKlb, rpm: p.rpm, feet: ft, hard: layer.hard });
+      life -= bitWearPct({ rock: layer.rock, bit, wobKlb, rpm, feet: ft, hard: layer.hard });
       sinceStand += ft;
       if (sinceStand >= rig.standFt - 1e-6 && depth < well.tdFt - 1e-6) {
         sinceStand -= rig.standFt;

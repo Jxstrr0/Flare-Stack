@@ -14,6 +14,7 @@ import { lamps, LAMPS, type LampId, type LampLevel } from '../sim/alarms';
 import { RIGS } from '../sim/data';
 import { latest, type Urgency } from '../sim/radio';
 import { getWell, type Mode, type TourState } from '../sim/tour';
+import { chatterFeel } from './floorsounds';
 import { voiceLineFor, voiceLineForEvent } from './voice';
 
 /** What can be heard of the tour at one moment. */
@@ -145,6 +146,8 @@ export interface Machinery {
   /** The rotary's whine. */
   rotaryHz: number;
   rotaryLevel: number;
+  /** The bit chattering past the rock's sweet spot, up the pipe. */
+  chatterLevel: number;
   /** Hiss of fluid through the choke while shut in. */
   chokeLevel: number;
   /** Playback speeds for the recorded loops (1 = as recorded). */
@@ -161,6 +164,7 @@ const SILENT: Machinery = {
   pumpLevel: 0,
   rotaryHz: 0,
   rotaryLevel: 0,
+  chatterLevel: 0,
   chokeLevel: 0,
   engineRate: 1,
   pumpRate: 1,
@@ -196,6 +200,7 @@ export function machinery(state: TourState): Machinery {
     pumpLevel: gpm > 0 ? m.pumpLevel * (0.5 + 0.5 * pumpShare) : 0,
     rotaryHz: rpm * m.rotaryHzPerRpm,
     rotaryLevel: rpm > 0 ? m.rotaryLevel * (0.4 + 0.6 * rotaryShare) : 0,
+    chatterLevel: m.chatterLevel * chatterFeel(state),
     chokeLevel: shutIn ? m.chokeLevel * clamp01(state.live.flowOutBblMin / m.chokeFullBblMin) : 0,
     engineRate: lerp(r.engineRateIdle, r.engineRateFull, load),
     // The recording's own chuffs, sped up or slowed to the sim's strokes.

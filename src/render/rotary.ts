@@ -16,10 +16,12 @@
 // (slipsPlace) is tested.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import type { AddShadow } from './shadows';
-import { type FloorWork } from './pose';
+import { ease, type FloorWork } from './pose';
+import { box, place, plate, rod, tube, turned, type MachineKit, type Surface } from './machine';
+import { createRoughneck } from './roughneck';
+import { Steelwork, linkAt, turnAbout } from './steelwork';
 
 const T = tuning.rotary;
 
@@ -70,90 +72,104 @@ export function slipsGrips(t: number, left: THREE.Vector3, right: THREE.Vector3)
   right.set(left.x, left.y, -z);
 }
 
-/** Keeps what a builder makes, so its dispose() frees it all, with a material shorthand. */
-function parts(): { own: <X extends { dispose(): void }>(x: X) => X; lambert: (hex: string) => THREE.MeshLambertMaterial; dispose: () => void } {
-  const owned: { dispose(): void }[] = [];
-  const own = <X extends { dispose(): void }>(x: X): X => {
-    owned.push(x);
-    return x;
-  };
-  const lambert = (hex: string): THREE.MeshLambertMaterial => own(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) }));
-  return { own, lambert, dispose: () => owned.forEach((o) => o.dispose()) };
+/** How far the far segment folds back to let the pipe in, radians, and the last part of the way over which it swings shut. */
+const FAR_OPEN = 2.3;
+const FAR_SHUTS = 0.15;
+/** The three segments' middles, as angles about the pipe (0 is +z, a quarter turn +x): the slips hand's two, then the far one. */
+const SEGMENTS = [Math.PI / 3 + SLIPS_TURN, Math.PI + SLIPS_TURN, (5 * Math.PI) / 3 + SLIPS_TURN];
+
+/** One slips segment and its handle. The far one's handle lies low, under the iron roughneck's jaws. */
+function slipsSegment(mid: number, rise: number): THREE.BufferGeometry[] {
+  const half = Math.PI / 3 - 0.05;
+  const [top, bottom] = [T.slipsHeight - 0.05, -0.05];
+  const seat = T.slipsRadius * 0.68;
+  // Outside bottom to top, over the shoulder, and down the bore.
+  const outline: [number, number][] = [[T.pipeGrip, bottom], [seat, bottom], [T.slipsRadius * 0.95, top - 0.07], [T.slipsRadius, top - 0.06], [T.slipsRadius, top - 0.012], [T.slipsRadius - 0.012, top], [T.pipeGrip, top]];
+  const v2 = outline.map((p) => new THREE.Vector2(...p));
+  // three's lathe sweeps from +z towards +x: sin for x, cos for z.
+  const back = v2.slice(1).map((to, i) => place(new THREE.LatheGeometry([v2[i]!, to], 5, mid - half, half * 2), 'steelDark', { worn: 0.5 }));
+  const dies = place(new THREE.LatheGeometry([v2[6]!, v2[0]!], 5, mid - half, half * 2), 'bright', { worn: 1 });
+  // The cut ends, a thin plate each.
+  const ends = [-1, 1].map((s) => place(plate(outline, 0.003), 'steel', { worn: 0.6 }).rotateY(mid + s * (half - 0.005) - Math.PI / 2));
+  // The handle: a short bar out from the top, bent up into a grip.
+  const long = T.handleM;
+  const lean = Math.PI / 2 - rise;
+  const [up, out] = [Math.sin(rise) * long, Math.cos(rise) * long];
+  const at = (y: number, r: number): [number, number, number] => [0, HANDLE_UP_M + y, HANDLE_OUT_M + r];
+  const low = rise < HANDLE_RISE;
+  const handle = [
+    place(rod(0.014, long, 6, 0.014, true), 'yellow', { at: at(up / 2, out / 2), turn: [lean, 0, 0], worn: 0.4 }),
+    place(rod(0.017, low ? GRIP_M * 0.6 : GRIP_M, 6), 'bright', { at: at(up + (low ? 0.03 : GRIP_M / 2), out), worn: 0.5 }),
+    place(box(0.07, 0.06, 0.05, 0), 'steel', { at: at(-0.01, 0.01), worn: 0.6 }),
+  ].map((g) => g.rotateY(mid));
+  return [...back, dies, ...ends, ...handle];
 }
 
-export function createRotary(colours: { steel: string; toolJoint: string; derrick: string }): Rotary {
-  const { own, lambert, dispose } = parts();
+export function createRotary(kit: MachineKit): Rotary {
   const group = new THREE.Group();
   group.name = 'rotary';
-
-  // The turntable, flush on the housing, with a yellow lock lever on its rim.
-  const table = new THREE.Mesh(own(new THREE.CylinderGeometry(T.tableRadius, T.tableRadius, T.tableThick, 32)), lambert(colours.steel));
-  table.position.y = T.tableTop - T.tableThick / 2 + 0.002;
-  const lock = new THREE.Mesh(own(new THREE.BoxGeometry(0.08, 0.06, 0.3)), lambert(colours.derrick));
-  lock.position.set(T.tableRadius + 0.02, T.tableTop + 0.02, 0.25);
-
-  // The master bushing: a square insert with a tapered bowl down its middle.
-  const bushingGeometry = own(new THREE.BoxGeometry(T.bushingSize, T.bushingHeight, T.bushingSize));
-  const bushing = new THREE.Mesh(bushingGeometry, lambert(colours.toolJoint));
-  bushing.position.y = T.tableTop + T.bushingHeight / 2;
-  const bowl = new THREE.Mesh(
-    own(new THREE.CylinderGeometry(T.bowlRadius, T.bowlRadius * 0.7, T.bushingHeight + 0.01, 20, 1, true)),
-    own(new THREE.MeshLambertMaterial({ color: new THREE.Color('#15191e'), side: THREE.DoubleSide })),
-  );
-  bowl.position.y = bushing.position.y;
-  group.add(table, lock, bushing, bowl);
-
-  // Three slip segments round the pipe, each with a bent handle out and up,
-  // merged into one mesh: they're carried as a set.
-  const pieces: THREE.BufferGeometry[] = [];
-  const gap = 0.22;
-  // Each segment is a hollow wedge turned from its outline (bore, then the
-  // tapered back that sits in the bowl), so its top shows the grip, not a
-  // solid cap.
-  const outline = [
-    new THREE.Vector2(T.pipeGrip, -0.05),
-    new THREE.Vector2(T.slipsRadius * 0.68, -0.05),
-    new THREE.Vector2(T.slipsRadius, T.slipsHeight - 0.05),
-    new THREE.Vector2(T.pipeGrip, T.slipsHeight - 0.05),
-    new THREE.Vector2(T.pipeGrip, -0.05),
+  const top = T.tableTop + 0.002;
+  const bushTop = T.tableTop + T.bushingHeight;
+  const half = T.bushingSize / 2;
+  const pieces: THREE.BufferGeometry[] = [
+    // The turntable, flush on the housing: a worn walking face, a raised rim,
+    // and the dark gap of the oil seal round it.
+    place(turned([[T.tableRadius + 0.045, top - 0.03], [T.tableRadius + 0.045, top + 0.004], [T.tableRadius + 0.012, top + 0.004]], 32), 'grease'),
+    place(turned([[T.tableRadius + 0.012, top - 0.02], [T.tableRadius + 0.012, top + 0.01], [T.tableRadius - 0.05, top + 0.01], [T.tableRadius - 0.06, top]], 32), 'steel', { worn: 0.8 }),
+    place(turned([[T.tableRadius - 0.06, top], [half, top]], 32), 'steelDark', { worn: 0.3 }),
   ];
-  for (let i = 0; i < 3; i++) {
-    const start = (i * 2 * Math.PI) / 3 + gap / 2 + SLIPS_TURN;
-    const sweep = (2 * Math.PI) / 3 - gap;
-    const seg = new THREE.LatheGeometry(outline, 6, start, sweep);
-    pieces.push(seg.toNonIndexed());
-    const mid = start + sweep / 2;
-    // three's lathe sweeps from +z towards +x: sin for x, cos for z.
-    const ox = Math.sin(mid);
-    const oz = Math.cos(mid);
-    // The handle: a short bar out from the top, bent up into a grip.
-    const bar = new THREE.CylinderGeometry(0.014, 0.014, T.handleM, 5);
-    bar.rotateX(Math.PI / 2 - HANDLE_RISE);
-    bar.translate(0, Math.sin(HANDLE_RISE) * T.handleM * 0.5, (Math.cos(HANDLE_RISE) * T.handleM) / 2);
-    const grip = new THREE.CylinderGeometry(0.016, 0.016, GRIP_M, 5);
-    grip.translate(0, Math.sin(HANDLE_RISE) * T.handleM + GRIP_M / 2, T.handleM * Math.cos(HANDLE_RISE));
-    for (const g of [bar, grip]) {
-      g.rotateY(mid);
-      g.translate(ox * HANDLE_OUT_M, HANDLE_UP_M, oz * HANDLE_OUT_M);
-      pieces.push(g.toNonIndexed());
-    }
-    for (const g of [seg, bar, grip]) g.dispose();
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * Math.PI * 2;
+    // Cleats for boots to grip, and the rim's bolts.
+    pieces.push(place(box(0.2, 0.008, 0.022, 0), 'steel', { at: [Math.cos(a) * 0.51, top + 0.003, Math.sin(a) * 0.51], turn: [0, -a, 0], worn: 1 }));
+    pieces.push(place(rod(0.014, 0.014, 6), 'bright', { at: [Math.cos(a + 0.26) * (T.tableRadius - 0.025), top + 0.013, Math.sin(a + 0.26) * (T.tableRadius - 0.025)], worn: 0.6 }));
   }
-  const slipsGeometry = own(mergeGeometries(pieces));
-  for (const p of pieces) p.dispose();
-  const slipsMaterial = lambert(colours.toolJoint);
-  slipsMaterial.side = THREE.DoubleSide; // the wedges' cut faces are open
-  const slips = new THREE.Mesh(slipsGeometry, slipsMaterial);
-  group.add(slips);
+  // The table's lock, on its rim.
+  pieces.push(
+    place(box(0.1, 0.05, 0.16, 0), 'steel', { at: [T.tableRadius + 0.08, T.tableTop + 0.02, 0.25] }),
+    place(box(0.06, 0.035, 0.3, 0.008), 'yellow', { at: [T.tableRadius + 0.05, T.tableTop + 0.06, 0.25], turn: [0, 0.12, 0], worn: 0.4 }),
+  );
+  // The master bushing: a square insert split in two, each half with its
+  // lifting pockets, and the tapered bowl down its middle.
+  for (const s of [-1, 1]) {
+    const edge: [number, number][] = [[s * 0.004, half], [s * half, half], [s * half, -half], [s * 0.004, -half]];
+    for (let i = 0; i <= 8; i++) {
+      const a = -Math.PI / 2 + (i / 8) * Math.PI;
+      edge.push([s * Math.max(0.004, Math.cos(a) * T.bowlRadius), Math.sin(a) * T.bowlRadius]);
+    }
+    if (s > 0) edge.reverse();
+    pieces.push(place(plate(edge, T.bushingHeight), 'steel', { at: [0, T.tableTop + T.bushingHeight / 2, 0], turn: [-Math.PI / 2, 0, 0], worn: 0.7 }));
+    for (const z of [-1, 1]) pieces.push(place(rod(0.022, 0.004, 8), 'dark', { at: [s * (half - 0.05), bushTop + 0.001, z * (half - 0.05)] }));
+  }
+  // The bowl's own wall, seen from inside (its outline runs down). The baked
+  // housing closes it off at the table, so the depth below is only drawn dark.
+  pieces.push(
+    place(turned([[T.bowlRadius, bushTop], [T.bowlRadius * 0.92, T.tableTop + 0.004]], 16), 'steel', { shade: 0.3, worn: 1 }),
+    place(new THREE.CircleGeometry(T.bowlRadius, 16), 'grease', { at: [0, T.tableTop + 0.005, 0], turn: [-Math.PI / 2, 0, 0], shade: 0.85 }),
+  );
+  group.add(kit.mesh(pieces));
+
+  // The slips: the two segments the slips hand carries, hinged together, and
+  // the far one on its own hinge, folded back until the pipe is inside.
+  const work = new Steelwork(2);
+  work.add(0, ...slipsSegment(SEGMENTS[0]!, HANDLE_RISE), ...slipsSegment(SEGMENTS[1]!, HANDLE_RISE));
+  work.add(1, ...slipsSegment(SEGMENTS[2]!, 0.12));
+  const pin = (angle: number): THREE.Vector3 => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(T.slipsRadius * 0.97);
+  const hinge = pin(SEGMENTS[1]! + Math.PI / 3);
+  for (const at of [hinge, pin((SEGMENTS[0]! + SEGMENTS[1]!) / 2)]) work.add(0, place(rod(0.014, 0.1, 6), 'bright', { at: [at.x, T.slipsHeight - 0.09, at.z], worn: 0.5 }));
+  const slips = work.build(kit.material);
+  group.add(slips.mesh);
 
   return {
     group,
     update(set) {
       const p = slipsPlace(set);
-      slips.position.set(p.x, p.y, 0);
-      slips.rotation.z = p.tilt;
+      slips.mesh.position.set(p.x, p.y, 0);
+      slips.mesh.rotation.z = p.tilt;
+      turnAbout(slips.parts[1]!, hinge, 'y', -FAR_OPEN * ease(Math.min(1, (1 - set) / FAR_SHUTS)));
+      slips.moved();
     },
-    dispose,
+    dispose: slips.dispose,
   };
 }
 
@@ -202,120 +218,108 @@ export function tongPlace(id: keyof typeof TONGS, reach: number, torque: number)
   return { x: side * px * (1 - reach), z: pz * (1 - reach), angle: armAngle(side * px, pz) - (turns ? TOOLS.tongTurnRad * torque : 0) };
 }
 
-export function createFloorTools(
-  colours: { steel: string; toolJoint: string; drawworks: string; machine: string },
-  lineTopY: number,
-): FloorTools {
-  const { own, lambert, dispose } = parts();
-  const box = (w: number, h: number, d: number, m: THREE.Material): THREE.Mesh => new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
-  const steel = lambert(colours.steel);
-  const jaws = lambert(colours.toolJoint);
-  const tongPaint = lambert(colours.drawworks);
-  const machine = lambert(colours.machine);
-  const lineMat = lambert('#20252b');
+/** What moves on a hand tong: its body, its two jaws and the line it hangs on. */
+const TONG_PARTS = 4;
+/** The jaws' hinge (the +z one's; the other mirrors it), how far they swing open, and where the line holds the tong. */
+const JAW_PIN = new THREE.Vector3(0.03, 0, 0.17);
+const JAW_SWING = 0.95;
+const BAIL = new THREE.Vector3(0.6, 0.17, 0);
 
+/** An arc of steel round the pipe, `from` to `to` radians from the arm, as an outline to cut a plate to. */
+function arc(from: number, to: number, inner: number, outer: number, steps: number): [number, number][] {
+  const on = (r: number, f: number): [number, number] => [Math.cos(from + (to - from) * f) * r, Math.sin(from + (to - from) * f) * r];
+  const line = Array.from({ length: steps + 1 }, (_, i) => i / steps);
+  return [...line.map((f) => on(outer, f)), ...line.reverse().map((f) => on(inner, f))];
+}
+
+/** One hand tong: its jaws round the origin, its lever out along +x to the crossbar the floorhand pushes. */
+function addTong(work: Steelwork, first: number): void {
+  const [body, jawL, jawR, line] = [first, first + 1, first + 2, first + 3] as const;
+  const flat = (outline: [number, number][], thick: number, y: number, surface: Surface, worn = 0.25): THREE.BufferGeometry =>
+    place(plate(outline, thick), surface, { at: [0, y, 0], turn: [-Math.PI / 2, 0, 0], worn });
+  const r = TOOLS.jointRadius;
+  const end = TOOLS.tongHandleM;
+  // The head: a heavy crescent on the lever's side of the pipe, its wear plates and its dies.
+  work.add(body, flat(arc(-1.45, 1.45, r + 0.035, 0.215, 8), 0.13, 0, 'blue'), flat(arc(-1.2, 1.2, r + 0.045, 0.19, 6), 0.155, 0, 'steelDark'));
+  for (const a of [-0.8, 0.8]) work.add(body, place(box(0.036, 0.11, 0.07, 0), 'bright', { at: [Math.cos(a) * (r + 0.02), 0, Math.sin(a) * (r + 0.02)], turn: [0, -a, 0], worn: 1 }));
+  // The lever: a deep web that tapers to the crossbar, with a flange above and below.
+  const web: [number, number][] = [[0.17, -0.065], [end - 0.06, -0.035], [end + 0.03, -0.035], [end + 0.03, 0.035], [end - 0.06, 0.035], [0.17, 0.065]];
+  work.add(body, place(plate(web, 0.03), 'blue', { worn: 0.15 }));
+  const lean = 0.03 / (end - 0.2);
+  for (const s of [-1, 1]) work.add(body, place(box(end - 0.2, 0.014, 0.085, 0), 'blue', { at: [(end + 0.1) / 2, s * 0.053, 0], turn: [0, 0, -s * lean], worn: 0.35 }));
+  // The crossbar, polished where hands hold it, and the eye for the snub line.
+  work.add(body, place(rod(0.024, 0.5, 8), 'bright', { at: [end, 0, 0], turn: [Math.PI / 2, 0, 0], worn: 0.8 }), place(rod(0.036, 0.07, 8), 'steel', { at: [end, 0, 0], turn: [Math.PI / 2, 0, 0] }));
+  work.add(body, place(turned([[0.02, -0.012], [0.045, -0.012], [0.045, 0.012], [0.02, 0.012], [0.02, -0.012]], 8), 'steel', { at: [end + 0.07, 0, 0], worn: 0.6 }));
+  // The bail it hangs by, and the line.
+  work.add(body, place(tube([[0.32, 0.05, 0], [0.42, 0.13, 0], [BAIL.x, BAIL.y - 0.015, 0], [0.78, 0.12, 0], [0.88, 0.04, 0]], 0.017, 10, 5), 'steel', { worn: 0.3 }));
+  work.add(line, place(rod(0.011, 1, 5, 0.011, true), 'dark', { at: [0.5, 0, 0], turn: [0, 0, -Math.PI / 2] }));
+  // The jaws, hinged either side, each with a die.
+  for (const [jaw, s] of [[jawL, 1], [jawR, -1]] as const) {
+    const shape = arc(1.5, 2.95, r + 0.03, 0.2, 6).map(([x, z]): [number, number] => [x, -s * z]);
+    if (s > 0) shape.reverse();
+    work.add(jaw, flat(shape, 0.1, 0, 'steel', 0.5), place(rod(0.024, 0.18, 8), 'bright', { at: [JAW_PIN.x, 0, s * JAW_PIN.z] }));
+    const a = 2.4;
+    work.add(jaw, place(box(0.034, 0.09, 0.06, 0), 'bright', { at: [Math.cos(a) * (r + 0.018), 0, s * Math.sin(a) * (r + 0.018)], turn: [0, -s * a, 0], worn: 1 }));
+  }
+}
+
+export function createFloorTools(
+  lineTopY: number,
+  kit: MachineKit,
+): FloorTools {
   const group = new THREE.Group();
   group.name = 'floor-tools';
 
-  // A thin line from a point to another (a cylinder one metre tall, scaled).
-  const lineGeometry = own(new THREE.CylinderGeometry(0.012, 0.012, 1, 4));
-  lineGeometry.translate(0, 0.5, 0);
-  const up = new THREE.Vector3(0, 1, 0);
-  const along = new THREE.Vector3();
-  function stretch(line: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3): void {
-    along.subVectors(to, from);
-    const length = along.length();
-    line.position.copy(from);
-    line.quaternion.setFromUnitVectors(up, along.normalize());
-    line.scale.set(1, Math.max(0.01, length), 1);
-  }
-
-  // --- The hand tongs: each tong's origin is its jaws; the arm runs out along +x to the handle.
-  const headGeometry = own(new THREE.BoxGeometry(0.36, 0.24, 0.28));
-  const armGeometry = own(new THREE.BoxGeometry(1.0, 0.16, 0.2));
-  const handleGeometry = own(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6));
-  function makeTong(): THREE.Group {
-    const tong = new THREE.Group();
-    const head = new THREE.Mesh(headGeometry, jaws);
-    head.position.x = 0.1;
-    const arm = new THREE.Mesh(armGeometry, tongPaint);
-    arm.position.x = 0.75;
-    const handle = new THREE.Mesh(handleGeometry, steel);
-    handle.rotation.x = Math.PI / 2;
-    handle.position.x = TOOLS.tongHandleM;
-    tong.add(head, arm, handle);
-    return tong;
-  }
+  // --- The hand tongs, both in one mesh.
+  const ids = Object.keys(TONGS) as (keyof typeof TONGS)[];
   const [parkX, parkZ] = TOOLS.tongPark as [number, number];
-  const tongs = (Object.keys(TONGS) as (keyof typeof TONGS)[]).map((id) => {
-    const tong = makeTong();
-    const line = new THREE.Mesh(lineGeometry, lineMat);
-    group.add(tong, line);
-    // Hung from the mast over the middle of its arm's way in and out.
-    return { id, tong, line, top: new THREE.Vector3(TONGS[id].side * parkX * 1.2, lineTopY, parkZ * 1.2) };
-  });
+  const work = new Steelwork(ids.length * TONG_PARTS);
+  ids.forEach((_, i) => addTong(work, i * TONG_PARTS));
+  const tongs = work.build(kit.material);
+  group.add(tongs.mesh);
+  const partsOf = ids.map((_, i) => tongs.parts.slice(i * TONG_PARTS, (i + 1) * TONG_PARTS) as [THREE.Matrix4, THREE.Matrix4, THREE.Matrix4, THREE.Matrix4]);
+  const at = ids.map(() => ({ x: 0, z: 0, angle: 0 }));
+  const local = new THREE.Matrix4();
   const hang = new THREE.Vector3();
+  // Hung from the mast over the middle of its arm's way in and out.
+  const tops = ids.map((id) => new THREE.Vector3(TONGS[id].side * parkX * 1.2, lineTopY, parkZ * 1.2));
 
-  // --- The iron roughneck
-  const roughneck = new THREE.Group();
-  roughneck.visible = false;
-  const [rnX, rnZ] = TOOLS.roughneckPark as [number, number];
-  const pedestal = box(0.6, 1.3, 0.6, machine);
-  pedestal.position.set(rnX, 0.65, rnZ);
-  const rnHead = new THREE.Group();
-  const frame = box(0.5, 1.0, 0.7, machine);
-  frame.position.set(0.2, 0, 0);
-  const rollerGeometry = own(new THREE.CylinderGeometry(0.09, 0.09, 0.32, 10));
-  for (const dz of [-0.15, 0.15]) {
-    const roller = new THREE.Mesh(rollerGeometry, steel);
-    roller.position.set(-0.1, 0.25, dz);
-    rnHead.add(roller);
-  }
-  const wrench = box(0.42, 0.18, 0.42, jaws);
-  wrench.position.set(-0.05, -0.2, 0);
-  rnHead.add(frame, wrench);
-  const rnArm = box(1, 0.2, 0.26, machine);
-  roughneck.add(pedestal, rnHead, rnArm);
-  group.add(roughneck);
-  const rnAngle = armAngle(rnX, rnZ);
-  const rnHome = new THREE.Vector3(rnX, 0, rnZ).multiplyScalar(0.7);
-  const rnHeadY = (TOOLS.tongLeadY + TOOLS.tongBackupY) / 2;
+  // --- The iron roughneck (roughneck.ts)
+  const roughneck = createRoughneck(kit);
+  roughneck.group.visible = false;
+  group.add(roughneck.group);
 
   return {
     group,
     update(work, hasRoughneck) {
-      // The hand tongs come in only when they do the work; where the rig
-      // has the roughneck they stay parked on their lines.
-      roughneck.visible = hasRoughneck;
-      const r = work.tongs ? work.reach : 0;
-      for (const t of tongs) {
-        const p = tongPlace(t.id, r, work.torque);
-        const y = TONGS[t.id].y;
-        t.tong.position.set(p.x, y, p.z);
-        t.tong.rotation.y = p.angle;
-        hang.set(p.x + Math.cos(p.angle) * 0.6, y + 0.1, p.z - Math.sin(p.angle) * 0.6);
-        stretch(t.line, hang, t.top);
+      // A rig with the roughneck has its hand tongs put away.
+      roughneck.group.visible = hasRoughneck;
+      tongs.mesh.visible = !hasRoughneck;
+      if (!hasRoughneck) {
+        const r = work.tongs ? work.reach : 0;
+        ids.forEach((id, i) => {
+          const p = (at[i] = tongPlace(id, r, work.torque));
+          const [body, jawL, jawR, line] = partsOf[i]!;
+          body.makeRotationY(p.angle).setPosition(p.x, TONGS[id].y, p.z);
+          // The jaws swing shut on the pipe over the last of the way in.
+          const open = JAW_SWING * (1 - ease(Math.max(0, (r - 0.85) / 0.15)));
+          jawL.multiplyMatrices(body, turnAbout(local, JAW_PIN, 'y', open));
+          jawR.multiplyMatrices(body, turnAbout(local, hang.set(JAW_PIN.x, 0, -JAW_PIN.z), 'y', -open));
+          hang.copy(BAIL).applyMatrix4(body);
+          linkAt(line, hang, tops[i]!).multiply(local.makeScale(hang.distanceTo(tops[i]!), 1, 1));
+        });
+        tongs.moved();
       }
-      if (hasRoughneck) {
-        const reach = work.tongs ? 0 : work.reach;
-        rnHead.position.set(rnHome.x * (1 - reach), rnHeadY, rnHome.z * (1 - reach));
-        rnHead.rotation.y = rnAngle;
-        wrench.rotation.y = 0.4 * work.torque;
-        // The arm from the pedestal's top to the back of the head.
-        const toX = rnHead.position.x + Math.cos(rnAngle) * 0.4;
-        const toZ = rnHead.position.z - Math.sin(rnAngle) * 0.4;
-        rnArm.position.set((rnX + toX) / 2, tuning.rig.stickUp + 0.2, (rnZ + toZ) / 2);
-        rnArm.rotation.y = armAngle(toX - rnX, toZ - rnZ);
-        rnArm.scale.x = Math.max(0.05, Math.hypot(toX - rnX, toZ - rnZ));
-      }
+      if (hasRoughneck) roughneck.update(work.roughneck);
     },
     shadows(add) {
       const dark = tuning.shadows.contactDark;
-      for (const t of tongs) add(t.tong.position.x, 0, t.tong.position.z, 0.35, 0.05, 0.1, t.tong.rotation.y, dark * 0.5);
-      if (!roughneck.visible) return;
-      add(rnX, 0, rnZ, 0.25, 0.25, 0.15, 0, dark);
-      add(rnHead.position.x, 0, rnHead.position.z, 0.2, 0.25, 0.15, rnAngle, dark * 0.7);
+      if (roughneck.group.visible) roughneck.shadows(add);
+      else for (const t of at) add(t.x, 0, t.z, 0.35, 0.05, 0.1, t.angle, dark * 0.5);
     },
-    dispose,
+    dispose() {
+      tongs.dispose();
+      roughneck.dispose();
+    },
   };
 }

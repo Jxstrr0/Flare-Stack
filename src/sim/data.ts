@@ -37,6 +37,9 @@ export interface RockSpec {
   permeable: boolean;
   /** How easily it takes mud once fractured (plan v2's c_loss). */
   cLoss: number;
+  /** The sweet spot, as shares of the rig's top weight and top rpm: past either one the bit chatters. */
+  edgeWob: number;
+  edgeRpm: number;
 }
 
 export const ROCKS = rockJson.types as Record<RockType, RockSpec>;
