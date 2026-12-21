@@ -26,16 +26,18 @@ import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
-import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
+import { act, checkKillSheet, getWell, killedAndDead, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
-import { formatter, readNumber } from './format';
+import { formatter, num, readNumber } from './format';
 import {
   brakeInCharge,
   faderSteps,
   handleToMatch,
   inputsFrom,
   positionsFor,
+  rememberLevers,
+  resumeLevers,
   sheetState,
   WELL_CHOICES,
   canRetry,
@@ -46,9 +48,9 @@ import {
 } from '../game/session';
 import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
-import { currentLayout, isDesk, type Layout } from './layout';
+import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
+import { GUIDE_TARGET, guideWaits, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
@@ -56,9 +58,10 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
+import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
+import { cabView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -115,6 +118,8 @@ export interface ScreenHooks {
   onGuideDone: (by?: Action | 'card') => void;
   /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
   onAck: () => void;
+  /** Skip, on the blowout scene: straight to the report. */
+  onSkipBlowout?: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
   /** Save a backup file of every slot. */
@@ -406,7 +411,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     guideText,
     el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
   ]);
-  guideBox.addEventListener('click', () => hooks.onGuideDone('card'));
+  guideBox.addEventListener('click', () => {
+    // The kill sheet card asks for the Kill tab, so a tap on it opens the tab too.
+    if (getSession().guide?.showing === 'killSheet') cab.tabs.kill.click();
+    hooks.onGuideDone('card');
+  });
   const guideHint = guideBox.querySelector('.visually-hidden') as HTMLElement;
   let guideShown: string | null = null;
   // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
@@ -456,13 +465,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       }),
     );
   }
-  const pages = GAUGE_PAGES.map((ids, i) =>
-    el(
-      'div',
-      { class: i === 0 ? 'gauges__page' : 'gauges__page gauges__page--small', role: 'group', 'aria-label': tDynamic(`gauge.page.${i + 1}`) },
-      ids.map((id) => (gauges.get(id) as Gauge).root),
-    ),
-  );
+  // The pages, filled by groupGauges below.
+  const pages = GAUGE_PAGES.map((_, i) => el('div', { class: i === 0 ? 'gauges__page' : 'gauges__page gauges__page--small', role: 'group' }));
   const pager = el('div', { class: 'gauges__pager' }, pages);
   const dots = pages.map((_, i) =>
     el('button', {
@@ -483,8 +487,26 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     },
     { passive: true },
   );
-  // Whether the section page is showing (null until the first update).
-  let sectionShown: boolean | null = null;
+  /** Rate, returns and pump pressure, kept steady through a connection. */
+  const hold = new GaugeHold();
+  let grouped = '';
+  /** Puts the gauges in their pages for the well and the screen as they are now (view.ts gaugePages). */
+  function groupGauges(o: { directional: boolean; steering: boolean; stacked: boolean }): void {
+    const key = `${o.directional} ${o.steering && !o.stacked} ${o.stacked}`;
+    if (key === grouped) return;
+    grouped = key;
+    setData(root, 'gauges', o.stacked ? 'stack' : 'pages');
+    const now = gaugePages(o);
+    pages.forEach((p, i) => {
+      const page = now[i];
+      p.hidden = (dots[i] as HTMLElement).hidden = !page;
+      if (!page) return;
+      setAttr(p, 'aria-label', t(page.name));
+      p.replaceChildren(...page.ids.map((id) => (gauges.get(id) as Gauge).root));
+      setAttr(dots[i] as HTMLElement, 'aria-label', t('gauge.pages', { page: i + 1, pages: now.length }));
+    });
+    pager.scrollTo({ left: 0, behavior: 'instant' });
+  }
   const helper = el('p', { class: 'helper' });
   const gaugesBox = el('section', { class: 'gauges' }, [pager, el('div', { class: 'dots' }, dots), helper]);
   // The computer cab's standing trend tracks, beside the window.
@@ -588,7 +610,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const press = (action: Action): void => {
     const session = getSession();
     hooks.onGuideDone(action); // using a control answers the guide card
-    if (act(session.tour, action) && action === 'shutIn') {
+    // The kick's killed and there's hole to make: opening up is Back to drilling.
+    const drillOn = action === 'openUp' && killedAndDead(session.tour) && drillsOn(session.tour);
+    if (action === 'shutIn' && session.tour.mode !== 'shutIn') rememberLevers(session);
+    const done = act(session.tour, action);
+    if (done && drillOn) {
+      resumeLevers(session);
+      for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) faders.get(id)?.set(session.faders[id]);
+      brake.set(session.brake ?? 0);
+      session.settings.view = 'rig';
+    }
+    if (done && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
       for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) {
@@ -600,8 +632,20 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     }
     hooks.onSettings(); // saves straight away after a button
   };
+  /** Through a kill the flow check button works the pumps and the choke instead (view.ts killStep). */
+  const pressFlowCheck = (): void => {
+    const session = getSession();
+    const action = flowCheckAction(session.tour);
+    const step = action === 'flowCheck' ? killStep(session.tour, inputsFrom(session), sheetState(session)) : null;
+    if (!step) return press(action);
+    const id = step === 'shutChoke' ? 'choke' : 'pumps';
+    const to = step === 'killRate' ? positionsFor(session.tour, { ...inputsFrom(session), gpm: killRateGpm(session.tour) }).pumps : 0;
+    session.faders[id] = to;
+    faders.get(id)?.set(to);
+    hooks.onSettings();
+  };
   const actions = {
-    flowCheck: actionButton('flowCheck', () => press(flowCheckAction(getSession().tour))),
+    flowCheck: actionButton('flowCheck', () => pressFlowCheck()),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
     casing: actionButton('casing', () => press(casingAction(getSession().tour))),
     bitTrip: actionButton('bitTrip', () => press(tripAction(getSession().tour))),
@@ -835,6 +879,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({
     onAgain: () => hooks.onRestart(),
+    onCareer: () => hooks.onCareerStart(),
+    offerCareer: () => {
+      const { career: started, tour } = getSession();
+      return started === null && tour.mode === 'done' && (WELL_CHOICES as readonly string[]).includes(tour.wellId);
+    },
     onRetry: () => hooks.onRetry?.(),
     canRetry: () => canRetry(getSession()),
     runs: () => hooks.runs?.(getSession()) ?? [],
@@ -857,6 +906,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   /** The element the guide card points at. */
   const guideTargets: Record<GuideTarget, HTMLElement> = {
+    pumps: (faders.get('pumps') as Fader).root,
+    rotary: (faders.get('rotary') as Fader).root,
+    wob: (faders.get('wob') as Fader).root,
+    rate: rateBox,
+    choke: (faders.get('choke') as Fader).root,
+    killRate: actions.flowCheck,
+    killChart: cab.killReadings,
+    speed: speedSwitch,
     pit: (gauges.get('pit') as Gauge).root,
     flowCheck: actions.flowCheck,
     shutIn: actions.shutIn,
@@ -887,6 +944,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuildYard: () => hooks.onBuildYard(),
     onSponsor: (id, keep) => hooks.onSponsor(id, keep),
   });
+  // A blowout takes over the whole screen until the report (style.css, "The
+  // blowout scene"); this is the way past it. Hidden the rest of the time.
+  const skipBlowout = el('button', { class: 'blowout-skip', type: 'button', hidden: true }, [t('window.skipBlowout')]);
+  skipBlowout.addEventListener('click', () => hooks.onSkipBlowout?.());
+  cab.root.append(skipBlowout);
+
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -1084,6 +1147,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
       const view = cabView(tour, settings.units, inputs, settings.gauge, sheetState(session));
+      // Steering from the kick-off on, unless the well needs the core four together.
+      const steering = (tour.path?.incDeg ?? 0) > 0 && tour.mode !== 'shutIn' && view.lamps.kick.level !== 'danger';
+      groupGauges({ directional: view.directional, steering, stacked: gaugesStack(layout ?? 'portrait', desk === true) });
+      const before = hold.update(tour, view.gauges);
 
       setText(depthValue, view.depth);
       setText(rateValue, view.rate);
@@ -1097,6 +1164,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
+      // The kill console up with a kick to kill: on a short phone it takes the gauges' room (style.css).
+      setData(root, 'killing', settings.view === 'kill' && tour.mode === 'shutIn' && tour.killSheet !== null ? 'true' : 'false');
 
       const plain = !!getWell(tour.wellId).guide;
       if (plain !== plainShown) {
@@ -1131,9 +1200,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (guideKey !== guideShown) {
         guideShown = guideKey;
         guideBox.hidden = showing === null;
-        // The kick card waits for Shut in: tapping it does nothing.
-        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : t('guide.carryOn')}`);
-        setData(guideBox, 'wait', showing === 'gain' ? 'true' : 'false');
+        // The kick card waits for Shut in, and a hands-on step for its control: tapping them does nothing.
+        const waits = showing !== null && guideWaits(showing);
+        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : waits ? t('guide.doIt') : t('guide.carryOn')}`);
+        setData(guideBox, 'wait', waits ? 'true' : 'false');
         radioBox.hidden = showing !== null;
 
         for (const target of Object.values(guideTargets)) delete target.dataset.guide;
@@ -1143,6 +1213,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             guideText,
             tDynamic(`guide.${showing}`, {
               joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
+              // The hands-on steps at the start: what to bring each fader up to.
+              gpm: f.full(f.flow, guideTuning.gpm),
+              rpm: guideTuning.rpm,
               // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
               rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
               wob: f.full(f.weight, guideTuning.brakeWobKlb),
@@ -1228,9 +1301,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       const readings: Record<string, number> = {};
       for (const id of GAUGES) {
-        const g = view.gauges[id];
+        const kept = before?.[id];
+        const g = kept ?? view.gauges[id];
         const gauge = gauges.get(id) as Gauge;
-        gauge.show(g.value, g.text, g.unit, g.level, g.spoken);
+        gauge.show(g.value, g.text, g.unit, g.level, kept ? t('gauge.held', { reading: g.spoken }) : g.spoken);
+        gauge.setHeld(kept !== undefined);
         gauge.setSelected(settings.gauge === id);
         readings[id] = g.value;
       }
@@ -1243,7 +1318,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (desk) {
         for (const id of TRACKS) {
           if (id === 'hook') trendPanel.show(id, view.weight.hookValue, view.weight.unit, view.weight.level);
-          else trendPanel.show(id, view.gauges[id].text, view.gauges[id].unit, view.gauges[id].level);
+          else {
+            const g = before?.[id] ?? view.gauges[id];
+            trendPanel.show(id, g.text, g.unit, g.level);
+          }
         }
         if (trends.version !== trendsOnPanel) {
           trendsOnPanel = trends.version;
@@ -1255,15 +1333,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // During a kill the SPP gauge marks where drillpipe pressure should be.
       (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
       (gauges.get('zone') as Gauge).band(view.zoneBand.from, view.zoneBand.to);
-      // The section gauge page only on a directional well.
-      if (view.directional !== sectionShown) {
-        sectionShown = view.directional;
-        (pages[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
-        (dots[SECTION_PAGE] as HTMLElement).hidden = !sectionShown;
-        const shown = sectionShown ? pages.length : pages.length - 1;
-        dots.forEach((d, i) => setAttr(d, 'aria-label', t('gauge.pages', { page: i + 1, pages: shown })));
-      }
-      setText(helper, view.helper);
+      setText(helper, before?.[settings.gauge] ? t('help.held') : view.helper);
 
       for (const spec of FADERS) {
         const fader = faders.get(spec.id) as Fader;
@@ -1293,8 +1363,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setText(button.querySelector('.action__label') as HTMLElement, a.label);
         button.disabled = !a.enabled;
         setData(button, 'hold', a.hold ? 'true' : 'false');
+        setData(button, 'lit', a.lit ? 'true' : 'false');
         setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
-        if (id === 'shutIn') setData(button, 'kind', 'danger');
+        // Red for shutting in or opening up live; plain once the well's dead.
+        if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');
       }
 
       // The tour's region colours the menus (style.css, "Menu flair: the look").
@@ -1309,7 +1381,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         // the career (Kelbo played several and wondered where the money went).
         const free = session.career !== null && WELL_CHOICES.includes(tour.wellId as WellChoice);
         setText(pauseWell, t(free ? 'pause.well.free' : 'pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
-        setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
+        const due = well.twist?.hours;
+        const left = due === undefined ? 0 : Math.max(0, due - tour.seconds / 3600);
+        setText(pauseClock, [t('pause.clock', { clock: view.clock, mode: view.mode }), ...(due === undefined ? [] : [t('pause.rush', { hours: num(left, 1) })])].join(' '));
       }
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;
@@ -1347,6 +1421,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // Once the card is up it stays up, even if the 3D window starts the scene late.
       const done = holdDone && !doneShown ? null : view.done;
       report.root.hidden = !done;
+      // The window fills the screen while the scene plays (not underground: nothing comes up to see).
+      const scene = !!tour.lost && !done;
+      skipBlowout.hidden = !scene;
+      setData(root, 'blowout', scene && tour.lost?.reason !== 'underground' ? 'on' : 'off');
       if (done && !doneShown) report.show(devMarked(done, session));
       doneShown = !!done;
     },

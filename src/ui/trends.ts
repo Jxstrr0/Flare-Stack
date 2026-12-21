@@ -96,8 +96,8 @@ export function trendRange(samples: readonly number[], least: number): [number, 
 
 /**
  * SVG polyline points for a standing track, the way a rig's trend screen
- * draws one: time runs down the `height` (now at the top, half an hour ago
- * at the bottom) and the reading runs across the `width`, `min` on the left.
+ * draws one: time runs down the `height` (now at the top, `span`
+ * samples ago at the bottom) and the reading runs across the `width`, `min` on the left.
  * A short track hangs from the top.
  */
 export function columnPoints(
@@ -106,9 +106,10 @@ export function columnPoints(
   max: number,
   width: number,
   height: number,
+  span = TREND_SAMPLES,
 ): string {
   if (samples.length < 2 || max <= min) return '';
-  const step = height / (TREND_SAMPLES - 1);
+  const step = height / (span - 1);
   const last = samples.length - 1;
   return samples
     .map((v, i) => {

@@ -23,6 +23,12 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // Swab and surge on trips (sim audit, 21 Dec 2026).
+  'radio.tripThin',
+  'radio.tripFill',
+  'radio.tripPumpOut',
+  // Choke open with the pumps off on a live well: text, as the voice stays modest.
+  'radio.chokeFlowing',
   // The toolpush on a kick left open (Kelbo, 21 Dec 2026), kept as text.
   'radio.kickOpen',
   // Frostbank (milestone 11): the ice road and the cold rule, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
@@ -64,6 +70,10 @@ const NOT_VOICED = [
   'radio.weatherWaitDrill',
   'radio.weatherClearDrill',
   'radio.weatherClear',
+  // A refused casing job (21 Dec 2026): text until a voice batch is quoted.
+  'radio.casingFlowing',
+  // Healed losses zeroed (21 Dec 2026).
+  'radio.pitRezero',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',
@@ -116,6 +126,23 @@ const NOT_VOICED = [
   'radio.sidetrackDone',
   // Helium wells (ESKER.md, section 8): a briefing line, kept as text (voice stays modest).
   'radio.heliumBriefing',
+  // Jobs with a twist: text, like the other briefings.
+  'radio.twist.rush',
+  'radio.eerie.strangeGas.1',
+  'radio.eerie.strangeGas.2',
+  'radio.eerie.strangeGas.3',
+  'radio.eerie.oldMine.1',
+  'radio.eerie.oldMine.2',
+  'radio.eerie.oldMine.3',
+  'radio.eerie.farLight.1',
+  'radio.eerie.farLight.2',
+  'radio.eerie.farLight.3',
+  'radio.eerie.farLight.4',
+  'radio.twist.rushSoon',
+  'radio.twist.rushLate',
+  'radio.twist.tight',
+  'radio.twist.lostMud',
+  'radio.twist.quiet',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */
@@ -126,9 +153,10 @@ function simRadioKeys(): string[] {
     const text = readFileSync(join(dir, f), 'utf8');
     for (const m of text.matchAll(/'(radio\.[A-Za-z.]+)'/g)) keys.add(m[1]!);
   }
-  // Built from a value: `radio.lost.${reason}` and `radio.nearMiss.${what}`.
+  // Built from a value: `radio.lost.${reason}` `radio.nearMiss.${what}`,
+  // `radio.eerie.${id}.${line}` and `radio.twist.${id}`.
   for (const k of Object.keys(strings)) {
-    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.')) keys.add(k);
+    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.') || k.startsWith('radio.eerie.') || k.startsWith('radio.twist.')) keys.add(k);
   }
   for (const k of ['radio.label', 'radio.log', 'radio.quiet']) keys.delete(k); // screen labels, not calls
   return [...keys].sort();
@@ -246,8 +274,8 @@ describe('crews B and C (docs/VOICES.md, crews)', () => {
   it('recorded every crew line in both new casts, each with its script-sheet row, generation id and credit on the assets host', () => {
     const rows = new Map(sheetRows('script-crews.csv').map((r) => [r.line_id, r]));
     const credited = new Set(ledger.rows.map((r) => r.file));
-    expect(crewLines).toHaveLength(117);
-    expect(rows.size).toBe(117 * crews.sets.length);
+    expect(crewLines).toHaveLength(118);
+    expect(rows.size).toBe(118 * crews.sets.length);
     for (const [id, line] of crewLines) {
       for (const set of crews.sets) {
         const row = rows.get(`${id}-${set.id}`);

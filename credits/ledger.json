@@ -1653,7 +1653,7 @@
     },
     {
       "id": "crew-001",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/floorhand1.glb",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/floorhand1.glbz",
       "title": "Rocketbox Construction_Male_03, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1664,7 +1664,7 @@
     },
     {
       "id": "crew-002",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/floorhand2.glb",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/floorhand2.glbz",
       "title": "Rocketbox Construction_Female_01, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1675,7 +1675,7 @@
     },
     {
       "id": "crew-003",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/motorhand.glb",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/motorhand.glbz",
       "title": "Rocketbox Construction_Male_07, with Rocketbox animations m/f idle_neutral_01, idle_look_around_01, work_mid, walk_neutral_01, run_neutral_01",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1686,7 +1686,7 @@
     },
     {
       "id": "crew-004",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_body.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/f101_body.jpg",
       "title": "Rocketbox Construction_Female_01, body colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1697,7 +1697,7 @@
     },
     {
       "id": "crew-005",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_head.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/f101_head.jpg",
       "title": "Rocketbox Construction_Female_01, head colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1708,7 +1708,7 @@
     },
     {
       "id": "crew-006",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/f101_helmet.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/f101_helmet.jpg",
       "title": "Rocketbox Construction_Female_01, helmet colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1719,7 +1719,7 @@
     },
     {
       "id": "crew-007",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_body.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m102_body.jpg",
       "title": "Rocketbox Construction_Male_03, body colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1730,7 +1730,7 @@
     },
     {
       "id": "crew-008",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_head.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m102_head.jpg",
       "title": "Rocketbox Construction_Male_03, head colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1741,7 +1741,7 @@
     },
     {
       "id": "crew-009",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_helmet.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m102_helmet.jpg",
       "title": "Rocketbox Construction_Male_03, helmet colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1752,7 +1752,7 @@
     },
     {
       "id": "crew-010",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m102_tools.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m102_tools.jpg",
       "title": "Rocketbox Construction_Male_03, tools colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1763,7 +1763,7 @@
     },
     {
       "id": "crew-011",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_body.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m107_body.jpg",
       "title": "Rocketbox Construction_Male_07, body colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1774,7 +1774,7 @@
     },
     {
       "id": "crew-012",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_head.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m107_head.jpg",
       "title": "Rocketbox Construction_Male_07, head colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -1785,7 +1785,7 @@
     },
     {
       "id": "crew-013",
-      "file": "https://assets.longlight.games/flarestack/rigkit/crew-f403f2d9ef81b55c/m107_helmet.jpg",
+      "file": "https://assets.longlight.games/flarestack/rigkit/crew-69a8a6142a6ce244/m107_helmet.jpg",
       "title": "Rocketbox Construction_Male_07, helmet colour map",
       "author": "Microsoft (Microsoft Rocketbox avatar library)",
       "source_url": "https://github.com/microsoft/Microsoft-Rocketbox",
@@ -4719,6 +4719,39 @@
       "changes": "generation Gjd8TXeZJo2M3iUZUdKD; re-encoded to mono 24 kHz 48 kbps for the radio; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/voice/)",
       "fetched": "2026-12-21",
       "used_in": "crew radio: radio.overload (crew C)"
+    },
+    {
+      "id": "voice-362",
+      "file": "packs/voice-coldspring/dog_floorhand_dog-floor-0020.mp3",
+      "title": "DOG-FLOOR-0020, the floorhand Mitch Kowalczyk: “She’s flowing back hard! Shut her in!”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Cole; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation UmUIMJ1MBJIzTvCrL6VM; re-encoded to mono 24 kHz 48 kbps for the radio",
+      "fetched": "2026-12-21",
+      "used_in": "crew radio: radio.flowingHard"
+    },
+    {
+      "id": "voice-363",
+      "file": "https://assets.longlight.games/flarestack/voice/crew-b/dog_floorhand_dog-floor-0020-b.mp3",
+      "title": "DOG-FLOOR-0020-B, the floorhand of crew B: “She’s flowing back hard! Shut her in!”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Beckett; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation ooHCcR2j0HaTmlnGkqVU; re-encoded to mono 24 kHz 48 kbps for the radio; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/voice/)",
+      "fetched": "2026-12-21",
+      "used_in": "crew radio: radio.flowingHard (crew B)"
+    },
+    {
+      "id": "voice-364",
+      "file": "https://assets.longlight.games/flarestack/voice/crew-c/dog_floorhand_dog-floor-0020-c.mp3",
+      "title": "DOG-FLOOR-0020-C, the floorhand of crew C: “She’s flowing back hard! Shut her in!”",
+      "author": "ElevenLabs text to speech (eleven_v4), library voice Brittney; line written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "generation a8UdocRxnKqJDNENPJK7; re-encoded to mono 24 kHz 48 kbps for the radio; served from the studio's assets host (Jxstrr0/longlight-assets files/flarestack/voice/)",
+      "fetched": "2026-12-21",
+      "used_in": "crew radio: radio.flowingHard (crew C)"
     }
   ]
 }

@@ -78,7 +78,8 @@
     "shimmerF": 85,
     "shimmerFullF": 100,
     "mirageM": 150,
-    "mirageHighM": 9,
+    "mirageHighM": 7,
+    "mirageStrength": 0.5,
     "diesel": {
       "puffs": 10,
       "lifeS": 4,
@@ -219,7 +220,7 @@
     "backM": 4.0
   },
   "shakerCam": {
-    "about": "The shaker camera (src/render/shakercam.ts): a security camera on a post over the shale shakers, shown as a small live picture in the top right of the 3D window's clear part. at and look are x, height above the pad, z (land.py's lease). The picture is widthPx x heightPx, redrawn fps times a second (liteFps on the Lite tier, where 0 leaves it off: a second picture would take Lite past its 150k-triangle budget); on screen it is screenFrac of the window wide, at most maxCss CSS pixels, marginCss in from the edges, and hides when the clear part is under minBandCss tall or the window under minWidthCss wide. grain, scan, wash (toward grey), vignette and tint grade it like a security camera; bezelPx is its dark frame; recColour the blinking recording dot.",
+    "about": "The shaker camera (src/render/shakercam.ts): a security camera on a post over the shale shakers, shown as a small live picture in the top right of the 3D window's clear part. at and look are x, height above the pad, z (land.py's lease). The picture is widthPx x heightPx, redrawn fps times a second, or quietFps while nothing is happening (liteFps on the Lite tier, where 0 leaves it off: a second picture would take Lite past its 150k-triangle budget); on screen it is screenFrac of the window wide, at most maxCss CSS pixels, marginCss in from the edges; it stays at quietShare of that until the KICK, GAS, H2S or LOSS lamp lights or the BOP closes, then grows over growS seconds, and hides when the clear part is under minBandCss tall or the window under minWidthCss wide. grain, scan, wash (toward grey), vignette and tint grade it like a security camera; bezelPx is its dark frame; recColour the blinking recording dot.",
     "at": [
       -8.2,
       6.1,
@@ -234,9 +235,12 @@
     "widthPx": 200,
     "heightPx": 150,
     "fps": 10,
+    "quietFps": 5,
     "liteFps": 0,
     "screenFrac": 0.3,
     "maxCss": 150,
+    "quietShare": 0.55,
+    "growS": 0.6,
     "marginCss": 8,
     "minBandCss": 96,
     "minWidthCss": 300,

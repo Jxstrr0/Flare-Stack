@@ -11,8 +11,9 @@ import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
 import { kickGrade } from '../sim/kill';
 import { RIGS, type WellSpec } from '../sim/data';
-import { markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
+import { dayworkCostRate, dayworkPay, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
+import { termResult, type TermResult } from './twists';
 
 /** Why reputation moved, for the report to name each line. */
 export type ReputationReason =
@@ -45,8 +46,8 @@ export interface Settlement {
   fee: number;
   /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
   bonus: number;
-  /** Daywork's rush bonus for every hour under par, dollars (0 on other contracts). */
-  rush: number;
+  /** Daywork's early bonus for every hour under par, dollars (0 on other contracts). */
+  early: number;
   /** Footage and turnkey offshore: the weather standby the operator paid under the weather clause, dollars (weatherStandby). */
   standby: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
@@ -54,42 +55,11 @@ export interface Settlement {
   costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
   /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
   consumablesPaidBy: 'operator' | 'sundog';
-  /** Fee and bonus less what Sundog paid, dollars. */
+  /** The job's special term, if it had one: whether it was met and what it paid or cost (src/game/twists.ts). */
+  term?: TermResult;
+  /** Fee, bonus, standby and special term less what Sundog paid, dollars. */
   profit: number;
   reputation: { change: number; reasons: { id: ReputationReason; change: number }[] };
-}
-
-/** Sundog's own cost of a daywork rig hour: plan.rate with the (region-scaled) markup taken back off. */
-function dayworkCostRate(well: WellSpec, plan: TourPlan): number {
-  return plan.rate / (1 + economy.contracts.dayworkMarkup * markupScale(well));
-}
-
-/**
- * What daywork pays, for a played well (settle) and an off-screen one
- * (fleet.ts). Every hour worked is paid, even on a lost well: at the rig rate
- * up to par, then at Sundog's own cost, so a slow hour never earns anything.
- * A clean well (at TD inside the operator's budget, no lost-time incident)
- * adds the bonus, and the rush bonus for each hour under par.
- */
-export function dayworkPay(
-  well: WellSpec,
-  plan: TourPlan,
-  w: { worked: number; weatherHours: number; clean: boolean },
-): { fee: number; bonus: number; rush: number } {
-  const c = economy.contracts;
-  const m = markupScale(well);
-  const costRate = dayworkCostRate(well, plan);
-  const workFee = Math.min(w.worked, plan.parHours) * plan.rate + Math.max(0, w.worked - plan.parHours) * costRate;
-  return {
-    fee: workFee + w.weatherHours * costRate * economy.weather.standbyShare,
-    bonus: w.clean ? Math.min(w.worked, plan.parHours) * plan.rate * c.bonusShare * m : 0,
-    rush: w.clean ? Math.max(0, plan.parHours - w.worked) * rushRate(well, plan) : 0,
-  };
-}
-
-/** The rush bonus for an hour under par on daywork, dollars. */
-export function rushRate(well: WellSpec, plan: TourPlan): number {
-  return plan.rate * economy.contracts.rushShare * markupScale(well);
 }
 
 /** The settlement for a tour: final once it's handed over or lost, an estimate while drilling. */
@@ -103,7 +73,8 @@ export function settle(tour: TourState): Settlement {
   // A Frostbank rig the ice road stranded comes out by summer barge, on
   // Sundog too (docs/rules/FROSTBANK.md section 3).
   // A helium well's blowout doesn't burn: cleaning up, not rebuilding (ESKER.md, section 8).
-  const repairShare = well.helium ? economy.blowout.ventRepairShare : economy.blowout.repairShare;
+  // On a loaned rig Sundog pays the insurance excess.
+  const repairShare = well.loan ? economy.blowout.loanExcessShare : well.helium ? economy.blowout.ventRepairShare : economy.blowout.repairShare;
   const repairs = outcome === 'lost' ? rigOf(tour).price * repairShare : outcome === 'suspended' ? arcticTuning.strandedDollars : 0;
   // Other: fishing tools, string left in the hole and whipstocks after stuck
   // pipe; mud lost off the semi's riser; the Arctic rig's chiller, glycol and
@@ -114,12 +85,12 @@ export function settle(tour: TourState): Settlement {
 
   let fee = 0;
   let bonus = 0;
-  let rush = 0;
+  let early = 0;
   switch (plan.contract) {
     case 'daywork':
       // Offshore, hours waiting on weather are paid at the rig's cost with no
       // markup, and don't count against par (docs/rules/GREYBANKS.md, section 4).
-      ({ fee, bonus, rush } = dayworkPay(well, plan, {
+      ({ fee, bonus, early } = dayworkPay(well, plan, {
         worked: hours - weatherHours,
         weatherHours,
         clean: outcome === 'handedOver' && wellCost - weatherHours * dayworkCostRate(well, plan) <= plan.budget && !incidentsOf(tour, 'lostTime'),
@@ -137,6 +108,7 @@ export function settle(tour: TourState): Settlement {
   const standby = weatherStandby(well, plan, weatherHours);
   const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
   const paid = costs.rig + costs.repairs + (consumablesPaidBy === 'sundog' ? consumables : 0);
+  const term = termResult(well, tour, outcome === 'handedOver');
   return {
     contract: plan.contract,
     outcome,
@@ -144,11 +116,12 @@ export function settle(tour: TourState): Settlement {
     hours,
     fee,
     bonus,
-    rush,
+    early,
     standby,
     costs,
     consumablesPaidBy,
-    profit: fee + bonus + rush + standby - paid,
+    ...(term ? { term } : {}),
+    profit: fee + bonus + early + standby + (term?.dollars ?? 0) - paid,
     reputation: reputationFor(tour, outcome),
   };
 }

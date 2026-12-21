@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { WELLS, useSavedWell, forgetSavedWells } from '../../src/sim/data';
 import { generateWell, templateById } from '../../src/sim/templates';
-import { defaultChoices, makePlan, parProfit, sectionsOf, startMudOf } from '../../src/sim/plan';
+import { defaultChoices, kickHelp, makePlan, parProfit, sectionsOf, startMudOf } from '../../src/sim/plan';
 import { formatter } from '../../src/ui/format';
 import { planView } from '../../src/ui/planview';
 
@@ -37,6 +37,17 @@ describe('the plan screen', () => {
     expect(v.marker.ft).toBeNull();
     expect(v.marker.restFt).toBe(2950);
     expect(v.marker.short).toBe('Add casing');
+    // It says what to change, and doing that clears the warning.
+    expect(v.sections[0]?.advice).toMatch(/^Try casing at 2,\d{3} ft: the hole below it takes a 1\d\.\d bbl kick\.$/);
+    const help = kickHelp(practice, { ...defaultChoices(practice), casingPoints: [] }, 0);
+    if (help?.kind !== 'addCasing') throw new Error('no casing to add');
+    const helped = planView(practice, { ...defaultChoices(practice), casingPoints: [help.ft] }, 'oilfield');
+    expect(helped.sections[1]?.level).toBe('ok');
+    expect(helped.sections[1]?.advice).toBeNull();
+  });
+
+  it('hides the No casing preset on a well whose default plan has none', () => {
+    expect(planView(first, defaultChoices(first), 'oilfield').presets).toEqual({ default: true, noCasing: null });
   });
 
   it('says who pays for bits, mud and casing, and prices footage per metre in metric', () => {
@@ -46,6 +57,19 @@ describe('the plan screen', () => {
     expect(foot.rows[2]?.[1]).toMatch(/Sundog pays$/);
     expect(foot.rows[3]?.[1]).toMatch(/\/m, /);
     expect(foot.marker.short).toBe('899 m');
+  });
+
+  it('shows the hours and the money at the crew\u2019s pace, and what extra casing costs Sundog', () => {
+    const foot = { ...defaultChoices(practice), contract: 'footage' as const };
+    const steady = planView(practice, foot, 'oilfield');
+    const careful = planView(practice, foot, 'oilfield', 'careful');
+    expect(steady.rows[0]?.[1]).not.toContain('pace');
+    expect(steady.casingLine).not.toContain('off what Sundog makes');
+    expect(careful.rows[0]?.[1]).toMatch(/ or .* at Careful pace$/);
+    expect(careful.contracts[1]?.figure).toMatch(/at Careful pace$/);
+    expect(careful.rows[4]?.[1]).not.toBe(steady.rows[4]?.[1]);
+    const more = planView(practice, { ...foot, casingPoints: [2000, ...practice.casingPoints] }, 'oilfield');
+    expect(more.casingLine).toMatch(/about \$[\d,]+ off what Sundog makes/);
   });
 
   it('offers the guided well on daywork only', () => {

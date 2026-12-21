@@ -2,8 +2,9 @@
 // and the rig catches fire only once everyone is out.
 
 import { describe, expect, it } from 'vitest';
-import { CREW, allOffAt, alongPath, blowoutLook, blowoutTimes, crewAt, offAt, pathLength, type Vec3 } from '../../src/render/blowout';
+import { CREW, allOffAt, alongPath, blowoutLook, blowoutTimes, crewAt, offAt, pathLength, routeOn, wideAt, type Vec3 } from '../../src/render/blowout';
 import type { LostReason } from '../../src/sim/tour';
+import { rig } from '../../src/data/tuning/render.json';
 
 const reasons: LostReason[] = ['bop', 'openFlow', 'underground'];
 
@@ -53,6 +54,25 @@ describe('blowout scene', () => {
     expect(times.cardAt).toBeGreaterThan(times.allOff);
     expect(blowoutLook('underground', 60)).toEqual({ spray: 0, fire: 0, smoke: 0 });
     expect(crewAt(times.allOff + 0.01).every((c) => c.off)).toBe(true);
+  });
+
+  it('cuts to the outside view only once everyone is off, and only when something comes up', () => {
+    for (const reason of ['bop', 'openFlow'] as const) {
+      const times = blowoutTimes(reason);
+      expect(wideAt(times)!).toBeGreaterThanOrEqual(times.allOff);
+      expect(wideAt(times)!).toBeLessThan(times.fireAt!);
+    }
+    expect(wideAt(blowoutTimes('underground'))).toBeNull();
+  });
+
+  it('fits the ways off to a bigger floor, and leaves them be on the single', () => {
+    const single = { floorHalf: rig.floorHalf, floorHeight: rig.floorHeight, ramp: 0 };
+    const big = { floorHalf: rig.floorHalf + 1.5, floorHeight: rig.floorHeight + 3, ramp: 5 };
+    for (const m of CREW) {
+      expect(routeOn(m.route, single)).toEqual(m.route);
+      const end = routeOn(m.route, big)[m.route.length - 1]!;
+      expect(end[1]).toBeCloseTo(m.route[m.route.length - 1]![1] - 3); // down to its lower ground
+    }
   });
 
   it('has everyone standing still before they react', () => {

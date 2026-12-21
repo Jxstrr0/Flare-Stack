@@ -35,10 +35,16 @@ describe('the career screen', () => {
       expect(card.pay).toMatch(/^At par, [\d.]+ h: daywork \$[\d,]+$/);
       expect(card.risk).toMatch(/^(Watch for: |Nothing flagged)/);
     }
-    // The wells still closed, grouped by what opens them.
-    expect(v.locked.length).toBeGreaterThan(0);
-    expect(v.locked.join(' ')).toMatch(/reputation 24/);
-    expect(v.locked.join(' ')).toMatch(/the double/);
+    // The map: six regions in order and the finale, opening on the next goal.
+    expect(v.map.pins.map((p) => p.id)).toEqual(['esker', 'coldspring', 'fireweed', 'ossara', 'greyBanks', 'frostbank', 'finale']);
+    expect(v.map.goal).toBe('coldspring');
+    const [esker, coldspring, , , , frostbank, finale] = v.map.pins;
+    expect(esker).toMatchObject({ state: 'open', rig: 'single' });
+    expect(esker!.lines.join(' ')).toMatch(/Well types open: 3 of 11\. The next opens at reputation 24\./);
+    expect(coldspring).toMatchObject({ state: 'closed', rig: 'triple' });
+    expect(coldspring!.lines.join(' ')).toMatch(/needs the triple, which you can buy from Senior driller.*opens at 40\. You have 20/);
+    expect(frostbank!.lines.join(' ')).toMatch(/Rig manager.*Last Road/);
+    expect(finale!.lines).toEqual(['Legend wells handed over: 0 of 6.']);
   });
 
   it('works in metric too', () => {
@@ -156,7 +162,7 @@ describe('pads on the career screen', () => {
     expect(careerView(c, f).pad).toBeNull();
     const first = finishWell(onPad, {
       wellId: 'fireweed-01~p-1',
-      settlement: { contract: 'daywork', outcome: 'handedOver', parHours: 50, hours: 50, fee: 0, bonus: 0, rush: 0, standby: 0, costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 }, consumablesPaidBy: 'operator', profit: 100000, reputation: { change: 2, reasons: [] } },
+      settlement: { contract: 'daywork', outcome: 'handedOver', parHours: 50, hours: 50, fee: 0, bonus: 0, early: 0, standby: 0, costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 }, consumablesPaidBy: 'operator', profit: 100000, reputation: { change: 2, reasons: [] } },
       kicksKilledCleanly: 0,
       nearMisses: 0,
       recordables: 0,

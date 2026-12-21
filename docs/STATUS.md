@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.36.0 (every kick graded, shut in or not; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.40.0 (a career map, jobs with a twist, and a way out of Esker; bigger words, steadier gauges, steering gauges first; the floorhand shouts when the well flows hard; ossara's gravel lease, and frost to the window's edges; a landscape for each region, and a full-screen blowout; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -781,3 +781,99 @@ bought ("much less need for dudes flying across the floor").
       its head and the other works the slips; with the pipe handler nobody
       works the table, and nobody steps up for the next connection either
 - [x] The derrickhand eases in and out of the walk and the climb too
+
+## After 1.0: louder where it counts (1.2.37.0)
+
+- [x] The blowout roars and burns out loud, with the cab shaking through it; crew voices evened out; the diesel and pump carry on a phone's own speaker; repeated sounds vary (docs/SOUND.md, docs/VOICES.md; audit fixes L1, L8, L11, L13) (1.2.37.0)
+
+## No casing on a flowing well, and the calendar turns the month (1.2.38.0)
+
+From the sim audit of 21 Dec 2026 (Kelbo picked every finding), first batch.
+
+- [x] The crew won't run casing, or hand over at TD, while the well flows or
+      KICK is lit: the toolpush says to shut in first. A casing job waiting
+      on weather offshore follows the same rule
+- [x] The cab's calendar turns the month ("35 January" is gone), and the air
+      temperature follows it
+- [x] Water on its way up is saved in lots of 5 bbl of pumping instead of one
+      entry a second, so a save code no longer balloons on a long water flow
+
+## Release notes in files of their own (1.2.38.0)
+
+- [x] A feature PR adds one note in `docs/next/` instead of editing `VERSION`,
+      `news.json` and this file, so merging one no longer puts a conflict in
+      the others. `npm run release` collects the notes and raises the version
+      once (`docs/next/README.md`)
+
+## Shutting in never skips a job, and kicks show on time after lost mud (1.2.38.0)
+
+From the sim audit of 21 Dec 2026 (Kelbo picked every finding), second batch.
+
+- [x] Shut in and Open up no longer skips a connection or a bit trip: the
+      crew finishes the job it was on
+- [x] The derrickhand zeroes the pit count once losses have healed, so KICK
+      lights on the next kick at its usual gain, not after the old loss
+- [x] The floorhand calls a well flowing back hard, so a rig without pit
+      sensors hears about a big kick before the next pit reading
+- [x] The hook load and the 3D cab follow a connection or trip over the time
+      it really takes (pipe handler, crew pace, a hand down, breathing air)
+
+## The rig floor stays in view, and offshore rigs lose the prairie (1.2.39.0)
+
+Kelbo, 21 Dec 2026, from the audit's list: take the prairie off the offshore
+rigs, keep the rig floor in view, a smart cab camera, small 3D flaws, shadows,
+a landscape for each region, the blowout as a set piece, real offshore decks.
+
+- [x] Offshore, the baked rig's lease (berm, road, poles, guy wires) is
+      hidden and the pad is painted as steel deck with a handrail round the
+      hull (`setSite` in `rigkit/kitRig.ts`, `site.ts`)
+- [x] The seat's view never tilts so far that the floor leaves the window;
+      it leans in at connections (not at Fast or Skip, or with reduced motion)
+- [x] The shaker camera's picture is about half size until a KICK, GAS, H2S
+      or LOSS lamp lights or the BOP closes, never sooner than the lamps
+- [x] A thinner beam over the cab's glass, the name sign clear of the window
+      post, fog that reaches the rig and the horizon, a softer desert mirage
+
+## Half the first download, and full graphics comes back (1.2.39.0)
+
+- [x] Rig models ship stepped and gzipped (`.glbz`), and the rigs share one textures folder: a first visit is about 4.0 MB, down from 8.4 MB
+- [x] The start screen shows a still of a single rig (November to March) until the live one is ready; `node scripts/title-still.mjs` redraws it
+- [x] Auto graphics treats a steady 30 fps as a limit, not a slow phone, and tries full quality again a day after dropping to Lite
+
+## A career map, jobs with a twist, and a way out of Esker (1.2.40.0)
+
+- [x] The job board shows the freshest well types first, never one type three
+      wells running, and drops the types a rig has outgrown (`docs/CAREER.md`)
+- [x] A loaned triple for one Coldspring well after seven wells handed over,
+      then every third well until Sundog owns one
+- [x] A career map on the Overview tab in place of Still to come
+- [x] A leased semi for Storm Gate, the last legend ($6,000,000)
+- [x] Jobs with a twist: rush, tight hole, weak rock nearby, no-kick bonus
+- [x] Eerie moments on about one quiet well in six (`docs/SIM.md`)
+- [x] Crew lines that follow the last well; the daily tour's time to beat and
+      paint for days in a row (`docs/DAILY.md`)
+
+## Bigger words, steadier gauges, steering gauges first (1.2.40.0)
+
+- [x] No text in the style sheet is smaller than 12 px at normal text size, and the view tabs and alarm lamps have full 44 px taps
+- [x] Rate, returns and pump pressure keep their last drilling reading through a connection (`src/ui/hold.ts`); their trend lines stay flat there. Pit, gas and hole weight are never held
+- [x] Gauge pages follow the job (`gaugePages` in `src/ui/view.ts`); the computer cab shows all of them, and its trend panel spans ten minutes
+- [x] The career screen's help is one line that opens on a tap
+
+## The floorhand shouts when the well flows hard (1.2.40.0)
+
+- [x] `radio.flowingHard` is voiced in all three casts (DOG-FLOOR-0020, -B, -C; 91 credits)
+
+## Ossara's gravel lease, and frost to the window's edges (1.2.40.0)
+
+- The heavy rig is rebaked (heavy-7fe9f8f3c8e56f07): no more bare ground showing through its pad. The frost pane is sized with the window frame, so leaning in to watch the crew no longer shrinks it.
+
+## A landscape for each region, and a full-screen blowout (1.2.40.0)
+
+- [x] A landscape for each region on land, built in code (`landscape.ts`,
+      `landprops.ts`, `landscape.json`; docs/RIG.md, "The land round the lease")
+- [x] Shadows under the crew, the floor's machines, the trucks and the top
+      drive (`shadows.ts`)
+- [x] The blowout as a set piece: full screen with a Skip, tall gas, fire and
+      smoke, and an outside view once everyone is off
+- [ ] Real offshore decks

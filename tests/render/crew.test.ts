@@ -4,7 +4,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
-import { createCrew, NO_JOB, type FloorJob } from '../../src/render/crew';
+import { CREW } from '../../src/render/blowout';
+import { createCrew, FLOOR, Runner } from '../../src/render/crew';
+import { Gait, type GaitGoal } from '../../src/render/gait';
+import { createFloorWork, type FloorWork, type FloorWorkInput } from '../../src/render/pose';
 
 /** Every vertex colour in the crew, as hex, figure by figure. */
 function colours(group: THREE.Group): string[][] {
@@ -48,112 +51,183 @@ describe('the Supporter crew kit', () => {
   });
 });
 
-describe('the floor crew moving', () => {
-  const M = tuning.crew.move;
-  const dt = 1 / 30;
-  const SLIPS = { ...NO_JOB, table: true, slips: true };
+// Kelbo, 21 Dec 2026: the crew "to look correct and glassy smooth and not
+// janky or jumpy". What janky was: feet that slid, bodies that jumped between
+// frames, hands nowhere near the tools, tools that moved by themselves.
 
-  /** A crew set at their spots, and a way to run it with a job for some seconds, recording each frame. */
-  function floor() {
-    const crew = createCrew();
-    crew.update(0, 0, NO_JOB, null, true, 1);
-    let clock = 0;
-    const frames: { at: number[][]; heading: number[] }[] = [];
-    const run = (job: FloorJob | ((t: number) => FloorJob), seconds: number, speedUp = 1): void => {
-      for (let t = 0; t < seconds; t += dt) {
-        crew.update(dt, clock, typeof job === 'function' ? job(t) : job, null, false, speedUp);
-        clock += dt;
-        frames.push({ at: crew.positions(), heading: crew.group.children.map((c) => c.rotation.y) });
-      }
-    };
-    return { crew, run, frames };
+/** The biggest change of pace from one frame to the next, in metres: what the eye sees as a jolt. */
+function jolt(path: [number, number, number][]): number {
+  let most = 0;
+  for (let k = 2; k < path.length; k++) {
+    const [a, b, c] = [path[k - 2]!, path[k - 1]!, path[k]!];
+    most = Math.max(most, Math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1], c[2] - 2 * b[2] + a[2]));
   }
-  const near = (a: number[], b: number[]): boolean => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!) < 0.05;
-  const turn = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+  return most;
+}
 
-  it('turns toward where they go instead of snapping round, and hurries on Fast up to hurryMax', () => {
-    const walk = (speedUp: number): { maxTurn: number; seconds: number } => {
-      const { crew, run, frames } = floor();
-      const slips = tuning.crew.members[0]!.slipsAt!;
-      run(SLIPS, 10, speedUp);
-      const seconds = frames.findIndex((f) => near(f.at[0]!, slips)) * dt;
-      let maxTurn = 0;
-      for (let k = 1; k < frames.length; k++) maxTurn = Math.max(maxTurn, turn(frames[k - 1]!.heading[0]!, frames[k]!.heading[0]!));
-      crew.dispose();
-      return { maxTurn: speedUp === 1 ? maxTurn : 0, seconds };
-    };
-    const played = walk(1);
-    expect(played.seconds).toBeGreaterThan(0);
-    expect(played.maxTurn).toBeLessThanOrEqual(M.turnRadS * dt + 1e-6);
-    const fast = walk(4);
-    expect(fast.seconds).toBeCloseTo(played.seconds / tuning.crew.hurryMax, 1);
-  });
-
-  it('walks the way they face, picking up and slowing down instead of sliding or stopping dead', () => {
-    const { crew, run, frames } = floor();
-    run(SLIPS, 6);
-    run(NO_JOB, 12); // back to their spots after the linger
-    for (let h = 0; h < 2; h++) {
-      let last = 0;
-      for (let k = 1; k < frames.length; k++) {
-        const a = frames[k - 1]!.at[h]!;
-        const b = frames[k]!.at[h]!;
-        const dx = b[0]! - a[0]!;
-        const dz = b[2]! - a[2]!;
-        const v = Math.hypot(dx, dz) / dt;
-        if (v > 0.05) {
-          // Moving: never sideways or backwards.
-          expect(turn(frames[k]!.heading[h]!, Math.atan2(dx, dz))).toBeLessThan((M.faceFirstDeg * Math.PI) / 180 + 1e-6);
-        }
-        // Speed changes no faster than the walk's pick-up, but for the last step onto the spot.
-        const m = tuning.crew.members[h]!;
-        const arriving = [m.at, m.slipsAt!].some((spot) => Math.hypot(b[0]! - spot[0]!, b[2]! - spot[2]!) < 0.02);
-        if (!arriving) expect(Math.abs(v - last)).toBeLessThanOrEqual(M.accelMps2 * dt + 1e-6);
-        last = v;
+describe('the steps', () => {
+  /** Walks a gait to each goal in turn, `seconds` on each, checking every frame that a foot on the ground stays put. */
+  function walk(goals: GaitGoal[], seconds: number, fps: number): { gait: Gait; body: [number, number, number][]; steps: number } {
+    const gait = new Gait(0, 0, 0);
+    const body: [number, number, number][] = [];
+    let steps = 0;
+    for (const goal of goals) {
+      for (let k = 0; k < seconds * fps; k++) {
+        const was = gait.feet.map((f) => ({ ...f }));
+        gait.step(goal, 1 / fps);
+        gait.feet.forEach((f, i) => {
+          const w = was[i]!;
+          if (f.swing === null && w.swing === null) expect([f.x, f.y, f.z, f.yaw]).toEqual([w.x, w.y, w.z, w.yaw]);
+          if (f.swing !== null && w.swing === null) steps++;
+        });
+        // One foot is always on the ground, and never left far behind.
+        expect(gait.feet.some((f) => f.swing === null)).toBe(true);
+        for (const f of gait.feet) expect(Math.hypot(f.x - gait.x, f.z - gait.z)).toBeLessThan(0.65);
+        body.push([gait.x, gait.heading, gait.z]);
       }
     }
-    crew.dispose();
+    return { gait, body, steps };
+  }
+  const goals: GaitGoal[] = [
+    { x: 2, z: 1, heading: 2 },
+    { x: 1.6, z: 1, heading: 2 }, // a step back
+    { x: 1.6, z: 1, heading: -1 }, // round on the spot
+  ];
+
+  it('never slides a foot that is on the ground, and gets there', () => {
+    const { gait, body, steps } = walk(goals, 5, 60);
+    expect(gait.x).toBeCloseTo(1.6, 2);
+    expect(gait.z).toBeCloseTo(1, 2);
+    expect(Math.cos(gait.heading + 1)).toBeCloseTo(1, 3);
+    expect(steps).toBeGreaterThan(6);
+    expect(steps).toBeLessThan(30);
+    expect(jolt(body)).toBeLessThan(0.008);
   });
 
-  it('stays at the table through a trip, and walks back a while after it ends', () => {
-    const { crew, run, frames } = floor();
-    const [hand1, hand2] = tuning.crew.members;
-    // A trip: the slips in and out every few seconds, the tongs on each stand.
-    run((t) => ({ ...SLIPS, slips: t % 6 < 2.5, tongs: t % 6 > 0.3 && t % 6 < 2 }), 40);
-    const trip = frames.slice(5 * 30); // once they have got there
-    // On the tongs from the first stand, they stay at the handles: no to and fro.
-    for (const f of trip) {
-      expect(near(f.at[0]!, hand1!.workAt!)).toBe(true);
-      expect(near(f.at[1]!, hand2!.workAt!)).toBe(true);
+  it('stands still once there', () => {
+    const { steps } = walk([{ x: 0, z: 0, heading: 0 }], 10, 60);
+    expect(steps).toBe(0);
+  });
+
+  it('goes the same way at 30 frames a second as at 60', () => {
+    const slow = walk(goals, 3, 30).body;
+    const fast = walk(goals, 3, 60).body;
+    slow.forEach((at, k) => at.forEach((v, a) => expect(v).toBeCloseTo(fast[2 * k + 1]![a]!, 2)));
+  });
+
+  it('can be sent somewhere else halfway without a jolt', () => {
+    const { body } = walk([{ x: 3, z: 0, heading: 0 }, { x: 0, z: 2, heading: 0 }, { x: -1, z: -1, heading: 3 }], 0.7, 60);
+    expect(jolt(body)).toBeLessThan(0.008);
+  });
+
+  it('steps up onto the table housing, and never stands half over its edge', () => {
+    const half = tuning.rotary.housingHalf;
+    expect(FLOOR(0, 0).y).toBe(tuning.rotary.tableTop);
+    expect(FLOOR(half + 0.5, 0)).toEqual({ x: half + 0.5, y: 0, z: 0 });
+    for (const x of [half - 0.02, half + 0.02]) expect(Math.abs(FLOOR(x, 0.3).x - half)).toBeGreaterThan(0.12);
+  });
+});
+
+describe('the floor crew at work', () => {
+  const dt = 1 / 60;
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, hurry: false, holding: { slips: false, tongs: false } };
+
+  /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
+  function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
+    const crew = createCrew();
+    const work = createFloorWork();
+    const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number] }[] }[] = [];
+    let w: FloorWork | null = null;
+    for (let t = 0; t < seconds; t += dt) {
+      w = work.step({ ...base, ...input(t, w), holding: crew.holding() }, dt, false);
+      crew.update(dt, t, w, null, false);
+      frames.push({
+        w: { ...w },
+        hands: crew.hands().map(({ gait, hold, grips }) => {
+          const g = grips[0].at.clone().add(grips[1].at).multiplyScalar(0.5);
+          return { at: [gait.x, gait.heading, gait.z], hold, reach: Math.hypot(g.x - gait.x, g.z - gait.z), tool: [g.x, g.y, g.z] };
+        }),
+      });
     }
-    const ended = frames.length;
-    run(NO_JOB, M.leaveAfterS + 8);
-    // Still at the table just before leaveAfterS, home after.
-    expect(near(frames[ended + Math.floor((M.leaveAfterS - 0.2) * 30)]!.at[1]!, hand2!.workAt!)).toBe(true);
-    expect(near(frames[frames.length - 1]!.at[1]!, hand2!.at)).toBe(true);
+    return { crew, frames };
+  }
+  /** A stand drilled down by 4 s, a connection (over in half a second in the sim), and four seconds for the top drive to climb. */
+  function connection(): (t: number, w: FloorWork | null) => Partial<FloorWorkInput> {
+    let climbing = 0;
+    return (t, w) => {
+      if (w?.step === 'up') climbing += dt;
+      return { leftM: t < 4 ? 4 - t : 9, connection: t >= 4 && t < 4.5, atTable: t >= 4 && climbing === 0, caughtUp: climbing > 4 };
+    };
+  }
+  const jobs = CREW.map((m) => m.job!);
+  const moved = (a: FloorWork, b: FloorWork, k: 'slips' | 'reach'): boolean => Math.abs(a[k] - b[k]) > 1e-5;
+
+  it('moves the slips and the tongs only with hands on them', () => {
+    const { crew, frames } = play(connection(), 30);
+    let [slipsMoved, tongsMoved] = [0, 0];
+    for (let k = 1; k < frames.length; k++) {
+      const [a, b] = [frames[k - 1]!, frames[k]!];
+      if (moved(a.w, b.w, 'slips')) {
+        slipsMoved++;
+        expect(b.hands[jobs.indexOf('slips')]!.hold).toBeGreaterThan(0.95);
+      }
+      if (moved(a.w, b.w, 'reach')) {
+        tongsMoved++;
+        for (const job of ['leadTong', 'backupTong']) expect(b.hands[jobs.indexOf(job as never)]!.hold).toBeGreaterThan(0.95);
+      }
+    }
+    // The whole connection was played, in and out.
+    expect(slipsMoved).toBeGreaterThan(60);
+    expect(tongsMoved).toBeGreaterThan(120);
+    expect(frames[frames.length - 1]!.w).toMatchObject({ step: 'idle', slips: 0, reach: 0 });
     crew.dispose();
   });
 
-  it('works the slips as they go in and come out, and stands by between', () => {
-    const { crew, run } = floor();
-    run({ ...SLIPS, slips: false }, 4); // stepped up, ready for the slips
-    expect(crew.states()[0]!.working).toBe(false);
-    run(SLIPS, 0.5);
-    expect(crew.states()[0]!.working).toBe(true);
-    run(SLIPS, M.workS);
-    expect(crew.states()[0]!.working).toBe(false);
+  it('keeps each hand by their tool while it moves, with no jolt in the body or the tool', () => {
+    const { crew, frames } = play(connection(), 30);
+    jobs.forEach((_, i) => {
+      for (const f of frames) if (f.hands[i]!.hold > 0.95) expect(f.hands[i]!.reach).toBeLessThan(0.95);
+      expect(jolt(frames.map((f) => f.hands[i]!.at))).toBeLessThan(0.008);
+      expect(jolt(frames.map((f) => f.hands[i]!.tool))).toBeLessThan(0.004);
+    });
     crew.dispose();
   });
 
-  it('stands back where the machines do the work', () => {
-    const { crew, run } = floor();
-    const [hand1, hand2, motorhand] = tuning.crew.members;
-    run({ ...SLIPS, roughneck: true, tongs: false }, 8);
-    const at = crew.positions();
-    // The roughneck comes in on floorhand 1's side: they stay at their spot; floorhand 2 works the slips.
-    expect(near(at[0]!, hand1!.at)).toBe(true);
-    expect(near(at[1]!, hand2!.slipsAt!)).toBe(true);
-    expect(near(at[2]!, motorhand!.at)).toBe(true);
+  it('stays at the table between the stands of a trip, and goes back to their spots a while after', () => {
+    const { crew, frames } = play((t) => ({ drilling: false, tripping: t < 40, leftM: Infinity }), 40 + tuning.crew.work.leaveAfterS + 12);
+    const home = (k: number, i: number): number => Math.hypot(frames[k]!.hands[i]!.at[0] - CREW[i]!.at[0], frames[k]!.hands[i]!.at[2] - CREW[i]!.at[2]);
+    for (let k = 10 * 60; k < 40 * 60; k++) expect(home(k, jobs.indexOf('slips'))).toBeGreaterThan(0.5);
+    jobs.forEach((_, i) => expect(home(frames.length - 1, i)).toBeLessThan(0.02));
     crew.dispose();
+  });
+
+  it('stands back where the machines do the work, and with Fast or Skip on', () => {
+    const still = (extra: Partial<FloorWorkInput>, who: number[]): void => {
+      const drill = connection();
+      const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
+      for (const i of who) for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - CREW[i]!.at[0], f.hands[i]!.at[2] - CREW[i]!.at[2])).toBeLessThan(0.01);
+      crew.dispose();
+    };
+    still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
+    still({ handsOff: true }, [0, 1, 2]);
+    still({ hurry: true }, [0, 1, 2]);
+  });
+});
+
+describe('running from a blowout', () => {
+  it('sets off, turns and stops without a jolt', () => {
+    const run = new Runner([0, 0, 0], 0);
+    const body: [number, number, number][] = [];
+    const turn: [number, number, number][] = [];
+    for (let k = 0; k < 180; k++) {
+      const d = (k / 60) * tuning.blowout.runMPerS;
+      // Off the way they weren't facing, then round a square corner.
+      run.step({ at: d < 5 ? [2, 0, -d] : [2 + d - 5, 0, -5], heading: d < 5 ? Math.PI : Math.PI / 2, running: true, off: false }, 1 / 60);
+      if (k > 20) body.push([run.at.x, run.at.y, run.at.z]);
+      turn.push([run.heading, 0, 0]);
+    }
+    expect(jolt(body)).toBeLessThan(0.015);
+    expect(jolt(turn)).toBeLessThan(0.03);
+    expect(Math.cos(run.heading - Math.PI / 2)).toBeCloseTo(1, 2);
   });
 });

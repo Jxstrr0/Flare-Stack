@@ -47,7 +47,7 @@ function played(career: Career): WellResult {
       parHours: 60,
       hours: 60,
       fee: 1_000_000,
-      bonus: 0, rush: 0,
+      bonus: 0, early: 0,
       standby: 0,
       costs: { rig: 800_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
       consumablesPaidBy: 'operator',
@@ -159,7 +159,8 @@ describe('call-outs', () => {
     for (let s = 0; s < 2 * 3600 && tour.pit.influxBbl < 5; s++) step(tour, drill, 1);
     expect(tour.pit.influxBbl).toBeGreaterThanOrEqual(5);
     expect(act(tour, 'shutIn')).toBe(true);
-    // Killed (the kill itself is the kill tests' business): dead gauges, the kick out.
+    // Killed (the kill itself is the kill tests' business): dead gauges, the kick out, the mud holding the sand.
+    tour.live.poreMarginPpg = 0.1;
     tour.live.sidppPsi = 0;
     tour.live.casingPsi = 0;
     tour.live.kickInHoleBbl = 0;

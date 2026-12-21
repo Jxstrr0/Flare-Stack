@@ -34,9 +34,10 @@ single rig (valued at $300k).
   it. The career screen names the heal; the plan screen's safety line shows
   the streak. Near misses never cost reputation.
 - Crew pace (Kelbo, 20 Dec 2026; `safety.json` `pace`, pause card): Careful
-  makes connections, trips and casing runs ×1.25 as long at ×0.5 the
+  makes connections, trips and casing runs ×1.1 as long (×1.25 before the sim audit of 21 Dec 2026) at ×0.5 the
   incident risk; Push ×0.75 as long at ×2. Steady changes nothing. The speed
-  button (Fast, Skip) only skips time and never changes the risk.
+  button (Fast, Skip) only skips time and never changes the risk. The plan screen shows the
+  hours and the money at the pace picked.
 - Promotion: wells handed over at TD count toward the next rank; a lost-time
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8
@@ -73,8 +74,30 @@ reputation must meet the template's `needs`. Contracts are cut to what the
 rank may take (relief: daywork; driller and senior: daywork and footage). Past −$500k
 only the three shallowest templates on daywork are offered. The board is
 drawn from the career's seed and well count, so it is the same after a
-reload. `lockedTemplates` says what each closed well needs, for the career
-screen to show as a goal.
+reload.
+
+The board moves on with the player (Kelbo, 21 Dec 2026; numbers in
+`career.json` `board`):
+
+- **No type three times running.** A type drilled on both of the last two
+  wells is left off, unless it's the only work the rig has. One drilled on
+  either of them comes up only when fresher types run short.
+- **Outgrown wells go.** A type needing a rig two or more styles smaller than
+  any Sundog owns (single wells for a triple) only fills a short board.
+- **One of its own.** Every board has a well of the kind the player's rig was
+  built for, when one is open.
+- **The loaned triple.** After seven wells handed over, a driller or higher
+  with no triple sees a Coldspring well on a triple lent by the operator
+  (`loanOffer`): daywork only, and it waits on the board until it's drilled.
+  Another comes three wells after the last, until Sundog has a triple of its
+  own; owning one is what opens footage pay, Fireweed's pads and Coldspring
+  wells back to back. The rig comes with its own kit, plus Sundog's kit that
+  travels. Losing the well costs the insurance excess (`economy.json`
+  `loanExcessShare` of the rig's price) in place of the usual repairs. In the
+  whole-career bot the careful driver now leaves Esker at well 8 and buys the
+  triple at about wells 28 to 35; rig prices are unchanged.
+
+`lockedTemplates` says what each closed well needs, for the career map.
 
 Each offer shows its par hours and what each contract should make at par
 (the plan screen's own estimate, on the well's default plan), then one line
@@ -94,6 +117,24 @@ shows the same two lines.
 
 A well from a single's template drilled on the double uses the double
 (`wellForOffer`).
+
+### Jobs with a twist
+
+From Driller, about one offer in three carries one special term (Kelbo,
+21 Dec 2026; `src/game/twists.ts`, numbers in `career.json` `twists`). It is
+drawn from the well's seed, and its dollars are a share of what the well
+should make at par, fixed when it is offered. The offer, the plan screen and
+the first radio call say it; the report has a line for it.
+
+| Term | What it asks | Met | Missed |
+| --- | --- | --- | --- |
+| Rush job | Hand over within 1.1 x par hours. The toolpush calls the last fifth and the end; the pause card counts down. Never offshore or on the ice road. | +35% | late: -20% |
+| Tight hole | The mud logger doesn't call the rock ahead or a drilling break. Pit, gas and loss calls stay. | +20% | |
+| Trouble next door | One layer fractures 0.6 ppg over the planned mud. The forecast shows it. Vertical wells only. | +30% | |
+| No-kick bonus | No kick on the well's record. | +20% | |
+
+A well that isn't handed over pays nothing on its term. Pads, loaned rigs,
+legend wells and wells sent to a fleet rig have none.
 
 ## Pads (Fireweed Basin)
 
@@ -117,7 +158,9 @@ two taps on the career screen) costs `quitReputation` (5).
   in for half of what was spent on it (its price plus its rig kit); kit
   marked "rig" goes with it, kit that travels comes along. The triple and
   the heavy rig come with their own autodriller, new (`comesWith` in
-  `rigs.json`).
+  `rigs.json`). A trade down pays Sundog what is left of the trade-in, and
+  goes through at any balance: it is the way out for a career in debt on an
+  offshore or Arctic rig with no well on the board (`canTradeDown`).
 - Some kit fits only the big rigs (`rigs` in `upgrades.json`): the shop
   doesn't offer it on a smaller one, and `buyKit` refuses it (`'rig'`).
 
@@ -203,7 +246,16 @@ mud hand reads the gas as often, until Sundog buys the kit.
   free play, and the career begins with its first well off the board.
 - Shows Sundog's money (amber on the bank line, red past it), reputation,
   how far the next promotion is, the safety record, what the last well did
-  (a promotion stands out), the job board and what is still to come.
+  (a promotion stands out), the career map and the job board.
+- **The career map** (Overview tab, `src/ui/careermap.ts`; Kelbo, 21 Dec 2026)
+  took the place of the "Still to come" list. A sketch of Tallgrass and the
+  fields past it, with a pin for each of the six regions in the order they
+  open, and the finale. Tapping one says what the region throws at you, the
+  rig and reputation it needs, how many of its well types are open, the wells
+  handed over there and its legend. It opens on the next goal: the first
+  region not open yet, then the first legend not done. The road is solid as
+  far as the regions run open. It only shows the way; wells and legends are
+  still taken on the Jobs tab.
 - **Take this well** runs `takeOffer` and opens the plan screen. Part-way
   through a career well the board is for the next one (no Take buttons), and
   the pause card has no Hold to start again: no rewinding.

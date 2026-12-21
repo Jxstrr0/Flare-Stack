@@ -136,6 +136,26 @@ tune by ear.
   middle loops seamlessly. Trimmed, evened to about -16 LUFS, mono 32 kHz
   64 kbps. Masters are kept outside the repo.
 
+## The blowout, phone speakers and repeats (audit fixes L1, L11, L13, 21 Dec 2026)
+
+No new recordings: this is all the game's own generator and the files above.
+
+- **The blowout roars.** The sim stops when a well is lost, so the rig used to
+  fall nearly silent after the horn. `src/audio/blowoutsound.ts` now makes the
+  gas roar, then the fire and its crackle, from filtered noise, about 10 dB
+  louder than drilling. It follows the same spray and fire the window draws
+  (`blowoutLook`, posted with the weather in `setSceneAmbient`), and the cab
+  shakes with it the whole time (`ShakeInput.blowout`, `render.json` `shake`).
+  An underground blowout only rumbles. Once the report card is up it dies
+  away; on Flat it plays for a few seconds. Levels: `audio.json` `blowout`.
+- **Phone speakers.** They can't play the diesel's deep notes, so its mids are
+  lifted (`engineMidsDb` around `midsHz`) and the pump is up. The sound above
+  300 Hz is about 7 dB louder while drilling, the whole mix about 1 dB.
+- **Repeats.** Each one-off recording plays at a slightly different pitch and
+  level every time (`playShot`, `audio.json` `variation`). A routine radio
+  line heard in the last five minutes is just a click; the strip still shows
+  it (`voice.infoRestSeconds`). Warnings always speak.
+
 ## The phone buzz (milestone 12)
 
 Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the

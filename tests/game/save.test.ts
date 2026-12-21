@@ -80,6 +80,10 @@
 //                  then 40 minutes with the pumps off
 //   v27.json       the first save with a kick nobody shut in: the practice
 //                  well with the pay sand flowing at TD, KICK red
+//   v28.json       the first save with a job to finish after a shut-in: the
+//                  practice well shut in half an hour into a bit trip
+//   v29.json       the first save with a bit for each section: a free-play
+//                  Coldspring well planned with a tricone below the casing
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -90,7 +94,7 @@ import { CURRENT_VERSION, FIRST_KEPT_VERSION, fromLocalRecord, migrate, SaveForm
 import { newTour, payCareerWell, sessionFromSave, toSave, type Settings } from '../../src/game/session';
 import { firstHands } from '../../src/game/hands';
 import { forgetSavedWells } from '../../src/sim/data';
-import { getWell, step, type Inputs } from '../../src/sim/tour';
+import { act, getWell, step, type Inputs } from '../../src/sim/tour';
 
 afterEach(() => forgetSavedWells());
 
@@ -624,6 +628,38 @@ describe('the depth log (version 7)', () => {
     for (let i = 0; i < 30; i++) step(session.tour, { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 10.9, chokeOpen: 0 }, 1);
     expect(session.tour.kicks).toHaveLength(1);
     expect(session.tour.kicks[0]!.sizeBbl).toBeGreaterThan(size);
+  });
+
+  it('loads v29.json with its bits, and every older save with none', () => {
+    expect(migrate(JSON.parse(fixture('v29.json'))).tour.plan.bits).toEqual(['pdc', 'tricone']);
+    for (const name of ['v28.json', 'v14.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.plan.bits, name).toBeUndefined();
+    const bent = JSON.parse(fixture('v29.json'));
+    bent.tour.plan.bits = ['pdc', 'diamond'];
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
+  });
+  it('loads v28.json and finishes its bit trip, and every older save with no job', () => {
+    const session = sessionFromSave(migrate(JSON.parse(fixture('v28.json'))), settings());
+    const { tour } = session;
+    expect(tour.shutIn.job).toMatchObject({ mode: 'trip' });
+    const left = tour.shutIn.job?.secondsLeft;
+    act(tour, 'openUp');
+    expect(tour.mode).toBe('trip');
+    expect(tour.modeSecondsLeft).toBe(left);
+    step(tour, GOOD, 1);
+    expect(tour.modeSecondsLeft).toBeLessThan(left as number);
+    for (const name of ['v27.json', 'v26.json', 'v14.json', 'v6.json']) {
+      const old = migrate(JSON.parse(fixture(name))).tour;
+      expect(old.shutIn.job, name).toBeNull();
+      expect(old.pit, name).toMatchObject({ lowBbl: Math.min(0, old.pit.gainBbl), lowAt: old.seconds, flowingHardSeconds: 0 });
+    }
+  });
+
+  it('refuses a bent shut-in job', () => {
+    for (const job of [{ mode: 'casing', secondsLeft: 60 }, { mode: 'trip', secondsLeft: 'long' }, 5]) {
+      const bent = JSON.parse(fixture('v28.json'));
+      bent.tour.shutIn.job = job;
+      expect(() => migrate(bent), JSON.stringify(job)).toThrow(SaveFormatError);
+    }
   });
 
   it('refuses a bent pace or clean streak', () => {

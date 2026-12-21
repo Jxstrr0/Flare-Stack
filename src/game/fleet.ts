@@ -16,11 +16,11 @@ import safetyTuning from '../data/tuning/safety.json';
 import { incidentFactor, wageDollarsPerDay } from '../sim/crewskill';
 import { isArctic, isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
 import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit';
-import { defaultChoices, makePlan, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
+import { dayworkPay, defaultChoices, makePlan, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
 import { crewAfterWell, crewVoiceSet, fitKit, fleetVoiceSet, hiredVoiceSet, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
-import { dayworkPay, weatherStandby } from './economy';
+import { weatherStandby } from './economy';
 import { yardStars, type Company } from './company';
 import { cleanedUp, wornAfterWell } from './rigLook';
 
@@ -91,7 +91,8 @@ export function rigCanDrill(rig: RigId, t: WellTemplate): boolean {
   return rigRank(rig) >= rigRank(t.rig) && reaches;
 }
 
-function rigRank(rig: RigId): number {
+/** A land rig's size: its place in rigs.json, smallest first. */
+export function rigRank(rig: RigId): number {
   return Object.keys(RIGS).indexOf(rig);
 }
 
@@ -575,7 +576,7 @@ function offScreenProfit(
       const clean = !p.lost && !p.lostTime && worked <= plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
       const pay = dayworkPay(well, plan, { worked, weatherHours: p.weatherHours, clean });
       fee = pay.fee;
-      bonus = pay.bonus + pay.rush;
+      bonus = pay.bonus + pay.early;
       break;
     }
     case 'footage':

@@ -13,8 +13,7 @@ import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
 import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
 import { blowoutTimes, CREW, offAt, pathLength } from '../../src/render/blowout';
-import { clipRate, derrickEscape, derrickPath, moveFor, packUrl as crewPackUrl, stripDrift } from '../../src/render/rigkit/kitCrew';
-import { turnToward } from '../../src/render/crew';
+import { closeLoop, derrickEscape, derrickPath, packUrl as crewPackUrl, rungAt, stripDrift } from '../../src/render/rigkit/kitCrew';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 type Spec = { colour: string; kind: string; texture?: string; colourTexture?: boolean; tile?: number; snow: number; grime: number };
@@ -89,23 +88,6 @@ describe('rig kit (rig v2)', () => {
     expect(crewPackUrl()).toMatch(/^https:\/\/assets\.longlight\.games\/flarestack\/rigkit\/crew-[0-9a-f]+\/$/);
   });
 
-  it('picks a crew move that fits: stand, work, walk or run, nothing else', () => {
-    expect(moveFor(0, false)).toBe('idle');
-    expect(moveFor(0, true)).toBe('work');
-    expect(moveFor(1.4, true)).toBe('walk');
-    expect(moveFor(4, false)).toBe('run');
-  });
-
-  it("doesn't flicker between walk and stand at the ends of a walk, and steps round to turn", () => {
-    // Slowing to a stop keeps walking a little lower than it takes to start.
-    expect(moveFor(0.09, false, false)).toBe('idle');
-    expect(moveFor(0.09, false, true)).toBe('walk');
-    expect(moveFor(0.02, false, true)).toBe('idle');
-    // Turning on the spot steps round rather than swivelling on the heels.
-    expect(moveFor(0, true, false, 3)).toBe('walk');
-    expect(moveFor(0, true, false, 0.5)).toBe('work');
-  });
-
   it('takes the forward travel out of a walk clip but keeps the hips bobbing', () => {
     // A one-second walk loop that carries the hips 1.2 m forward along z and bobs them 5 cm.
     const times = [0, 0.25, 0.5, 0.75, 1];
@@ -121,17 +103,24 @@ describe('rig kit (rig v2)', () => {
     expect(stripDrift(new THREE.AnimationClip('idle', 1, []))).toBe(0);
   });
 
-  it('plays the walk and run in step with the ground, and turns the short way round', () => {
-    expect(clipRate('walk', 1.4, 1.4)).toBeCloseTo(1);
-    expect(clipRate('walk', 0.45, 0.99)).toBeCloseTo(0.45 / 0.99); // the ladder: slow steps
-    expect(clipRate('walk', 2.1, 1.4)).toBeCloseTo(1.5);
-    expect(clipRate('idle', 3, 1)).toBe(1);
-    expect(clipRate('run', 99, 2.7)).toBe(2.5);
-    expect(clipRate('walk', 1.4, undefined)).toBe(1);
-    // From just left of north to just right: a small turn through north, not round the back.
-    expect(turnToward(Math.PI - 0.1, -Math.PI + 0.1, 1)).toBeCloseTo(Math.PI + 0.1);
-    expect(turnToward(0, 2, 0.5)).toBeCloseTo(0.5);
-    expect(turnToward(0, 0.2, 0.5)).toBeCloseTo(0.2);
+  it('closes a recorded loop: it starts at once and ends where it began, and leaves shared key times alone', () => {
+    const times = new Float32Array([0.1, 0.6, 1.1]);
+    const hips = new THREE.VectorKeyframeTrack('Bip01_Pelvis.position', [0], [0, 0, 0]);
+    hips.times = times;
+    hips.values = new Float32Array([0, 1, 0, 0, 1.1, 0, 0, 1.04, 0]);
+    const turn = new THREE.QuaternionKeyframeTrack('Bip01_Head.quaternion', [0], [0, 0, 0, 1]);
+    turn.times = times; // as the pack's loader shares them
+    turn.values = new Float32Array([0, 0, 0, 1, 0, 0.1, 0, 0.995, 0, 0.05, 0, 0.9987]);
+    const clip = new THREE.AnimationClip('idle', 1.1, [hips, turn]);
+    closeLoop(clip);
+    expect(clip.duration).toBeCloseTo(1);
+    for (const t of clip.tracks) {
+      expect(t.times[0]).toBeCloseTo(0);
+      const n = t.getValueSize();
+      const v = [...t.values];
+      v.slice(-n).forEach((x, a) => expect(x).toBeCloseTo(v[a]!, 3));
+    }
+    expect(times[0]).toBeCloseTo(0.1);
   });
 });
 
@@ -152,6 +141,24 @@ describe('the derrickhand (rig v2)', () => {
       // They walk on from off the rig, on the ground.
       expect(path.points[0]![1]).toBe(-kit.rigs[style].floorHeight);
     }
+  });
+
+  it('climbs by turns, each foot resting on a rung before it moves on, never back down', () => {
+    const rung = render.crew.derrickhand.rungM;
+    const onRung = (y: number): boolean => Math.abs(y / rung - Math.round(y / rung)) < 1e-6;
+    let last: [number, number] | null = null;
+    const rests = [0, 0];
+    for (let c = 0; c < 4; c += 0.01) {
+      const feet: [number, number] = [rungAt(c, false), rungAt(c, true)];
+      feet.forEach((y, i) => (rests[i]! += onRung(y) ? 1 : 0));
+      expect(Math.abs(feet[0] - feet[1])).toBeLessThanOrEqual(rung * 2);
+      if (last) feet.forEach((y, i) => {
+        expect(y).toBeGreaterThanOrEqual(last![i]! - 1e-9);
+        expect(y - last![i]!).toBeLessThan(0.05);
+      });
+      last = feet;
+    }
+    for (const n of rests) expect(n / 400).toBeGreaterThan(0.18);
   });
 
   it('has no way off when they are down, rides the escape line from the board, and goes back down the ladder otherwise', () => {

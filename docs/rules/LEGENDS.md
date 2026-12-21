@@ -101,7 +101,16 @@ so they come once those land. The other four can be built now.
   hydrate layers and an always-real transition at 9,400 to 10,200 ft. Its
   template says `lateStart`, so its start date is always late, with the
   least road any Frostbank offer has: `slackMin` times par
-  (`drawStartDay`'s `alwaysLate`). Both need the player to sit in that rig.
+  (`drawStartDay`'s `alwaysLate`). Both need the player to sit in that rig,
+  or for Storm Gate to lease one.
+- **Leasing the semi** (Kelbo, 21 Dec 2026). The first five legends fell
+  within months of each other and Storm Gate about 400 to 700 days later,
+  spent saving $18M for a rig needed once. A Rig manager with no semi can now
+  lease one for that well: `legends.json` `lease`, $6M up front, two taps.
+  The rent is gone whatever the well does, each new try pays it again, and a
+  lost well costs the insurance excess in place of the usual repairs. The rig
+  comes with its own kit plus Sundog's kit that travels. Buying one still
+  opens Grey Banks' deep-water wells.
 - A template's pressures below a flagged transition are written before the
   rise: the well checker adds up to 1.5 ppg below the band's top, so the
   forecast there leaves room for it.

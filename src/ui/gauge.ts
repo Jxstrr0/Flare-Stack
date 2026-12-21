@@ -38,6 +38,8 @@ export interface Gauge {
   /** Marks the amber and red zones under the bar (null for none). */
   zones(z: GaugeZones | null): void;
   setSelected(selected: boolean): void;
+  /** Dims a reading kept from before a connection (src/ui/hold.ts). */
+  setHeld(held: boolean): void;
 }
 
 /** The bar's drawing box: 100 wide, so positions are percentages. */
@@ -126,6 +128,9 @@ export function createGauge(o: GaugeOptions): Gauge {
     },
     setSelected(selected) {
       setAttr(root, 'aria-pressed', selected ? 'true' : 'false');
+    },
+    setHeld(held) {
+      setData(root, 'held', held ? 'true' : 'false');
     },
   };
 }

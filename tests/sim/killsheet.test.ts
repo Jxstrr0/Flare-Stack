@@ -159,8 +159,8 @@ describe('the Kill tab with the driller\u2019s own sheet', () => {
   it('shows what to work from, not the answers, and the four boxes', () => {
     const v = cabView(s, 'oilfield', STILL, 'spp', 'open');
     const rows = v.killSheet.rows.map(([k]) => k);
-    expect(rows).toEqual(expect.arrayContaining(['SIDPP', 'Depth (TVD)', 'String volume', 'Pump output', 'Slow pump rate', 'Mud in the hole']));
-    expect(rows).not.toContain('ICP');
+    expect(rows).toEqual(expect.arrayContaining(['Drillpipe, shut in (SIDPP)', 'Depth (TVD)', 'String volume', 'Pump output', 'Slow pump rate', 'Mud in the hole']));
+    expect(rows).not.toContain('Drillpipe at the start (ICP)');
     expect(rows).not.toContain('Kill mud');
     expect(v.killSheet.summary).toBeNull();
     expect(v.killSheet.chart).toBeNull();
@@ -174,7 +174,7 @@ describe('the Kill tab with the driller\u2019s own sheet', () => {
 
   it('shows the full sheet again once it checks out', () => {
     const v = cabView(s, 'oilfield', STILL, 'spp', 'checked');
-    expect(v.killSheet.rows.map(([k]) => k)).toContain('ICP');
+    expect(v.killSheet.rows.map(([k]) => k)).toContain('Drillpipe at the start (ICP)');
     expect(v.killSheet.form?.checked).toBe(true);
   });
 

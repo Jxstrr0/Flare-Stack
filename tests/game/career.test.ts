@@ -45,10 +45,15 @@ describe('the shared names', () => {
 import {
   buyKit,
   buyRig,
+  canTradeDown,
+  rigsFor,
+  playerCanDrill,
   daysSinceLostTime,
   finishWell,
   healBack,
   jobBoard,
+  kitForOffer,
+  workable,
   taperedGain,
   kitPrice,
   lockedTemplates,
@@ -67,10 +72,13 @@ import {
   type WellResult,
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
+import { templateById } from '../../src/sim/templates';
 import { checkWell } from '../../src/sim/wellcheck';
 import { lullDays } from '../../src/game/calendar';
 import { rigWithKit, mudDriftPpgPer1000Ft, bounceFactor, freezeFactor } from '../../src/sim/kit';
 import { RIGS } from '../../src/sim/data';
+import { careerView } from '../../src/ui/careerview';
+import { formatter } from '../../src/ui/format';
 import { TEMPLATES } from '../../src/sim/templates';
 
 function settlement(over: Partial<Settlement> = {}): Settlement {
@@ -81,7 +89,7 @@ function settlement(over: Partial<Settlement> = {}): Settlement {
     hours: 12,
     standby: 0,
     fee: 60000,
-    bonus: 6000, rush: 0,
+    bonus: 6000, early: 0,
     costs: { rig: 45000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
     consumablesPaidBy: 'operator',
     profit: 21000,
@@ -258,12 +266,85 @@ describe('the job board', () => {
   });
 });
 
+describe('a job board that moves on', () => {
+  /** A career that has drilled these templates, in order. */
+  const drilled = (over: Partial<Career>, ids: string[]): Career => {
+    const base = finishWell({ ...newCareer('v') }, result({ wellId: 'esker-01~x' })).career;
+    const one = base.log[0]!;
+    return { ...newCareer('v'), rank: 'senior', reputation: 70, ...over, wellsDrilled: ids.length, log: ids.map((id, i) => ({ ...one, wellId: `${id}~${i}` })) };
+  };
+  const triple = { rig: 'triple' as const, rigSpent: RIGS.triple.price };
+  const ids = (c: Career): string[] => jobBoard(c).map((o) => o.templateId);
+
+  it('never offers the same type three times running, on any date', () => {
+    for (let day = 0; day < 360; day += 10) {
+      const c = drilled({ day }, ['esker-02', 'esker-04', 'esker-04']);
+      const board = ids(c).filter((id) => id !== 'coldspring-01');
+      if (board.length > 1) expect(board, `day ${day}`).not.toContain('esker-04');
+    }
+  });
+
+  it('always has a well for the rig, even if every type it could drill was just drilled', () => {
+    // Past the bank line only three cheap types are left, and breakup is the only empty board.
+    for (const money of [100_000, -600_000]) {
+      for (const reputation of [0, 20, 40, 70]) {
+        for (const rig of ['single', 'double', 'triple', 'heavy'] as const) {
+          for (let day = 0; day < 360; day += 15) {
+            const c = drilled({ money, reputation, rig, day }, ['esker-01', 'esker-01']);
+            if (openTemplates(c).some((t) => workable(c, t))) expect(jobBoard(c).some((o) => playerCanDrill(c, o)), `${rig} ${reputation} ${day}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('drops single-rig wells for a triple, and always has a well of its own kind', () => {
+    for (let day = 0; day < 360; day += 10) {
+      for (const reputation of [40, 50, 70]) {
+        const c = drilled({ ...triple, reputation, day }, ['esker-06', 'esker-06']);
+        const own = openTemplates(c).filter((t) => t.rig === 'triple' && workable(c, t));
+        const board = ids(c).map((id) => templateById(id)!);
+        if (own.length > 0) expect(board.some((t) => t.rig === 'triple')).toBe(true);
+        if (openTemplates(c).filter((t) => t.rig !== 'single' && workable(c, t)).length > 3) expect(board.some((t) => t.rig === 'single')).toBe(false);
+      }
+    }
+  });
+
+  it('lends a triple for one Coldspring well after seven wells, and again every third well', () => {
+    const seven = ['esker-01', 'esker-02', 'esker-03', 'esker-04', 'esker-05', 'esker-08', 'esker-09'];
+    const loanOn = (c: Career) => jobBoard(c).find((o) => o.loan);
+    const c = drilled({ reputation: 45 }, seven);
+    const offer = loanOn(c)!;
+    expect(offer.templateId).toMatch(/^coldspring-0[12]$/);
+    expect(offer).toMatchObject({ contracts: ['daywork'], loan: 'triple' });
+    expect(playerCanDrill(c, offer)).toBe(true);
+    const well = wellForOffer(c, offer);
+    expect(well).toMatchObject({ rig: 'triple', loan: true });
+    expect(checkWell(well)).toEqual([]);
+    // The loaned rig brings its own kit; only kit that travels comes from Sundog's rig.
+    const kit = kitForOffer({ ...c, upgrades: [{ id: 'ironRoughneck', secondHand: false }] }, offer).map((u) => u.id);
+    expect(kit).toContain('autodriller');
+    expect(kit).not.toContain('ironRoughneck');
+    // Not before, not for a relief driller, not owing past the bank line, and not on a triple.
+    expect(loanOn(drilled({ reputation: 45 }, seven.slice(1)))).toBeUndefined();
+    expect(loanOn({ ...c, rank: 'relief' })).toBeUndefined();
+    expect(loanOn({ ...c, money: -600_000 })).toBeUndefined();
+    expect(loanOn({ ...c, ...triple })).toBeUndefined();
+    // After one, two wells on Sundog's own rig, then another type; it waits there until it's taken.
+    const after = (more: string[]) => loanOn(drilled({ reputation: 45 }, [...seven, 'coldspring-01', ...more]));
+    expect(after([])).toBeUndefined();
+    expect(after(['esker-04'])).toBeUndefined();
+    expect(after(['esker-04', 'esker-02'])?.templateId).toBe('coldspring-02');
+    expect(after(['esker-04', 'esker-02', 'esker-05'])?.loan).toBe('triple');
+  });
+});
+
 describe('pads', () => {
   const senior = (): Career => ({ ...newCareer('pad'), rank: 'senior', reputation: 60, rig: 'triple', rigSpent: RIGS.triple.price, money: 500000 });
 
   it('offers Fireweed wells as pads of 2 to 4, and the pad is the whole board until it is done', () => {
     const c = senior();
-    const pads = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => jobBoard({ ...c, log: Array(n).fill(c.log[0]) }, 'fireweed'));
+    const pads = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => jobBoard({ ...c, seed: `pad${n}` }, 'fireweed'));
     expect(pads.length).toBeGreaterThan(0);
     for (const o of pads) {
       expect(o.pad?.well).toBe(1);
@@ -347,6 +428,39 @@ describe('the shop', () => {
     expect(moved.rigSpent).toBe(600000);
     expect(buyRig(moved, 'double')).toBe('sameRig');
     expect(buyRig({ ...c, money: 0 }, 'double')).toBe('money');
+  });
+
+  it('trades down at any balance and pays out what is left of the trade-in', () => {
+    const semi: Career = { ...newCareer(), rank: 'manager', rig: 'semi', rigSpent: RIGS.semi.price, money: -4000000 };
+    expect(rigCost(semi, 'heavy')).toBe(3200000 - 9000000);
+    const heavy = buyRig(semi, 'heavy') as Career;
+    expect(heavy.money).toBe(1800000);
+    expect(heavy.rigSpent).toBe(RIGS.heavy.price);
+    // A move that costs something still needs the money on hand.
+    expect(buyRig({ ...semi, rig: 'heavy', rigSpent: RIGS.heavy.price }, 'triple')).toMatchObject({ money: -3600000 });
+    expect(buyRig({ ...semi, rig: 'triple', rigSpent: RIGS.triple.price }, 'heavy')).toBe('money');
+    // The rig list says what Sundog is paid, and lets it go ahead in debt.
+    const offer = careerView(semi, formatter('oilfield')).shop.rigs.find((r) => r.rig === 'heavy')!;
+    expect(offer.facts).toContain('Sundog is paid $5,800,000');
+    expect(offer.buy?.affordable).toBe(true);
+    // Trading down and back up never makes money.
+    const back = buyRig({ ...heavy, money: 20000000 }, 'semi') as Career;
+    expect(back.money).toBeLessThan(20000000 - RIGS.heavy.price);
+  });
+
+  it('always leaves a way on: every rig, at every reputation and debt, has a well or a free trade down to one', () => {
+    for (const rig of rigsFor('manager')) {
+      for (const reputation of [0, 20, 40, 60, 95]) {
+        for (const money of [-20000000, -4000000, -800000, -400000, -1]) {
+          const c: Career = { ...newCareer(), rank: 'manager', rig, rigSpent: RIGS[rig].price, reputation, money };
+          const at = `${rig}, reputation ${reputation}, ${money}`;
+          if (jobBoard(c).some((o) => playerCanDrill(c, o))) continue;
+          expect(canTradeDown(c), at).toBe(true);
+          const ways = (rigsFor('manager')).map((r) => buyRig(c, r)).filter((x): x is Career => typeof x === 'object');
+          expect(ways.some((x) => jobBoard(x).some((o) => playerCanDrill(x, o))), at).toBe(true);
+        }
+      }
+    }
   });
 
   it('sells the triple from Senior driller, with its own autodriller', () => {

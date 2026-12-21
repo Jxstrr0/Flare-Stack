@@ -83,6 +83,15 @@ credits left that month, resetting 4 Jan 2027. Kelbo said yes to one take a line
 - **Credits:** one ledger row per file (`voice-001` to `voice-108`), licence
   ElevenLabs, written into `CREDITS.md`.
 
+## Even loudness (21 Dec 2026)
+
+The recordings differ by up to 19 dB as heard through the radio, with the
+toolpush among the quietest. `src/data/voice/levels.json` turns each line up
+or down (`voiceGain`, before the radio's soft clip) so they land within about
+2 dB of each other; the files are untouched. After adding or redoing a line,
+run `node scripts/voice-levels.mjs <longlight-assets>/files/flarestack/voice`
+(it needs ffmpeg). A test fails if a line has no level.
+
 ## Redoing a line
 
 A redo spends credits, so it needs its own quote and Kelbo's yes first. Keep
@@ -153,6 +162,8 @@ dispatcher are not crew and keep their one voice.
   one each, eleven_v4, 6,900 credits. Sheet `audio/script-crews.csv` (line id
   = the first cast's id plus `-B` or `-C`, `same_as` names it). Masters
   (128 kbps) are in the project's files, `flarestack-crew-voices/`.
+- **Added later** (21 Dec 2026, inside Kelbo's 4,010 credit cap for the audit
+  round): DOG-FLOOR-0020, `radio.flowingHard`, in all three casts, 91 credits.
 - **Where they live:** the studio's assets host,
   `https://assets.longlight.games/flarestack/voice/crew-b/` and `crew-c/`
   (Jxstrr0/longlight-assets `files/flarestack/voice/`), because they would

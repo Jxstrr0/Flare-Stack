@@ -4,7 +4,9 @@
 //
 //   ?scene=killSheet   shut in on the kick, the kill sheet up, Kill tab open
 //   ?scene=seniorSheet the same, as a Senior driller who fills the sheet in
-//   ?scene=kill        circulating kill mud, a minute into the kill
+//   ?scene=kill        circulating kill mud, the gas on its way up the hole
+//   ?scene=lesson      the same, with the first tour's hold-the-line card up
+//   ?scene=dead        the kick killed, still shut in: Back to drilling on the button
 //   ?scene=done        the tour handed over, with the kick on the end card
 //   ?scene=blowout     drilling on through the kick: the well blows out a
 //                      moment after the scene opens (the 3D blowout scene)
@@ -19,6 +21,7 @@
 //                      waiting on weather past the heave compensator
 //   ?scene=riserGas    that well shut in at the seabed with gas past the
 //                      stack, rising in the riser: Divert on the button
+//   ?scene=eerie       another rig's flare on the horizon (add &at=1 for night)
 //   ?scene=disconnect  that well with a storm over the latch limit called:
 //                      Disconnect on the button
 //   ?scene=frostPlan   the plan screen for Frostbank's hardest well on a
@@ -50,11 +53,12 @@ import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { newCareer, type Career, type CareerWell } from './career';
 import type { KitId } from '../sim/kit';
+import { GUIDE_ORDER } from './guide';
 import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -204,6 +208,13 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'fleet') return { tour, inputs: still };
   // The finale card covers the cab; the tour under it only has to exist.
   if (id === 'finale') return { tour, inputs: still };
+  if (id === 'eerie') {
+    // The light on the horizon at its brightest, set by hand (it is rare);
+    // add &at=1 for the small hours.
+    runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1600);
+    tour.eerie = { id: 'farLight', fromFt: 0, startedAt: tour.seconds - 24 * 60, doneMinutes: 24 };
+    return { tour, inputs: DRILL };
+  }
   if (id === 'stuck') {
     // Stuck pipe, set by hand like the incident card (the guided well never
     // sticks by itself): the buttons, the lamp and the call are the sim's own.
@@ -256,8 +267,8 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
     return { ...still, gpm: slowRateGpm(), mudTargetPpg: mix, chokeOpen: choke };
   };
   const started = tour.seconds;
-  if (id === 'kill') {
-    runUntil(tour, pumping, () => tour.seconds - started >= 60 * 30);
+  if (id === 'kill' || id === 'lesson') {
+    runUntil(tour, pumping, () => tour.seconds - started >= 60 * 12);
     return { tour, inputs: pumping() };
   }
   runUntil(tour, pumping, () => tour.kill?.phase === 'check');
@@ -265,6 +276,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   const quiet = { ...still, mudTargetPpg: mix };
   runUntil(tour, () => ({ ...quiet, chokeOpen: choke }), () => tour.live.sppPsi <= 1);
   runUntil(tour, () => quiet, () => tour.kill?.phase === 'dead');
+  if (id === 'dead') return { tour, inputs: quiet };
   act(tour, 'openUp');
   runUntil(tour, () => ({ ...DRILL, mudTargetPpg: mix }), () => tour.mode === 'td');
   act(tour, 'runCasing');
@@ -346,7 +358,8 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
       view: id === 'done' || id === 'lateral' || offshore || frost ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
     planning: id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan',
-    guide: null,
+    // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
+    guide: id === 'lesson' ? { seen: GUIDE_ORDER.slice(0, GUIDE_ORDER.indexOf('killHold')), showing: null } : null,
     tips: null,
     scene: id,
   };

@@ -18,32 +18,56 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
-import { postFloorSound } from '../audio/floorsounds';
-import { approach, ease, type FloorWork } from './pose';
+import type { AddShadow } from './shadows';
+import { ease, type FloorWork } from './pose';
 
 const T = tuning.rotary;
 
 export interface Rotary {
   readonly group: THREE.Group;
-  /** Each frame: are the slips set (from the pose), and how far to move them. */
-  update(slipsSet: boolean, dt: number, still: boolean): void;
+  /** Each frame: how far the slips are from standing on the table (0) to seated in the bowl (1). */
+  update(slips: number): void;
   dispose(): void;
 }
-
-/** Eases in and out. */
 
 /**
  * Where the slips are when `t` of the way from standing on the table (0)
  * to seated in the bowl (1): lifted clear in an arc on the way.
  */
 export function slipsPlace(t: number): { x: number; y: number; tilt: number } {
-  const e = ease(Math.min(1, Math.max(0, t)));
+  const e = Math.min(1, Math.max(0, t));
   const seatY = T.tableTop + T.bushingHeight;
   return {
     x: T.parkX * (1 - e),
     y: seatY + Math.sin(e * Math.PI) * T.liftM,
     tilt: T.parkTilt * (1 - e),
   };
+}
+
+/** The turn of the three segments about the pipe: two handles to the slips hand's side (+x), one away. */
+const SLIPS_TURN = -Math.PI / 6;
+/** The handles rise this steeply from the segments before they bend up into the grips, radians. */
+const HANDLE_RISE = 0.8;
+const GRIP_M = 0.12;
+/** Where on a segment its handle is fixed: out from the pipe, and up. */
+const HANDLE_OUT_M = T.slipsRadius * 0.9;
+const HANDLE_UP_M = T.slipsHeight - 0.1;
+
+/**
+ * The middles of the two grips the slips hand holds (the left at +z, the
+ * right at -z: they face the pipe from +x), with the slips `t` of the way
+ * from the table to the bowl.
+ */
+export function slipsGrips(t: number, left: THREE.Vector3, right: THREE.Vector3): void {
+  const p = slipsPlace(t);
+  const r = HANDLE_OUT_M + T.handleM * Math.cos(HANDLE_RISE);
+  const y = HANDLE_UP_M + Math.sin(HANDLE_RISE) * T.handleM + GRIP_M / 2;
+  const x = r * Math.sin(Math.PI / 3 + SLIPS_TURN);
+  const z = r * Math.cos(Math.PI / 3 + SLIPS_TURN);
+  const cos = Math.cos(p.tilt);
+  const sin = Math.sin(p.tilt);
+  left.set(p.x + x * cos - y * sin, p.y + x * sin + y * cos, z);
+  right.set(left.x, left.y, -z);
 }
 
 /** Keeps what a builder makes, so its dispose() frees it all, with a material shorthand. */
@@ -94,7 +118,7 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
     new THREE.Vector2(T.pipeGrip, -0.05),
   ];
   for (let i = 0; i < 3; i++) {
-    const start = (i * 2 * Math.PI) / 3 + gap / 2;
+    const start = (i * 2 * Math.PI) / 3 + gap / 2 + SLIPS_TURN;
     const sweep = (2 * Math.PI) / 3 - gap;
     const seg = new THREE.LatheGeometry(outline, 6, start, sweep);
     pieces.push(seg.toNonIndexed());
@@ -104,13 +128,13 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
     const oz = Math.cos(mid);
     // The handle: a short bar out from the top, bent up into a grip.
     const bar = new THREE.CylinderGeometry(0.014, 0.014, T.handleM, 5);
-    bar.rotateX(Math.PI / 2 - 0.35);
-    bar.translate(0, Math.sin(0.35) * T.handleM * 0.5, T.handleM / 2);
-    const grip = new THREE.CylinderGeometry(0.016, 0.016, 0.12, 5);
-    grip.translate(0, Math.sin(0.35) * T.handleM + 0.06, T.handleM * Math.cos(0.35));
+    bar.rotateX(Math.PI / 2 - HANDLE_RISE);
+    bar.translate(0, Math.sin(HANDLE_RISE) * T.handleM * 0.5, (Math.cos(HANDLE_RISE) * T.handleM) / 2);
+    const grip = new THREE.CylinderGeometry(0.016, 0.016, GRIP_M, 5);
+    grip.translate(0, Math.sin(HANDLE_RISE) * T.handleM + GRIP_M / 2, T.handleM * Math.cos(HANDLE_RISE));
     for (const g of [bar, grip]) {
       g.rotateY(mid);
-      g.translate(ox * T.slipsRadius * 0.9, T.slipsHeight - 0.1, oz * T.slipsRadius * 0.9);
+      g.translate(ox * HANDLE_OUT_M, HANDLE_UP_M, oz * HANDLE_OUT_M);
       pieces.push(g.toNonIndexed());
     }
     for (const g of [seg, bar, grip]) g.dispose();
@@ -122,29 +146,12 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
   const slips = new THREE.Mesh(slipsGeometry, slipsMaterial);
   group.add(slips);
 
-  let set = 0; // 0 standing on the table, 1 seated in the bowl
-  let known = false;
-  let wanted = false; // what the slips were last asked for
-
-  function place(): void {
-    const p = slipsPlace(set);
-    slips.position.set(p.x, p.y, 0);
-    slips.rotation.z = p.tilt;
-  }
-
   return {
     group,
-    update(slipsSet, dt, still) {
-      const want = slipsSet ? 1 : 0;
-      // The hands just set or pulled the slips: the sound lands as they move
-      // (src/audio/floorsounds.ts). Not on the first frame, which only
-      // shows where they already are.
-      if (known && slipsSet !== wanted) postFloorSound(slipsSet ? 'slipsSet' : 'slipsPull');
-      wanted = slipsSet;
-      if (!known || still) set = want;
-      else set = approach(set, want, dt / T.moveSeconds);
-      known = true;
-      place();
+    update(set) {
+      const p = slipsPlace(set);
+      slips.position.set(p.x, p.y, 0);
+      slips.rotation.z = p.tilt;
     },
     dispose,
   };
@@ -167,6 +174,8 @@ export interface FloorTools {
   readonly elevators: THREE.Group;
   /** Each frame: what the crew is doing, and whether this rig has the iron roughneck. */
   update(work: FloorWork, roughneck: boolean): void;
+  /** Adds their shadows on the floor (shadows.ts). */
+  shadows(add: AddShadow): void;
   dispose(): void;
 }
 
@@ -176,6 +185,24 @@ export interface FloorTools {
  */
 export function armAngle(x: number, z: number): number {
   return Math.atan2(-z, x);
+}
+
+/** The hand tongs, lead and backup: which side of the pipe they park and work on, and how high. The lead one turns for torque. */
+export const TONGS = {
+  leadTong: { side: -1, y: TOOLS.tongLeadY, turns: true },
+  backupTong: { side: 1, y: TOOLS.tongBackupY, turns: false },
+} as const;
+
+/**
+ * Where a hand tong is: its jaws (x, z) and the angle its arm points out at,
+ * `reach` of the way from its park spot to the pipe and `torque` through its
+ * pull. It slides in along its own arm, so its hand walks straight in too.
+ */
+export function tongPlace(id: keyof typeof TONGS, reach: number, torque: number): { x: number; z: number; angle: number } {
+  const { side, turns } = TONGS[id];
+  const [px, pz] = TOOLS.tongPark as [number, number];
+  // Making a joint up turns it clockwise seen from above.
+  return { x: side * px * (1 - reach), z: pz * (1 - reach), angle: armAngle(side * px, pz) - (turns ? TOOLS.tongTurnRad * torque : 0) };
 }
 
 /** How far back the links lean while drilling, radians (their foot swings toward the doghouse). */
@@ -213,7 +240,7 @@ export function createFloorTools(
   }
 
   // --- The hand tongs: each tong's origin is its jaws; the arm runs out along +x to the handle.
-  const headGeometry = own(new THREE.BoxGeometry(0.36, 0.24, 0.36));
+  const headGeometry = own(new THREE.BoxGeometry(0.36, 0.24, 0.28));
   const armGeometry = own(new THREE.BoxGeometry(1.0, 0.16, 0.2));
   const handleGeometry = own(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6));
   function makeTong(): THREE.Group {
@@ -224,22 +251,17 @@ export function createFloorTools(
     arm.position.x = 0.75;
     const handle = new THREE.Mesh(handleGeometry, steel);
     handle.rotation.x = Math.PI / 2;
-    handle.position.x = 1.25;
+    handle.position.x = TOOLS.tongHandleM;
     tong.add(head, arm, handle);
     return tong;
   }
   const [parkX, parkZ] = TOOLS.tongPark as [number, number];
-  const tongs = [
-    // The lead tong on the left bites the box above the joint; the backup on
-    // the right holds the pin below it.
-    { tong: makeTong(), side: -1, y: TOOLS.tongLeadY, turns: true },
-    { tong: makeTong(), side: 1, y: TOOLS.tongBackupY, turns: false },
-  ].map((t) => {
+  const tongs = (Object.keys(TONGS) as (keyof typeof TONGS)[]).map((id) => {
+    const tong = makeTong();
     const line = new THREE.Mesh(lineGeometry, lineMat);
-    group.add(t.tong, line);
-    const park = new THREE.Vector3(t.side * parkX, t.y, parkZ);
-    const top = new THREE.Vector3(t.side * parkX * 0.9, lineTopY, parkZ * 0.8);
-    return { ...t, line, park, top, angle: armAngle(t.side * parkX, parkZ) };
+    group.add(tong, line);
+    // Hung from the mast over the middle of its arm's way in and out.
+    return { id, tong, line, top: new THREE.Vector3(TONGS[id].side * parkX * 1.2, lineTopY, parkZ * 1.2) };
   });
   const hang = new THREE.Vector3();
 
@@ -296,12 +318,11 @@ export function createFloorTools(
       roughneck.visible = hasRoughneck;
       const r = work.tongs ? work.reach : 0;
       for (const t of tongs) {
-        // In along a shallow arc toward the doghouse side, so it swings
-        // round the slips rather than through them.
-        t.tong.position.set(t.park.x * (1 - r), t.y, t.park.z * (1 - r) + Math.sin(r * Math.PI) * 0.25);
-        const torqueTurn = t.turns ? -t.side * 0.35 * work.torque : 0;
-        t.tong.rotation.y = t.angle + torqueTurn;
-        hang.set(t.tong.position.x + Math.cos(t.tong.rotation.y) * 0.6, t.y + 0.1, t.tong.position.z - Math.sin(t.tong.rotation.y) * 0.6);
+        const p = tongPlace(t.id, r, work.torque);
+        const y = TONGS[t.id].y;
+        t.tong.position.set(p.x, y, p.z);
+        t.tong.rotation.y = p.angle;
+        hang.set(p.x + Math.cos(p.angle) * 0.6, y + 0.1, p.z - Math.sin(p.angle) * 0.6);
         stretch(t.line, hang, t.top);
       }
       if (hasRoughneck) {
@@ -320,6 +341,13 @@ export function createFloorTools(
       // straight with the elevators latched round the stand.
       elevators.rotation.x = -LINK_LEAN * (1 - ease(work.elevator));
       latch.position.z = 0.2 - 0.1 * work.elevator;
+    },
+    shadows(add) {
+      const dark = tuning.shadows.contactDark;
+      for (const t of tongs) add(t.tong.position.x, 0, t.tong.position.z, 0.35, 0.05, 0.1, t.tong.rotation.y, dark * 0.5);
+      if (!roughneck.visible) return;
+      add(rnX, 0, rnZ, 0.25, 0.25, 0.15, 0, dark);
+      add(rnHead.position.x, 0, rnHead.position.z, 0.2, 0.25, 0.15, rnAngle, dark * 0.7);
     },
     dispose,
   };

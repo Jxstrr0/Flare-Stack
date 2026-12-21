@@ -51,7 +51,8 @@
     "dragPerSwellPct": 0.5
   },
   "mud": {
-    "about": "The hopper mixes the pit toward the mud fader's weight at about mixPpgPer10Min per pump, whether or not the pumps are running; the hole only sees the new weight as it is pumped round. Drilled solids push the pit weight up driftPpgPer1000Ft (plan v2: 0.08, or 0.03 with better shakers). Weighting up costs weightUpDollarsPerPpgBbl.",
+    "about": "The hopper mixes the pit toward the mud fader's weight at about mixPpgPer10Min per pump, whether or not the pumps are running; the hole only sees the new weight as it is pumped round. Drilled solids push the pit weight up driftPpgPer1000Ft (plan v2: 0.08, or 0.03 with better shakers). Weighting up costs weightUpDollarsPerPpgBbl. Formation water on its way up is tracked in lots of about waterParcelBbl of pumping.",
+    "waterParcelBbl": 5,
     "mixPpgPer10Min": 0.1,
     "driftPpgPer1000Ft": 0.08,
     "dollarsPerBbl": 45,
@@ -81,8 +82,11 @@
     "creepMinutes": 20
   },
   "pit": {
-    "about": "Without electronic sensors the pit gauge reads every readEverySeconds.",
+    "about": "Without electronic sensors the pit gauge reads every readEverySeconds. Once a loss of rezeroLossBbl or more has stopped (it falls no more than steadyWithinBbl) for rezeroMinutes of pumping, the count starts again from zero.",
     "readEverySeconds": 30,
+    "rezeroLossBbl": 2,
+    "rezeroMinutes": 5,
+    "steadyWithinBbl": 0.1,
     "flowCheckFlowPct": 1
   },
   "temperature": {
@@ -106,13 +110,16 @@
   "drillingBreakLookbackFt": 20,
   "gasGradientPsiPerFt": 0.1,
   "calls": {
-    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps.",
+    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps. rushLeftShare: a rush job's clock is called with this share of it left. Flowing back hard: more than flowingHardBblPerMin over what the pumps put in, for flowingHardSeconds in a row.",
+    "rushLeftShare": 0.2,
     "pitGainBbl": 5,
     "pitLossBbl": 10,
     "gasUnits": 100,
     "bitPct": 25,
     "fracMarginPpg": 0.25,
     "lowFlowShareOfMaxPumps": 0.9,
+    "flowingHardBblPerMin": 4,
+    "flowingHardSeconds": 45,
     "lookaheadFt": 150,
     "lookaheadMarginPpg": 0.2
   },

@@ -7,7 +7,9 @@
 // The drawing is a small SVG bundled into the page, so it shows at once, even
 // offline and on the Flat graphics setting. The live 3D rig then fades in over
 // it (`sceneHost`), drawn by the cab window's stage from a camera shot
-// (src/render/titleShot.ts), wherever the phone can draw 3D.
+// (src/render/titleShot.ts), wherever the phone can draw 3D. While that
+// downloads, a new player sees a small still picture of the same view
+// (`showStill`), so the rig is there from the start.
 //
 // Like every screen, it only reads the session (through the view main.ts
 // hands it) and calls back; it never changes the game itself.
@@ -18,11 +20,14 @@ import { el, setText } from './dom';
 import { icon, type IconName } from './icons';
 import { mapleLeaf } from './screen';
 import sceneSvg from './titleScene.svg?raw';
+import stillTall from './title/still-tall.webp';
+import stillWide from './title/still-wide.webp';
 
 export interface TitleHooks {
   onContinue(): void;
   onCareer(): void;
   onDaily(): void;
+  onSchool(): void;
   onSaves(): void;
   onSettings(): void;
   onHelp(): void;
@@ -40,7 +45,7 @@ export interface TitleView {
   continueDetail: string;
   /** The line under Career ('' for none). */
   careerDetail: string;
-  /** Whether the daily tour can be played here (not on a test scene). */
+  /** Whether the daily tour and Kill school can be played here (not on a test scene). */
   daily: boolean;
   /** The line under Saves: the slot being played. */
   savesDetail: string;
@@ -76,6 +81,11 @@ export interface TitleScreen {
   root: HTMLElement;
   /** Where the live 3D rig's canvas goes, between the drawing and the menu. */
   sceneHost: HTMLElement;
+  /**
+   * Puts up the still picture of the live view (scripts/title-still.mjs draws
+   * it) for the 3D rig to fade in over. Answers whether it loaded.
+   */
+  showStill(): Promise<boolean>;
   show(view: TitleView): void;
   hide(): void;
   readonly shown: boolean;
@@ -107,12 +117,15 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   go.button.append(el('span', { class: 'title__chevron', 'aria-hidden': 'true' }));
   const career = titleButton('career', () => hooks.onCareer(), 'career');
   const daily = titleButton('daily', () => hooks.onDaily(), 'daily');
+  const school = titleButton('school', () => hooks.onSchool(), 'school');
   const saves = titleButton('saves', () => hooks.onSaves(), 'saves');
   const settings = titleButton('settings', () => hooks.onSettings(), 'settings');
   const help = titleButton('help', () => hooks.onHelp(), 'help');
   setText(career.name, t('career.button'));
   setText(daily.name, t('daily.title'));
   setText(daily.detail, t('title.dailyDetail'));
+  setText(school.name, t('school.title'));
+  setText(school.detail, t('title.schoolDetail'));
   setText(saves.name, t('menu.saves'));
   setText(settings.name, t('menu.settings'));
   setText(help.name, t('menu.help'));
@@ -154,7 +167,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
     el('nav', { class: 'title__menu', 'aria-label': t('title.menu') }, [
       go.button,
       // This game's own extras, then the row every Longlight game shares: Saves, Settings, Help.
-      el('div', { class: 'title__grid' }, [career.button, daily.button]),
+      el('div', { class: 'title__grid' }, [career.button, daily.button, school.button]),
       el('div', { class: 'title__grid title__grid--shared' }, [saves.button, settings.button, help.button]),
       el('p', { class: 'title__fine' }, [
         el('span', {}, [t('game.version', { version: __APP_VERSION__ })]),
@@ -179,6 +192,19 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   return {
     root,
     sceneHost,
+    showStill() {
+      // Tall for a phone, wide for a computer or a phone on its side, as titleShot frames them.
+      const img = el('img', { class: 'title__still', alt: '' });
+      img.src = window.matchMedia('(min-aspect-ratio: 1/1)').matches ? stillWide : stillTall;
+      sceneHost.before(img);
+      return img.decode().then(
+        () => true,
+        () => {
+          img.remove();
+          return false;
+        },
+      );
+    },
     get shown() {
       return shown;
     },
@@ -187,7 +213,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
       setText(go.detail, view.continueDetail);
       setText(career.detail, view.careerDetail);
       career.detail.hidden = view.careerDetail === '';
-      daily.button.hidden = !view.daily;
+      daily.button.hidden = school.button.hidden = !view.daily;
       setText(saves.detail, view.savesDetail);
       if (view.news && !shown) {
         setText(newsTitle, t('news.title', { version: view.news.version }));

@@ -105,6 +105,8 @@ like.
 | 25 | 1.2.11.0 | The crew's pace and records heal: `tour.crew.pace` (`careful`, `steady` or `push`, replacing `crew.fast`, now that Fast only skips time) and, in the career, `safety.cleanStreak` (clean wells in a row toward the next heal) and `safety.repToWin` (reputation incidents cost that a clean streak can still win back). An older tour's crew works Steady; an older career starts with no streak and nothing to win back. |
 | 26 | 1.2.30.0 | Super-deep wells' hot-gelled mud: `tour.heat.offSeconds` (how long the pumps have been off) and `tour.heat.gel` (gel breaking as the pumps start, or null), the same shape as Frostbank's in `tour.arctic`. An older tour starts with the clock at zero and no gel: no well before was hot enough to gel, so it plays exactly as before. |
 | 27 | 1.2.35.0 | Kicks nobody shut in: a record in `tour.kicks` may carry `ignored: true` (the KICK lamp went red with the well left open), with its biggest gain and no pressures. Every kick in an older save was shut in; one still open in the hole goes on the record on the next step. |
+| 28 | 1.2.38.0 | `tour.shutIn.job`: the connection or bit trip a shut-in stopped, with the seconds left (null when none), and the pit count's `tour.pit.lowBbl`, `lowAt` and `flowingHardSeconds`. An older tour's shut-in has no job to go back to, and any loss still on its count is its low, zeroed once it has held steady. |
+| 29 | next | A bit for each section: `plan.bits`, `pdc` or `tricone` per section (null, or left out: the plan's own bit). An older plan has none, so it runs one kind of bit all the way; a well under way still gets a new one at its next casing job. |
 
 ## Save safety
 

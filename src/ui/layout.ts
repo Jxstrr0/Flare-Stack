@@ -34,6 +34,14 @@ export function watchLayout(onChange: (layout: Layout) => void): () => void {
 // the `.screen[data-desk='true']` rules in style.css.
 export const DESK_QUERY = `${CAB_QUERY} and (min-width: 68.75em) and (min-height: 40em)`;
 
+/** A tall phone upright, with room for every gauge at once. Not at big text: four small tiles to a row would cut the readings off. */
+const TALL_QUERY = '(min-height: 700px) and (min-width: 17.5em)';
+
+/** True when every gauge shows at once (a tall phone, the computer cab), rather than in pages of four to swipe. */
+export function gaugesStack(layout: Layout, desk: boolean): boolean {
+  return layout === 'cab' ? desk : window.matchMedia(TALL_QUERY).matches;
+}
+
 /** True when the screen is big enough for the computer cab. */
 export function isDesk(): boolean {
   return window.matchMedia(DESK_QUERY).matches;

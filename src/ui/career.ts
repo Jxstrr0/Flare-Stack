@@ -20,6 +20,7 @@ import { defaultRigName, type RigLook } from '../game/rigLook';
 import { countTo } from './motion';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
+import { createCareerMap } from './careermap';
 import { createTabs } from './menu';
 
 /** The career screen's sections. */
@@ -145,8 +146,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const crewNote = el('p', { class: 'overlay__fine', hidden: true });
   const crewStatus = el('p', { class: 'career__status', role: 'status' });
   const crewList = el('ul', { class: 'career__board', hidden: true });
-  const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
-  const locked = el('ul', { class: 'overlay__kicks' });
+  const mapTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.map')]);
+  const map = createCareerMap();
   // The shop: each buy takes two taps, so a stray tap never spends money.
   const shopTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.shop')]);
   const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
@@ -198,12 +199,14 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const sheet = el('div', { class: 'overlay__card career__card' });
   // The first time a player has a career: a short card on how the screen
   // works (the tabs, the job board, crew pace, spring breakup), until they
-  // tap Got it. Kept for the player (localStorage), not the save, like the
+  // tap Got it. One line that opens, so the tabs stay near the top. Kept for the player (localStorage), not the save, like the
   // toolpush's tips: a second career doesn't need it again.
   const helpOk = el('button', { class: 'choice career__help-ok', type: 'button' }, [t('career.help.ok')]);
   const help = el('section', { class: 'career__help', 'aria-labelledby': 'career-help-title', hidden: true }, [
-    el('h3', { class: 'career__help-title', id: 'career-help-title' }, [t('career.help.title')]),
-    el('ul', { class: 'career__help-list' }, (['jobs', 'spend', 'pace', 'breakup'] as const).map((line) => el('li', {}, [t(`career.help.${line}`)]))),
+    el('details', { class: 'career__help-more' }, [
+      el('summary', { class: 'career__help-title', id: 'career-help-title' }, [t('career.help.title')]),
+      el('ul', { class: 'career__help-list' }, (['jobs', 'spend', 'pace', 'breakup'] as const).map((line) => el('li', {}, [t(`career.help.${line}`)]))),
+    ]),
     helpOk,
   ]);
   let helpRead = readHelp();
@@ -231,7 +234,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     'career',
     t('career.tabs'),
     [
-      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, lockedTitle, locked] },
+      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, mapTitle, map.root] },
       { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
       { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
       { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
@@ -293,7 +296,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       if (!armed || armed.button !== button || performance.now() > armed.until) {
         disarm();
         armed = { button, label: spec.label, until: performance.now() + CONFIRM_MS };
-        setText(button, t('career.shop.confirm', { price }));
+        // A trade down pays Sundog, so there is no price to name.
+        setText(button, spec.price < 0 ? t('career.rig.confirmTrade') : t('career.shop.confirm', { price }));
         return;
       }
       armed = null;
@@ -346,11 +350,16 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     legendOffers = (view.legends?.wells ?? []).map((card) => card.offer);
     legendsList.replaceChildren(
       ...(view.legends?.wells ?? []).map((card, i) => {
-        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell || !card.offer }, [t('career.legends.take')]);
-        take.addEventListener('click', () => {
+        const go = (): void => {
           const offer = legendOffers[i];
           if (offer) hooks.onTake(offer);
-        });
+        };
+        // A leased rig costs money up front, so it takes two taps like any purchase.
+        const take = card.lease
+          ? buyButton(card.lease, formatPrice(card.lease), () => (go(), null), '', undefined, fleetStatus)
+          : el('button', { class: 'choice career__take', type: 'button' }, [t('career.legends.take')]);
+        if (!card.lease) take.addEventListener('click', go);
+        take.hidden = onWell || !card.offer;
         return el('li', { class: 'career__offer', 'data-done': card.done ? 'true' : 'false' }, [
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),
@@ -400,6 +409,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           el('span', { class: 'career__offer-facts' }, [card.facts]),
           el('span', { class: 'career__offer-pay' }, [card.pay]),
           el('span', { class: 'career__offer-facts' }, [card.risk]),
+          ...(card.twist ? [el('span', { class: 'career__offer-twist' }, [card.twist])] : []),
           ...(card.pad ? [el('span', { class: 'career__offer-facts' }, [card.pad])] : []),
           ...(card.takeNote ? [el('span', { class: 'career__offer-facts' }, [card.takeNote])] : []),
           take,
@@ -621,9 +631,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
-    lockedTitle.hidden = view.locked.length === 0;
-    locked.hidden = view.locked.length === 0;
-    locked.replaceChildren(...view.locked.map((line) => el('li', {}, [line])));
+    map.draw(view.map);
   }
 
   const screen: CareerScreen = {

@@ -3,12 +3,10 @@
 // tools/blender/rigkit/crew.py and scripts/rigkit-pack.mjs --crew; the pack
 // lives on the studio's assets host (kit-packs.json says which folder).
 //
-// The first crew (crew.ts) still decides where everyone goes: this wraps
-// it, lets it move its box figures as before (spots, connections, the
-// blowout escape), and puts a real person where each box figure is, playing
-// the move that fits: idle (now and then a look about), work at the table,
-// walk, or run. Until the people have loaded, and if they never do, the
-// box figures show instead.
+// The first crew (crew.ts) decides where everyone goes, where their feet
+// stand and what their hands hold: this wraps it and draws a real person for
+// each of its hands (body.ts). Until the people have loaded, and if they
+// never do, its box figures show instead.
 //
 // The derrickhand (render.json crew.derrickhand) only exists here: while
 // the crew trips pipe by hand they climb to the monkey board, the racking
@@ -23,9 +21,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
-import { crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
-import { createCrew, turnToward, walkSpeed, type Crew } from '../crew';
-import { approach } from '../pose';
+import { alongPath, crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
+import { createCrew, newGrip, Runner, type BodyPose, type Crew } from '../crew';
+import { angleTo, FLAT, Gait, newFoot, type Foot } from '../gait';
+import { Glide, smooth } from '../pose';
+import { createBody, type Body } from './body';
+import { loadModel } from './pack';
 import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
@@ -36,37 +37,14 @@ interface CrewManifest {
   hands: { id: string; glb: string; triangles: number; clips: string[]; materials: Record<string, string> }[];
 }
 
-type Move = 'idle' | 'look' | 'work' | 'walk' | 'run';
-
 interface Person {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer;
-  actions: Partial<Record<Move, THREE.AnimationAction>>;
-  playing: Move | null;
+  clips: CleanClips;
+  body: Body;
   hats: THREE.MeshLambertMaterial[];
-  /** How fast each clip carried the body along as recorded, m/s (stripDrift): the walk and run play faster or slower to match. */
-  recorded: Partial<Record<Move, number>>;
-  /** Where the figure was last frame (null until the first), for how fast they walk. */
-  last: THREE.Vector3 | null;
-  /** Seconds until the next look about, when idle. */
-  lookIn: number;
-}
-
-/** Walking speed above which a hand runs instead (m/s): the blowout escape. */
-const RUN_ABOVE = 2.2;
-/** How fast one move blends into the next, seconds. */
-const BLEND = 0.25;
-/** How fast the derrickhand turns on their own path, radians a second (the floor crew turn in crew.ts). */
-const DERRICK_TURN = 6;
-
-/**
- * The clip speed for a move at `speed` m/s, when the clip was recorded
- * going `recordedMps`: walking and running keep step with the ground, the
- * rest play as recorded.
- */
-export function clipRate(move: Move, speed: number, recordedMps: number | undefined): number {
-  if ((move !== 'walk' && move !== 'run') || !recordedMps) return 1;
-  return Math.min(2.5, Math.max(0.3, speed / recordedMps));
+  /** Where they were last posed on their feet (null: not yet, or running). */
+  at: { x: number; z: number; heading: number } | null;
 }
 
 /**
@@ -94,30 +72,43 @@ export function stripDrift(clip: THREE.AnimationClip): number {
   return Math.hypot(d[0]!, d[2]!) / span;
 }
 
+/**
+ * Makes a recorded loop run without a hitch, in place: its first key comes
+ * at the very start (Rocketbox's come a thirtieth of a second in, and the
+ * loop froze for it), and whatever its last pose is short of its first is
+ * eased in along the way.
+ */
+export function closeLoop(clip: THREE.AnimationClip): void {
+  const first = Math.min(...clip.tracks.map((t) => t.times[0]!));
+  const off = new THREE.Quaternion();
+  const a = new THREE.Quaternion();
+  const none = new THREE.Quaternion();
+  for (const track of clip.tracks) {
+    // Its own copies: the pack's tracks share their key times.
+    const times = track.times.map((t) => t - first);
+    const values = track.values.slice();
+    track.times = times;
+    track.values = values;
+    const n = times.length;
+    const size = track.getValueSize();
+    if (n < 2) continue;
+    if (track instanceof THREE.QuaternionKeyframeTrack) {
+      off.fromArray(values, (n - 1) * 4).invert().premultiply(a.fromArray(values, 0));
+      if (off.w < 0) off.set(-off.x, -off.y, -off.z, -off.w);
+      for (let k = 1; k < n; k++) {
+        none.identity().slerp(off, k / (n - 1));
+        a.fromArray(values, k * 4).premultiply(none).toArray(values, k * 4);
+      }
+    } else {
+      const d = Array.from({ length: size }, (_, i) => values[i]! - values[(n - 1) * size + i]!);
+      for (let k = 1; k < n; k++) for (let i = 0; i < size; i++) values[k * size + i]! += (d[i]! * k) / (n - 1);
+    }
+  }
+  clip.resetDuration();
+}
+
 export function packUrl(): string {
   return `${packs.base}${packs.crew}/`;
-}
-
-/** Below this speed a walking hand has stopped (m/s); they start walking above twice it, so the clip doesn't flicker at the ends of a walk. */
-const STOP_BELOW = 0.06;
-/** Turning on the spot faster than this (radians a second), a standing hand steps round instead of swivelling on their heels. */
-const STEP_ROUND = 1.2;
-
-/**
- * Which move a hand should play: from how fast they go (`walking`: they
- * were walking last frame), whether they're working, and how fast they turn
- * on the spot (stepping round plays the walk, slowly).
- */
-export function moveFor(speed: number, working: boolean, walking = false, turning = 0): Move {
-  if (speed > RUN_ABOVE) return 'run';
-  if (speed > (walking ? STOP_BELOW : STOP_BELOW * 2)) return 'walk';
-  if (Math.abs(turning) > STEP_ROUND) return 'walk';
-  return working ? 'work' : 'idle';
-}
-
-/** The walk clip's speed while stepping round on the spot (a turn of `turning` radians a second). */
-function stepRoundRate(turning: number): number {
-  return Math.min(1, 0.35 + Math.abs(turning) * 0.12);
 }
 
 // --- The derrickhand ---------------------------------------------------------
@@ -139,38 +130,25 @@ export function derrickPath(style: KitStyle): DerrickPath {
   const ground = -k.floorHeight;
   const y = k.rackingBoardY;
   const half = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
-  const lx = -k.mastBaseHalf + D.ladder[0]!;
-  const lz = -k.mastBaseHalf + D.ladder[1]!;
+  const leg = -k.mastBaseHalf;
+  const lx = leg + D.ladder[0]!;
+  const lz = leg + D.ladder[1]!;
+  const door = -k.floorHalf - 0.2;
   const points: Vec3[] = [
-    [D.offAt[0]!, ground, D.offAt[1]!],
-    [0, ground + 1, -5.2 - rampRun(style)], // the catwalk's far end
-    [0, -0.2, -5.2], // the top of the V-door ramp
+    [D.offAt[0]!, ground, door - rampRun(style) + D.offAt[1]!],
+    [0, ground + 1, door - rampRun(style)], // the catwalk's far end
+    [0, -0.2, door], // the top of the V-door ramp
+    [0, 0, leg - 1.1], // on the floor, outside the mast
+    [leg - 1.2, 0, leg - 1.1], // round the leg
+    [leg - 1.2, 0, leg + 1.1],
+    [lx, 0, leg + 1],
     [lx, 0, lz], // the ladder's foot
     [lx, y, lz], // off the ladder onto the board
     [-half - 0.3, y, -half + 0.1], // along the belly board
+    [0, y, -half + 0.1],
     [0, y, -half - D.standOut], // the derrickhand's stand
   ];
-  return { points, ladder: 3, boardY: y, half, ground };
-}
-
-function segLength(a: Vec3, b: Vec3): number {
-  return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-}
-
-/** Where along the path `s` metres is, and which segment that's on. */
-function onPath(points: Vec3[], s: number): { at: Vec3; seg: number } {
-  let left = Math.max(0, s);
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const len = segLength(a, b);
-    if (left <= len && len > 0) {
-      const f = left / len;
-      return { at: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], seg: i - 1 };
-    }
-    left -= len;
-  }
-  return { at: [...points[points.length - 1]!] as Vec3, seg: points.length - 2 };
+  return { points, ladder: 7, boardY: y, half, ground };
 }
 
 /**
@@ -182,7 +160,9 @@ function onPath(points: Vec3[], s: number): { at: Vec3; seg: number } {
 export function derrickEscape(path: DerrickPath, s: number): CrewMember | null {
   if (s <= 0) return null;
   const total = pathLength(path.points);
-  const { at, seg } = onPath(path.points, s);
+  const at = alongPath(path.points, s);
+  let seg = 0;
+  while (seg < path.points.length - 2 && pathLength(path.points.slice(0, seg + 2)) < s) seg++;
   const { half, boardY: y, ground } = path;
   let route: Vec3[];
   if (s >= total - 0.01 || seg >= path.ladder + 1) {
@@ -198,6 +178,253 @@ export function derrickEscape(path: DerrickPath, s: number): CrewMember | null {
   return { id: 'derrickhand', at, reactS: D.reactS, route };
 }
 
+/** The three recorded moves the bodies use, made to run in place without a hitch, and how far the run goes in a loop. */
+interface CleanClips {
+  idle: THREE.AnimationClip;
+  walk: THREE.AnimationClip;
+  run: THREE.AnimationClip;
+  runLoopM: number;
+}
+
+function cleanClips(clips: THREE.AnimationClip[]): CleanClips {
+  const take = (name: string): THREE.AnimationClip => {
+    const clip = clips.find((c) => c.name === name);
+    if (!clip) throw new Error(`crew pack: no "${name}" clip`);
+    return clip;
+  };
+  const [idle, walk, run] = [take('idle'), take('walk'), take('run')];
+  stripDrift(walk);
+  const mps = stripDrift(run);
+  for (const c of [idle, walk, run]) closeLoop(c);
+  return { idle, walk, run, runLoopM: mps * run.duration };
+}
+
+function person(root: THREE.Object3D, clips: CleanClips, hats: THREE.MeshLambertMaterial[]): Person {
+  const mixer = new THREE.AnimationMixer(root);
+  const { idle, walk, run, runLoopM } = clips;
+  const body = createBody(root, mixer, { idle: mixer.clipAction(idle), walk: mixer.clipAction(walk), run: mixer.clipAction(run), runLoopM });
+  return { root, mixer, clips, body, hats, at: null };
+}
+
+/** One foot or hand on the ladder `c` metres up: it rests on a rung for the first fifth of a cycle, then moves up two, half a cycle after the other. */
+export function rungAt(c: number, second: boolean): number {
+  const two = 2 * D.rungM;
+  const u = c / two + (second ? 0.5 : 0);
+  return Math.max(0, two * (Math.floor(u) + smooth((u - Math.floor(u) - 0.2) / 0.8)) - (second ? D.rungM : 0));
+}
+
+/** The derrickhand, on their feet, on the ladder, at the board and on the escape line. */
+function createDerrickhand(path: DerrickPath): {
+  readonly s: number;
+  /** Where they stand, on their feet (null on the ladder). */
+  readonly at: Vec3 | null;
+  update(up: boolean, topShare: number, dt: number, still: boolean): BodyPose | null;
+  /** The escape: hanging on the line or sliding down the ladder is a pose, on their feet it's the run (their Runner). */
+  escape(run: Runner, dt: number): BodyPose | null;
+  /** The well is behind them: off the rig. */
+  gone(): void;
+} {
+  const { points, ladder } = path;
+  const total = pathLength(points);
+  const foot = pathLength(points.slice(0, ladder + 1));
+  const top = pathLength(points.slice(0, ladder + 2));
+  const rung = points[ladder]![0] - D.reachM;
+  let s = 0;
+  const speed = new Glide(0, 1.2, 8);
+  /** 0 on their feet, 1 on the ladder. */
+  const mount = new Glide(0, 1.4, 9);
+  const hold = new Glide(0, 2.2, 10);
+  const slide = new Glide(0, 3, 10);
+  const pace = new Glide(D.walkMPerS, 1.5, 6);
+  let climbing = false;
+  /** How far each foot's rung is from the height they are at. */
+  let offRung: [number, number] = [0, 0];
+  let sincePipe = 9;
+
+  // The walkways under their feet: the path's own height at the nearest place on it.
+  const ground = (x: number, z: number): { x: number; y: number; z: number } => {
+    const [from, to] = s > (foot + top) / 2 ? [ladder + 1, points.length - 1] : [0, ladder];
+    let best = Infinity;
+    let y = 0;
+    for (let i = from; i < to; i++) {
+      const a = points[i]!;
+      const b = points[i + 1]!;
+      const dx = b[0] - a[0];
+      const dz = b[2] - a[2];
+      const f = THREE.MathUtils.clamp(((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const d = Math.hypot(a[0] + dx * f - x, a[2] + dz * f - z);
+      if (d < best - 1e-6) {
+        best = d;
+        y = a[1] + (b[1] - a[1]) * f;
+      }
+    }
+    return { x, y, z };
+  };
+  const gait = new Gait(points[0]![0], points[0]![2], 0, ground);
+  const feet: [Foot, Foot] = [newFoot(1), newFoot(-1)];
+  const stance = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, forward: 0, cycle: 0, feet };
+  const pose: BodyPose = { gait, grips: [newGrip(), newGrip()], hold: 0, lean: 0, look: new THREE.Vector3() };
+
+  /** Both hands on something in front of them (`ahead` of them, `apart` from its middle), palms toward it. */
+  function grip(x: number, z: number, h: number, ahead: number, apart: number, heights: [number, number], over = 0.55): void {
+    const sin = Math.sin(h);
+    const cos = Math.cos(h);
+    pose.grips.forEach((g, i) => {
+      const side = i === 0 ? apart : -apart;
+      g.at.set(x + sin * ahead + cos * side, heights[i]!, z + cos * ahead - sin * side);
+      g.fingers.set(sin * over, Math.sqrt(1 - over * over), cos * over);
+      g.palm.set(sin * Math.sqrt(1 - over * over), -over, cos * Math.sqrt(1 - over * over));
+    });
+  }
+  /** On the ladder, `c` metres up it, by `m` (0 still on their feet beside it); `down` from stepping rung to rung (0) to sliding (1). */
+  function onLadder(c: number, m: number, down = 0): BodyPose {
+    const at = points[ladder]!;
+    const h = -Math.PI / 2;
+    // Sliding, the feet come in level from the rungs they were on.
+    if (down === 0) offRung = [rungAt(c, false) - c, rungAt(c, true) - c];
+    const rungs = offRung.map((off) => c + off * (1 - down)) as [number, number];
+    const k = smooth(m);
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    stance.x = mix(gait.x, at[0]);
+    stance.z = mix(gait.z, at[2]);
+    stance.heading = gait.heading + angleTo(gait.heading, h) * k;
+    feet.forEach((f, i) => {
+      const g = gait.feet[i]!;
+      // Facing -x, their left is toward +z. The ball of the foot is on the rung.
+      f.x = mix(g.x, rung + 0.15);
+      f.z = mix(g.z, at[2] + f.side * 0.11);
+      f.y = mix(g.y, rungs[i]!);
+      f.floor = mix(g.floor, rungs[i]!);
+      f.yaw = g.yaw + angleTo(g.yaw, h) * k;
+    });
+    // Opposite hand and foot go up together.
+    grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [rungs[1] + 5 * D.rungM, rungs[0] + 5 * D.rungM]);
+    stance.cycle = gait.cycle;
+    pose.gait = stance;
+    pose.hold = k;
+    pose.lean = 0;
+    pose.look.set(rung - 0.5, (rungs[0] + rungs[1]) / 2 + 2, at[2]);
+    return pose;
+  }
+
+  return {
+    get s() {
+      return s;
+    },
+    get at() {
+      return climbing ? null : ([gait.x, ground(gait.x, gait.z).y, gait.z] as Vec3);
+    },
+    gone() {
+      s = 0;
+      climbing = false;
+      slide.snap(0);
+    },
+    update(up, topShare, dt, still) {
+      const goal = up ? total : 0;
+      if (still) {
+        s = goal;
+        climbing = false;
+        mount.snap(0);
+        const end = points[points.length - 1]!;
+        gait.place(end[0], end[2], 0);
+        pose.gait = gait;
+        pose.hold = pose.lean = 0;
+        pose.look.set(0, path.boardY, 0);
+        return s > 0 ? pose : null;
+      }
+      if (s <= 0 && up) {
+        const [a, b] = [points[0]!, points[1]!];
+        gait.place(a[0], a[2], Math.atan2(b[0] - a[0], b[2] - a[2]));
+      }
+      if (s <= 0 && !up) return null;
+      const end = up ? top : foot;
+      if (climbing) {
+        const there = Math.abs(end - s) < 0.005;
+        const m = mount.step(there ? 0 : 1, dt);
+        if (there) {
+          s = end;
+          const at = points[up ? ladder + 1 : ladder]!;
+          if (m > 0.98) gait.place(at[0], at[2], -Math.PI / 2);
+          if (m < 0.01) climbing = false;
+        } else if (m > 0.98) {
+          const way = Math.sign(end - s);
+          const v = speed.step(Math.min(D.climbMPerS, Math.abs(end - s) * 4 + 0.02), dt);
+          s = way > 0 ? Math.min(end, s + v * dt) : Math.max(end, s - v * dt);
+        }
+        return onLadder(s - foot, m);
+      }
+      // On their feet: after a point a stride ahead on the path, to the ladder or the end.
+      const stop = up ? (s <= foot ? foot : total) : s >= top ? top : 0;
+      const way = Math.sign(stop - s);
+      const STRIDE = 0.7;
+      for (let i = 0; i < 40 && s !== stop; i++) {
+        const [cx, , cz] = alongPath(points, s);
+        if (Math.hypot(cx - gait.x, cz - gait.z) > STRIDE) break;
+        s = way > 0 ? Math.min(stop, s + 0.03) : Math.max(stop, s - 0.03);
+      }
+      const [x, y, z] = alongPath(points, s);
+      const atEnd = s === stop;
+      const onBoard = atEnd && stop === total;
+      sincePipe = topShare > 0.85 ? 0 : sincePipe + dt;
+      const toPipe = sincePipe < 0.6;
+      const rack = onBoard && !toPipe;
+      const heading = onBoard ? (rack ? -Math.PI / 2 : 0) : atEnd ? -Math.PI / 2 : Math.atan2(x - gait.x, z - gait.z);
+      // Until the end, the point ahead keeps moving: they step for where they will be.
+      const far = Math.hypot(x - gait.x, z - gait.z);
+      // Shorter steps up and down the ramp.
+      const grade = far > 0.1 ? Math.abs(y - ground(gait.x, gait.z).y) / far : 0;
+      const mps = pace.step(D.walkMPerS * (1 - D.rampSlows * grade), dt);
+      const on = atEnd || far < 1e-6 ? 0 : mps / far;
+      gait.step({ x: rack ? x - D.rackStepM : x, z, heading, speed: mps, vx: (x - gait.x) * on, vz: (z - gait.z) * on }, dt);
+      if (atEnd && !onBoard && far < 0.04 && gait.speed < 0.05) {
+        if (stop === 0) return null;
+        climbing = true;
+        speed.snap(0);
+      }
+      // At the board: hands out to the stand as it comes up past them, and with it round to the fingers.
+      const { x: gx, z: gz, heading: gh } = gait;
+      const floor = gait.feet[0].floor;
+      pose.hold = hold.step(onBoard && sincePipe < 2.2 ? 1 : 0, dt);
+      grip(gx, gz, gh, 0.5, 0.06, [floor + 1.35, floor + 1.15], 0.8);
+      pose.gait = gait;
+      pose.lean = 0;
+      if (onBoard) pose.look.set(rack ? gx - 1 : 0, path.boardY + 1.4, rack ? gz : 0);
+      else pose.look.set(gx + Math.sin(gh) * 3, floor + 1.2, gz + Math.cos(gh) * 3);
+      return pose;
+    },
+    escape(run, dt) {
+      const at = run.at;
+      if (!run.running) {
+        // Looking, letting go.
+        if (climbing) return onLadder(s - foot, mount.step(1, dt));
+        pose.gait = gait;
+        pose.hold = hold.step(0, dt);
+        return pose;
+      }
+      // Down the ladder or the line until the ground is near; running before and after.
+      if (climbing && at.y > 0.25) return onLadder(at.y, mount.step(1, dt), slide.step(1, dt));
+      if (climbing || s < top || at.y > path.boardY - 0.05 || at.y < path.ground + 0.25) return null;
+      // Hanging from the escape line, legs trailing.
+      stance.x = at.x;
+      stance.z = at.z;
+      stance.heading = run.heading;
+      const sin = Math.sin(run.heading);
+      const cos = Math.cos(run.heading);
+      for (const f of feet) {
+        f.x = at.x + cos * f.side * 0.1 - sin * 0.25;
+        f.z = at.z - sin * f.side * 0.1 - cos * 0.25;
+        f.y = f.floor = at.y + 0.12;
+        f.yaw = run.heading;
+      }
+      grip(at.x, at.z, run.heading, 0.12, 0.14, [at.y + 2, at.y + 2], 0.7);
+      pose.gait = stance;
+      pose.hold = hold.step(1, dt);
+      pose.look.set(at.x + sin * 5, at.y, at.z + cos * 5);
+      return pose;
+    },
+  };
+}
+
 export function createKitCrew(style: KitStyle = 'single'): Crew {
   const boxes = createCrew();
   const group = new THREE.Group();
@@ -207,15 +434,13 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
   const owned: { dispose(): void }[] = [];
   let supporter = false;
   let disposed = false;
-  // The derrickhand: their path for this rig, how far up it they are (m), where they're headed.
+  // The derrickhand: only here while the crew trips by hand.
   const path = derrickPath(style);
-  const total = pathLength(path.points);
+  const climber = createDerrickhand(path);
   let derrick: Person | null = null;
   let up = false;
   let topShare = 0;
-  let s = 0;
-  let derrickSpeed = 0;
-  let racking = 0;
+  let escaping: Runner | null = null;
 
   const paintHats = (): void => {
     const colours = supporter ? K.colours.supporterHat : K.colours.hat;
@@ -249,7 +474,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
     };
     const loaded = await Promise.all(
       manifest.hands.map(async (hand) => {
-        const gltf = await loader.loadAsync(`${base}${hand.glb}`);
+        const gltf = await loadModel(loader, `${base}${hand.glb}`);
         const hats: THREE.MeshLambertMaterial[] = [];
         const meshes: THREE.Mesh[] = [];
         gltf.scene.traverse((o) => {
@@ -271,162 +496,87 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
           mesh.frustumCulled = false; // skinned: the bounds don't follow the moves
           owned.push(mesh.geometry);
         }
-        const mixer = new THREE.AnimationMixer(gltf.scene);
-        const actions: Person['actions'] = {};
-        const recorded: Person['recorded'] = {};
-        for (const clip of gltf.animations) {
-          recorded[clip.name as Move] = stripDrift(clip);
-          actions[clip.name as Move] = mixer.clipAction(clip);
-        }
-        return { root: gltf.scene, mixer, actions, playing: null, hats, recorded, last: null, lookIn: 6 + Math.random() * 10 } as Person;
+        return person(gltf.scene, cleanClips(gltf.animations), hats);
       }),
     );
     if (disposed) return;
     people.push(...loaded);
+    // The people take over from the figures, whose hands they follow.
+    boxes.group.removeFromParent();
     for (const p of people) group.add(p.root);
     // The derrickhand: a copy of one of the crew (same meshes and materials,
-    // its own skeleton and moves), hidden until a trip.
+    // its own skeleton and moves), here only for a trip.
     const model = loaded[D.pack] ?? loaded[0];
     if (model) {
-      const root = cloneSkinned(model.root);
-      root.visible = false;
-      const mixer = new THREE.AnimationMixer(root);
-      const actions: Person['actions'] = {};
-      for (const [name, action] of Object.entries(model.actions)) actions[name as Move] = mixer.clipAction(action.getClip());
-      derrick = { root, mixer, actions, playing: null, hats: [], recorded: model.recorded, last: null, lookIn: 0 };
-      group.add(root);
+      derrick = person(cloneSkinned(model.root), model.clips, []);
     }
     paintHats();
-    boxes.group.visible = false;
   })().catch((err: unknown) => {
     console.warn('Flare Stack: the rig v2 crew did not load; keeping the simple figures.', err);
   });
 
-  function play(p: Person, move: Move, rate = 1): void {
-    const now = p.playing ? p.actions[p.playing] : undefined;
-    if (p.playing === move) {
-      if (now) now.timeScale = rate;
-      return;
-    }
-    const next = p.actions[move] ?? p.actions.idle;
-    if (!next) return;
-    next.reset().setLoop(move === 'look' ? THREE.LoopOnce : THREE.LoopRepeat, Infinity).play();
-    next.timeScale = rate;
-    // The look about plays once and holds its last pose, so it hands back to
-    // idle by blending from that pose rather than from the model's rest pose.
-    next.clampWhenFinished = move === 'look';
-    if (now && now !== next) now.crossFadeTo(next, BLEND, false);
-    p.playing = move;
+  /** On the rig or off it. Off, they are out of the scene, so nothing is worked out for them. */
+  function show(p: Person, yes: boolean): void {
+    if (yes === !!p.root.parent) return;
+    if (yes) group.add(p.root);
+    else p.root.removeFromParent();
   }
-
-  /** Faces the derrickhand toward `want` (radians), turning rather than snapping round; at once when `still`. */
-  function face(p: Person, want: number, dt: number, still: boolean): void {
-    p.root.rotation.y = still ? want : turnToward(p.root.rotation.y, want, DERRICK_TURN * dt);
+  /** With no time gone by (paused, or reduced motion) they only need posing if they were put somewhere else. */
+  function pose(p: Person, b: BodyPose, dt: number): void {
+    const { x, z, heading } = b.gait;
+    if (dt === 0 && p.at?.x === x && p.at.z === z && p.at.heading === heading) return;
+    p.at = { x, z, heading };
+    p.body.pose(b, dt);
   }
-
-  const spot = new THREE.Vector3();
+  function run(p: Person, r: Runner, dt: number): void {
+    p.at = null;
+    p.body.run(r, dt);
+  }
 
   function moveDerrick(p: Person, dt: number, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void {
-    const was = p.root.position.clone();
-    let move: Move;
-    let rate = 1;
-    if (blowout) {
-      const m = blowout.crew.find((c) => c.id === 'derrickhand');
-      const pose = m ? crewAt(blowout.t, [m])[0]! : null;
-      p.root.visible = !!pose && !pose.off;
-      if (!pose || pose.off) return;
-      s = 0; // off the rig once it's over
-      p.root.position.set(...pose.at);
-      face(p, pose.heading, dt, still);
-      // Down the ladder or the escape line: holding on, not running.
-      const dy = Math.abs(p.root.position.y - was.y);
-      const flat = Math.hypot(p.root.position.x - was.x, p.root.position.z - was.z);
-      move = !pose.running ? 'idle' : dy > flat * 0.5 ? 'idle' : 'run';
-      if (move === 'run' && dt > 0) rate = clipRate('run', flat / dt, p.recorded.run);
-    } else {
-      // Up the path while the crew trips by hand, back down and off after.
-      const target = up ? total : 0;
-      if (still) s = target;
-      else {
-        // Picking up and slowing down at the ends, like the floor crew (crew.ts walkSpeed).
-        const { seg } = onPath(path.points, s);
-        const top = seg === path.ladder ? D.climbMPerS : D.walkMPerS;
-        derrickSpeed = walkSpeed(derrickSpeed, Math.abs(target - s), 0, top, K.move.accelMps2, dt);
-        s = approach(s, target, derrickSpeed * dt);
-      }
-      p.root.visible = s > 0;
-      if (s <= 0) return;
-      const { at, seg } = onPath(path.points, s);
-      spot.set(...at);
-      const onBoard = s >= total - 0.01;
-      if (onBoard) {
-        // At the stand: facing the pipe to take the stand off the elevators
-        // as they come up past the board, then a step to the fingers.
-        const toFingers = topShare > 0.85 ? 0 : 1;
-        racking += (toFingers - racking) * Math.min(1, dt * 3);
-        if (still) racking = toFingers;
-        spot.x -= racking * D.rackStepM;
-        p.root.rotation.y = racking * -Math.PI / 2; // racking eases already
-      } else if (seg === path.ladder) {
-        face(p, Math.PI / 2, dt, still); // facing the ladder
-      } else {
-        const a = path.points[seg]!;
-        const b = path.points[seg + 1]!;
-        const sign = up ? 1 : -1;
-        face(p, Math.atan2((b[0] - a[0]) * sign, (b[2] - a[2]) * sign), dt, still);
-      }
-      p.root.position.copy(spot);
-      move = onBoard ? 'work' : 'walk';
-      // On the ladder the steps slow to the climb, one rung at a time, instead of a brisk walk.
-      rate = onBoard ? 1 : clipRate('walk', derrickSpeed, p.recorded.walk);
+    if (!blowout) {
+      escaping = null;
+      const b = climber.update(up, topShare, dt, still);
+      show(p, !!b);
+      if (b) pose(p, b, dt);
+      return;
     }
-    play(p, move, rate);
-    if (!still) p.mixer.update(dt);
+    const m = blowout.crew.find((c) => c.id === 'derrickhand');
+    const to = m ? crewAt(blowout.t, [m])[0]! : null;
+    show(p, !!to && !to.off);
+    if (!m || !to || to.off) return climber.gone();
+    escaping ??= new Runner(m.at, p.root.rotation.y, FLAT);
+    escaping.step(to, dt);
+    const b = climber.escape(escaping, dt);
+    if (b) pose(p, b, dt);
+    else run(p, escaping, dt);
   }
 
   return {
     group,
     positions: () => boxes.positions(),
-    update(dt, clock, work, blowout, still, speedUp) {
-      boxes.update(dt, clock, work, blowout, still, speedUp);
-      if (!people.length) return;
-      const roots = boxes.group.children;
-      const hands = boxes.states();
-      people.forEach((p, i) => {
-        const box = roots[i];
-        if (!box) return;
-        p.root.visible = box.visible;
-        // The crew's own eased walking speed; in a blowout, how far they ran this frame.
-        const ran = dt > 0 && p.last ? p.last.distanceTo(box.position) / dt : 0;
-        (p.last ??= new THREE.Vector3()).copy(box.position);
-        p.root.position.copy(box.position);
-        p.root.rotation.y = box.rotation.y; // the box turns smoothly (crew.ts)
-        const hand = hands[i];
-        const speed = blowout ? ran : (hand?.speed ?? 0);
-        const turning = hand?.turning ?? 0;
-        let move = blowout ? (speed > 0.15 ? 'run' : 'idle') : moveFor(speed, !!hand?.working, p.playing === 'walk', turning);
-        // Idle hands look about now and then.
-        if (move === 'idle') {
-          p.lookIn -= dt;
-          if (p.playing === 'look' && p.actions.look?.isRunning()) move = 'look';
-          else if (p.lookIn <= 0) {
-            move = 'look';
-            p.lookIn = 8 + Math.random() * 14;
-          }
-        }
-        // Stepping round on the spot (crew.ts only reports a turn while the hand stands).
-        const rate = move === 'walk' && turning ? stepRoundRate(turning) : clipRate(move, speed, p.recorded[move]);
-        play(p, move, rate);
-        // Paused (or reduced motion): hold the pose.
-        if (!still) p.mixer.update(dt);
+    holding: () => boxes.holding(),
+    update(dt, clock, work, blowout, still) {
+      boxes.update(dt, clock, work, blowout, still);
+      const step = still ? 0 : dt;
+      boxes.hands().forEach((h, i) => {
+        const p = people[i];
+        if (!p) return;
+        show(p, !h.run?.off);
+        if (h.run?.off) return;
+        if (h.run?.running) run(p, h.run, step);
+        else pose(p, h, step);
       });
-      if (derrick) moveDerrick(derrick, dt, blowout, still);
+      if (derrick) moveDerrick(derrick, step, blowout, still);
     },
     board(aloft, share) {
       up = aloft;
       topShare = share;
     },
-    aloft: () => derrickEscape(path, s),
+    aloft() {
+      const m = derrickEscape(path, climber.s);
+      return m && { ...m, at: climber.at ?? m.at };
+    },
     setSupporter(yes) {
       supporter = yes;
       boxes.setSupporter(yes);

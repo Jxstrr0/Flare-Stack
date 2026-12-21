@@ -106,19 +106,21 @@ describe('the Skip speed', () => {
   });
 });
 
-describe('the 3D view keeps up with Fast and Skip', () => {
+describe('the 3D view keeps up with Fast', () => {
   // A fast stretch of hole: 200 ft an hour. The drawn top drive has to climb
   // a whole stand before the sim drills that stand down, or each connection
   // on screen is cut off half-way (Kelbo, 19 Dec 2026: Fast looked broken
-  // with the pipe handler).
+  // with the pipe handler). Skip is left out: its hurry is capped
+  // (rig.hurryMax) so nothing on the floor flies about, and the crew stands
+  // by until it ends.
   const FT = 0.3048;
   const topDriveMps = render.rig.topDriveMps;
-  for (const speed of ['normal', 'fast', 'skip'] as const) {
+  for (const speed of ['normal', 'fast'] as const) {
     for (const standFt of [31, 62, 93]) {
       it(`${speed}, ${standFt} ft stands`, () => {
-        const clock = speed === 'skip' ? time.skip : speed === 'fast' ? time.fast : time.played;
+        const clock = speed === 'fast' ? time.fast : time.played;
         const standRealS = ((standFt / 200) * 3600) / clock;
-        const climbRealS = (standFt * FT) / (topDriveMps * speedUp(speed));
+        const climbRealS = (standFt * FT) / (topDriveMps * Math.min(speedUp(speed), render.rig.hurryMax));
         expect(climbRealS).toBeLessThan(standRealS);
       });
     }

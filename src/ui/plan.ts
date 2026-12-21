@@ -17,12 +17,15 @@
 // The choices are the screen's own until Spud; nothing here changes the
 // tour. The words and numbers come from planview.ts.
 
-import { t } from '../data/strings';
-import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
+import { t, tDynamic } from '../data/strings';
+import { REGIONS, chartDepthFt, tvdOfMd, type BitType, type WellSpec } from '../sim/data';
 import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
+import { loadRecord } from '../game/daily';
 import type { Session } from '../game/session';
+import { dailyPlan } from './daily';
 import { el, setAttr, setData, setText, svg } from './dom';
+import { axisTicks, formatter } from './format';
 import { BITS, iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
@@ -40,6 +43,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   let builtFor = '';
   let drawnKey = '';
   let units: Session['settings']['units'] = 'oilfield';
+  let pace: Session['settings']['pace'] = 'steady';
   let lastView: PlanView | null = null;
 
   const change = (next: Partial<PlanChoices>): void => {
@@ -52,7 +56,10 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   const menu = el('button', { class: 'choice plan__menu', type: 'button' }, [t('plan.menu')]);
   menu.addEventListener('click', () => hooks.onMenu());
   const wellLine = el('p', { class: 'plan__well' });
+  // On a daily tour: what counts, and the time to beat (docs/DAILY.md).
+  const daily = el('p', { class: 'overlay__note plan__daily', hidden: true });
   const facts = el('p', { class: 'overlay__note' });
+  const twist = el('p', { class: 'career__offer-twist', hidden: true });
   const safety = el('p', { class: 'plan__safety', hidden: true });
   // One of the named hands, in a word before the well (docs/rules/CREW.md).
   const hello = el('p', { class: 'overlay__note plan__hello', hidden: true });
@@ -73,12 +80,18 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   // --- Mud window chart --------------------------------------------------------------
   const chart = svg('svg', { class: 'plan__svg', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const layersGroup = svg('g');
+  const grid = svg('g');
   const mudLine = svg('polyline', { class: 'plan__mud' });
   const shoeLine = svg('line', { class: 'cab__shoe', x1: 0, x2: W });
   const markerLine = svg('line', { class: 'cab__shoe cab__shoe--plan', x1: 0, x2: W });
-  chart.append(layersGroup, shoeLine, mudLine, markerLine);
+  chart.append(layersGroup, grid, shoeLine, mudLine, markerLine);
   const shoeLabel = el('span', { class: 'plan__label plan__label--shoe' });
   const transitionLabel = el('span', { class: 'plan__label plan__label--zone', hidden: true }, [t('plan.transition')]);
+  // The scales: mud weights along the top, depths down the rock column, and
+  // the planned mud's weight beside its line. Numbers, so kept as HTML: the
+  // drawing stretches.
+  const scales = el('div', { class: 'plan__scales', 'aria-hidden': 'true' });
+  const mudLabels = el('div', { 'aria-hidden': 'true' });
   const handle = el('div', {
     class: 'plan__handle',
     role: 'slider',
@@ -90,8 +103,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     chart,
     shoeLabel,
     transitionLabel,
+    mudLabels,
   ]);
-  const chartBox = el('div', { class: 'plan__chart' }, [plot, handle]);
+  const chartBox = el('div', { class: 'plan__chart' }, [plot, scales, handle]);
   const legend = el('ul', { class: 'plan__legend' }, [
     el('li', { 'data-swatch': 'window' }, [t('plan.legend.window')]),
     el('li', { 'data-swatch': 'kick' }, [t('plan.legend.kick')]),
@@ -162,11 +176,22 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     picks[i] = ppg === null ? null : Math.round(ppg * 10) / 10;
     change({ mudPpg: picks });
   }
+  /** Sets section i's bit. */
+  function setBit(i: number, bit: BitType): void {
+    if (!choices) return;
+    const picks = [...(choices.bits ?? [])];
+    while (picks.length <= i) picks.push(null);
+    picks[i] = bit;
+    change({ bits: picks });
+  }
   /** One section's row: its line, any warning, and the mud stepper. Built once per section count. */
   interface SectionRow {
     li: HTMLLIElement;
     text: HTMLElement;
     warn: HTMLElement;
+    bitRow: HTMLElement;
+    bits: HTMLButtonElement[];
+    advice: HTMLElement;
     group: HTMLElement;
     name: HTMLElement;
     lighter: HTMLButtonElement;
@@ -191,10 +216,21 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const name = el('span', { class: 'plan__mudname' }, [t(i === 0 ? 'plan.mudSet.start' : 'plan.mudSet.mud')]);
     const value = el('output', { class: 'plan__mudvalue', 'aria-live': 'polite' });
     const group = el('div', { class: 'plan__mudset', role: 'group' }, [name, lighter, value, heavier, auto]);
+    // The casing job before a section runs in a new bit: pick which.
+    const bits = BITS.map((b) => {
+      const button = el('button', { class: 'choice', type: 'button' }, [tDynamic(`plan.bit.${b}`)]);
+      button.addEventListener('click', () => setBit(i, b));
+      return button;
+    });
+    const bitRow = el('div', { class: 'plan__mudset', role: 'group', 'aria-label': t('plan.bitSet.label', { section: i + 1 }) }, [
+      el('span', { class: 'plan__mudname' }, [t(i === 0 ? 'plan.bitSet.first' : 'plan.bitSet.new')]),
+      ...bits,
+    ]);
     const text = el('span');
     const warn = el('span', { class: 'plan__warn' });
-    const li = el('li', { class: 'plan__section' }, [text, warn, group]);
-    return { li, text, warn, group, name, lighter, value, heavier, auto };
+    const advice = el('span', { class: 'plan__advice' });
+    const li = el('li', { class: 'plan__section' }, [text, warn, advice, group, bitRow]);
+    return { li, text, warn, advice, bitRow, bits, group, name, lighter, value, heavier, auto };
   }
   const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
@@ -205,7 +241,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     button.addEventListener('click', () =>
       change(
         kind === 'bit'
-          ? { bit: id as PlanChoices['bit'] }
+          ? { bit: id as PlanChoices['bit'], bits: [] } // one bit for the whole well
           : kind === 'mud'
             ? { mud: id as MudSystem }
             : { contract: id as ContractType },
@@ -240,7 +276,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'plan__head' }, [title, menu])]),
         el('div', { class: 'split__col' }, [
           wellLine,
+          daily,
           facts,
+          twist,
           safety,
           hello,
           sea,
@@ -278,6 +316,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const lo = Math.floor(Math.min(...layers.map((l) => l.porePpg)) - offset - 0.5);
     const hi = Math.ceil(Math.max(...layers.map((l) => l.fracPpg)) + offset + 0.5);
     xOf = (ppg) => COLUMN + ((Math.min(hi, Math.max(lo, ppg)) - lo) / (hi - lo)) * (W - COLUMN);
+    span = [lo, hi];
     layersGroup.replaceChildren();
     for (const layer of layers) {
       const y = layer.topFt;
@@ -312,6 +351,43 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     placeAt(shoeLabel, w.shoeFt, bottom);
   }
   let xOf = (ppg: number): number => ppg;
+  /** The mud weights the chart runs between, ppg (buildChart sets it). */
+  let span: [number, number] = [0, 0];
+
+  /** True when a number centred at this depth misses the shoe and transition labels, which hang below theirs, even at 200% text. */
+  function clearOfLabels(w: WellSpec, ft: number): boolean {
+    const share = 1 / chartDepthFt(w);
+    const taken = [w.shoeFt, ...(w.possibleTransition ? [w.possibleTransition.topFt] : [])];
+    return taken.every((top) => (ft - top) * share < -0.07 || (ft - top) * share > 0.19);
+  }
+
+  /** The numbers on the chart's edges, in the player's units: drawn when the well or the units change. */
+  function drawScales(w: WellSpec): void {
+    const f = formatter(units);
+    const bottom = chartDepthFt(w);
+    const marks: HTMLElement[] = [];
+    grid.replaceChildren();
+    const ticks = axisTicks(span[0], span[1], f.scale.density, 6);
+    // Metric weights run to four figures, too wide to number every line in large text.
+    const every = ticks.some((t) => t.text.length > 4) ? 2 : 1;
+    ticks.forEach((tick, i) => {
+      const x = xOf(tick.at);
+      grid.append(svg('line', { class: 'plan__grid', x1: x, x2: x, y1: 0, y2: bottom }));
+      // The casing handle can sit over the right-hand end.
+      if (x > W * 0.78 || i % every !== 0) return;
+      const mark = el('span', { class: 'plan__tick plan__tick--mud' }, [tick.text]);
+      mark.style.left = `${((x / W) * 100).toFixed(2)}%`;
+      marks.push(mark);
+    });
+    marks.push(el('span', { class: 'plan__tick plan__tick--unit' }, [f.density.unit]));
+    axisTicks(bottom * 0.04, bottom * 0.94, f.scale.depth, 4).forEach((d) => {
+      if (!clearOfLabels(w, d.at)) return;
+      const mark = el('span', { class: 'plan__tick plan__tick--depth' }, [`${d.text} ${f.depth.unit}`]);
+      mark.style.top = `calc(24px + (100% - 48px) * ${(d.at / bottom).toFixed(4)})`;
+      marks.push(mark);
+    });
+    scales.replaceChildren(...marks);
+  }
 
   function placeAt(label: HTMLElement, ft: number, tdFt: number): void {
     label.style.top = `${((ft / tdFt) * 100).toFixed(2)}%`;
@@ -326,20 +402,33 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   }
 
   function draw(w: WellSpec, c: PlanChoices): void {
-    const v = planView(w, c, units);
+    const v = planView(w, c, units, pace);
     lastView = v;
     setText(wellLine, v.well);
     setText(facts, v.facts);
+    twist.hidden = v.twist === null;
+    setText(twist, v.twist ?? '');
     setText(shoeLabel, v.shoe);
     setAttr(presetDefault, 'aria-pressed', v.presets.default ? 'true' : 'false');
     setAttr(presetNoCasing, 'aria-pressed', v.presets.noCasing ? 'true' : 'false');
+    presetNoCasing.hidden = v.presets.noCasing === null;
 
     // Planned mud, section by section, as a stepped line.
     const points: string[] = [];
+    const f = formatter(units);
+    const labels: HTMLElement[] = [];
     for (const s of sectionsOf(w, c.casingPoints, c.mudPpg)) {
-      const x = xOf(s.mudPpg).toFixed(2);
-      points.push(`${x},${s.shoeFt}`, `${x},${tvdOfMd(w, s.baseFt)}`);
+      const x = xOf(s.mudPpg);
+      const base = tvdOfMd(w, s.baseFt);
+      points.push(`${x.toFixed(2)},${s.shoeFt}`, `${x.toFixed(2)},${base}`);
+      // The weight about halfway down the section, on the left of a line far to the right.
+      const down = [0.5, 0.35, 0.65, 0.2, 0.8].map((k) => s.shoeFt + (base - s.shoeFt) * k);
+      const label = el('span', { class: 'plan__label plan__label--mud', 'data-side': x > W * 0.55 ? 'left' : 'right' }, [f.full(f.density, s.mudPpg)]);
+      label.style.left = `${((x / W) * 100).toFixed(2)}%`;
+      placeAt(label, down.find((ft) => clearOfLabels(w, ft)) ?? (s.shoeFt + base) / 2, chartDepthFt(w));
+      labels.push(label);
     }
+    mudLabels.replaceChildren(...labels);
     setAttr(mudLine, 'points', points.join(' '));
 
     const m = v.marker;
@@ -368,12 +457,17 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       setText(r.text, s.text);
       setText(r.warn, s.note ?? '');
       r.warn.hidden = s.note === null;
+      setText(r.advice, s.advice ?? '');
+      r.advice.hidden = s.advice === null;
       setAttr(r.group, 'aria-label', s.mud.label);
       setText(r.value, s.mud.text);
       r.lighter.disabled = !s.mud.lighter;
       r.heavier.disabled = !s.mud.heavier;
       setText(r.auto, s.mud.autoText);
       r.auto.hidden = !s.mud.set;
+      // One section, one bit: the bit cards already say it.
+      r.bitRow.hidden = v.sections.length < 2;
+      r.bits.forEach((button, b) => setAttr(button, 'aria-pressed', BITS[b] === s.bit ? 'true' : 'false'));
     });
     v.bits.forEach((b, i) => fillCard(bitCards[i] as HTMLButtonElement, b));
     mudGroup.hidden = v.muds.length === 0;
@@ -408,13 +502,18 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         well = getWell(tour.wellId);
         // The tour already carries a plan (the default one, or the player's
         // own if the page closed just after spud): start from it.
-        const { contract, bit, casingPoints, mud, mudPpg } = tour.plan;
-        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
+        const { contract, bit, bits, casingPoints, mud, mudPpg } = tour.plan;
+        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(bits ? { bits: [...bits] } : {}), ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
+        const today = dailyPlan(tour.wellId, well.template ?? '', loadRecord());
+        setText(title, today?.title ?? t('plan.title'));
+        daily.hidden = !today;
+        setText(daily, today?.note ?? '');
         buildChart(well);
         drawnKey = '';
         requestAnimationFrame(() => title.focus());
       }
       units = session.settings.units;
+      pace = session.settings.pace;
       // The career's safety record, kept in view while planning (free play has none).
       const record = safetyLine(session.career);
       safety.hidden = record === null;
@@ -427,8 +526,10 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       sea.hidden = seaText === null;
       setText(sea, seaText?.join(' ') ?? '');
       if (!well || !choices) return;
-      const drawKey = `${units}|${JSON.stringify(choices)}`;
+      const drawKey = `${units}|${pace}|${JSON.stringify(choices)}`;
       if (drawKey === drawnKey) return;
+      // First draw of this well, or the units switched.
+      if (!drawnKey.startsWith(`${units}|`)) drawScales(well);
       drawnKey = drawKey;
       draw(well, choices);
     },

@@ -89,10 +89,13 @@ measures the shoe's true strength.
 A well file lists its casing points (`casingPoints`); the surface casing
 (`shoeFt`) is set and tested before the tour. At a casing point drilling
 stops (`casingPoint`) until the driller presses Run casing. The crew trips
-out, runs the casing, cements it and trips back in (`casing`): 1 game hour
+out, runs the casing, cements it and trips back in with a new bit, the kind
+the plan picked for that section (`plan.bits`) (`casing`): 1 game hour
 per 1,000 ft for the trip, 2 for the casing, 6 for the cement, on a 1,440x
 crew clock. It costs $30 a foot and a $40,000 cement job (`casing.json`),
-paid once even if a shut-in interrupts it.
+paid once even if a shut-in interrupts it. The crew won't start it, or hand
+the well over at TD, while the well flows with the pumps off or KICK is lit:
+the toolpush says to shut in first.
 
 The new shoe really holds the true fracture pressure of the rock there, less
 0.4 to 1.0 ppg if the cement job was poor (a 15% seeded chance). After
@@ -182,6 +185,35 @@ full, the neighbouring pair whose blend changes least (volume times change
 in weight) is blended, and a blend with mud in it is mud, so the kill mud
 front stays sharp and a sliver of oil never passes for a big kick.
 
+## Swab and surge (`trip.ts`)
+
+Pulling the string out of the hole sucks at the rock (swab); running it back
+in pushes on it (surge). On a bit trip, and while the string is pulled at the
+start of a casing job, the pressure at the bottom moves by
+
+```
+psi = k x MW x pipe speed x TVD / 1000 / (hole - pipe OD)
+```
+
+- The pipe speed is the crew's pace. Push pulls 1.8 times as hard as Steady,
+  Careful 0.6 times.
+- It is strongest with the bit on bottom and gone with it at surface. Running
+  in pushes 0.7 as hard as pulling out sucks.
+- A dirty hole makes it worse (up to 2.5 times). Managed pressure drilling
+  holds back 70%.
+- Depth is TVD: counted along the hole, every long lateral would swab itself
+  in on the plan's own mud.
+
+At Steady on 12 ppg mud it is worth about 0.17 ppg. The plan's mud is about
+0.3 ppg over the forecast, so it is safe at Steady or Careful if the forecast
+holds. Push takes about 0.3 ppg or more in heavy mud, and lighter mud has less
+to give (Kelbo, 21 Dec 2026: "Fair: careless trips bite"). The plan screen
+says which sections are too thin at the crew's pace, the toolpush says it
+again before the pipe moves, and the mud logger calls it at 2 bbl, when the
+hole stops taking its fill. For a day after a kick is killed the crew pumps
+the pipe out, which doesn't swab: kill mud only just balances the rock, and
+the same trip would kick again and again. Numbers in `trip.json`.
+
 ## Hook load and the brake (`hookload.ts`)
 
 The weight indicator reads the hook load: everything hanging from the
@@ -215,7 +247,8 @@ straight, as before. A connection, flow check, shut-in or trip leaves the bit
 
 The weight indicator through a connection: picking up (heavy, with drag),
 in the slips (the block alone), then slacking off. On a trip the string
-shortens on the way out and grows on the way back in. At its deepest the
+shortens on the way out and grows on the way back in, over the time this trip
+really takes (`jobDone` in `crew.ts`: the pipe handler, the crew's pace). At its deepest the
 single nears its 150 klb hook load when picking up with drag.
 
 ## Directional wells (`path.ts`)
@@ -407,6 +440,27 @@ left in the hole and the whipstock, and a new bit. These costs go in the
 well's Other line. Never on the guided or lesson wells, and not while shut
 in, running casing or at TD. Tour shape: `tour.stuck` (save 16).
 
+## Eerie moments (`eerie.ts`)
+
+Most Esker wells never kick, so about one job-board or daily well in six
+carries an eerie moment (Kelbo, 21 Dec 2026; numbers in `eerie.json`). Which
+one, and the depth it waits for (35 to 80% of the way down), come from the
+tour's seed on a stream of its own, so nothing else on the well shifts. It
+starts only while drilling on a well with no kick so far, and it never decides
+a well. Its radio lines hand the clock back from Skip.
+
+- **Strange gas:** three equal gas peaks ten minutes apart from rock that
+  can't flow. The gas is on the gauge (55 units a peak); the pits stay steady.
+  Never on a helium well.
+- **Old mine:** Esker, above 3,600 ft. The bit drops, the pits lose 12 bbl in a
+  minute, and wood comes over the shakers. The derrickhand then zeroes the count, as
+  after any cured loss, so a later kick still shows.
+- **Light on the horizon:** land rigs, from 22:00 to 04:00. A glow far past the
+  lease grows, turns out to be another rig's flare, and goes out about an hour
+  later (`farLight()`, drawn by `src/render/night.ts`; `?scene=eerie&at=1`).
+
+Lesson, legend and free-play wells have none.
+
 ## Known simplifications
 
 - Stuck pipe has no spotting fluid, no free-point log and no backing off
@@ -488,7 +542,11 @@ Each step, in order:
     overbalance gives a spike a bottoms-up after the connection) and kick
     gas as it leaves the hole.
 11. The pit gauge reads the true gain (what came out less what was pumped)
-    every 30 s (no electronic sensors yet).
+    every 30 s (no electronic sensors yet). Once a loss of 2 bbl or more has
+    stopped for 5 minutes of pumping, the derrickhand zeroes the count where
+    it stopped, so the next kick shows at once (`zeroCuredLosses`). The
+    floorhand calls a well that gives back over 4 bbl a minute more than the
+    pumps put in for 45 s, whatever the pit gauge last read.
 12. The rig's day rate runs.
 13. The drillpipe gauge: pump pressure while pumping, SIDPP with the pumps
     off and the well shut in. It follows the true pressure about 1 game
@@ -500,9 +558,15 @@ Shut in, the pressures count as settled once the drillpipe gauge moves less
 than 3 psi a minute for 30 game seconds (or after 8 minutes, since migrating
 gas keeps them creeping). Then SIDPP, SICP and kill mud weight are read.
 
+A shut-in never skips a job. A connection or bit trip it stops is kept
+(`shutIn.job`), and the crew picks it up where it was once the well is open;
+a shut-in on an automatic flow check still leads to its connection. A casing
+job goes back to its casing point, already paid for, and a leak-off test
+starts again.
+
 The well is lost (a blowout, plan v2) if surface pressure passes the rig's
 BOP rating (3,000 psi on the single), if an open well gives back more than
-80 bbl, or if 150 bbl goes into broken rock while the well kicks below it.
+80 bbl (from where any healed losses stopped), or if 150 bbl goes into broken rock while the well kicks below it.
 Nobody is hurt: the crew gets off the rig and the well is gone.
 
 ## Clock (`clock.ts`)
@@ -513,7 +577,7 @@ Game seconds per real second, by rig state (plan v2):
 | --- | --- |
 | Drilling, circulating | 60x (a 12-hour tour in about 12 real minutes) |
 | Fast (4× on the switch) | 240x, back to 60x on any early sign or a crew warning call in the last 5 game minutes. Crew work goes 4x too (trips and connections 960x, casing capped at 2,880x). Time only: since 1.2.11.0 it never changes the crew's risk; the crew's pace (Careful, Steady, Push) does |
-| Skip (the switch's third segment) | Quiet drilling at 960x (a 12-hour tour in under a minute); Fast everywhere else, crew risk included. Turns itself off at the first warning sign, a warning or danger call (never a near miss: there's nothing to do about one), a call from the directional driller (unless the crew takes the slides), a guide moment or incident card, or a casing point or TD, and the mode chip says why for ten seconds (`skipStop`). It runs on through trips, casing jobs and leak-off tests. Never comes back on a reload. The 3D view's top drive and pipe handler hurry by the same factor as Fast and Skip (`speedUp`) |
+| Skip (the switch's third segment) | Quiet drilling at 960x (a 12-hour tour in under a minute); Fast everywhere else, crew risk included. Turns itself off at the first warning sign, a warning or danger call (never a near miss: there's nothing to do about one), a call from the directional driller (unless the crew takes the slides), a guide moment or incident card, or a casing point or TD, and the mode chip says why for ten seconds (`skipStop`). It runs on through trips, casing jobs and leak-off tests. Never comes back on a reload. The 3D view's top drive and pipe handler hurry by the same factor as Fast and Skip (`speedUp`), the top drive up to `rig.hurryMax` |
 | Routine connection, trip, leak-off test (crew clock) | 240x |
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Waiting on weather offshore (crew clock) | 1,440x: a day in a minute |

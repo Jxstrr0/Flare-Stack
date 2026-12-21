@@ -2,7 +2,7 @@
 // the game, whatever localStorage holds.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inputsFrom, loadSession, loadSettings, newTour, saveSession, sessionFromSave, spud, toSave } from '../../src/game/session';
+import { inputsFrom, loadSession, loadSettings, newTour, rememberLevers, resumeLevers, saveSession, sessionFromSave, spud, toSave } from '../../src/game/session';
 import { step, TOUR_STATE_VERSION } from '../../src/sim/tour';
 
 /** A stand-in for localStorage, as a plain map. */
@@ -24,14 +24,41 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('fader inputs', () => {
   it("start at Kick's usual drilling settings, rounded to sensible steps", () => {
+    const usual = inputsFrom(newTour({ ...loadSettings(), well: 'practice' }));
+    expect(usual).toMatchObject({ wobKlb: 35, rpm: 170, gpm: 850, chokeOpen: 0 });
+    // A new player starts on the guided first tour, with its 9.5 ppg mud and
+    // nothing running: the toolpush teaches the faders one at a time.
     const session = newTour();
-    // A new player starts on the guided first tour, with its 9.5 ppg mud.
-    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0, pace: 'steady' });
+    expect(inputsFrom(session)).toEqual({ wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 9.5, chokeOpen: 0, pace: 'steady' });
     session.faders.pumps = 0.5004;
     session.faders.rotary = 1.2; // past the top: clamped
     const inputs = inputsFrom(session);
     expect(inputs.gpm % 10).toBe(0);
     expect(inputs.rpm).toBe(200);
+  });
+});
+
+describe('back to drilling after a kill', () => {
+  it('puts the levers back where they were at the shut in, the mud left alone and the choke shut', () => {
+    const session = newTour();
+    Object.assign(session.faders, { wob: 0.6, rotary: 0.7, pumps: 0.8 });
+    session.brake = 0.4;
+    rememberLevers(session);
+    // Shut in: everything to nothing. Weighted up and killed since.
+    Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0, choke: 0.3, mud: 0.9 });
+    session.brake = 0;
+    rememberLevers(session); // shut in a second time with the levers down: still remembers
+    resumeLevers(session);
+    expect(session.faders).toMatchObject({ wob: 0.6, rotary: 0.7, pumps: 0.8, choke: 0, mud: 0.9 });
+    expect(session.brake).toBe(0.4);
+  });
+
+  it('falls back to the usual drilling settings after a reload', () => {
+    const session = newTour();
+    const usual = { ...session.faders };
+    Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0 });
+    resumeLevers(session);
+    expect(session.faders).toMatchObject({ wob: usual.wob, rotary: usual.rotary, pumps: usual.pumps });
   });
 });
 

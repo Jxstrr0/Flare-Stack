@@ -15,11 +15,12 @@ import type { RadioCall } from './radio';
 import calls from '../data/tuning/drilling.json';
 import time from '../data/tuning/time.json';
 import { lampAcked, lamps, slowingLamp, slowsClock, type Acked, type LampId } from './alarms';
+import { dateAfter } from './arctic';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
 import { fishing } from './stuck';
-import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
+import { getWell, killOnSchedule, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 /**
  * The speed button: played time, Fast (x4), or Skip, which runs quiet
@@ -136,7 +137,8 @@ const SKIPS_THROUGH: readonly TourState['mode'][] = ['drilling', 'connection', '
  * Why a skip should stop and hand the clock back, or null to carry on: a
  * warning sign, a warning or danger call since it started, a call from the
  * directional driller (their slide calls are info but need the player, unless
- * the crew takes the slides), or the rig stopping for the driller (a casing
+ * the crew takes the slides), an eerie moment's lines (src/sim/eerie.ts: info,
+ * but worth hearing), or the rig stopping for the driller (a casing
  * point, TD), unless it was already doing that when Skip went on.
  */
 export function skipStop(state: TourState, mark: SkipMark, acked?: Acked): SkipStop | null {
@@ -148,7 +150,7 @@ export function skipStop(state: TourState, mark: SkipMark, acked?: Acked): SkipS
   if (sign) return { kind: 'sign', sign };
   const since = state.radio.calls.filter((c) => c.id >= mark.callId);
   if (since.some((c) => c.speaker === 'directional' && !(state.assists.ddSlides && c.urgency === 'info'))) return { kind: 'directional' };
-  if (since.some((c) => needsDriller(c) && !callAcked(acked, c))) return { kind: 'call' };
+  if (since.some((c) => (needsDriller(c) && !callAcked(acked, c)) || /^radio\.eerie\./.test(c.key))) return { kind: 'call' };
   // The Auto flow check assist's check before a connection is routine too.
   const routine = SKIPS_THROUGH.includes(state.mode) || (state.mode === 'flowCheck' && state.flowCheck.thenConnection);
   return !routine && state.mode !== mark.mode ? { kind: 'rig' } : null;
@@ -177,9 +179,10 @@ export function timeScale(state: TourState, speed: Speed, acked?: Acked): number
       if (state.riser?.eds && !warningSign(state, true, acked)) return time.crew.waitOnWeather;
       // Gas past the stack on its way up the riser: slow, so there's time to divert.
       if (state.riser?.gas && !state.riser.diverting) return time.shutIn;
-      // Circulating a kill at 30x; waiting on kill mud at 60x once the
-      // pressures are read (back to 10x if the shoe is getting close).
-      if (state.live.gpm > 0) return killCirculationScale(state);
+      // Circulating a kill at 30x, and Fast runs it four times that while the
+      // drillpipe is on schedule (Kelbo, 21 Dec 2026); waiting on kill mud at
+      // 60x once the pressures are read (back to 10x if the shoe is getting close).
+      if (state.live.gpm > 0) return killCirculationScale(state) * (hurried(speed) && killOnSchedule(state) ? time.fastCrew : 1);
       if (state.live.shutInSettled) {
         const shoe = lamps(state).shoe;
         if (shoe === 'off' || lampAcked(acked, 'shoe', shoe)) return time.shutInWaiting;
@@ -311,8 +314,7 @@ export function wallClock(state: TourState): { month: number; day: number; hour:
   const days = Math.floor(total / 1440);
   const inDay = total - days * 1440;
   return {
-    month: start.month,
-    day: start.day + days, // milestone 1 tours stay inside one month
+    ...dateAfter(start, days),
     hour: Math.floor(inDay / 60),
     minute: inDay % 60,
   };

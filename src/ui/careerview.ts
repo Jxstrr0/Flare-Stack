@@ -6,6 +6,7 @@
 import { lineFor, traitWorks, trustWord, type TrustWord } from '../game/hands';
 import { t, tDynamic } from '../data/strings';
 import careerTuning from '../data/tuning/career.json';
+import economy from '../data/tuning/economy.json';
 import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
@@ -14,11 +15,12 @@ import {
   jobBoard,
   legendBoard,
   kitPrice,
-  lockedTemplates,
   pastBankLine,
   playerCanDrill,
   promotionProgress,
   RANKS,
+  canPayForRig,
+  canTradeDown,
   rigCost,
   rankOf,
   rigsFor,
@@ -38,7 +40,7 @@ import { RIGS, isSuperDeep, type RigId, type WellSpec } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
-import { fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
+import { ownedRigs, fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
 import { companyPerDay, SPONSORS, type SponsorId } from '../game/company';
 import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
@@ -46,8 +48,9 @@ import { wellName } from '../game/wellname';
 import { lookOf, rigName, type RigLook } from '../game/rigLook';
 import { defaultChoices, makePlan, parProfit, type ContractType } from '../sim/plan';
 import { risksOf } from '../game/risks';
+import { careerMap, type CareerMapView } from './careermap';
 import { num, type Formatter } from './format';
-import { safetyLine } from './planview';
+import { safetyLine, twistLine } from './planview';
 
 /** One well on the job board. */
 export interface OfferCard {
@@ -60,7 +63,9 @@ export interface OfferCard {
   pay: string;
   /** What the forecast says to watch for (src/game/risks.ts). */
   risk: string;
-  /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after; null for a single well. */
+  /** The job's special term, if it has one. */
+  twist: string | null;
+  /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after, or the terms of a loaned rig; null for a plain well. */
   pad: string | null;
   /** True when the rig the player sits in can drill it (a fleet's board holds wells for its other rigs too). */
   take: boolean;
@@ -85,6 +90,8 @@ export interface LegendCard {
   risk: string | null;
   /** The offer to take it now, or null. */
   offer: Offer | null;
+  /** The two-tap button that leases the rig and takes the well, when the offer has a rent; null otherwise. */
+  lease: ShopButton | null;
 }
 
 /** One of Sundog's rigs on the Fleet card. */
@@ -122,8 +129,8 @@ export interface CareerView {
   offers: OfferCard[];
   /** Said when the board is empty. */
   empty: string | null;
-  /** The wells still out of reach, grouped by what opens them. */
-  locked: string[];
+  /** The career map: the six regions, what each needs, and the finale (careermap.ts). */
+  map: CareerMapView;
   /** The Crew card, from Toolpush: Sundog's crew and the crews for hire. */
   crew: { line: string; note: string; hires: HireCard[] } | null;
   /** Sundog's named hands (docs/rules/CREW.md): each one's trust as a word, trait and line, and who has moved on. */
@@ -250,8 +257,8 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
-    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
-    locked: lockedLines(career),
+    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : canTradeDown(career) ? 'career.board.emptyTrade' : 'career.board.empty') : null,
+    map: careerMap(career),
     crew: crewCard(career, f, target),
     hands: handsCard(career),
     pad: career.pad
@@ -362,18 +369,22 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
       const template = templateById(s.templateId);
       // The forecast is the same every try, so any seed shows the well.
       const well = template ? generateWell(template, 'legend') : null;
-      const rig = template?.bare ? template.rig : career.rig;
+      const rig = s.offer?.loan ?? (template?.bare ? template.rig : career.rig);
       const state = s.done
         ? t('career.legends.done', { day: num(Math.round(s.done.day)) })
         : s.needs && 'rig' in s.needs
-          ? t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
+          ? s.needs.rig === legendTuning.lease.rig && !ownedRigs(career).includes(s.needs.rig)
+            ? t('career.legends.needsRigOrLease', { rig: tDynamic(`career.rig.${s.needs.rig}`), money: f.money(legendTuning.lease.dollars) })
+            : t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
           : s.needs && 'breakup' in s.needs
             ? t('career.legends.breakup')
             : s.needs
               ? t('career.legends.bankLine')
             : template?.bare
               ? t('career.legends.bare')
-              : t('career.legends.open');
+              : s.offer?.rentDollars
+                ? t('career.legends.lease', { excess: f.money(RIGS[s.offer.loan!].price * economy.blowout.loanExcessShare) })
+                : t('career.legends.open');
       return {
         title: well ? wellName(well) : s.templateId,
         facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), region: tDynamic(`region.${well.region}`), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
@@ -382,6 +393,7 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
         pay: well && s.offer ? payLine(well, s.offer.contracts, f) : null,
         risk: well && s.offer ? riskLine(well) : null,
         offer: s.offer,
+        lease: s.offer?.rentDollars ? { label: t('career.legends.leaseTake', { money: f.money(s.offer.rentDollars) }), price: s.offer.rentDollars, affordable: true } : null,
       };
     }),
   };
@@ -567,14 +579,14 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
     return {
       rig,
       title: tDynamic(`report.rig.${rig}`),
-      facts: t('career.rig.facts', {
+      facts: t(cost < 0 ? 'career.rig.factsBack' : 'career.rig.facts', {
         price: f.money(RIGS[rig].price),
         tradeIn: f.money(tradeIn(career)),
         current: tDynamic(`career.rig.${career.rig}`),
-        cost: f.money(cost),
+        cost: f.money(Math.abs(cost)),
       }),
       buy: allowed
-        ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: career.money >= cost }
+        ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: canPayForRig(career, rig) }
         : null,
       addToFleet: fleetButton(career, rig, f),
       note: [
@@ -603,14 +615,16 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
   // A well only a fleet rig can drill shows the rig it was planned for.
   const template = templateById(offer.templateId);
   const well = take || !template ? wellForOffer(career, offer) : generateWell(template, offer.wellSeed);
+  const sends = idleRigsFor(career, offer).map((r) => {
+    const name = rigName(career.looks, r.uid);
+    return { uid: r.uid, name, label: t('career.fleet.send', { name }) };
+  });
+  const twist = twistLine(well, f);
   return {
     take,
     // A pad is drilled from the chair, so it can't be sent: the player moves to a rig that can drill it.
     takeNote: take ? null : t(offer.pad ? 'career.offer.padMove' : 'career.offer.fleetOnly'),
-    send: idleRigsFor(career, offer).map((r) => {
-      const name = rigName(career.looks, r.uid);
-      return { uid: r.uid, name, label: t('career.fleet.send', { name }) };
-    }),
+    send: sends,
     offer,
     title: wellName(well),
     facts: t(isSuperDeep(well) ? 'career.offer.factsDeep' : well.helium ? 'career.offer.factsHelium' : 'career.offer.facts', {
@@ -620,13 +634,14 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     }),
     pay: payLine(well, offer.contracts, f),
     risk: riskLine(well),
-    pad: padLine(offer, f),
+    // A fleet rig's crew drills the plain job: the term is the player's.
+    twist: twist && sends.length > 0 ? `${twist} ${t('career.twist.yours')}` : twist,
+    pad: offer.loan ? t('career.offer.loan', { rig: tDynamic(`career.rig.${offer.loan}`), excess: f.money(RIGS[offer.loan].price * economy.blowout.loanExcessShare) }) : padLine(offer, f),
   };
 }
 
 /** The Hands card: Sundog's four named hands, in role order, and who has moved on. */
 function handsCard(career: Career): CareerView['hands'] {
-  const n = career.log.length;
   const list = career.hands.crew.map((h): HandCard => {
     const word = trustWord(h.trust);
     const trait = h.trait === null ? t('hand.trait.none') : traitWorks(h) ? tDynamic(`hand.trait.${h.trait}`) : t('hand.trait.idle', { trait: tDynamic(`hand.trait.${h.trait}`) });
@@ -636,7 +651,7 @@ function handsCard(career: Career): CareerView['hands'] {
       trust: tDynamic(`hand.word.${word}`),
       word,
       trait,
-      line: t('hand.said', { line: tDynamic(lineFor(h, n)) }),
+      line: t('hand.said', { line: tDynamic(lineFor(h, career.log)) }),
     };
   });
   const gone = career.hands.movedOn;
@@ -751,23 +766,4 @@ function changeLine(change: CareerChange, f: Formatter): string {
   // Bev at dispatch says who has moved on (docs/rules/CREW.md, section 3).
   for (const q of change.quit ?? []) parts.push(t('hand.quit', { name: tDynamic(`hand.${q.name}`), replacement: tDynamic(`hand.${q.replacedBy}`) }));
   return parts.join(' ');
-}
-
-/** "1 more well opens at reputation 24." Grouped, so a long list reads as a few goals. */
-function lockedLines(career: Career): string[] {
-  const groups = new Map<string, number>();
-  for (const l of lockedTemplates(career)) {
-    const key =
-      l.needs.rig && l.needs.reputation !== undefined
-        ? t('career.locked.both', { rig: tDynamic(`career.rig.${l.needs.rig}`), n: num(l.needs.reputation) })
-        : l.needs.rig
-          ? t('career.locked.rig', { rig: tDynamic(`career.rig.${l.needs.rig}`) })
-          : l.needs.reputation !== undefined
-            ? t('career.locked.reputation', { n: num(l.needs.reputation) })
-            : t('career.locked.bankLine');
-    groups.set(key, (groups.get(key) ?? 0) + 1);
-  }
-  return [...groups].map(([needs, count]) =>
-    t(count === 1 ? 'career.locked.one' : 'career.locked.many', { count: num(count), needs }),
-  );
 }

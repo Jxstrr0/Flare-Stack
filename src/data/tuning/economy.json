@@ -5,11 +5,11 @@
     "scale": 9
   },
   "par": {
-    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct, and loses no time to trouble. stepFt is how finely the hole is walked.",
+    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct (20, where a careful driller trips; at 10, par finished some sections on a nearly dead bit and priced those wells a whole trip short), and loses no time to trouble. stepFt is how finely the hole is walked.",
     "wobKlb": 40,
     "rpm": 180,
     "mudOverbalancePpg": 0.3,
-    "bitChangeAtPct": 10,
+    "bitChangeAtPct": 20,
     "stepFt": 10
   },
   "contracts": {
@@ -17,21 +17,25 @@
     "dayworkMarkup": 0.25,
     "dayworkBudgetSlack": 0.2,
     "bonusShare": 0.1,
-    "rushAbout": "The rush bonus (Kelbo, 21 Dec 2026: pay fast drivers): on a clean daywork well, each hour under par pays rushShare of the hourly rate, times the region and rig markupScale. An hour saved gives up that hour's markup and bonus (about 0.3 of the rate), so rushShare has to be bigger than that for speed to pay.",
-    "rushShare": 0.6,
+    "earlyAbout": "The early bonus (Kelbo, 21 Dec 2026: pay fast drivers): on a clean daywork well, each hour under par pays earlyShare of the hourly rate, times the region and rig markupScale. An hour saved gives up that hour's markup and bonus (about 0.3 of the rate), so earlyShare has to be bigger than that for speed to pay.",
+    "earlyShare": 0.6,
     "footageMarkup": 0.25,
     "turnkeyMarkup": 0.3,
+    "extraCasingAbout": "Casing past the operator's own plan (more than the well file's casing points): on footage and turnkey the operator pays its cost back less extraCasingShare, with no markup, so a safer hole takes a bite out of Sundog's profit instead of adding to it. On daywork the operator pays for it, but the budget and par hours stay on the operator's plan with no slack, so it costs the bonus and the marked-up hours (sim audit, 21 Dec 2026: an extra string used to earn more than it cost). My pick, not yet reviewed by Kelbo.",
+    "extraCasingShare": 0.15,
     "dayworkOvertimeAbout": "Daywork hours past par are still paid, but at Sundog's own rig cost, with no markup: the balance bot found that paying slow hours at the marked-up rate made slow, kick-prone wells earn more than clean ones (17 Dec 2026), and a Careful crew more than a quick one (21 Dec 2026)."
   },
   "blowout": {
     "about": "A blowout's fire damages the rig (plan v2.1: the rig catches fire once the crew is clear). Sundog pays repairShare of the rig's price on any contract, so a lost well always costs money (balance bot, 17 Dec 2026). A helium well's blowout doesn't burn (docs/rules/ESKER.md, section 8): the rig needs only ventRepairShare of its price in repairs, still enough that a lost helium well costs money (balance bot, 21 Dec 2026).",
     "repairShare": 0.25,
+    "loanExcessShare": 0.1,
     "ventRepairShare": 0.15
   },
   "kickTolerance": {
-    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red).",
+    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red). helpBbl: the least a change must add before the plan screen suggests it.",
     "minIntensityPpg": 0.5,
-    "warnBbl": 10
+    "warnBbl": 10,
+    "helpBbl": 3
   },
   "casingMarker": {
     "about": "Where the plan screen's casing-point marker may go: at least clearFt below the shoe and above TD, in steps of stepFt.",
