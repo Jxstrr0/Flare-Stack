@@ -471,6 +471,7 @@ export const en = {
   'news.autoSlow': 'Auto-slow (Settings, Game): Fast drops to normal speed when the crew starts a job, if you want to watch.',
   'news.digital': 'The Hole and Kill views now look like a control screen: dark glass, a grid and digital readings. Tap Rig to go back.',
   'news.pictures': 'Pictures on the career screen: every rig, every piece of kit in the shop and a face for each hand on the crew.',
+  'news.crewVoices': 'Every crew has its own voices: fleet rigs and newly hired crews sound like different people.',
   'update.reload': 'Reload',
   'update.later': 'Later',
   'pause.title': 'Paused',

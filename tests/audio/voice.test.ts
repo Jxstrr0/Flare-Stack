@@ -12,7 +12,9 @@ import { en as strings } from '../../src/data/strings/en';
 import { ROCKS } from '../../src/sim/data';
 import { cuesBetween, snapshot, type SoundSnapshot } from '../../src/audio/cues';
 import { LAMPS, type LampId, type LampLevel } from '../../src/sim/alarms';
-import { VOICE_PACKS, voiceFile, voiceKey, voiceLineFor, voiceLineForEvent } from '../../src/audio/voice';
+import { crewLine, VOICE_PACKS, voiceFile, voiceKey, voiceLineFor, voiceLineForEvent } from '../../src/audio/voice';
+import crews from '../../src/data/voice/crews.json';
+import { ROLES } from '../../src/game/hands';
 import { say } from '../../src/sim/radio';
 import { createTour } from '../../src/sim/tour';
 
@@ -232,3 +234,40 @@ describe('the recorded voice packs', () => {
     }
   });
 });
+
+describe('crews B and C (docs/VOICES.md, crews)', () => {
+  const crew = new Set<string>(ROLES);
+  const crewLines = VOICE_PACKS.flatMap((p) => Object.entries(p.lines)).filter(([, l]) => crew.has(l.speaker));
+
+  it('recorded every crew line in both new casts, each with its script-sheet row, generation id and credit on the assets host', () => {
+    const rows = new Map(sheetRows('script-crews.csv').map((r) => [r.line_id, r]));
+    const credited = new Set(ledger.rows.map((r) => r.file));
+    expect(crewLines).toHaveLength(117);
+    expect(rows.size).toBe(117 * crews.sets.length);
+    for (const [id, line] of crewLines) {
+      for (const set of crews.sets) {
+        const row = rows.get(`${id}-${set.id}`);
+        const file = line.file.replace(/\.mp3$/, `-${set.id.toLowerCase()}.mp3`);
+        expect(row?.file_name, `${id}-${set.id} on the sheet`).toBe(file);
+        expect(row?.same_as).toBe(id);
+        expect(row?.character).toBe(line.speaker);
+        expect(row?.status).toBe('generated');
+        expect(row?.generation_id).toMatch(/^[A-Za-z0-9]{20}$/);
+        const url = voiceFile(`${id}-${set.id}`);
+        expect(url).toBe(`https://assets.longlight.games/flarestack/voice/${set.folder}${file}`);
+        expect(credited.has(url!), `${id}-${set.id} has a ledger row`).toBe(true);
+      }
+    }
+  });
+
+  it("swaps a crew line for its B or C take by the speaker's cast, and leaves the company man and the dispatcher alone", () => {
+    expect(crewLine('DOG-PUSH-0060', {})).toBe('DOG-PUSH-0060');
+    expect(crewLine('DOG-PUSH-0060', { toolpush: 1 })).toBe('DOG-PUSH-0060-B');
+    expect(crewLine('DOG-PUSH-0060', { toolpush: 2, mudLogger: 0 })).toBe('DOG-PUSH-0060-C');
+    expect(crewLine('DOG-PUSH-0060', { mudLogger: 1 })).toBe('DOG-PUSH-0060');
+    expect(crewLine('DOG-CMAN-0003', { toolpush: 1 })).toBe('DOG-CMAN-0003');
+    expect(voiceFile('DOG-CMAN-0003-B')).toBeNull();
+    expect(voiceFile('DOG-NOPE-0001-B')).toBeNull();
+  });
+});
+

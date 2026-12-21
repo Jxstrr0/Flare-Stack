@@ -96,6 +96,30 @@ export interface CrewSkill {
   stars: number;
   /** Wells together since the last star with no recordable or worse. */
   cleanWells: number;
+  /**
+   * Which recorded cast the crew speaks with (docs/VOICES.md, crews): 0 is
+   * Sundog's first crew, 1 and 2 are crews B and C. Left out (older saves),
+   * see crewVoiceSet.
+   */
+  voices?: number;
+}
+
+/**
+ * A crew's cast: its own, or for a crew from before casts (no `voices`)
+ * the first cast on the player's rig and B or C by rig number in the fleet.
+ */
+export function crewVoiceSet(crew: CrewSkill, fleetUid?: number): number {
+  return crew.voices ?? (fleetUid === undefined ? 0 : fleetVoiceSet(fleetUid));
+}
+
+/** A fleet rig's crew speaks with crew B's or C's voices, by rig number, so it sounds like other people. */
+export function fleetVoiceSet(uid: number): number {
+  return 1 + (uid % 2);
+}
+
+/** A newly hired crew's cast: B or C, never the voices of the crew it replaces. */
+export function hiredVoiceSet(before: number): number {
+  return before === 1 ? 2 : 1;
 }
 
 export interface Career {
@@ -481,10 +505,10 @@ export function crewAfterWell(crew: CrewSkill, well: { handedOver: boolean; reco
   const after = starAfterWells(company, crewTuning.starAfterWells);
   if (well.lostTime > 0) {
     const star = crew.stars > 1 ? -1 : 0;
-    return { crew: { stars: crew.stars + star, cleanWells: 0 }, star };
+    return { crew: { ...crew, stars: crew.stars + star, cleanWells: 0 }, star };
   }
   if (well.recordables > 0 || !well.handedOver) return { crew: { ...crew, cleanWells: 0 }, star: 0 };
-  if (crew.cleanWells + 1 >= after && crew.stars < 5) return { crew: { stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
+  if (crew.cleanWells + 1 >= after && crew.stars < 5) return { crew: { ...crew, stars: crew.stars + 1, cleanWells: 0 }, star: 1 };
   return { crew: { ...crew, cleanWells: Math.min(after, crew.cleanWells + 1) }, star: 0 };
 }
 
@@ -920,7 +944,7 @@ export function crewHires(career: Career, uid = career.rigUid): Hire[] {
 export function hireCrew(career: Career, hire: Hire): Career {
   return {
     ...career,
-    crew: { stars: hire.stars, cleanWells: 0 },
+    crew: { stars: hire.stars, cleanWells: 0, voices: hiredVoiceSet(crewVoiceSet(career.crew)) },
     day: career.day + careerTuning.rigMoveDays,
   };
 }

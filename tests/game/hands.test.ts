@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/hands.json';
-import { afterWell, cleanHands, firstHands, lineFor, traitWorks, trustChange, trustWord, type WellForHands } from '../../src/game/hands';
+import { afterWell, cleanHands, firstHands, handVoices, lineFor, traitWorks, trustChange, trustWord, type WellForHands } from '../../src/game/hands';
 import { hasString } from '../../src/data/strings';
 
 const clean: WellForHands = { handedOver: true, kicksKilledCleanly: 1, nearMisses: 1, recordables: [], lostTime: [], h2sExposures: 0 };
@@ -91,3 +91,18 @@ describe('crew personalities', () => {
     expect(cleanHands(JSON.parse(JSON.stringify(h)))).toEqual(h);
   });
 });
+
+describe("the hands' voices (docs/VOICES.md, crews)", () => {
+  it("speaks with the crew's voices, and a new hand never sounds like the one they replaced", () => {
+    const hands = firstHands();
+    expect(handVoices(0, hands)).toEqual({ toolpush: 0, mudLogger: 0, derrickhand: 0, floorhand: 0 });
+    expect(handVoices(2, hands)).toEqual({ toolpush: 2, mudLogger: 2, derrickhand: 2, floorhand: 2 });
+    const one = { ...hands, movedOn: [{ role: 'mudLogger' as const, name: 'noor', day: 9 }] };
+    expect(handVoices(0, one).mudLogger).toBe(1);
+    expect(handVoices(2, one).mudLogger).toBe(0);
+    const two = { ...one, movedOn: [...one.movedOn, { role: 'mudLogger' as const, name: 'priya', day: 20 }] };
+    expect(handVoices(0, two).mudLogger).toBe(2);
+    expect(handVoices(0, two).floorhand).toBe(0);
+  });
+});
+

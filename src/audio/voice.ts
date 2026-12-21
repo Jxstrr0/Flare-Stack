@@ -9,6 +9,8 @@
 
 import esker from '../data/voice/esker.json';
 import coldspring from '../data/voice/coldspring.json';
+import crews from '../data/voice/crews.json';
+import { ROLES, type Role } from '../game/hands';
 import type { RadioCall } from '../sim/radio';
 
 /** One recorded pack: its folder, its lines and which calls and events say them. */
@@ -57,7 +59,40 @@ export function voiceLineForEvent(event: VoiceEvent, n = 0): string | null {
   return fromPool(events[event], n);
 }
 
-/** Where a line's file is served from, relative to the page (its pack's folder and file name). */
+/** Every recorded line that can say a call key (its whole pool), or none. */
+export function voicePool(key: string): string[] {
+  return radio[key] ?? [];
+}
+
+// ------------------------------------------------------------ crews B and C
+
+/**
+ * Which recorded cast speaks for each crew role: 0 is the first cast (the
+ * packs above), 1 and 2 are crews B and C (crews.json). A role left out
+ * uses 0; the company man and the dispatcher are not crew and always do.
+ */
+export type CrewVoices = Readonly<Partial<Record<Role, number>>>;
+
+const crewRoles = new Set<string>(ROLES);
+// Every crew line's B and C takes, as lines of their own: DOG-MUD-0010-B is
+// crew B's dog_mudlogger_dog-mud-0010-b.mp3 on the assets host.
+for (const p of VOICE_PACKS) {
+  for (const [id, l] of Object.entries(p.lines)) {
+    if (!crewRoles.has(l.speaker)) continue;
+    for (const set of crews.sets) {
+      lines[`${id}-${set.id}`] = { path: `${crews.base}${set.folder}${l.file.replace(/\.mp3$/, `-${set.id.toLowerCase()}.mp3`)}`, speaker: l.speaker };
+    }
+  }
+}
+
+/** The line as this crew says it: its id, with -B or -C on the end for crews B and C. */
+export function crewLine(line: string, voices: CrewVoices): string {
+  const speaker = lines[line]?.speaker;
+  const set = speaker && crewRoles.has(speaker) ? crews.sets[(voices[speaker as Role] ?? 0) - 1] : undefined;
+  return set ? `${line}-${set.id}` : line;
+}
+
+/** Where a line's file is served from: its pack's folder and file name, or the assets host for a crew B or C take. */
 export function voiceFile(line: string): string | null {
   return lines[line]?.path ?? null;
 }

@@ -7,6 +7,7 @@
 // rolls, so the same career always plays out the same.
 
 import tuning from '../data/tuning/hands.json';
+import crews from '../data/voice/crews.json';
 import type { CrewTrait } from '../sim/crew';
 import type { CrewTask, Incident } from '../sim/incidents';
 import { Rng } from '../sim/rng';
@@ -50,6 +51,19 @@ export interface Hands {
 /** The four named hands at the start of a career, or for an older save. */
 export function firstHands(): Hands {
   return { crew: ROLES.map((role) => ({ role, name: FIRST[role].name, trait: FIRST[role].trait, trust: tuning.start, joined: 0 })), movedOn: [] };
+}
+
+/**
+ * Which recorded cast speaks for each role (docs/VOICES.md, crews): the
+ * crew's own (0 is Sundog's first crew, 1 and 2 crews B and C), moved on one
+ * for every hand who has quit in that role, so a new hand never sounds like
+ * the one they replaced.
+ */
+export function handVoices(crewSet: number, hands: Hands): Record<Role, number> {
+  const casts = 1 + crews.sets.length;
+  const voices = Object.fromEntries(ROLES.map((role) => [role, crewSet % casts])) as Record<Role, number>;
+  for (const m of hands.movedOn) voices[m.role] = (voices[m.role] + 1) % casts;
+  return voices;
 }
 
 /** What a well did, as the hands see it. */
