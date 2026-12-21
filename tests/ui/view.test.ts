@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createColumn } from '../../src/sim/column';
 import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { LATERAL } from '../sim/helpers/lateral';
-import { act, createTour, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, edgeNow, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { formatter, type Units } from '../../src/ui/format';
 import { GAUGES, cabView, radioView, type CabView } from '../../src/ui/view';
 import { afterEach } from 'vitest';
@@ -133,7 +133,8 @@ describe('the weight indicator and the brake handle', () => {
     step(s, GOOD, 1);
     expect(cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0 }, 'ecd').brake).toMatchObject({ readout: 'Set', disabled: false });
     const half = cabView(s, 'oilfield', { ...GOOD, brakeRelease: 0.5 }, 'ecd').brake;
-    expect(half.readout).toBe('900 ft/hr'); // 60 ft/min x 0.5 squared
+    // 60 ft/min x 0.5 squared, and the sweet spot's share while the bit drills.
+    expect(half.readout).toBe(`${Math.round(900 * edgeNow(s)!.rate)} ft/hr`);
     expect(half.spoken).toContain('50% off');
   });
 

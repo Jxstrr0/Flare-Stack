@@ -283,6 +283,29 @@ button {
   color: var(--danger);
 }
 
+/* The Rate readout's line: how close the bit drills to this rock's best (its sweet spot). */
+.readout[data-chatter] {
+  position: relative;
+}
+
+.readout[data-chatter]::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: calc(var(--share, 0) * 100%);
+  height: 3px;
+  background: var(--face-ink);
+  opacity: 0.7;
+}
+
+.readout[data-chatter='true']::after {
+  background: var(--warn);
+}
+
+.readout[data-chatter='true'] .readout__value {
+  color: var(--warn);
+}
+
 /* --- Cab window -------------------------------------------------------------- */
 .cab {
   position: relative;
@@ -5808,6 +5831,10 @@ figcaption.overlay__subtitle {
 
 .screen[data-screens='true'] .readout[data-low='true'] .readout__value {
   color: var(--danger);
+}
+
+.screen[data-screens='true'] .readout[data-chatter='true'] .readout__value {
+  color: var(--warn);
 }
 
 .screen[data-screens='true'] .radio[data-urgency='warn'] {

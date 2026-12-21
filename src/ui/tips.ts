@@ -28,6 +28,7 @@ export function tipView(tips: TipState | null, tour: TourState, units: Units): T
     drill: f.full(f.flow, drilling.rop.minGpmToDrill),
     wob: f.full(f.weight, drilling.bit.bounceWobKlb),
     mud: f.full(f.density, well.startMudPpg),
+    rock: tDynamic(`rock.${tour.live.rock}`),
   });
   return { key: `${showing.key}:${units}`, text, target: showing.target };
 }

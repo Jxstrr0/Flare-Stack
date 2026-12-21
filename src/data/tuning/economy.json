@@ -5,9 +5,10 @@
     "scale": 9
   },
   "par": {
-    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct (20, where a careful driller trips; at 10, par finished some sections on a nearly dead bit and priced those wells a whole trip short), and loses no time to trouble. stepFt is how finely the hole is walked.",
+    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces, and never past edgeShare of a rock's sweet spot, drilling.json edge), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct (20, where a careful driller trips; at 10, par finished some sections on a nearly dead bit and priced those wells a whole trip short), and loses no time to trouble. stepFt is how finely the hole is walked.",
     "wobKlb": 40,
     "rpm": 180,
+    "edgeShare": 0.95,
     "mudOverbalancePpg": 0.3,
     "bitChangeAtPct": 20,
     "stepFt": 10
