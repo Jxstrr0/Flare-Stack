@@ -16,11 +16,11 @@ import safetyTuning from '../data/tuning/safety.json';
 import { incidentFactor, wageDollarsPerDay } from '../sim/crewskill';
 import { isArctic, isOffshore, RIGS, type RigId, type WellSpec } from '../sim/data';
 import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit';
-import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
+import { defaultChoices, makePlan, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
 import { crewAfterWell, crewVoiceSet, fitKit, fleetVoiceSet, hiredVoiceSet, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
-import { weatherStandby } from './economy';
+import { dayworkPay, weatherStandby } from './economy';
 import { yardStars, type Company } from './company';
 import { cleanedUp, wornAfterWell } from './rigLook';
 
@@ -561,8 +561,6 @@ function offScreenProfit(
   rig: FleetRig,
   p: { hours: number; weatherHours: number; lost: boolean; lostTime: boolean },
 ): number {
-  const c = economy.contracts;
-  const m = markupScale(well);
   const spec = { ...RIGS[rig.rig], dayRate: RIGS[rig.rig].dayRate + wageDollarsPerDay(rig.crew.stars) };
   // Top-tier kit's upkeep runs with the rig's time (upgrades.json upkeepPerDay).
   const rigCost = p.hours * (rigHourDollars(spec) + kitUpkeepPerDay(rig.upgrades) / 24);
@@ -573,13 +571,11 @@ function offScreenProfit(
   let bonus = 0;
   switch (plan.contract) {
     case 'daywork': {
-      const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
-      const costRate = plan.rate / (1 + c.dayworkMarkup * m);
-      const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup * m);
       const worked = p.hours - p.weatherHours;
-      const workFee = Math.min(worked, budgetHours) * plan.rate + Math.max(0, worked - budgetHours) * overtimeRate;
-      fee = workFee + p.weatherHours * costRate * economy.weather.standbyShare;
-      if (!p.lost && worked <= budgetHours && !p.lostTime) bonus = workFee * c.bonusShare * m;
+      const clean = !p.lost && !p.lostTime && worked <= plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
+      const pay = dayworkPay(well, plan, { worked, weatherHours: p.weatherHours, clean });
+      fee = pay.fee;
+      bonus = pay.bonus + pay.rush;
       break;
     }
     case 'footage':

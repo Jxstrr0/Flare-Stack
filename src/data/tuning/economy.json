@@ -13,14 +13,15 @@
     "stepFt": 10
   },
   "contracts": {
-    "about": "What Sundog is paid (plan v2, Contracts). Daywork: the operator pays rig time at the rig rate, which is Sundog's own rig cost marked up by dayworkMarkup, and pays the consumables against a budget of par cost plus dayworkBudgetSlack; the bonus is bonusShare of the fee when the well reaches TD under budget with no lost-time incident. Footage: a price per foot set so a par well pays par cost plus footageMarkup; Sundog pays everything. The markups put the contracts in order of risk: daywork earns least and is safest, turnkey earns most and pays nothing for a lost well. Turnkey: par cost plus turnkeyMarkup for the finished well, paid only at handover; Sundog pays everything. A lost well pays nothing on footage or turnkey; on daywork the hours are still paid, without the bonus.",
+    "about": "What Sundog is paid (plan v2, Contracts). Daywork: the operator pays rig time at the rig rate, which is Sundog's own rig cost marked up by dayworkMarkup, and pays the consumables against a budget of par cost plus dayworkBudgetSlack; the bonus is bonusShare of the fee up to par when the well reaches TD under budget with no lost-time incident. Footage: a price per foot set so a par well pays par cost plus footageMarkup; Sundog pays everything. The markups put the contracts in order of risk: daywork earns least and is safest, turnkey earns most and pays nothing for a lost well. Turnkey: par cost plus turnkeyMarkup for the finished well, paid only at handover; Sundog pays everything. A lost well pays nothing on footage or turnkey; on daywork the hours are still paid, without the bonus.",
     "dayworkMarkup": 0.25,
     "dayworkBudgetSlack": 0.2,
     "bonusShare": 0.1,
+    "rushAbout": "The rush bonus (Kelbo, 21 Dec 2026: pay fast drivers): on a clean daywork well, each hour under par pays rushShare of the hourly rate, times the region and rig markupScale. An hour saved gives up that hour's markup and bonus (about 0.3 of the rate), so rushShare has to be bigger than that for speed to pay.",
+    "rushShare": 0.6,
     "footageMarkup": 0.25,
     "turnkeyMarkup": 0.3,
-    "dayworkOvertimeAbout": "Daywork hours past the operator's budget (par hours plus dayworkBudgetSlack) are still paid, but at Sundog's own rig cost, with no markup: the balance bot found that paying every slow hour at the marked-up rate made slow, kick-prone wells earn more than clean ones (17 Dec 2026).",
-    "dayworkOvertimeMarkup": 0
+    "dayworkOvertimeAbout": "Daywork hours past par are still paid, but at Sundog's own rig cost, with no markup: the balance bot found that paying slow hours at the marked-up rate made slow, kick-prone wells earn more than clean ones (17 Dec 2026), and a Careful crew more than a quick one (21 Dec 2026)."
   },
   "blowout": {
     "about": "A blowout's fire damages the rig (plan v2.1: the rig catches fire once the crew is clear). Sundog pays repairShare of the rig's price on any contract, so a lost well always costs money (balance bot, 17 Dec 2026). A helium well's blowout doesn't burn (docs/rules/ESKER.md, section 8): the rig needs only ventRepairShare of its price in repairs, still enough that a lost helium well costs money (balance bot, 21 Dec 2026).",

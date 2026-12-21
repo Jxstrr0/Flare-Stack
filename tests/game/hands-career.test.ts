@@ -25,7 +25,7 @@ function settlement(over: Partial<Settlement> = {}): Settlement {
     hours: 12,
     standby: 0,
     fee: 60000,
-    bonus: 6000,
+    bonus: 6000, rush: 0,
     costs: { rig: 45000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
     consumablesPaidBy: 'operator',
     profit: 21000,

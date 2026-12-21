@@ -10,6 +10,7 @@ import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
 import { REGIONS, RIGS, deepestTvd, isSuperDeep, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
 import careerTuning from '../data/tuning/career.json';
+import { rushRate } from '../game/economy';
 import { daysSinceLostTime, healBack, type Career } from '../game/career';
 import { lineFor } from '../game/hands';
 import seaTuning from '../data/tuning/sea.json';
@@ -275,6 +276,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
     profitLow: profit < 0,
     budgetNote: tDynamic(`plan.budgetNote.${plan.contract}`, {
       bonus: `${num(economy.contracts.bonusShare * 100)}%`,
+      rush: f.money(rushRate(well, plan)),
     }),
   };
 }

@@ -69,23 +69,47 @@ describe('settling a well', () => {
     expect(settle(atPar('daywork')).costs.repairs).toBe(0);
   });
 
-  it('pays daywork hours past the budget at rig cost, so a slow well never beats a clean one', () => {
+  it('pays daywork hours past par at rig cost, so a slow well never beats a clean one', () => {
     const clean = atPar('daywork');
     const slow = atPar('daywork');
     // Twice par: the rig ran twice as long, with the same consumables.
     slow.seconds *= 2;
     slow.money.rig *= 2;
-    const budgetHours = clean.plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
     const cost = clean.plan.rate / (1 + economy.contracts.dayworkMarkup);
-    expect(settle(slow).fee).toBeCloseTo(budgetHours * clean.plan.rate + (2 * clean.plan.parHours - budgetHours) * cost, 3);
+    expect(settle(slow).fee).toBeCloseTo(clean.plan.parHours * (clean.plan.rate + cost), 3);
     expect(settle(slow).profit).toBeLessThan(settle(clean).profit);
   });
 
-  it('loses the daywork bonus over budget', () => {
+  it('pays a rush bonus on daywork for each hour under par, so a quick clean well beats a par one', () => {
+    /** A clean well on this contract that took this share of par's hours. */
+    const at = (share: number, contract: 'daywork' | 'footage' = 'daywork') => {
+      const tour = atPar(contract);
+      tour.seconds *= share;
+      tour.money.rig *= share;
+      return settle(tour);
+    };
+    const quick = at(0.7);
+    const hourly = atPar('daywork').plan.rate * economy.contracts.rushShare;
+    expect(quick.rush).toBeCloseTo(0.3 * quick.parHours * hourly, 3);
+    expect(at(1).rush).toBe(0);
+    expect(at(1.1).rush).toBe(0);
+    expect(at(0.7, 'footage').rush).toBe(0);
+    // Every hour saved pays, and an hour past par earns nothing.
+    const profits = [0.5, 0.7, 0.9, 1].map((share) => at(share).profit);
+    expect(profits).toEqual([...profits].sort((a, b) => b - a));
+    expect(at(1.1).profit).toBeLessThanOrEqual(at(1).profit + 0.01);
+    // Rushing pays most on footage, which carries more of the risk.
+    expect(at(0.7, 'footage').profit - at(1, 'footage').profit).toBeGreaterThan(quick.profit - at(1).profit);
+  });
+
+  it('loses the daywork bonuses over budget', () => {
     const tour = atPar('daywork');
     expect(settle(tour).bonus).toBeGreaterThan(0);
+    tour.seconds *= 0.8;
+    expect(settle(tour).rush).toBeGreaterThan(0);
     tour.money.mud = tour.plan.budget; // way over
     expect(settle(tour).bonus).toBe(0);
+    expect(settle(tour).rush).toBe(0);
   });
 
   it('pays nothing for a lost footage or turnkey well, and Sundog still pays the costs', () => {

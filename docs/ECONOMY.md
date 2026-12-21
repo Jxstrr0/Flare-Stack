@@ -50,7 +50,7 @@ gives depth against hours, for the well report's "you against par" line.
 
 | Contract | Sundog is paid | Who pays bits, mud and casing | Lost well |
 | --- | --- | --- | --- |
-| Daywork | each hour at the rig cost + 25% up to par + 20% of hours, then at rig cost; plus a 10% bonus at TD under budget | the operator, against a budget of par cost + 20% | hours still paid, no bonus |
+| Daywork | each hour at the rig cost + 25% up to par, then at rig cost; plus a 10% bonus and the rush bonus at TD under budget | the operator, against a budget of par cost + 20% | hours still paid, no bonuses |
 | Footage | a price per foot, set so a par well pays par cost + 25% | Sundog | nothing |
 | Turnkey | par cost + 30%, once, at handover | Sundog | nothing |
 
@@ -62,12 +62,20 @@ The overtime rule and the repairs came from the balance bot (17 Dec 2026,
 beginner who took kicks and ran twice par earned more than a careful
 driller, and a blowout on daywork cost nothing.
 
+**The rush bonus** (Kelbo, 21 Dec 2026: pay fast drivers). Daywork used to
+pay a slow driver more than a fast one, because each hour saved gave up its
+markup. Now a clean daywork well (at TD, under budget, no lost-time incident)
+pays `rushShare` (60%) of the hourly rate for each hour under par, and hours
+past par earn no markup. An hour saved is worth about a third of what it is
+worth on footage. Hours waiting on weather don't count. `dayworkPay` works it
+out for played wells and the fleet's off-screen ones.
+
 Daywork is the safe one and earns least; turnkey earns most and pays nothing
 for a lost well; footage sits between. Footage and turnkey pay for speed and
 punish trouble. Every contract makes money on a par well (a test checks it).
 
 A region can thin the margin: `markupScale` in `src/data/regions.json`
-multiplies all three markups and the daywork bonus. Coldspring Foothills
+multiplies all three markups and both daywork bonuses. Coldspring Foothills
 uses 0.5. Its deep wells on the triple run up four or five times Esker's rig
 time, so at full markup a careful Coldspring well paid about six Esker wells.
 At half markup it pays about three, and the triple pays for itself in about
@@ -85,7 +93,7 @@ stays dark while a new driller learns.
 
 ## What a finished well pays
 
-`settle(tour)` in `src/game/economy.ts` gives the fee, the bonus, the costs
+`settle(tour)` in `src/game/economy.ts` gives the fee, the bonuses, the costs
 (rig, repairs, bits, mud, casing, other), who paid the consumables, the profit and the
 reputation change with its reasons. It works for a well that is lost or still
 drilling too. The well report (milestone 5) reads it; the career (milestone 6)

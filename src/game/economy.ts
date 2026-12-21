@@ -45,6 +45,8 @@ export interface Settlement {
   fee: number;
   /** Daywork's safety and quality bonus, dollars (0 on other contracts). */
   bonus: number;
+  /** Daywork's rush bonus for every hour under par, dollars (0 on other contracts). */
+  rush: number;
   /** Footage and turnkey offshore: the weather standby the operator paid under the weather clause, dollars (weatherStandby). */
   standby: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
@@ -57,11 +59,43 @@ export interface Settlement {
   reputation: { change: number; reasons: { id: ReputationReason; change: number }[] };
 }
 
+/** Sundog's own cost of a daywork rig hour: plan.rate with the (region-scaled) markup taken back off. */
+function dayworkCostRate(well: WellSpec, plan: TourPlan): number {
+  return plan.rate / (1 + economy.contracts.dayworkMarkup * markupScale(well));
+}
+
+/**
+ * What daywork pays, for a played well (settle) and an off-screen one
+ * (fleet.ts). Every hour worked is paid, even on a lost well: at the rig rate
+ * up to par, then at Sundog's own cost, so a slow hour never earns anything.
+ * A clean well (at TD inside the operator's budget, no lost-time incident)
+ * adds the bonus, and the rush bonus for each hour under par.
+ */
+export function dayworkPay(
+  well: WellSpec,
+  plan: TourPlan,
+  w: { worked: number; weatherHours: number; clean: boolean },
+): { fee: number; bonus: number; rush: number } {
+  const c = economy.contracts;
+  const m = markupScale(well);
+  const costRate = dayworkCostRate(well, plan);
+  const workFee = Math.min(w.worked, plan.parHours) * plan.rate + Math.max(0, w.worked - plan.parHours) * costRate;
+  return {
+    fee: workFee + w.weatherHours * costRate * economy.weather.standbyShare,
+    bonus: w.clean ? Math.min(w.worked, plan.parHours) * plan.rate * c.bonusShare * m : 0,
+    rush: w.clean ? Math.max(0, plan.parHours - w.worked) * rushRate(well, plan) : 0,
+  };
+}
+
+/** The rush bonus for an hour under par on daywork, dollars. */
+export function rushRate(well: WellSpec, plan: TourPlan): number {
+  return plan.rate * economy.contracts.rushShare * markupScale(well);
+}
+
 /** The settlement for a tour: final once it's handed over or lost, an estimate while drilling. */
 export function settle(tour: TourState): Settlement {
   const well = getWell(tour.wellId);
   const plan = tour.plan;
-  const c = economy.contracts;
   const outcome = tour.lost ? 'lost' : tour.arctic?.stranded ? 'suspended' : tour.mode === 'done' ? (tour.chair ? 'handedBack' : 'handedOver') : 'drilling';
   const hours = tour.seconds / 3600;
   const weatherHours = (tour.sea?.waitSeconds ?? 0) / 3600;
@@ -80,30 +114,16 @@ export function settle(tour: TourState): Settlement {
 
   let fee = 0;
   let bonus = 0;
+  let rush = 0;
   switch (plan.contract) {
     case 'daywork':
-      // Every rig hour is paid, even on a lost well: at the rig rate up to the
-      // operator's budget of hours (par plus the budget slack), and at
-      // Sundog's own rig cost past it, so slow trouble never pays better than
-      // a clean well. The bonus needs the well at TD inside the operator's
-      // budget with no lost-time incident.
       // Offshore, hours waiting on weather are paid at the rig's cost with no
-      // markup, and don't count against the budget (docs/rules/GREYBANKS.md,
-      // section 4).
-      {
-        const budgetHours = plan.parHours * (1 + c.dayworkBudgetSlack);
-        // plan.rate is the rig cost with the (region-scaled) markup: take it back off.
-        const m = markupScale(well);
-        const costRate = plan.rate / (1 + c.dayworkMarkup * m);
-        const overtimeRate = costRate * (1 + c.dayworkOvertimeMarkup * m);
-        const worked = hours - weatherHours;
-        const workFee = Math.min(worked, budgetHours) * plan.rate + Math.max(0, worked - budgetHours) * overtimeRate;
-        const weatherCost = weatherHours * costRate;
-        fee = workFee + weatherCost * economy.weather.standbyShare;
-        if (outcome === 'handedOver' && wellCost - weatherCost <= plan.budget && !incidentsOf(tour, 'lostTime')) {
-          bonus = workFee * c.bonusShare * m;
-        }
-      }
+      // markup, and don't count against par (docs/rules/GREYBANKS.md, section 4).
+      ({ fee, bonus, rush } = dayworkPay(well, plan, {
+        worked: hours - weatherHours,
+        weatherHours,
+        clean: outcome === 'handedOver' && wellCost - weatherHours * dayworkCostRate(well, plan) <= plan.budget && !incidentsOf(tour, 'lostTime'),
+      }));
       break;
     case 'footage':
       // Paid by the foot drilled; a lost hole isn't paid for.
@@ -124,10 +144,11 @@ export function settle(tour: TourState): Settlement {
     hours,
     fee,
     bonus,
+    rush,
     standby,
     costs,
     consumablesPaidBy,
-    profit: fee + bonus + standby - paid,
+    profit: fee + bonus + rush + standby - paid,
     reputation: reputationFor(tour, outcome),
   };
 }
