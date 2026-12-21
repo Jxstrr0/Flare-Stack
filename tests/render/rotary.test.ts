@@ -2,9 +2,12 @@
 // table beside the pipe while drilling, drop into the bowl at a connection,
 // and never pass through the table on the way.
 
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
-import { armAngle, createRotary, slipsPlace } from '../../src/render/rotary';
+import { CREW } from '../../src/render/blowout';
+import { atTong } from '../../src/render/crew';
+import { armAngle, createRotary, slipsGrips, slipsPlace, tongPlace } from '../../src/render/rotary';
 
 const T = tuning.rotary;
 
@@ -28,18 +31,25 @@ describe('rotary table and slips', () => {
     expect(slipsPlace(0.5).y).toBeGreaterThan(slipsPlace(0).y + T.liftM * 0.9);
   });
 
-  it('moves the slips over moveSeconds, or at once with reduced motion', () => {
+  it('puts the slips where the floor work says, with their two near handles where the hands go', () => {
     const r = createRotary({ steel: '#59626c', toolJoint: '#c8ccd1', derrick: '#f2c230' });
-    const slips = r.group.children[r.group.children.length - 1]!;
-    r.update(false, 0.016, false);
-    expect(slips.position.x).toBeCloseTo(T.parkX, 6);
-    r.update(true, T.moveSeconds / 2, false);
-    expect(slips.position.x).toBeGreaterThan(0.01);
-    expect(slips.position.x).toBeLessThan(T.parkX - 0.01);
-    r.update(true, T.moveSeconds, false);
-    expect(slips.position.x).toBeCloseTo(0, 6);
-    r.update(false, 0.016, true);
-    expect(slips.position.x).toBeCloseTo(T.parkX, 6);
+    const slips = r.group.children[r.group.children.length - 1] as THREE.Mesh;
+    const [left, right] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (const t of [0, 0.4, 1]) {
+      r.update(t);
+      expect(slips.position.x).toBeCloseTo(slipsPlace(t).x, 6);
+      slips.updateMatrixWorld(true);
+      slipsGrips(t, left, right);
+      for (const hand of [left, right]) {
+        // There is a handle in each palm: some of the slips' own steel within 7 cm.
+        const p = slips.geometry.getAttribute('position');
+        const v = new THREE.Vector3();
+        let near = Infinity;
+        for (let i = 0; i < p.count; i++) near = Math.min(near, v.fromBufferAttribute(p, i).applyMatrix4(slips.matrixWorld).distanceTo(hand));
+        expect(near).toBeLessThan(0.07);
+      }
+      expect(left.z).toBeCloseTo(-right.z, 6);
+    }
     r.dispose();
   });
 });
@@ -52,51 +62,27 @@ describe('the tools face away from the pipe', () => {
 });
 
 describe('the floorhands', () => {
-  it('work the slips at the table, the tongs at the handles, and stay put otherwise', async () => {
-    const { workSpot, NO_JOB } = await import('../../src/render/crew');
-    const { CREW } = await import('../../src/render/blowout');
-    const hand = CREW.find((m) => m.id === 'floorhand1')!;
-    const other = CREW.find((m) => m.id === 'floorhand2')!;
-    const motorhand = CREW.find((m) => m.id === 'motorhand')!;
-    const slips = { ...NO_JOB, table: true, slips: true };
-    const tongs = { ...slips, tongs: true };
-    expect(workSpot(hand, NO_JOB)).toBeNull();
-    expect(workSpot(hand, slips)).toBe(hand.slipsAt);
-    expect(workSpot(hand, tongs)).toBe(hand.workAt);
-    expect(workSpot(motorhand, tongs)).toBeNull();
-    // Once on the tongs for this job, they stay at the handles.
-    expect(workSpot(hand, slips, true)).toBe(hand.workAt);
-    // The iron roughneck: the hand on its side stays clear, the other works the slips.
-    const machine = { ...slips, roughneck: true };
-    expect(workSpot(hand, machine)).toBeNull();
-    expect(workSpot(other, machine)).toBe(other.slipsAt);
-    expect(workSpot(other, { ...machine, tongs: true }, true)).toBe(other.slipsAt);
+  it('stand at the tong handles clear of the pipe, one either side of the table', () => {
+    for (const [id, side] of [['leadTong', -1], ['backupTong', 1]] as const) {
+      for (const reach of [0, 0.5, 1]) {
+        const at = atTong(id, reach, 0);
+        expect(Math.sign(at.x)).toBe(side);
+        expect(Math.hypot(at.x, at.z)).toBeGreaterThan(1.4);
+        // Facing the pipe, the bar an easy arm's length in front.
+        expect(Math.sin(at.heading) * -at.x + Math.cos(at.heading) * -at.z).toBeGreaterThan(0);
+        const tong = tongPlace(id, reach, 0);
+        expect(Math.hypot(tong.x - at.x, tong.z - at.z)).toBeCloseTo(tuning.floorTools.tongHandleM + tuning.crew.work.behindBarM, 6);
+      }
+    }
   });
 
-  it('keep the hand on the roughneck side clear of its head as it swings in', async () => {
-    const { CREW } = await import('../../src/render/blowout');
+  it('keep clear of the iron roughneck as it swings in', () => {
+    // Within 0.9 m of the head's line of travel, on its side of the well, is in its way.
     const [rx, rz] = tuning.floorTools.roughneckPark as [number, number];
-    const ux = rx / Math.hypot(rx, rz);
-    const uz = rz / Math.hypot(rx, rz);
-    // Near the head's way in: on the park's side of the well, and within
-    // 0.9 m of its line of travel (half the head, a hand's width and room).
-    const inTheWay = (x: number, z: number): boolean => x * ux + z * uz > 0 && Math.abs(x * uz - z * ux) < 0.9;
-    for (const m of CREW.filter((c) => c.slipsAt)) {
-      const near = inTheWay(m.slipsAt![0], m.slipsAt![2]);
-      expect(!!m.clearOfRoughneck).toBe(near);
-    }
-  });
-
-  it('stand at the tong handles clear of the tongs as they swing in', () => {
-    // Each tong's arm runs 1.4 m from the pipe toward its park spot; the
-    // hand on that side stands past the arm's end.
-    const [px, pz] = tuning.floorTools.tongPark as [number, number];
-    for (const id of ['floorhand1', 'floorhand2']) {
-      const m = tuning.crew.members.find((c) => c.id === id)!;
-      const [x, , z] = m.workAt as [number, number, number];
-      expect(Math.sign(x)).toBe(Math.sign(id === 'floorhand1' ? -px : px));
-      expect(Math.hypot(x, z)).toBeGreaterThan(1.4);
-      expect(Math.hypot(x, z)).toBeLessThan(Math.hypot(px, pz) + 0.6);
-    }
+    const d = Math.hypot(rx, rz);
+    const inTheWay = (x: number, z: number): boolean => (x * rx + z * rz) / d > 0 && Math.abs(x * rz - z * rx) / d < 0.9;
+    const [sx, sz] = tuning.crew.work.slipsAt as [number, number];
+    expect(inTheWay(sx, sz)).toBe(false);
+    for (const m of CREW) expect(inTheWay(m.at[0], m.at[2]), m.id).toBe(false);
   });
 });
