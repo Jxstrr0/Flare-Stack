@@ -110,6 +110,8 @@ export interface ScreenHooks {
   onDetent?: () => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
   onGuideDone: () => void;
+  /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
+  onAck: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
   /** Save a backup file of every slot. */
@@ -292,10 +294,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     return lamp;
   };
   const moreLamp = el('span', { class: 'lamp lamp--more', role: 'img', 'data-level': 'off' }, ['›']);
-  const lampRow = el('div', { class: 'lamps', role: 'group', 'aria-label': t('lamp.panel'), tabindex: 0 }, [
+  const lampRow = el('div', { class: 'lamps', role: 'group', 'aria-label': t('lamp.panel'), 'aria-description': t('lamp.ackHint'), tabindex: 0 }, [
     el('div', { class: 'lamps__page' }, [...MAIN_LAMPS.map(makeLamp), moreLamp]),
     el('div', { class: 'lamps__page', role: 'group', 'aria-label': t('lamp.more') }, MORE_LAMPS.map(makeLamp)),
   ]);
+  // Tapping the lamp panel acknowledges the alarms (src/game/alarmack.ts):
+  // the horn stops, the lamps stay lit. A swipe to the second page is a
+  // scroll, not a tap. Enter does it from the keyboard while the panel has focus.
+  lampRow.addEventListener('click', () => hooks.onAck());
+  lampRow.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    hooks.onAck();
+  });
 
   // --- Radio -------------------------------------------------------------------
   const radioSpeaker = el('span', { class: 'radio__speaker' });
@@ -938,6 +949,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         case 'toolface':
           if (act(session.tour, 'toolface')) hooks.onSettings();
           return;
+        case 'ack':
+          hooks.onAck();
+          return;
         case 'press': {
           const button = actions[c.action];
           if (!button.disabled) button.click();
@@ -1033,9 +1047,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       for (const id of LAMPS) {
         const lamp = lampEls.get(id) as HTMLElement;
         setData(lamp, 'level', view.lamps[id].level);
+        setData(lamp, 'ack', view.lamps[id].acked ? 'true' : 'false');
         setAttr(lamp, 'aria-label', view.lamps[id].spoken);
       }
       setData(moreLamp, 'level', view.moreLamps.level);
+      setData(moreLamp, 'ack', view.moreLamps.acked ? 'true' : 'false');
       setAttr(moreLamp, 'aria-label', view.moreLamps.spoken);
 
       // A toolpush tip, while one is on, has the radio strip; the crew's calls
@@ -1068,8 +1084,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       } else if (!tip && !view.radio) {
         setText(radioText, t('radio.quiet'));
       }
-      if (!radioLog.hidden && view.radio && view.radio.id !== lastLogId) {
-        lastLogId = view.radio.id;
+      // The log lists every call, the quiet repeats of acknowledged warnings too.
+      const newestLogged = view.radioLog[0];
+      if (!radioLog.hidden && newestLogged && newestLogged.id !== lastLogId) {
+        lastLogId = newestLogged.id;
         radioLog.replaceChildren(
           ...view.radioLog.map((r) =>
             el('li', { class: 'radio-log__item', 'data-urgency': r.urgency }, [
@@ -1137,6 +1155,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
               brake: brakeOn ? (session.brake ?? 0) : session.faders.wob,
               rotary: session.faders.rotary,
               lamps: LAMPS.map((id) => view.lamps[id].level),
+              steady: LAMPS.map((id) => view.lamps[id].acked),
               talking: performance.now() - radioAtMs < CALL_LIGHT_MS,
             }
           : null;

@@ -90,6 +90,7 @@ import {
   bitWearPct,
   clamp,
   isBitBouncing,
+  formationRate,
   ropFtPerHr,
   type HoleGeometry,
 } from './drilling';
@@ -946,7 +947,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   // again once the torque at the rotary's setting is back under the limit.
   const torque = rpm > 0 || state.stalled ? torqueKftLb({ frictionKlb: weights.frictionKlb, pipeOdIn: rig.pipeOdIn, wobKlb: bitWob, bitIn: holeNow(state).holeIn }) : 0;
   updateStall(state, torque, inputs.rpm > 0 && state.mode === 'drilling', rig);
-  updateRopAverage(state, rop, dt);
+  // How much faster the rock at the bit drills than the rock drillingBreakLookbackFt
+  // above it, with this mud, the same bit and the same weight and rpm.
+  const aboveTvd = Math.max(0, layerTvd - drill.drillingBreakLookbackFt);
+  const above = layerAt(well, aboveTvd);
+  const overAbove = bhp - trueLayerAt(state.truth.layers, aboveTvd).porePpg * wellTuning.psiPerFtPerPpg * tvd;
+  const formationJump = formationRate(rock, state.bit.type, overPsi, here.hard) / Math.max(1e-9, formationRate(above.rock, state.bit.type, overAbove, above.hard));
+  updateRopAverage(state, rop, dt, formationJump);
   if (state.mode === 'drilling') arrivals(state, well);
 
   // 9. Hole condition: shale swells in water-based mud; good flow cleans.
@@ -1588,12 +1595,16 @@ function lookAhead(state: TourState, well: WellSpec): void {
   });
 }
 
-function updateRopAverage(state: TourState, rop: number, dt: number): void {
+function updateRopAverage(state: TourState, rop: number, dt: number, formationJump: number): void {
   if (rop <= 0) return;
   const before = state.ropAvgFtHr;
   const k = Math.min(1, dt / (drill.ropAverageMinutes * 60));
   state.ropAvgFtHr = before <= 0 ? rop : before + (rop - before) * k;
-  if (before > 50 && rop > before * drill.drillingBreakRatio) {
+  // A drilling break is the rock (or the pressure) changing, not the driller:
+  // the rate has to jump and the formation at the bit has to drill faster
+  // than the one just above at the same weight and rpm. Without that second
+  // test every push on the brake was a break (Kelbo, 21 Dec 2026).
+  if (before > 50 && rop > before * drill.drillingBreakRatio && formationJump >= drill.drillingBreakFormationRatio) {
     if (state.heat.mwdDark) {
       // The MWD is dark: the mud logger sees the break in the cuttings a bottoms-up later.
       if (!state.heat.lateBreak) state.heat.lateBreak = { atSeconds: state.seconds + bottomsUpSeconds(state), ftHr: Math.round(rop) };
@@ -1869,7 +1880,13 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
   if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
   if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
-  if (live.gpm > 0 && live.gpm < a.lowFlowGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
+  // Too slow to clean this hole: the rate that lifts cuttings here (the same
+  // test that builds the cuttings bed), but never more than the pumps can
+  // nearly give, so a big surface hole the pumps can't clean doesn't nag.
+  // It was a flat 300 gpm, which called in small hole that was cleaning fine
+  // (Kelbo, 21 Dec 2026: "absolutely spammed").
+  const cleanGpm = Math.min(cleaningVelocity(state) / annularVelocityFtMin(1, holeNow(state)), rigOf(state).gpm[1] * a.lowFlowShareOfMaxPumps);
+  if (live.gpm > 0 && live.gpm < cleanGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
   // A kill sheet once the pressures settle: for pressure on the gauges, or
   // for kick fluid in the hole that barely shows on them (drilling.json).
   const kickToCirculate = live.kickInHoleBbl >= drill.shutIn.kickInHoleBbl;

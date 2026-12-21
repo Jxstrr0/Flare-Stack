@@ -20,6 +20,8 @@ import musicTuning from '../data/tuning/music.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
+import { ackFor, quietCall, unackedLevels } from '../game/alarmack';
+import { latest } from '../sim/radio';
 import { crewLine, voiceFile, voiceLineForEvent, voicePool, type CrewVoices, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
@@ -277,7 +279,10 @@ export function createSound(): Sound {
       setVolumes(e, volumes);
       const scene = sceneAmbient(performance.now() / 1000);
       sceneDrawing = scene !== null;
-      for (const cue of cues) play(e, cue);
+      // A repeat of a warning the driller acknowledged comes in quietly: no click, no voice.
+      const acked = ackFor(state);
+      const newest = latest(state.radio);
+      for (const cue of cues) if (!(cue.kind === 'radio' && newest && quietCall(acked, newest))) play(e, cue);
       for (const sound of handlerSounds) handler.play(e, sound);
       for (let i = rolling.length - 1; i >= 0; i--) {
         if (rolling[i]!.due > nowS) continue;
@@ -288,8 +293,10 @@ export function createSound(): Sound {
       e.ambience.frame(state, scene, burn, floorSounds);
       // While any lamp stays red, the horn gives a quieter reminder now and then.
       // With only H2S red, the reminder is one rise and fall of the siren.
-      if (dangerLit(snap) && state.mode !== 'lost' && e.ctx.currentTime - lastHornAt >= t.horn.repeatSeconds) {
-        if (sirenOnly(snap)) siren(e, e.ctx.currentTime, 1, t.siren.repeatLevel);
+      // A lamp the driller has acknowledged (src/game/alarmack.ts) stays quiet.
+      const loud = { ...snap, lamps: unackedLevels(acked, snap.lamps) };
+      if (dangerLit(loud) && state.mode !== 'lost' && e.ctx.currentTime - lastHornAt >= t.horn.repeatSeconds) {
+        if (sirenOnly(loud)) siren(e, e.ctx.currentTime, 1, t.siren.repeatLevel);
         else horn(e, e.ctx.currentTime, 1, t.horn.blastSeconds, t.horn.repeatLevel);
         lastHornAt = e.ctx.currentTime;
       }

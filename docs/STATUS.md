@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.28.0 (weather and cab-shake sounds kept in step; after 1.2.27.0's tutorial cards and 1.2.26.0's weather and cab shake), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.29.0 (acknowledge alarms, and calmer drilling-break and low-flow calls; after 1.2.28.0's sound sync), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -638,6 +638,14 @@ detents, precision drag and − / + buttons).
       instead of it rolling under the pause card; a torque spike jolts and
       buzzes once until the torque eases off, instead of on every wobble
       past the line (1.2.28.0)
+- [x] Acknowledge alarms (Kelbo: "an option to silence or acknowledge an
+      alarm"): tap the lamp panel (Z, right stick press). The horn stops, red
+      lamps stop flashing but stay lit, repeats of the warning come in
+      quietly, and acknowledged warnings stop slowing Fast and Skip, except
+      KICK and H2S (docs/SOUND.md). The drilling break now needs the rock to
+      change, not just the rate (pushing the brake called one every time),
+      and low flow is judged against the rate that cleans the hole the bit is
+      in, capped at 90% of the pumps (it was a flat 300 gpm) (1.2.29.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

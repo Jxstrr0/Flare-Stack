@@ -113,6 +113,7 @@ import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
+import { acknowledge, ackFor, syncAck } from './game/alarmack';
 import { createExplainers } from './game/explainers';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
@@ -382,6 +383,14 @@ async function boot(): Promise<void> {
       lastDetent = now;
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
+    },
+    onAck(): void {
+      // Acknowledge the alarms: a soft click and a tick of the phone say it took.
+      const tour = session.tour;
+      if (tour.mode === 'done' || tour.mode === 'lost') return;
+      if (!acknowledge(ackFor(tour), lamps(tour), tour)) return;
+      sound.detent();
+      if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, performance.now());
     },
     onGuideDone(): void {
       if (!session.guide?.showing) return;
@@ -1131,7 +1140,10 @@ async function boot(): Promise<void> {
       if (session.settings.speed !== 'skip') skipFrom = null;
       else skipFrom ??= skipMark(session.tour);
       const modeBefore = session.tour.mode;
-      advance(session.tour, inputsFrom(session), dt, session.settings.speed);
+      // What the driller has acknowledged (src/game/alarmack.ts) stops slowing the clock.
+      const acked = ackFor(session.tour);
+      advance(session.tour, inputsFrom(session), dt, session.settings.speed, acked);
+      syncAck(acked, lamps(session.tour), session.tour);
       // Auto-slow (Settings, Game): back to played speed as the crew starts a connection, trip or casing run.
       if (session.settings.autoSlow && autoSlowDrops(modeBefore, session.tour, session.settings.speed)) session.settings.speed = 'normal';
       explainers.watch(session.tour);
@@ -1159,10 +1171,10 @@ async function boot(): Promise<void> {
       }
       // Steady fast mode (an assist): a warning sign turns fast mode off,
       // and it stays off until the player turns it on again.
-      if (steadyFastDrops(session.tour, session.settings.speed)) session.settings.speed = 'normal';
+      if (steadyFastDrops(session.tour, session.settings.speed, ackFor(session.tour))) session.settings.speed = 'normal';
       // Skip hands the clock back at the first sign of anything (clock.ts
       // skipEnds), and for an incident card.
-      if (skipFrom && (incidentOpen || skipEnds(session.tour, skipFrom))) session.settings.speed = 'normal';
+      if (skipFrom && (incidentOpen || skipEnds(session.tour, skipFrom, ackFor(session.tour)))) session.settings.speed = 'normal';
       const moment = session.guide && dueGuide(session.tour, session.guide, brakeInCharge(session));
       if (session.guide && moment) {
         if (session.settings.speed === 'skip') session.settings.speed = 'normal';
