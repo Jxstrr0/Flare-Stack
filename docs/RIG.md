@@ -97,6 +97,12 @@ These are built in code, not baked, because they change while you watch.
   `tests/render/blowout.test.ts` holds that rule. Nobody is ever shown hurt.
   An underground blowout clears the rig with no spray or fire. The
   end-of-tour card waits for the scene while the 3D window shows it.
+  Since 21 Dec 2026 a surface blowout fills the whole screen
+  (`data-blowout` on the cab screen, `style.css`), with the radio across the
+  top and a Skip to the report. The gas, the fire and the smoke are three
+  tall sheets shaded with noise; once everyone is off (`wideAt`) the view
+  cuts to the edge of the lease, where the fire lights the rig, the trees
+  and the ground.
   `?scene=blowout` opens a tour just before the well goes.
 
 ## The rotary table and slips
@@ -368,6 +374,25 @@ that mirror the sky and mud splashes up everything standing on it, and snow
 on the ground drifts up to `driftM` against the rig, highest on the faces
 into the wind (lease.json `wind`). The branches are on uniforms, so a dry
 summer day costs nothing extra.
+
+## The land round the lease
+
+Each region on land has its own country (Kelbo's pick, 21 Dec 2026):
+`src/render/landscape.ts` builds it from `src/data/tuning/landscape.json`, so
+it adds nothing to the download. Esker has a coulee, an esker, farms behind
+shelterbelts, a grain elevator and nodding pumpjacks; Coldspring has wooded
+foothills and mountains; Fireweed is bush; Ossara is dunes; Frostbank is sea
+ice with pressure ridges and open leads. It is one mesh of rings, one draw
+call of trees that turn to face the camera, one mesh of buildings
+(`landprops.ts`) and the far lights, about 40k triangles on Full and 9k on Lite. It
+follows the season, the snow and the hour by taking the ground's own colour.
+The land is flat out to `flatM`, and no tree stands in `clearing`, where the
+start screen's, photo mode's and the blowout's cameras stand.
+
+Everyone and everything on the floor and the lease also has a soft shadow
+(`src/render/shadows.ts`): flat dark patches in one draw call, lying the way
+the bake's sun casts them and fainter without sun. The rig's own shadows are
+baked in.
 
 ## Life round an offshore rig
 

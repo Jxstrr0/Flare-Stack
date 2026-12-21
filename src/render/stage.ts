@@ -61,6 +61,8 @@ export interface Stage {
    * drawing (Flat, another tab, graphics lost): the card shows at once.
    */
   holdingDone(state: TourState): boolean;
+  /** The player's Skip on the blowout scene: straight to the end-of-tour card. */
+  skipBlowout(): void;
   /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
   look(rightDeg: number, upDeg: number): void;
   /**
@@ -322,6 +324,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       if (sceneT === null) return lastDrawMs !== null; // starts on the next drawn frame
       return sceneT < (rig?.cardAt ?? blowoutTimes(state.lost.reason, undefined, burnsGas(state)).cardAt);
     },
+    skipBlowout() {
+      if (sceneT !== null) sceneT = Math.max(sceneT, rig?.cardAt ?? 0);
+    },
     attach(next) {
       if (next === host) return;
       listen(host, false);
@@ -393,7 +398,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       show('3d');
 
       // A slow shot runs under its cap on purpose: no stepping down for it.
-      if (governor && since > 0 && !slow) {
+      // Nor in a blowout: rebuilding the scene would cut it off half way.
+      if (governor && since > 0 && !slow && !input.state.lost) {
         const down = governor.sample(since, input.graphics.fps);
         if (down) {
           hooks.onAutoTier(down);

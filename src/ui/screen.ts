@@ -115,6 +115,8 @@ export interface ScreenHooks {
   onGuideDone: (by?: Action | 'card') => void;
   /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
   onAck: () => void;
+  /** Skip, on the blowout scene: straight to the report. */
+  onSkipBlowout?: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
   /** Save a backup file of every slot. */
@@ -865,6 +867,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuildYard: () => hooks.onBuildYard(),
     onSponsor: (id, keep) => hooks.onSponsor(id, keep),
   });
+  // A blowout takes over the whole screen until the report (style.css, "The
+  // blowout scene"); this is the way past it. Hidden the rest of the time.
+  const skipBlowout = el('button', { class: 'blowout-skip', type: 'button', hidden: true }, [t('window.skipBlowout')]);
+  skipBlowout.addEventListener('click', () => hooks.onSkipBlowout?.());
+  cab.root.append(skipBlowout);
+
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
     readouts,
@@ -1324,6 +1332,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // Once the card is up it stays up, even if the 3D window starts the scene late.
       const done = holdDone && !doneShown ? null : view.done;
       report.root.hidden = !done;
+      // The window fills the screen while the scene plays (not underground: nothing comes up to see).
+      const scene = !!tour.lost && !done;
+      skipBlowout.hidden = !scene;
+      setData(root, 'blowout', scene && tour.lost?.reason !== 'underground' ? 'on' : 'off');
       if (done && !doneShown) report.show(devMarked(done, session));
       doneShown = !!done;
     },
