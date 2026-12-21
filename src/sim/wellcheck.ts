@@ -15,6 +15,7 @@ import { landingTvdFt, plannedTdFt } from './path';
 import { dayOfYear, deadlineDay, forecastSeason } from './arctic';
 import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, deepestTvd, layerAt, tvdOfMd, type RegionSpec, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
+import { sourWell } from './h2s';
 
 const c = tuning.check;
 const FLUIDS = ['gas', 'oil', 'water'];
@@ -101,6 +102,13 @@ export function checkWell(w: WellSpec): string[] {
       }
     }
   });
+  // A helium well (docs/rules/ESKER.md, section 8): a gas zone to make the
+  // helium, and no sour layer (the gas detector can't read helium, so an H2S
+  // reading would mean a different gas).
+  if (w.helium) {
+    if (!layers.some((l) => permeable(l) && l.fluid === 'gas')) say('a helium well needs a permeable gas layer');
+    if (sourWell(w)) say("a helium well can't have a sour layer");
+  }
   const last = layers[layers.length - 1] as WellLayer;
   if (last.baseFt < bottomTvd) say(`the layers stop at ${last.baseFt} ft, above TD`);
   checkPath(w, region, say);

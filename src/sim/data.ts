@@ -238,6 +238,11 @@ export interface WellSpec {
   transitionChance?: number;
   /** A legend well (docs/rules/LEGENDS.md): hand-made, a fixed forecast, turnkey at the legend fee, never on the regular job board. */
   legend?: boolean;
+  /**
+   * A helium well (docs/rules/ESKER.md, section 8): its gas layers hold helium
+   * and nitrogen, which won't burn and which the gas detector can't see.
+   */
+  helium?: boolean;
   /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
   quietDrillingScale?: number;
   killCirculationMaxRealMinutes?: number;

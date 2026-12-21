@@ -1,0 +1,119 @@
+{
+  "about": "The deepest helium well: 6,600 ft, a possible transition flagged over the helium sand, and the sand itself the heaviest in Esker's helium. No gas reading, no flare: catch the kick on the pit gain and the flow check.",
+  "id": "esker-11",
+  "region": "esker",
+  "operator": "copperline",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 6600,
+  "shoeFt": 800,
+  "startDepthFt": 800,
+  "startMudPpg": 9.4,
+  "casingAboveLayer": [
+    3
+  ],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 50
+  },
+  "helium": true,
+  "possibleTransition": {
+    "topFt": 5700,
+    "baseFt": 6400
+  },
+  "vary": {
+    "depthPct": 0.06,
+    "boundaryFt": 30,
+    "ppg": 0.1,
+    "months": [
+      3,
+      4,
+      5,
+      9,
+      10
+    ]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1200,
+      "porePpg": 9.0,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1200,
+      "baseFt": 2800,
+      "porePpg": 9.1,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 2800,
+      "baseFt": 3100,
+      "porePpg": 9.3,
+      "fracPpg": 13.6,
+      "cPerm": 0.02,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 3100,
+      "baseFt": 4400,
+      "porePpg": 9.4,
+      "fracPpg": 14.0,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 4400,
+      "baseFt": 5700,
+      "porePpg": 9.6,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 5700,
+      "baseFt": 6400,
+      "porePpg": 10.2,
+      "fracPpg": 14.4,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 6400,
+      "baseFt": 6750,
+      "porePpg": 10.6,
+      "fracPpg": 14.0,
+      "cPerm": 0.03,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 6750,
+      "baseFt": 7400,
+      "porePpg": 10.6,
+      "fracPpg": 14.6,
+      "cPerm": 0
+    }
+  ]
+}

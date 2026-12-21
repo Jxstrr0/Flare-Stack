@@ -34,6 +34,10 @@ import esker05 from '../data/templates/esker/esker-05.json';
 import esker06 from '../data/templates/esker/esker-06.json';
 import esker07 from '../data/templates/esker/esker-07.json';
 import esker08 from '../data/templates/esker/esker-08.json';
+// Helium wells (docs/rules/ESKER.md, section 8).
+import esker09 from '../data/templates/esker/esker-09.json';
+import esker10 from '../data/templates/esker/esker-10.json';
+import esker11 from '../data/templates/esker/esker-11.json';
 import coldspring01 from '../data/templates/coldspring/coldspring-01.json';
 import coldspring02 from '../data/templates/coldspring/coldspring-02.json';
 import coldspring03 from '../data/templates/coldspring/coldspring-03.json';
@@ -142,7 +146,7 @@ export interface WellTemplate extends Omit<WellSpec, 'casingPoints' | 'start' | 
 
 /** Every template, by region. */
 export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
-  esker: [esker01, esker02, esker03, esker04, esker05, esker06, esker07, esker08] as WellTemplate[],
+  esker: [esker01, esker02, esker03, esker04, esker05, esker06, esker07, esker08, esker09, esker10, esker11] as WellTemplate[],
   coldspring: [
     coldspring01,
     coldspring02,

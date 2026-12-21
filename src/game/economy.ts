@@ -67,7 +67,9 @@ export function settle(tour: TourState): Settlement {
   // A blowout's fire damages the rig: Sundog pays the repairs on any contract.
   // A Frostbank rig the ice road stranded comes out by summer barge, on
   // Sundog too (docs/rules/FROSTBANK.md section 3).
-  const repairs = outcome === 'lost' ? rigOf(tour).price * economy.blowout.repairShare : outcome === 'suspended' ? arcticTuning.strandedDollars : 0;
+  // A helium well's blowout doesn't burn: cleaning up, not rebuilding (ESKER.md, section 8).
+  const repairShare = well.helium ? economy.blowout.ventRepairShare : economy.blowout.repairShare;
+  const repairs = outcome === 'lost' ? rigOf(tour).price * repairShare : outcome === 'suspended' ? arcticTuning.strandedDollars : 0;
   // Other: fishing tools, string left in the hole and whipstocks after stuck
   // pipe; mud lost off the semi's riser; the Arctic rig's chiller, glycol and
   // a rig stranded by the ice road.

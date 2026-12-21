@@ -112,6 +112,8 @@ const NOT_VOICED = [
   'radio.fishDone',
   'radio.sidetrack',
   'radio.sidetrackDone',
+  // Helium wells (ESKER.md, section 8): a briefing line, kept as text (voice stays modest).
+  'radio.heliumBriefing',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */
