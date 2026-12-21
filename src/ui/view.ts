@@ -12,7 +12,8 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, bitTvd, budgetLeft, geometryOf, getWell, holePct, killedAndDead, crewSliding, slideDue, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { chattering, pastEdge } from '../sim/drilling';
+import { NO_MARGIN, bitTvd, budgetLeft, edgeNow, geometryOf, getWell, holePct, killedAndDead, crewSliding, slideDue, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import render from '../data/tuning/render.json';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
@@ -71,11 +72,19 @@ export type GaugeLevel = 'off' | 'warn' | 'danger';
 export interface GaugeView {
   /** Number the arc shows (oilfield units; the arc only cares about position). */
   value: number;
+  /** Where the bar sits, when it isn't the reading itself (the Rate gauge). */
+  bar?: number;
   text: string;
   unit: string;
   level: GaugeLevel;
   spoken: string;
 }
+
+/** Near enough to the best rate to call it the sweet spot. */
+const SWEET_SHARE = 0.9;
+
+/** The Rate gauge's full bar (its trend is scaled to this too, ft/hr). */
+export const RATE_BAR = 400;
 
 /**
  * Where trouble starts on a gauge's bar, in the gauge's own (oilfield)
@@ -114,6 +123,9 @@ export interface CabView {
   depth: string;
   rate: string;
   budget: string;
+  /** How close the rate is to this rock's best, 0 to 1 (0 when the bit isn't drilling), and whether it chatters past it. */
+  rateShare: number;
+  chatter: boolean;
   budgetLow: boolean;
   clock: string;
   mode: string;
@@ -197,6 +209,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   const well = getWell(state.wellId);
 
   // Top readouts.
+  const edge = edgeNow(state);
   const rate =
     state.mode === 'connection'
       ? t('readout.connection')
@@ -256,6 +269,8 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     depth: f.full(f.depth, state.holeDepthFt),
     rate,
     budget: f.moneyShort(left),
+    rateShare: edge?.share ?? 0,
+    chatter: chattering(edge),
     budgetLow: left < 0,
     clock,
     mode: t(modeKey(state)),
@@ -318,6 +333,7 @@ function gaugeViews(
   section: SectionReading | null,
 ): Record<GaugeId, GaugeView> {
   const live = state.live;
+  const edge = edgeNow(state);
   const gas = shownGasUnits(state);
   const pit = state.pit.shownBbl;
   const pitLevel = worst(lampLevels.kick, lampLevels.loss);
@@ -328,7 +344,8 @@ function gaugeViews(
     text: string,
     unit: string,
     level: GaugeLevel,
-  ): GaugeView => ({ value, text, unit, level, spoken: `${t(label)} ${text} ${unit}` });
+    bar?: number,
+  ): GaugeView => ({ ...(bar !== undefined ? { bar } : {}), value, text, unit, level, spoken: `${t(label)} ${text} ${unit}` });
 
   return {
     pit: g('gauge.pit', pit, f.gain.value(pit), f.gain.unit, pitLevel),
@@ -348,7 +365,9 @@ function gaugeViews(
       state.mode === 'drilling' ? live.ropFtHr : 0,
       f.rate.value(state.mode === 'drilling' ? live.ropFtHr : 0),
       f.rate.unit,
-      'off',
+      chattering(edge) ? 'warn' : 'off',
+      // The bar fills to this rock's best rate: full is right on the sweet spot.
+      (edge?.share ?? 0) * RATE_BAR,
     ),
     temp: g('gauge.temp', live.temperatureF, f.temperature.value(live.temperatureF), f.temperature.unit, 'off'),
     drag: g('gauge.drag', live.dragPct, num(live.dragPct), t('unit.pct'), toGauge(lampLevels.drag)),
@@ -504,8 +523,15 @@ function helperLine(
       return t('help.returns', { pct: `${gauges.returns.text}%` });
     case 'temp':
       return t('help.temp', { temp: full('temp') });
-    case 'rate':
+    case 'rate': {
+      const edge = edgeNow(state);
+      const rate = full('rate');
+      const past = pastEdge(edge);
+      if (past) return t(past === 'wob' ? 'help.rate.pastWob' : 'help.rate.pastRpm', { rate });
+      if (edge && edge.share >= SWEET_SHARE) return t('help.rate.edge', { rate });
+      if (edge) return t('help.rate.under', { rate, pct: `${num(edge.share * 100)}%` });
       return t('help.rate', { rate: full('rate'), avg: f.full(f.rate, state.ropAvgFtHr) });
+    }
     case 'drag':
       return t('help.drag', { pct: `${gauges.drag.text}%` });
     case 'hole':
@@ -788,7 +814,8 @@ export function consoleView(state: TourState, f: Formatter, s: FaderSettings, by
 /** The brake handle's readout: the feed rate, or that the crew has the string. */
 export function brakeView(state: TourState, f: Formatter, release: number): FaderView {
   if (state.mode !== 'drilling') return { readout: t('brake.crew'), spoken: t('brake.crew'), disabled: true };
-  const ftHr = feedFtPerSec(release) * 3600;
+  // On bottom the block follows the bit, sweet spot and all.
+  const ftHr = feedFtPerSec(release) * 3600 * (edgeNow(state)?.rate ?? 1);
   if (ftHr <= 0) return { readout: t('brake.held'), spoken: t('brake.held'), disabled: false };
   return {
     readout: f.full(f.rate, ftHr),

@@ -3,8 +3,8 @@
 The cab window (milestone 4) shows the rig floor, derrick and lease in 3D.
 The parts that never move are built by a Blender script and lit ahead of
 time ("baked"), so a phone draws them with almost no lighting maths. The
-parts that move (top drive, travelling block, drilling line, pipe, slips)
-are built in code in `src/render/rig.ts` and follow the tour every frame.
+parts that move (top drive, travelling block, drilling line, drawworks, pipe,
+slips) are built in code and follow the tour every frame.
 
 ## How a bake happens
 
@@ -108,15 +108,18 @@ These are built in code, not baked, because they change while you watch.
 ## The rotary table and slips
 
 `src/render/rotary.ts` builds the rotary table at the well centre on top
-of the rig kit's housing: the turntable with its yellow lock lever, the
-master bushing with its bowl, and three-piece slips with handles (numbers
-in `render.json` `rotary`). Every rig in the game has a top drive, so, as
+of the rig kit's housing: the turntable with its cleats and yellow lock lever,
+the split master bushing with its bowl, and three-piece slips with handles
+(numbers in `render.json` `rotary`). Every rig in the game has a top drive, so, as
 on a real top-drive rig, the table never turns while drilling: the top
 drive turns the pipe, and the pipe's stripe shows it turning in the
 table. While drilling the slips stand on the table beside the pipe; for a
 connection or a trip stand the slips' hand lifts them in an arc by two of
 their handles (`slipsGrips` says where those are) and sets them in the bowl,
-and the stump of pipe stands in them (Kelbo, 19 Dec 2026).
+and the stump of pipe stands in them (Kelbo, 19 Dec 2026). The third segment
+stays folded back on its hinge until the pipe is inside, then swings shut, so
+nothing passes through the pipe; its handle lies low, under the iron
+roughneck's jaws.
 
 ## Tongs, iron roughneck and elevators
 
@@ -135,8 +138,8 @@ connection at a believable pace while the sim runs ahead:
    stand (`latchS`, with its clank).
 5. **Make up:** the hand tongs swing in from their lines either side of the
    table, the spinner spins the joint up, the lead tong bites and torques it,
-   lets off, and both swing back out. A rig with the iron roughneck sends it
-   in from its pedestal instead, with its own sound.
+   lets off, and both swing back out. A rig with the iron roughneck has its
+   hand tongs put away and sends the machine in instead (below).
 6. **Pull the slips,** and the top drive follows the sim back down.
 
 A trip or casing run does steps 1, 5 and 6 with each stand, and its clock
@@ -175,14 +178,55 @@ under a second. Drawn as the sim has it, the top drive would leap up the
 mast, which shows most on the double's and triple's 62 and 93 ft stands
 (Kelbo, 19 Dec 2026). The 3D view only ever draws it moving at up to
 `topDriveMps` (1.5 m/s, about a real rig hoisting fast, in `render.json`
-`rig`): `followQuill` in `src/render/pose.ts` eases it after the sim's,
-and while it is still climbing to the top the floor work (below) keeps the
+`rig`): `BlockTravel` in `src/render/hoistmotion.ts` draws it after the
+sim's as something heavy moves, gathering speed and settling, and while it is still climbing to the top the floor work (below) keeps the
 slips set and the new joint back, so it reads as the crew making the
 connection.
 Trips run one stand per `tripCycleSeconds` (stand length x
 `tripSecondsPerMetre`), so a triple's stand takes three times a single's.
 The sim is untouched; with reduced motion the top drive goes straight to
 its place.
+
+## The hoist: top drive, block, lines and drawworks
+
+`src/render/hoist.ts` builds it and `src/render/hoistmotion.ts` works out how
+it moves (pure, tested). Numbers are in render.json `hoist`.
+
+- **One mesh, one draw call.** Each moving part is tied to a bone (three's
+  skinning), and so is each run of the drilling line and each ring of the
+  service loop. Moving a part is moving its bone.
+- **The line can't drift.** Sheaves, drum and lines are all worked out from
+  the block's height. There are 8 falls, so the drum takes in 8 m of line for
+  each metre the block climbs, and each sheave turns faster than the last from
+  the dead line to the fast line. The spool fattens and the fast line walks
+  across the drum as it lays on.
+- **Fast wheels blur.** Above `blurRadS` a wheel's holes swap for a smooth
+  band, or at 30 frames a second it would seem to turn backward.
+- **Weight.** The block gathers speed and settles. When the hook takes the
+  string the lines stretch and it dips and bounces (`stretchM`). The links and
+  the service loop swing on after a stop.
+- **Strain.** From `strainFrom` of the torque limit the turning drags and
+  surges (stick-slip), the top drive shudders and it twists on its rails. A
+  stall winds the pipe up until it lets go.
+- **The baked ones are hidden.** The rig packs still hold a fixed drawworks,
+  crown sheaves and lines. `bakedTwins` says which, and `hideBaked`
+  (`src/render/rigkit/hide.ts`) leaves them out as the rig loads. The next
+  bake can drop them.
+
+For other machines: `setLinks(tilt, closed)` holds the links out for the pipe
+handler, `elevatorAt` says where a pipe is held, and `mudHoseAt` where the mud
+hose joins the gooseneck.
+
+## Only what's in the window is drawn
+
+Each paint in the rig pack is one mesh that reaches over the whole lease, so
+three can't skip the parts off screen. `drawInView`
+(`src/render/rigkit/inview.ts`) puts each mesh's triangles in order along one
+direction, cuts them into 64 slices, and draws only the run of slices in view.
+It saves about 23,000 to 33,000 triangles from the driller's seat, adds no
+draw calls, and changes no pixels. It works for any camera, so photo mode and
+the shaker camera need nothing special. One mesh is cut each frame as the rig
+comes in. If a mesh gets a new index (`hideBaked`), it is cut again by itself.
 
 ## Why no Draco or KTX2
 
@@ -191,6 +235,27 @@ the page's security policy blocks (it would need `unsafe-eval`). Quantized
 glb and JPEG load with nothing extra and keep the policy strict. The pack
 is about 1 to 3 MB and streams after the first frame, outside the 6 MB
 first-load budget (`npm run size` checks it against its own 8 MB budget).
+
+## The iron roughneck
+
+Modelled on the pedestal machines land rigs use (NOV's ST-80 and ST-120), in
+three files (Kelbo, 21 Dec 2026):
+
+- `src/render/roughneckwork.ts` (pure, tested) is what it does, step by step:
+  drive in, creep the last bit to line up, shut the lower jaw on the box, roll
+  the pin in with the spinner, bite with the upper jaw, turn it `strokeDeg` in
+  one hard pull, open, back away and fold. `'break'` undoes a joint in the
+  real order: pull first, then spin. Every part is a `Glide`, so it can be
+  sent home from any point, and it looks the same at any frame rate.
+- `src/render/roughneck.ts` draws it: pedestal, folding arm with levelling
+  rods and cylinder, head, jaws, wrench and its two cylinders, spinner,
+  panel and hoses. About 7,000 triangles in one draw call.
+- `src/render/steelwork.ts` is how any machine with moving parts is drawn in
+  one go: every piece rides on a numbered part, all merged into one skinned
+  mesh, and a hose blends from one part to the next. The slips and the hand
+  tongs use it too.
+
+Its times, speeds and distances are in render.json `roughneck`.
 
 ## What the machines are made of
 
@@ -379,6 +444,27 @@ jumpy"). Now the feet and hands come first and the body follows:
   far as the work is low; the head turns to what they watch. Rocketbox's idle
   runs underneath for the breathing, and its walk for the swing of the arms,
   turned by the steps instead of a clock.
+- **The weight.** A tong hand braces, feet wide and one ahead, and leans in
+  or back with how fast the tong goes and how hard it pulls; the slips come up
+  with the knees. All of it is worked out from the tools' own movement
+  (`crew.work` driveRad, pushRad), so new tool timings need no new animation.
+  Standing about, they shift from leg to leg.
+- **The machines.** A small swing goes through a tong hand's back as the tong
+  bites and lets go (`giveRad`), everyone free watches the block while it
+  moves, and the slips hand leans back out of its way as it comes down.
+- **Between jobs** (`crew.gestures`). A free hand can do something of its
+  own: the slips hand signals the driller once the slips are out, the tong
+  hands wipe their brows after a hard pull and stay short of breath for a
+  while, and one at a time they stand with hands on hips. A gesture and a
+  hold never share a hand: whoever is needed puts their hands down first.
+- **The derrickhand** walks round the outside of the mast on a plank to the
+  ladder. Until the rig packs are baked again, `openBoard` in `kitRig.ts` lays
+  that plank and turns the ladder's cage the right way round; delete it, and
+  set `crew.derrickhand` `ladder` and `cageM` to suit, with the new packs.
+- **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
+  the table housing (the slips hand only) or clear of its edge, and round the
+  rathole and the mousehole (`crew.holes`). New things that stand on the floor
+  near the crew belong there.
 - **Running** from a blowout is the recorded run, in step with the metres
   covered, taking over from the last pose in about a third of a second
   (`Runner` in `crew.ts` eases the path).
@@ -402,8 +488,8 @@ shows two machines on rig v2, built in code in
   setback, one stand per trip-pose cycle (`pose.cycleS`, from
   `tripCycleSeconds` in `src/render/pose.ts`).
 
-Where the handler is fitted, the floorhands stay at their spots instead of
-working the table, which is the point of the upgrade: fewer
+Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
+in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
 

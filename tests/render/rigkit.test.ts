@@ -138,8 +138,8 @@ describe('the derrickhand (rig v2)', () => {
       const stand = path.points[path.points.length - 1]!;
       expect(stand[0]).toBe(0);
       expect(stand[2]).toBeLessThan(-path.half); // out past the V-door face
-      // They walk on from off the rig, on the ground.
-      expect(path.points[0]![1]).toBe(-kit.rigs[style].floorHeight);
+      // They walk on along the catwalk, whose deck is 1.1 m over the ground.
+      expect(path.points[0]![1]).toBeCloseTo(1.1 - kit.rigs[style].floorHeight, 6);
     }
   });
 

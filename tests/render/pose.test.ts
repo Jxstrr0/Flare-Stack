@@ -3,7 +3,6 @@ import tuning from '../../src/data/tuning/render.json';
 import {
   createCabShake,
   createFloorWork,
-  followQuill,
   rigPose,
   shownPose,
   tripCycleSeconds,
@@ -64,14 +63,6 @@ describe('rig floor pose', () => {
     expect(rigPose(t, 0).cycleS).toBeCloseTo(tripCycleSeconds(rig.standFt), 6);
   });
 
-  it('eases the drawn top drive towards the sim, never faster than topDriveMps', () => {
-    const v = tuning.rig.topDriveMps;
-    expect(followQuill(1, 30, 1)).toBeCloseTo(1 + v, 6);
-    expect(followQuill(30, 1, 1)).toBeCloseTo(30 - v, 6);
-    expect(followQuill(10, 10.2, 1)).toBeCloseTo(10.2, 6);
-    expect(followQuill(5, 20, 0)).toBe(5);
-  });
-
   it('keeps the pipe still while the drawn top drive climbs', () => {
     const t = structuredClone(tour);
     const sim = rigPose(t, 0); // a fresh stand: the sim's top drive is at the top
@@ -112,7 +103,7 @@ const base: FloorWorkInput = {
   leftM: 5,
   cycleS: 12,
   roughneck: false,
-  handsOff: false,
+  handsOff: false, quillM: 2,
   hurry: false,
   holding: { slips: true, tongs: true },
 };

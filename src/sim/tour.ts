@@ -89,6 +89,8 @@ import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser,
 import {
   annularVelocityFtMin,
   annulusBbl,
+  bitEdge,
+  type BitEdge,
   bitWearPct,
   clamp,
   isBitBouncing,
@@ -957,6 +959,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   // the weight on bit either way on the swell's cycle.
   const swing = heave > 0 ? wobSwingKlb(heave) * Math.sin((2 * Math.PI * state.seconds) / seaTuning.heavePeriodS) : 0;
   const atBit = (w: number): number => (w > 0 ? Math.max(0, w - loss + swing) : 0);
+  const edgeAt = (w: number): BitEdge => bitEdge(rock, Math.min(atBit(w), founder), rpm, rig);
   const ropAt = (w: number): number =>
     cutting
       ? ropFtPerHr({
@@ -971,13 +974,18 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
         })
       : 0;
   const freeKlb = weights.freeKlb;
+  // The brake feels the rock's plain rate: with the edges in it, weight past
+  // one would run away from a steady handle.
   wob = moveString(state, inputs, wob, { rig, depth, dt, freeKlb, founder, ropAt });
   const bitWob = atBit(wob);
   let rop = 0;
   const depthBefore = state.holeDepthFt;
   if (cutting) {
-    rop = ropAt(wob);
-    if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding, wear: heaveWearFactor(heave) }, dt);
+    const edge = edgeAt(wob);
+    rop = ropAt(wob) * edge.rate;
+    // Chatter past the rock's edges chips the bit; an autodriller's steady weight takes some of it out.
+    const chatter = 1 + (edge.wear - 1) * bounceFactor(state.kit);
+    if (rop > 0) drillAhead(state, well, rop, { wob: bitWob, rpm: turning, gpm, founder, sliding, wear: heaveWearFactor(heave) * chatter }, dt);
   }
   const saltDrilledFt = rock === 'salt' ? state.holeDepthFt - depthBefore : 0;
   // Frostbank: the mud thaws open permafrost, and hydrate layers let out gas
@@ -1361,6 +1369,18 @@ export function holePct(state: TourState): number {
 export function dragPct(state: TourState): number {
   const h = drill.hole;
   return h.baseDragPct + h.cuttingsDragPctPer100Ft * state.hole.cuttingsPct + h.dragPerSwellPct * state.hole.swellPct + saltDragPct(state.salt);
+}
+
+/**
+ * Where the bit is against the rock's sweet spot (drilling.ts bitEdge), or
+ * null when it isn't drilling with the rotary turning. For the screens, the
+ * sound and the cab shake.
+ */
+export function edgeNow(state: TourState): BitEdge | null {
+  const { ropFtHr, bitWobKlb, rpm, rock } = state.live;
+  if (state.mode !== 'drilling' || ropFtHr <= 0 || rpm <= 0) return null;
+  const rig = rigOf(state);
+  return bitEdge(rock, Math.min(bitWobKlb, rig.wobKlb[1]), rpm, rig);
 }
 
 /**
@@ -2043,7 +2063,7 @@ function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): vo
       openedLive: false,
     });
     if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
-    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: round1(live.killMudPpg + 0.05) }, 0);
+    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: state.killSheet?.mixPpg ?? round1(live.killMudPpg + 0.05) }, 0);
     // On the semi: the choke line's friction, and the casing to hold as the pumps come up.
     const sheet = state.killSheet as KillSheet | null;
     if (sheet?.clfPsi !== undefined && !sheetYours) {
@@ -2307,7 +2327,14 @@ function fillKillSheet(state: TourState, sizeBbl: number): void {
   const line = state.riser?.isolated ? geo.riser ?? null : null;
   const mudPpg = stringPpgOf(state.column);
   const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt) : 0;
+  // A tight zone a hair over the mud builds pressure so slowly that the
+  // drillpipe still reads nothing. With the mud already on a mixing step the
+  // sheet asked for the same mud again, and the well flowed as soon as it was
+  // opened (balance run, 21 Dec 2026: 90 small kicks in a row at one casing point).
+  const { sidppPsi, staticMarginPpg, annulusPpg } = state.live;
+  const hidden = sidppPsi <= drill.shutIn.deadWithinPsi && staticMarginPpg < NO_MARGIN;
   state.killSheet = makeKillSheet({
+    ...(hidden ? { floorPpg: annulusPpg - staticMarginPpg } : {}),
     ...(line ? { clfPsi, rateShare: killRateShare(state.live.sicpPsi, clfPsi) } : {}),
     atSeconds: state.seconds,
     depthFt: state.holeDepthFt,

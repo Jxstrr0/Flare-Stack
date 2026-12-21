@@ -121,10 +121,12 @@ export function makeKillSheet(p: {
    */
   clfPsi?: number;
   rateShare?: number;
+  /** The heaviest open zone when the drillpipe gauge reads next to nothing, ppg: the mix must cover it, not just the gauge. */
+  floorPpg?: number;
 }): KillSheet {
   const tvd = p.tvdFt ?? p.depthFt;
   const killPpg = killMudPpg(p.mudPpg, p.sidppPsi, tvd);
-  const mixPpg = mixedKillMudPpg(killPpg);
+  const mixPpg = mixedKillMudPpg(Math.max(killPpg, p.floorPpg ?? 0));
   const share = p.rateShare ?? 1;
   const frictionScale = Math.pow(share, tuning.annularFriction.flowExponent);
   const scrPsi = p.scr.psi * frictionScale;

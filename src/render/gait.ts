@@ -17,7 +17,7 @@
 // Numbers are in render.json crew.gait.
 
 import tuning from '../data/tuning/render.json';
-import { approach, smooth, spring, substeps } from './pose';
+import { approach, Glide, smooth, spring, substeps } from './pose';
 
 const G = tuning.crew.gait;
 
@@ -26,8 +26,8 @@ export function angleTo(from: number, to: number): number {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
-/** The floor under a foot: its height, and the nearest place a whole boot fits (not half over an edge). */
-export type Ground = (x: number, z: number) => { x: number; y: number; z: number };
+/** The floor under an ankle: its height, and the nearest place a whole boot turned to `yaw` fits (not half over an edge, nor its toe in one). */
+export type Ground = (x: number, z: number, yaw: number) => { x: number; y: number; z: number };
 export const FLAT: Ground = (x, z) => ({ x, y: 0, z });
 
 export interface GaitGoal {
@@ -37,6 +37,8 @@ export interface GaitGoal {
   heading: number;
   /** Fastest walk, m/s (left out: crew.gait.walkMps). */
   speed?: number;
+  /** 0 to 1: feet planted wider and one ahead of the other, to put their weight into something. */
+  brace?: number;
   /** How fast the spot itself is moving, m/s: they go along with it, and step for where it will be. */
   vx?: number;
   vz?: number;
@@ -125,6 +127,8 @@ export class Gait {
   /** Counts steps: 0.5 for each, left foot first (0 to 0.5 as the left swings), for the arms to swing with. */
   cycle = 0;
   private readonly f: [FootState, FootState];
+  /** How braced they stand, 0 to 1. */
+  private readonly brace = new Glide(0, 2.5, 8);
   private readonly r: Root = { x: 0, z: 0, vx: 0, vz: 0, lx: 0, lz: 0, h: 0, vh: 0, lh: 0 };
   /** Which foot stepped last. */
   private last = 1;
@@ -183,13 +187,22 @@ export class Gait {
     }
   }
 
-  /** Where a foot belongs with the body at `r`. */
+  /** Where a foot belongs with the body at `r`: on its own side of the other one, wherever that stands. */
   private home(r: Root, side: number): { x: number; y: number; z: number; yaw: number } {
     const sin = Math.sin(r.h);
     const cos = Math.cos(r.h);
-    const across = side * G.halfStanceM;
-    const g = this.ground(r.x + across * cos + G.ankleAheadM * sin, r.z - across * sin + G.ankleAheadM * cos);
-    return { ...g, yaw: r.h + side * G.toeOutRad };
+    const across = side * (G.halfStanceM + G.braceWideM * this.brace.x);
+    const along = G.ankleAheadM + side * G.braceStepM * this.brace.x;
+    const yaw = r.h + side * G.toeOutRad;
+    let x = r.x + across * cos + along * sin;
+    let z = r.z - across * sin + along * cos;
+    const other = this.f[side === 1 ? 1 : 0];
+    const apart = ((x - other.x) * cos - (z - other.z) * sin) * side;
+    if (other.swing === null && apart < G.apartM && Math.hypot(x - other.x, z - other.z) < G.strideM / 2) {
+      x += side * (G.apartM - apart) * cos;
+      z -= side * (G.apartM - apart) * sin;
+    }
+    return { ...this.ground(x, z, yaw), yaw };
   }
 
   /** The body some seconds from now, if nothing changes. */
@@ -208,8 +221,9 @@ export class Gait {
 
   step(goal: GaitGoal, dt: number): void {
     const at = this.rest;
-    if (at && !goal.vx && !goal.vz && goal.x === at.x && goal.z === at.z && goal.heading === at.heading) return;
+    if (at && !goal.vx && !goal.vz && goal.x === at.x && goal.z === at.z && goal.heading === at.heading && (goal.brace ?? 0) === (at.brace ?? 0)) return;
     this.rest = null;
+    this.brace.step(goal.brace ?? 0, dt);
     substeps(dt, (h) => this.tick(goal, h));
   }
 
@@ -269,9 +283,10 @@ export class Gait {
         f.to.yaw += angleTo(f.to.yaw, want.yaw) * k;
       }
     }
-    const s = smooth(t);
     const rise = f.to.y - f.from.y;
-    const climb = smooth(rise > 0 ? t / 0.6 : (t - 0.4) / 0.6);
+    // Up a step the foot rises before it goes in over the edge, and down one it's clear of the edge before it drops.
+    const s = smooth(rise > 0.05 ? (t - 0.2) / 0.8 : rise < -0.05 ? t / 0.8 : t);
+    const climb = smooth(rise > 0 ? t / 0.55 : (t - 0.45) / 0.55);
     const lift = (G.liftM + G.strideLiftM * f.stride + Math.abs(rise) * 0.25) * 16 * t * t * (1 - t) * (1 - t);
     f.x = f.from.x + (f.to.x - f.from.x) * s;
     f.z = f.from.z + (f.to.z - f.from.z) * s;

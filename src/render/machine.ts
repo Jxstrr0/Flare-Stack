@@ -335,7 +335,8 @@ const SURFACE = `#include <map_fragment>
 \t\tgloss *= 1.0 - 0.7 * max( grime, rust );
 \t\tsurface *= 1.0 - vWear.y;
 \t\tfloat snow = uSnow * smoothstep( 0.55, 0.85, vNormalW.y ) * step( 0.25, wear.r );
-\t\tdiffuseColor.rgb = mix( surface, uSnowColour, snow );
+\t\t// The material's own colour is a gain on the lot (rig.ts brightens the lease's machines with it at night).
+\t\tdiffuseColor.rgb = diffuse * mix( surface, uSnowColour, snow );
 \t\tgloss *= ( 1.0 - snow ) * ( 1.0 - vWear.y );
 \t}`;
 
@@ -371,6 +372,8 @@ export interface MachineKit {
   readonly colours: Record<Surface, THREE.Color>;
   /** Placed parts merged into one mesh (one draw call). The kit frees it. */
   mesh(parts: readonly THREE.BufferGeometry[]): THREE.Mesh;
+  /** Hands the kit a shape made some other way (skinned, instanced) to free with the rest. */
+  keep(shape: THREE.BufferGeometry): THREE.BufferGeometry;
   /** The rig's wear, 0 (new) to 1. */
   setWear(share: number): void;
   setLight(light: MachineLight): void;
@@ -427,9 +430,11 @@ export function createMachineKit(small = false): MachineKit {
     material,
     colours,
     mesh(parts) {
-      const g = merge(parts);
-      made.push(g);
-      return new THREE.Mesh(g, material);
+      return new THREE.Mesh(this.keep(merge(parts)), material);
+    },
+    keep(shape) {
+      made.push(shape);
+      return shape;
     },
     setWear(share) {
       uniforms.uWear.value = Math.min(1, Math.max(0, share));

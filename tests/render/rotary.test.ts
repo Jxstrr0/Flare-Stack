@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
 import { CREW } from '../../src/render/blowout';
 import { atTong } from '../../src/render/crew';
+import { createMachineKit } from '../../src/render/machine';
 import { armAngle, createRotary, slipsGrips, slipsPlace, tongPlace } from '../../src/render/rotary';
 
 const T = tuning.rotary;
@@ -32,7 +33,7 @@ describe('rotary table and slips', () => {
   });
 
   it('puts the slips where the floor work says, with their two near handles where the hands go', () => {
-    const r = createRotary({ steel: '#59626c', toolJoint: '#c8ccd1', derrick: '#f2c230' });
+    const r = createRotary(createMachineKit(true));
     const slips = r.group.children[r.group.children.length - 1] as THREE.Mesh;
     const [left, right] = [new THREE.Vector3(), new THREE.Vector3()];
     for (const t of [0, 0.4, 1]) {
