@@ -39,6 +39,7 @@ import { postThunder } from '../audio/floorsounds';
 import { createCabin, type CabinInput } from './cabin';
 import { followTilt, tiltFor, type Gaze } from './gaze';
 import { createNightFx } from './night';
+import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createExhaust } from './exhaust';
@@ -953,6 +954,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       ventedBbl: state.pit.ventedBbl,
       gasUnits: shot?.gasUnits ?? gasUnits(state),
       burn: shot?.flareBurn,
+      farLight: farLight(state),
       lit,
       camera,
       flicker: flickerClock,

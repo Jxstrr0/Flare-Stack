@@ -9,7 +9,8 @@
 // it was. "Stock paint" puts Sundog's colours back.
 
 import { t, tDynamic } from '../data/strings';
-import { NAME_MAX, PAINT_PARTS, SWATCHES, cleanName, defaultRigName, paintShown, stockPaint, supporterOnly, swatchHex, type PaintPart, type RigLook, type SwatchId } from '../game/rigLook';
+import { loadRecord, longestStreak } from '../game/daily';
+import { NAME_MAX, PAINT_PARTS, SWATCHES, cleanName, defaultRigName, nextStreakPaint, paintShown, stockPaint, streakDays, supporterOnly, swatchHex, type PaintPart, type RigLook, type SwatchId } from '../game/rigLook';
 import { isSupporter } from '../game/supporter';
 import { el, svg, setText } from './dom';
 
@@ -103,6 +104,7 @@ export function createRigLookCard(): RigLookCard {
     paint = stockPaint();
     refresh();
   });
+  const streakNote = el('p', { class: 'overlay__fine' });
   const note = el('p', { class: 'overlay__fine' }, [t('rigLook.note')]);
   const save = el('button', { class: 'big-button', type: 'button' }, [t('rigLook.save')]);
   const cancel = el('button', { class: 'choice rig-look__cancel', type: 'button' }, [t('rigLook.cancel')]);
@@ -138,6 +140,7 @@ export function createRigLookCard(): RigLookCard {
       name,
       hint,
       ...parts,
+      streakNote,
       stock,
       note,
       save,
@@ -158,9 +161,14 @@ export function createRigLookCard(): RigLookCard {
       name.placeholder = fallback;
       setText(rigLine, t('rigLook.rigLine', { name: r.look.name || fallback, rig: r.rigLabel }));
       setText(hint, t('rigLook.nameHint', { max: NAME_MAX, name: fallback }));
-      // Supporter-only colours show only for a Supporter.
+      // Supporter-only colours show only for a Supporter, and streak colours once earned
+      // (or when the rig already wears one, from a save brought from another phone).
+      const longest = longestStreak(loadRecord());
       const supporter = isSupporter();
-      for (const row of rows.values()) for (const [id, b] of row.buttons) b.hidden = supporterOnly(id) && !supporter;
+      for (const row of rows.values()) for (const [id, b] of row.buttons) b.hidden = (supporterOnly(id) && !supporter) || (streakDays(id) > longest && !Object.values(paint).includes(id));
+      const next = nextStreakPaint(longest);
+      streakNote.hidden = next === null;
+      if (next) setText(streakNote, t('rigLook.streak', { days: streakDays(next), paint: tDynamic(`paint.swatch.${next}`) }));
       refresh();
       root.hidden = false;
       // The title, not the name box: focusing a text box would pop the phone's keyboard over the colours.

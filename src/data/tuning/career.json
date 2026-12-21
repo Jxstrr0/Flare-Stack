@@ -26,10 +26,21 @@
   },
   "tradeInShare": 0.5,
   "board": {
-    "about": "The job board: offers wells drawn from every region's templates the career can take (a Coldspring well needs the triple). A template needs the rig to reach its TD and the reputation in its `needs` line. On the bank line past bankLineDollars only the cheapest daywork (cheapTemplates) is offered. risks: when the board's risk line names a narrow mud window (the plan's own mud this close to the weakest rock, ppg), a thin target zone (ft) or high-pressure gas (pore, ppg) (src/game/risks.ts); it names at most `most` of them.",
+    "about": "The job board: offers wells drawn from every region's templates the career can take (a Coldspring well needs the triple). A template needs the rig to reach its TD and the reputation in its `needs` line. On the bank line past bankLineDollars only the cheapest daywork (cheapTemplates) is offered. outgrownBy: a well type is outgrown, and only fills a short board, once every rig that could drill it is this many styles bigger than it needs (a single's well for a triple). loan: the region whose operators lend a rig for one well at a time to a player with none that can drill there: the first after firstAfterWells wells handed over, then everyWells wells from one to the next (loanOffer). risks: when the board's risk line names a narrow mud window (the plan's own mud this close to the weakest rock, ppg), a thin target zone (ft) or high-pressure gas (pore, ppg) (src/game/risks.ts); it names at most `most` of them.",
     "offers": 3,
+    "outgrownBy": 2,
+    "loan": { "region": "coldspring", "firstAfterWells": 7, "everyWells": 3 },
     "cheapTemplates": 3,
     "risks": { "most": 2, "narrowWindowPpg": 1.75, "thinZoneFt": 40, "highPressurePpg": 13.5 }
+  },
+  "twists": {
+    "about": "Jobs with a twist (Kelbo, 21 Dec 2026; src/game/twists.ts): from Driller, this chance that a well offered to the player carries one special term. Each term pays share x what the well should make at par on its best contract, at least minDollars, fixed when offered. rush: the clock is parScale x par hours, and a late handover costs lateShare. lostMud: the weak rock fractures windowPpg over its section's planned mud. No twist on pads, loaned rigs or legend wells. My picks, not yet reviewed by Kelbo.",
+    "chance": 0.35,
+    "minDollars": 1000,
+    "rush": { "share": 0.35, "lateShare": 0.2, "parScale": 1.1 },
+    "tight": { "share": 0.2 },
+    "lostMud": { "share": 0.3, "windowPpg": 0.6 },
+    "quiet": { "share": 0.2 }
   },
   "rigMoveDays": 1,
   "pads": {

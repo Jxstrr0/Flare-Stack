@@ -21,6 +21,7 @@
 //                      waiting on weather past the heave compensator
 //   ?scene=riserGas    that well shut in at the seabed with gas past the
 //                      stack, rising in the riser: Divert on the button
+//   ?scene=eerie       another rig's flare on the horizon (add &at=1 for night)
 //   ?scene=disconnect  that well with a storm over the latch limit called:
 //                      Disconnect on the button
 //   ?scene=frostPlan   the plan screen for Frostbank's hardest well on a
@@ -57,7 +58,7 @@ import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -207,6 +208,13 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'fleet') return { tour, inputs: still };
   // The finale card covers the cab; the tour under it only has to exist.
   if (id === 'finale') return { tour, inputs: still };
+  if (id === 'eerie') {
+    // The light on the horizon at its brightest, set by hand (it is rare);
+    // add &at=1 for the small hours.
+    runUntil(tour, () => DRILL, () => tour.holeDepthFt >= 1600);
+    tour.eerie = { id: 'farLight', fromFt: 0, startedAt: tour.seconds - 24 * 60, doneMinutes: 24 };
+    return { tour, inputs: DRILL };
+  }
   if (id === 'stuck') {
     // Stuck pipe, set by hand like the incident card (the guided well never
     // sticks by itself): the buttons, the lamp and the call are the sim's own.

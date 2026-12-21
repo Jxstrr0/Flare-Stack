@@ -74,6 +74,8 @@ export interface PlanSectionView {
 export interface PlanView {
   well: string;
   facts: string;
+  /** The job's special term, if it has one. */
+  twist: string | null;
   /** The surface shoe's label on the chart. */
   shoe: string;
   /** Which preset the plan is on. noCasing is null when the default plan has no casing already: the button would do nothing new. */
@@ -252,6 +254,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
           shoe: f.full(f.depth, well.shoeFt),
           mud: f.full(f.density, well.startMudPpg),
         }),
+    twist: twistLine(well, f),
     shoe: t('plan.shoe', { depth: f.full(f.depth, well.shoeFt) }),
     presets: {
       default:
@@ -293,6 +296,21 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
   };
 }
 
+/** The job's special term in one line, for the offer and the plan screen; null when it has none. */
+export function twistLine(well: WellSpec, f: Formatter): string | null {
+  const twist = well.twist;
+  if (!twist) return null;
+  return t('career.twist.line', {
+    term: tDynamic(`career.twist.${twist.id}.name`),
+    about: tDynamic(`career.twist.${twist.id}.about`, {
+      bonus: f.money(twist.dollars),
+      late: f.money(twist.lateDollars ?? 0),
+      hours: num(twist.hours ?? 0),
+      depth: f.full(f.depth, twist.depthFt ?? 0),
+    }),
+  });
+}
+
 /**
  * One of the named hands says what they think as the well is planned
  * (docs/rules/CREW.md, section 2): text only, no voice. Null in free play.
@@ -300,11 +318,10 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
 export function handHello(career: Career | null): string | null {
   if (!career) return null;
   const crew = career.hands.crew;
-  const n = career.log.length;
-  // Each hand in turn, well by well, and each one's lines in turn.
-  const hand = crew[n % crew.length];
+  // Each hand in turn, well by well.
+  const hand = crew[career.log.length % crew.length];
   if (!hand) return null;
-  const line = tDynamic(lineFor(hand, Math.floor(n / crew.length)));
+  const line = tDynamic(lineFor(hand, career.log));
   return t('plan.hello', { name: tDynamic(`hand.${hand.name}`), role: tDynamic(`speaker.${hand.role}`).toLowerCase(), line });
 }
 

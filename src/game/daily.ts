@@ -122,11 +122,20 @@ export interface DailyResult {
   score: number;
   verdict: Verdict;
   assisted: boolean;
+  /** The run's depth against hours, thinned to a few points: the line to beat next time this well type comes round. */
+  line?: DailyLine;
+}
+
+export interface DailyLine {
+  hours: number[];
+  depthFt: number[];
 }
 
 export interface DailyRecord {
   /** Each day's first finished run, oldest first, the last keepDays days. */
   results: DailyResult[];
+  /** The longest streak so far, kept here because old days are trimmed (it earns rig paint, src/game/rigLook.ts). */
+  longest?: number;
 }
 
 /** Keeps a record sane: junk entries are dropped, old days trimmed. */
@@ -139,7 +148,14 @@ export function cleanRecord(raw: unknown): DailyRecord {
           !!x && typeof x === 'object' && DATE.test(String(x.date)) && typeof x.score === 'number' && typeof x.template === 'string',
       )
     : [];
-  return { results: results.slice(-tuning.keepDays) };
+  for (const x of results) if (x.line && !isLine(x.line)) delete x.line;
+  const longest = Number.isInteger(r.longest) && (r.longest as number) > 0 ? { longest: r.longest as number } : {};
+  return { results: results.slice(-tuning.keepDays), ...longest };
+}
+
+function isLine(x: DailyLine): boolean {
+  const numbers = (a: unknown): a is number[] => Array.isArray(a) && a.length > 1 && a.every((n) => Number.isFinite(n));
+  return numbers(x.hours) && numbers(x.depthFt) && x.hours.length === x.depthFt.length;
 }
 
 /**
@@ -149,7 +165,8 @@ export function cleanRecord(raw: unknown): DailyRecord {
  */
 export function addResult(record: DailyRecord, result: DailyResult): DailyRecord {
   if (record.results.some((r) => r.date === result.date)) return record;
-  return { ...record, results: [...record.results, result].slice(-tuning.keepDays) };
+  const next = { ...record, results: [...record.results, result].slice(-tuning.keepDays) };
+  return { ...next, longest: longestStreak(next) };
 }
 
 export function resultFor(record: DailyRecord, date: DailyDate): DailyResult | null {
@@ -171,6 +188,40 @@ export function streak(record: DailyRecord, today: DailyDate): number {
     n -= 1;
   }
   return count;
+}
+
+/** The most days in a row ever: the kept figure, or a longer run still in the results. */
+export function longestStreak(record: DailyRecord): number {
+  return Math.max(record.longest ?? 0, ...record.results.map((r) => streak(record, r.date)));
+}
+
+/** A finished run's drilling curve, thinned to daily.json `linePoints` so 60 days of them stay small. */
+export function lineOf(report: WellReport): DailyLine | null {
+  const log = report.log;
+  if (!log) return null;
+  const last = log.hours.length - 1;
+  const points = Math.min(last + 1, tuning.linePoints);
+  const at = Array.from({ length: points }, (_, i) => Math.round((i * last) / (points - 1)));
+  return { hours: at.map((i) => Math.round((log.hours[i] as number) * 100) / 100), depthFt: at.map((i) => Math.round(log.depthFt[i] as number)) };
+}
+
+/** The verdicts of a well drilled to TD: only those runs set a time to beat. */
+const REACHED_TD: readonly Verdict[] = ['clean', 'handedOver', 'writeUp'];
+
+/**
+ * The player's fastest daily on this well type, or null when there's none yet.
+ * `except` leaves out one day: a run never has to beat itself.
+ */
+export function lineToBeat(record: DailyRecord, template: string, except: DailyDate | null = null): (DailyResult & { line: DailyLine }) | null {
+  const runs = record.results.filter(
+    (r): r is DailyResult & { line: DailyLine } => !!r.line && r.template === template && r.date !== except && REACHED_TD.includes(r.verdict),
+  );
+  return runs.length === 0 ? null : runs.reduce((a, b) => (hoursOf(b.line) < hoursOf(a.line) ? b : a));
+}
+
+/** How long a kept run took, in hours. */
+export function hoursOf(line: DailyLine): number {
+  return line.hours[line.hours.length - 1] as number;
 }
 
 export function best(record: DailyRecord): DailyResult | null {

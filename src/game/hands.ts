@@ -11,6 +11,7 @@ import crews from '../data/voice/crews.json';
 import type { CrewTrait } from '../sim/crew';
 import type { CrewTask, Incident } from '../sim/incidents';
 import { Rng } from '../sim/rng';
+import type { CareerWell } from './career';
 
 export const ROLES = ['toolpush', 'mudLogger', 'derrickhand', 'floorhand'] as const;
 export type Role = (typeof ROLES)[number];
@@ -139,12 +140,32 @@ export function afterWell(hands: Hands, well: WellForHands, seed: string, wellCo
   return { hands: { crew, movedOn }, quit };
 }
 
+/** How the player's last well went, as the hands talk about it: the worst thing first. */
+export type LastWell = 'first' | 'lost' | 'hurt' | 'legend' | 'kick' | 'broke' | 'clean';
+
+/** How many lines each role has for each kind of last well (string table, hand.say.<role>.<kind>.<n>). */
+export const HAND_LINES: Record<LastWell, number> = { first: 1, lost: 2, hurt: 2, legend: 1, kick: 2, broke: 1, clean: 3 };
+
+/** The last well in the career log the player drilled, as the hands talk about it. */
+export function lastWellFor(log: readonly CareerWell[]): LastWell {
+  const last = log.filter((w) => !w.offScreen).at(-1);
+  if (!last) return 'first';
+  if (last.outcome === 'lost') return 'lost';
+  if (last.recordables > 0 || last.lostTime > 0) return 'hurt';
+  if (last.outcome === 'handedOver' && last.wellId.startsWith('legend-')) return 'legend';
+  if ((last.kicksKilled ?? 0) > 0) return 'kick';
+  return last.profit < 0 ? 'broke' : 'clean';
+}
+
 /**
- * Which line a hand says at the start of a well (section 2), as a string
- * table key: hand.say.<word>.<n>, with n from the well count so it varies.
+ * Which line a hand says between wells (section 2), as a string table key:
+ * their role's own line for how the last well went, and after a clean one,
+ * for how much they trust the driller. The well count picks which, so it varies.
  */
-export function lineFor(hand: Hand, wellCount: number, lines = 3): string {
-  return `hand.say.${trustWord(hand.trust)}.${(wellCount % lines) + 1}`;
+export function lineFor(hand: Hand, log: readonly CareerWell[]): string {
+  const last = lastWellFor(log);
+  const kind = last === 'clean' ? `clean.${trustWord(hand.trust)}` : last;
+  return `hand.say.${hand.role}.${kind}.${(log.length % HAND_LINES[last]) + 1}`;
 }
 
 /** The traits working this well, for the tour (tour.crew.traits). */

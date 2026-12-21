@@ -25,6 +25,7 @@
   "blowout": {
     "about": "A blowout's fire damages the rig (plan v2.1: the rig catches fire once the crew is clear). Sundog pays repairShare of the rig's price on any contract, so a lost well always costs money (balance bot, 17 Dec 2026). A helium well's blowout doesn't burn (docs/rules/ESKER.md, section 8): the rig needs only ventRepairShare of its price in repairs, still enough that a lost helium well costs money (balance bot, 21 Dec 2026).",
     "repairShare": 0.25,
+    "loanExcessShare": 0.1,
     "ventRepairShare": 0.15
   },
   "kickTolerance": {

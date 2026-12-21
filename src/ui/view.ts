@@ -2,6 +2,7 @@
 // levels. No DOM here, so tests can check every line the player can read.
 // screen.ts puts these values on the page.
 
+import { isDailyWell, loadRecord } from '../game/daily';
 import { shownRigName } from '../game/rigLook';
 import { t, tDynamic, type StringKey } from '../data/strings';
 import alarmTuning from '../data/tuning/alarms.json';
@@ -951,7 +952,7 @@ function finishedReport(state: TourState, f: Formatter): ReportView {
   // The rig's name in the line at the top (and on the share card), on a career well.
   const rig = shownRigName();
   if (c && c.tour === state && c.seconds === state.seconds && c.units === f.units && c.rig === rig) return c.view;
-  const view = reportView(buildReport(state, settle(state)), f, rig);
+  const view = reportView(buildReport(state, settle(state)), f, rig, isDailyWell(state.wellId) ? loadRecord() : null);
   reportCache = { tour: state, seconds: state.seconds, units: f.units, rig, view };
   return view;
 }
