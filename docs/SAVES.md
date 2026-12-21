@@ -103,6 +103,7 @@ like.
 | 23 | 1.3.0.0 | The company (late-career update): `career.company`, the training yard (`yard`, built or not) and the community sponsorships Sundog keeps (`sponsors`, ids from `career.json` `company.sponsors`, each once; `src/game/company.ts`). An older career has built nothing and sponsors nothing. The tour doesn't change. |
 | 24 | 1.2.10.0 | The player's own mud weights: `plan.mudPpg`, one per section (null: the plan's own), the first being the mud in the hole at spud. An older plan has none, so it keeps the plan's own mud and the well's starting mud, exactly as before. |
 | 25 | 1.2.11.0 | The crew's pace and records heal: `tour.crew.pace` (`careful`, `steady` or `push`, replacing `crew.fast`, now that Fast only skips time) and, in the career, `safety.cleanStreak` (clean wells in a row toward the next heal) and `safety.repToWin` (reputation incidents cost that a clean streak can still win back). An older tour's crew works Steady; an older career starts with no streak and nothing to win back. |
+| 26 | 1.2.29.0 | Super-deep wells' hot-gelled mud: `tour.heat.offSeconds` (how long the pumps have been off) and `tour.heat.gel` (gel breaking as the pumps start, or null), the same shape as Frostbank's in `tour.arctic`. An older tour starts with the clock at zero and no gel: no well before was hot enough to gel, so it plays exactly as before. |
 
 ## Save safety
 

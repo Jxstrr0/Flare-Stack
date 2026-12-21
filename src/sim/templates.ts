@@ -58,6 +58,11 @@ import ossara05 from '../data/templates/ossara/ossara-05.json';
 import ossara06 from '../data/templates/ossara/ossara-06.json';
 import ossara07 from '../data/templates/ossara/ossara-07.json';
 import ossara08 from '../data/templates/ossara/ossara-08.json';
+// Super-deep wells (docs/rules/OSSARA.md, section 11).
+import ossara09 from '../data/templates/ossara/ossara-09.json';
+import ossara10 from '../data/templates/ossara/ossara-10.json';
+import ossara11 from '../data/templates/ossara/ossara-11.json';
+import ossara12 from '../data/templates/ossara/ossara-12.json';
 import greybanks01 from '../data/templates/greybanks/greybanks-01.json';
 import greybanks02 from '../data/templates/greybanks/greybanks-02.json';
 import greybanks03 from '../data/templates/greybanks/greybanks-03.json';
@@ -149,7 +154,7 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     coldspring08,
   ] as WellTemplate[],
   fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
-  ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08] as WellTemplate[],
+  ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08, ossara09, ossara10, ossara11, ossara12] as WellTemplate[],
   greyBanks: [
     greybanks01,
     greybanks02,

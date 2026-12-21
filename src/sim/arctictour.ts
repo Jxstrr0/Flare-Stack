@@ -14,6 +14,7 @@ import {
   chokePlugPct,
   dayOfYear,
   deadlineDay,
+  gelBasePsi,
   gelLeftPsi,
   gelPsi,
   groundSettles,
@@ -23,6 +24,7 @@ import {
   roadSoftening,
   startStillSlow,
   thawPctPerHour,
+  type GelBreak,
 } from './arctic';
 import { rollTask } from './crew';
 import { RIGS, type RegionSpec, type WellLayer, type WellSpec } from './data';
@@ -45,7 +47,7 @@ export interface ArcticTour {
   /** How long the pumps have been off, game seconds (the gel builds, section 6). */
   offSeconds: number;
   /** Gelled mud breaking as the pumps start: its full pressure, mud pumped since, a slow start. Null when none. */
-  gel: { fullPsi: number; pumpedBbl: number; slow: boolean; startedAt: number } | null;
+  gel: GelBreak | null;
   /** The ground under the cellar has settled and the substructure was re-levelled. */
   settled: boolean;
   /** The road-softening call has been made. */
@@ -275,26 +277,29 @@ export function glycolOffered(state: TourState): boolean {
 }
 
 /**
- * Cold-gelled mud for one step (section 6), psi on bottom: the pumps-off
- * time builds the gel; on the first strokes it pushes on the hole, fading
- * over one string volume pumped, halved by a slow start. The toolpush says
- * to break circulation easy once the pumps have been off half an hour.
+ * Gelled mud for one step, psi on bottom: the pumps-off time builds the gel;
+ * on the first strokes it pushes on the hole, fading over one string volume
+ * pumped, halved by a slow start. The toolpush says to break circulation easy
+ * once the pumps have been off half an hour. On the Arctic rig it is the cold
+ * (FROSTBANK.md, section 6); anywhere else it is the heat (OSSARA.md, section
+ * 11), hotScale times the cold's base gel, kept with the tour's heat.
  */
 export function updateGel(
   state: TourState,
-  p: { gpm: number; maxGpm: number; pumpedBbl: number; stringBbl: number; depthFt: number; airF: number; dt: number },
+  p: { gpm: number; maxGpm: number; pumpedBbl: number; stringBbl: number; depthFt: number; airF: number; hotScale: number; dt: number },
 ): number {
-  const a = state.arctic;
-  if (!a) return 0;
+  const a: { offSeconds: number; gel: GelBreak | null } = state.arctic ?? state.heat;
+  const gels = state.arctic !== null || p.hotScale > 0;
   if (p.gpm <= 0) {
     a.gel = null;
     const before = a.offSeconds;
     a.offSeconds += p.dt;
-    if (before < TEACH_OFF_SECONDS && a.offSeconds >= TEACH_OFF_SECONDS) say(state.radio, state.seconds, 'toolpush', 'radio.breakEasy', 'info', {}, 24 * 3600);
+    if (gels && before < TEACH_OFF_SECONDS && a.offSeconds >= TEACH_OFF_SECONDS) say(state.radio, state.seconds, 'toolpush', 'radio.breakEasy', 'info', {}, 24 * 3600);
     return 0;
   }
   if (a.offSeconds > 0) {
-    const full = gelPsi(p.depthFt, a.offSeconds / 60, p.airF);
+    const off = a.offSeconds / 60;
+    const full = state.arctic ? gelPsi(p.depthFt, off, p.airF) : gelBasePsi(p.depthFt, off) * p.hotScale;
     a.gel = full >= 1 ? { fullPsi: full, pumpedBbl: 0, slow: true, startedAt: state.seconds } : null;
     a.offSeconds = 0;
   }
@@ -311,4 +316,4 @@ export function updateGel(
 }
 
 /** Pumps off this long and the toolpush reminds the driller to break circulation easy, game seconds. */
-const TEACH_OFF_SECONDS = 30 * 60;
+export const TEACH_OFF_SECONDS = 30 * 60;

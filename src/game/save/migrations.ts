@@ -435,6 +435,18 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, career: moved, tour: { ...tour, version: 25, crew: { ...crew, pace: 'steady' } } };
     },
   },
+  {
+    // Super-deep wells (docs/rules/OSSARA.md, section 11): hot mud gels while
+    // the pumps are off. An older tour starts with its pumps-off clock at
+    // zero and no gel breaking: no well before was hot enough to gel.
+    from: 25,
+    to: 26,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.heat)) throw new SaveFormatError('v25 tour');
+      return { ...raw, tour: { ...tour, version: 26, heat: { ...tour.heat, offSeconds: 0, gel: null } } };
+    },
+  },
 ];
 
 /**
@@ -453,6 +465,11 @@ export function fromLocalRecord(raw: unknown): Raw {
     throw new SaveFormatError(`unknown well ${wellId}`);
   }
   return { version: raw.tour.version, tour: raw.tour, faders: raw.faders, guide: raw.guide ?? null, well };
+}
+
+/** Null, or gelled mud breaking as the pumps start (Frostbank's cold, a super-deep well's heat). */
+function isGelBreak(gel: unknown): boolean {
+  return gel === null || (isRecord(gel) && isNumber(gel.fullPsi) && isNumber(gel.pumpedBbl) && typeof gel.slow === 'boolean' && isNumber(gel.startedAt));
 }
 
 /** Brings any kept save up to the current version and checks its shape. Throws SaveFormatError. */
@@ -500,6 +517,7 @@ function check(raw: Raw): SaveData {
   if (!isRecord(salt) || !isNumber(salt.tightPct) || !isNumber(salt.washoutPct)) throw new SaveFormatError('tour salt');
   if (!isRecord(heat) || !isNumber(heat.bottomF) || typeof heat.mwdDark !== 'boolean' || typeof heat.crewHot !== 'boolean') throw new SaveFormatError('tour heat');
   if (heat.lateBreak !== null && (!isRecord(heat.lateBreak) || !isNumber(heat.lateBreak.atSeconds) || !isNumber(heat.lateBreak.ftHr))) throw new SaveFormatError('tour heat');
+  if (!isNumber(heat.offSeconds) || !isGelBreak(heat.gel)) throw new SaveFormatError('tour heat gel');
   if (isRecord(tour.plan) && tour.plan.mud !== undefined && tour.plan.mud !== 'water' && tour.plan.mud !== 'oil') throw new SaveFormatError('tour plan mud');
   const picks = isRecord(tour.plan) ? tour.plan.mudPpg : undefined;
   if (picks !== undefined && (!Array.isArray(picks) || picks.some((p) => p !== null && !(isNumber(p) && p > 0)))) throw new SaveFormatError('tour plan mud weights');
@@ -564,7 +582,7 @@ function check(raw: Raw): SaveData {
       !isRecord(arctic) ||
       flags.some((k) => typeof arctic[k] !== 'boolean') ||
       numbers.some((k) => !isNumber(arctic[k])) ||
-      (gel !== null && (!isRecord(gel) || !isNumber(gel.fullPsi) || !isNumber(gel.pumpedBbl) || typeof gel.slow !== 'boolean' || !isNumber(gel.startedAt)))
+      !isGelBreak(gel)
     ) {
       throw new SaveFormatError('tour arctic');
     }

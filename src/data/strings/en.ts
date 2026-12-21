@@ -469,6 +469,7 @@ export const en = {
   'news.ok': 'Got it',
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
   'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',
+  'news.superDeep': 'Super-deep wells in Ossara, down to 24,200 ft: over 400 °F at the bottom, sour gas, day-long trips and mud that gels in the heat.',
   'news.weather': 'Weather: rain and sleet on the glass with wipers, fog, blowing snow and summer storms.',
   'news.shake': 'Cab shake: the doghouse rattles on a stall and thumps as the slips go in (Settings, Display).',
   'news.music': 'The music pauses when you switch away, and each track downloads once, then plays from your phone.',
@@ -651,7 +652,10 @@ export const en = {
   'plan.title': 'Well plan',
   'plan.well': '{well} \u00b7 {region}',
   'plan.wellLegend': 'Legend well \u00b7 {well} \u00b7 {region}',
+  'plan.wellDeep': 'Super-deep well \u00b7 {well} \u00b7 {region}',
   'plan.facts': 'TD {td}. Surface casing set at {shoe}. Starting mud {mud}.',
+  'plan.factsDeep':
+    'TD {td}, about {temp} at the bottom with the pumps off. Surface casing set at {shoe}. Starting mud {mud}. Pumping harder cools the bottom but raises the ECD. Water-based mud gels in the heat; oil-based holds up.',
   'plan.factsHorizontal':
     'Horizontal well: kick off at {kop}, then a {lateral} lateral to TD at {td} along the hole. Surface casing set at {shoe}. Starting mud {mud}.',
   'plan.sea': 'Offshore in {water} of water. Seas are {now} now, {low} to {high} over the next three days.',
@@ -1192,6 +1196,7 @@ export const en = {
   'career.board.busy': 'Finish the well you\u2019re on first. The board and rig moves are for the next one.',
   'career.board.empty': 'No well on the board Sundog can take right now. Paying down the bank line or building reputation opens more.',
   'career.offer.facts': 'TD {td} · {rig}',
+  'career.offer.factsDeep': 'Super-deep · TD {td} · {rig}',
   'career.offer.or': '{first} or {last}',
   'career.offer.take': 'Take this well',
   'career.offer.pad': 'A pad of {wells} wells, one after another. Taking it takes them all. The rig walks {hours} hours between them, and the operator pays {bonus} for each well after the first.',

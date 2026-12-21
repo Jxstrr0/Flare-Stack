@@ -87,16 +87,16 @@ describe('heat', () => {
     const still = staticF(20000, 1.3);
     expect(still).toBeCloseTo(310, 9);
     expect(flowlineF(still)).toBeCloseTo(50 + heatTuning.flowlineShare * 260, 9);
-    expect(settleF(still, true)).toBeCloseTo(still - heatTuning.coolShare * (still - flowlineF(still)), 9);
-    expect(settleF(still, true)).toBeGreaterThan(260);
-    expect(settleF(still, true)).toBeLessThan(280);
-    expect(settleF(still, false)).toBe(still);
+    expect(settleF(still, 600)).toBeCloseTo(still - heatTuning.coolShare * (still - flowlineF(still)), 9);
+    expect(settleF(still, 600)).toBeGreaterThan(260);
+    expect(settleF(still, 600)).toBeLessThan(280);
+    expect(settleF(still, 0)).toBe(still);
   });
 
   it('cools by its half-life with the pumps on and heats back slower with them off', () => {
     const still = 310;
     const heat = newHeat(still);
-    const cool = settleF(still, true);
+    const cool = settleF(still, 600);
     stepBottomF(heat, still, 600, heatTuning.coolHalfLifeHours);
     expect(heat.bottomF).toBeCloseTo((still + cool) / 2, 9);
     stepBottomF(heat, still, 0, heatTuning.reheatHalfLifeHours);

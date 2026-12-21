@@ -17,9 +17,11 @@ import { report } from './report';
 import { coldspringReport } from './coldspring-report';
 import { legendsReport, type LegendRuns } from './legends-report';
 import { offshoreReport } from './offshore-report';
+import { superDeepReport } from './superdeep-report';
 import { RIGS } from '../../src/sim/data';
 import type { WellSpec } from '../../src/sim/data';
 import legendTuning from '../../src/data/tuning/legends.json';
+import wellsTuning from '../../src/data/tuning/wells.json';
 import { playWholeCareer } from './career-run';
 import { careerReport } from './career-report';
 
@@ -166,6 +168,27 @@ describe.runIf(FULL && REGION === 'offshore')('balance bot Grey Banks and Frostb
     const both = (region: string): WellRun[] => [...play(region, 'careful', 2 * SEEDS), ...play(region, 'greedy', SEEDS)];
     const runs = { greybanks: both('greyBanks'), frostbank: both('frostbank'), ossara: play('ossara', 'careful', SEEDS), coldspring: play('coldspring', 'careful', SEEDS) };
     writeFileSync('docs/BALANCE-OFFSHORE.md', offshoreReport(runs, SEEDS));
+  }, 6 * 3600_000);
+});
+
+describe.runIf(FULL && REGION === 'superdeep')('balance bot super-deep run', () => {
+  it('writes docs/BALANCE-SUPERDEEP.md', () => {
+    // The heavy rig as it comes plus the high-temperature MWD: what a player at reputation 85 drills with.
+    const kit = (['autodriller', 'hiTempMwd'] as KitId[]).map((id) => ({ id, secondHand: false }));
+    const deep = (TEMPLATES.ossara ?? []).filter((t) => t.tdFt >= wellsTuning.superDeepFt);
+    const play = (driver: Driver, mud: 'water' | 'oil', seeds: number): WellRun[] => {
+      const runs: WellRun[] = [];
+      for (const t of deep) {
+        for (let i = 0; i < seeds; i++) {
+          const seed = `bal-${i}`;
+          runs.push({ ...playWell(generateWell(t, seed), seed, driver, kit, undefined, {}, mud), tour: undefined as never });
+        }
+        forgetSavedWells();
+      }
+      return runs;
+    };
+    const runs = { carefulWater: play('careful', 'water', SEEDS), carefulOil: play('careful', 'oil', SEEDS), greedyWater: play('greedy', 'water', SEEDS) };
+    writeFileSync('docs/BALANCE-SUPERDEEP.md', superDeepReport(runs, SEEDS));
   }, 6 * 3600_000);
 });
 

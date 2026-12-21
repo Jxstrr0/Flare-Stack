@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.28.0 (weather and cab-shake sounds kept in step; after 1.2.27.0's tutorial cards and 1.2.26.0's weather and cab shake), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.29.0 (super-deep Ossara wells; after 1.2.28.0's weather and cab-shake sounds kept in step), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -652,6 +652,16 @@ Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch t
 
 - [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.25.0)
 - [x] Two more crews' voices: crews B and C say the same 117 crew lines in other voices. Sundog's own crew keeps the first voices; fleet crews (call-outs, sitting in) and newly hired crews speak as B or C, and a hand who replaces one who quit brings a new voice. Files on the studio's assets host (docs/VOICES.md) (1.2.25.0)
+
+## After 1.0: super-deep wells (1.2.29.0)
+
+Kelbo (21 Dec 2026): "do we have any super-deep wells yet? like in Kazakhstan". We didn't: the deepest was the legend Black Dune Deep at 20,000 ft. Helium wells come next; a northern region, geothermal and multilateral wells are parked.
+
+- [x] Four super-deep Ossara wells, 21,500 to 24,200 ft (6,550 to 7,380 m), reputation 85, on the heavy rig: 330 to over 400 °F at TD, a liner over a 15.4 ppg ramp, sour gas in hard dolomite at the bottom, trips of about a day each way (`docs/rules/OSSARA.md`, section 11)
+- [x] Pumping harder cools the bottom of the hole more (past 800 gpm), at the price of a higher ECD
+- [x] Water-based mud left standing in a hole over 330 °F gels like Frostbank's cold mud: break circulation easy or use oil-based mud (save version 26)
+- [x] The job board and plan screen say "Super-deep"; the plan says how hot the bottom is
+- [x] Balance run: `docs/BALANCE-SUPERDEEP.md` (the careful bot breaks circulation easy after a long stop)
 
 ## Next milestones (plan v2)
 
