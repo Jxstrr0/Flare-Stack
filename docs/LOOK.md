@@ -110,6 +110,20 @@ screen uses those variables and no new hex values.
   pause card never lets the gauges through. On a tall phone the rig stands
   in a band across the top (`--backdrop-band`) and the card sits below it; on
   a wide screen the card stands to the right.
+- **Digital screens** (21 Dec 2026, Kelbo: "make the drilling screen feel
+  more digital when you're watching the screen not the rig"; he picked B of
+  three mockups, the whole panel): while the window shows Hole or Kill,
+  `screen.ts` sets `data-screens="true"` on `.screen` and the "Digital
+  screens" block at the end of `src/style.css` takes over. The window is a
+  dark monitor (fine grid, faint scanlines, glowing lines, a slow scan sweep
+  that stops with reduced motion); the gauges, readouts, radio and window
+  buttons get dark faces (`--hmi-*`) and glowing readings; gauge readings,
+  gauge labels and the window's chips and tabs use the phone's own mono face
+  (`--font-mono`, no font file), with tick marks under each bar. The chart
+  labels, kill lines and the depth/rate/budget boxes keep the narrow face so
+  they fit a small window and big text. Amber and red still mean trouble and each gauge keeps its own
+  colour. More contrast drops the glow and scanlines. Back on Rig, it all
+  turns warm again.
 - **Sections and type** (Kelbo, 20 Dec 2026, "make sections in the menu so
   it's not all the same font and scrolling long pages"): the career screen
   is in tabs like Settings (Overview, Shop, Rigs, Crew, Jobs; `createTabs()`

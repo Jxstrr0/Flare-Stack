@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 20 Dec 2026: 1.2.13.0 (every gauge on one screen on a tall phone; after 1.2.12.0's empty job board fix), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.14.0 (the Hole and Kill screens go digital; after 1.2.13.0's every gauge on one screen), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -576,6 +576,12 @@ wells (docs/LOOK.md, "Menu flair").
       line sits right under them and the faders are a little shorter. Short
       phones, the landscape cab and big text keep the swiped pages. The
       layout check now also checks a tall phone (390 x 844) (1.2.13.0)
+- [x] Digital screens (Kelbo: "make the drilling screen feel more digital
+      when you're watching the screen not the rig"; he picked B of three
+      mockups): on the Hole and Kill views the window becomes a dark monitor
+      with a grid, scanlines and a slow scan sweep, and the gauges, readouts
+      and window buttons switch to dark faces with digital readings and tick
+      marks. Back on Rig it all turns warm again (docs/LOOK.md) (1.2.14.0)
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
 Kelbo (20 Dec 2026, from a phone recording): clean up the crew's moves, and the shaker camera's steam looked janky.
