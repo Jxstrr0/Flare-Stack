@@ -1121,7 +1121,7 @@ async function boot(): Promise<void> {
       wakeLock = null;
     }
   }
-  // Where the running skip started (the speed button's third press), or null.
+  // Where the running skip started (the speed switch's Skip), or null.
   let skipFrom: SkipMark | null = null;
   // The rig's name and paint in the 3D window (src/game/rigLook.ts) follow
   // the career: the look of the rig being drilled (a call-out's fleet rig
