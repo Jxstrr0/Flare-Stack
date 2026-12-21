@@ -1,0 +1,108 @@
+{
+  "about": "The land round the lease, one look per region (src/render/landscape.ts), built in code so it adds nothing to the download. Metres. fireM is how far a blowout's fire lights the land (to half). The ground stays flat to flatM from the well (the lease, its road and power line stand on it) and runs out to edgeM. detail and detailSmall (phones and Lite) are the terrain's [rings, spokes] and its trees. clearFarM is how far a clear day sees there (the scene's fog). Per region: hills are rolling ground (highM tall, wideM across, full by fullM from the well); mountains stand toward `toward` ([x, z] from the well; -z is ahead of the driller) from fromM out, highM tall, with foothill ridges in front (ridgeM tall, ridgeWideM apart) and snow above snowM; trees are [nearest, farthest] m out, [shortest, tallest] m tall, denser where the woods noise is over cover; No tree stands in the clearings (halfDeg each side of `toward`, out to toM), where the blowout's, photo mode's and the start screen's cameras stand back to take in the rig. leafy is the share of them that drop their leaves, share how much of the usual number the region has. windPacked is how streaked the snow is, 0 to 1. rows are shelterbelts, a tree every gapM. lines are long features from one spot to another ([x, z]), highM over the land (under 0: a valley) and wideM across, wandering meanderM either side; from and to the same is a round hill; woods and rock (open water, where the region's rock says so) are how much of each lies along the middle. dunes are highM tall and wideM apart, steep on the downwind side; iceRidges are broken ridges in sea ice. wells are other rigs working far off, tallM tall, lit at night (flare: with a flare burning); farms, elevators and pumpjacks stand at [x, z], turned turnDeg. dropM is how far under the lease the plain past edgeM lies, deeper than any valley. lampScale sizes every far-off light. nod is how far a pumpjack's beam swings (radians) and how often.",
+  "flatM": 72,
+  "edgeM": 440,
+  "innerM": 24,
+  "fireM": 60,
+  "lampScale": 1.7,
+  "clearings": [
+    {"toward": [0.66, 0.75], "halfDeg": 38, "toM": 170},
+    {"toward": [-0.71, 0.7], "halfDeg": 32, "toM": 180}
+  ],
+  "detail": {
+    "rings": 60,
+    "spokes": 220,
+    "trees": 6500
+  },
+  "detailSmall": {
+    "rings": 28,
+    "spokes": 96,
+    "trees": 1800
+  },
+  "colours": {
+    "about": "forest and rock are factors on the ground's own colour, so they follow the season and the hour; spruce is a tree's own paint, with the sun on it.",
+    "forest": [0.5, 0.62, 0.55],
+    "rock": [0.95, 1.0, 1.15],
+    "spruce": "#22382c",
+    "spruceLit": "#5f7550",
+    "wellLight": "#ffd9a0",
+    "wellRed": "#ff3b30",
+    "wellFlare": "#ff9a3c",
+    "yardLight": "#e8f0ff",
+    "leaf": "#4d6a30",
+    "leafGold": "#d39a2c",
+    "bark": "#6b5f55",
+    "props": {
+      "about": "What people built (src/render/landprops.ts).",
+      "steel": "#8c8f92",
+      "house": "#d9d4c6",
+      "barn": "#8c3327",
+      "tin": "#a9adae",
+      "shingle": "#4c4a48",
+      "elevator": "#a4502f",
+      "skid": "#4a4d50",
+      "pump": "#2f6d5d"
+    }
+  },
+  "regions": {
+    "esker": {
+      "clearFarM": 900,
+      "dropM": 12,
+      "hills": {"highM": 5, "wideM": 130, "fullM": 300},
+      "lines": [
+        {"from": [-420, -215], "to": [420, -330], "highM": 15, "wideM": 95, "meanderM": 26},
+        {"from": [-330, 30], "to": [330, -190], "highM": -10, "wideM": 64, "meanderM": 22, "woods": 0.3}
+      ],
+      "trees": {"ring": [84, 420], "tallM": [4, 9], "cover": 0.8, "leafy": 1, "share": 0.05},
+      "rows": [
+        {"from": [62, -262], "to": [178, -262], "gapM": 5},
+        {"from": [62, -262], "to": [62, -205], "gapM": 5},
+        {"from": [-330, -150], "to": [-190, -190], "gapM": 7}
+      ],
+      "farms": [{"at": [112, -235], "turnDeg": 12}],
+      "elevators": [{"at": [-62, -345], "turnDeg": 25}],
+      "pumpjacks": [{"at": [-66, -112], "turnDeg": 20}, {"at": [40, -172], "turnDeg": -15}, {"at": [-150, -40], "turnDeg": 60}],
+      "wells": [{"at": [-210, -300], "tallM": 30}]
+    },
+    "coldspring": {
+      "clearFarM": 1000,
+      "hills": {"highM": 16, "wideM": 85, "fullM": 230},
+      "mountains": {"toward": [-0.35, -0.94], "fromM": 270, "highM": 105, "ridgeM": 24, "ridgeWideM": 62, "snowM": 52},
+      "trees": {"ring": [84, 380], "tallM": [6, 15], "cover": 0.5},
+      "wells": [{"at": [172, -205], "tallM": 42}],
+      "dropM": 2.5
+    },
+    "fireweed": {
+      "clearFarM": 800,
+      "dropM": 2.5,
+      "hills": {"highM": 12, "wideM": 120, "fullM": 260},
+      "trees": {"ring": [80, 400], "tallM": [6, 13], "cover": 0.36, "leafy": 0.12},
+      "wells": [{"at": [-120, -250], "tallM": 46, "flare": true}, {"at": [215, -190], "tallM": 46}]
+    },
+    "ossara": {
+      "clearFarM": 1000,
+      "dropM": 2.5,
+      "hills": {"highM": 5, "wideM": 160, "fullM": 240},
+      "dunes": {"highM": 24, "wideM": 92, "downwind": [0.5, 0.866]},
+      "wells": [{"at": [-150, -270], "tallM": 50, "flare": true}, {"at": [190, -300], "tallM": 50}]
+    },
+    "frostbank": {
+      "clearFarM": 1000,
+      "dropM": 2.5,
+      "hills": {"highM": 1.5, "wideM": 70, "fullM": 200},
+      "iceRidges": {"highM": 8, "wideM": 70},
+      "windPacked": 0.5,
+      "rock": [0.1, 0.17, 0.23],
+      "lines": [
+        {"from": [-420, -190], "to": [420, -255], "highM": -0.6, "wideM": 34, "meanderM": 30, "rock": 1},
+        {"from": [60, -235], "to": [260, -420], "highM": -0.6, "wideM": 26, "meanderM": 16, "rock": 1},
+        {"from": [-210, -330], "to": [-210, -330], "highM": 34, "wideM": 190}
+      ],
+      "wells": [{"at": [150, -330], "tallM": 38}]
+    }
+  },
+  "nod": {
+    "swing": 0.3,
+    "perMinute": 8
+  }
+}

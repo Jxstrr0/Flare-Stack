@@ -57,6 +57,7 @@ export const en = {
   // Cab window
   'window.rig': 'Rig',
   'window.hole': 'Hole',
+  'window.skipBlowout': 'Skip to the report',
   'window.views': 'Cab window view',
   'window.shoe': 'Shoe {depth}',
   'window.casingPoint': 'Casing point {depth}',

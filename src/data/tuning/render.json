@@ -265,17 +265,22 @@
     }
   },
   "blowout": {
-    "about": "The blowout scene (Kelbo, 17 Dec 2026): the spray, the crew clearing the floor, then the fire once everyone is out. Seconds after the alarm. The fire starts fireAfterAllOffS after the last hand is off the rig (worked out from their routes at runMPerS), never before; the end-of-tour card shows cardAfterS after the fire starts (or after the crew is off, when nothing burns). lookUp tilts the view that far from the table toward the top of the derrick (0 to 1), keeping the floor in sight.",
+    "about": "The blowout scene (Kelbo, 17 Dec 2026): the spray, the crew clearing the floor, then the fire once everyone is out. Seconds after the alarm. The fire starts fireAfterAllOffS after the last hand is off the rig (worked out from their routes at runMPerS), never before; the end-of-tour card shows cardAfterS after the fire starts (or after the crew is off, when nothing burns). lookUp tilts the view that far from the table toward the top of the derrick (0 to 1), keeping the floor in sight. gas, fire and smoke are the tall sheets over the well (src/render/effects.ts): footM over the floor, tallM by wideM, leaning leanM downwind at the top; the fire's light reaches lightM. wide is the outside view: once the crew is off (beforeOffS sooner), when something came out at the surface, the camera cuts to the edge of the lease, `from` ([x, height above the pad, z], for the single's mast; bigger rigs push it back in step) easing to `to` over overS, looking lookShare of the way up the mast; tallLookShare and tallFovDeg are for an upright phone.",
     "sprayAtS": 0.2,
     "sprayRiseS": 1.5,
     "runMPerS": 3.6,
     "fireAfterAllOffS": 3,
     "fireGrowS": 2.5,
-    "cardAfterS": 5,
+    "cardAfterS": 8,
     "lookUp": 0.1,
+    "gas": { "footM": 0.3, "tallM": 66, "wideM": 34, "leanM": 9 },
+    "fire": { "footM": 0.2, "tallM": 58, "wideM": 30, "leanM": 7 },
+    "smoke": { "footM": 26, "tallM": 125, "wideM": 100, "leanM": 70 },
+    "lightM": 260,
+    "lightPower": 2600,
+    "wide": { "beforeOffS": 0, "from": [44, 3.5, 50], "to": [56, 7, 66], "overS": 14, "lookShare": 0.6, "tallLookShare": 0.72, "fovDeg": 44, "tallFovDeg": 66 },
     "sprayColour": "#6e5c46",
-    "fireColour": "#ff8a2a",
-    "smokeColour": "#2a2622"
+    "fireColour": "#ff8a2a"
   },
   "wear": {
     "about": "Rig wear on rig v2 (kitRig.ts): a rig gets dirtier and rustier with each well drilled since it was bought or last had kit fitted (src/game/rigLook.ts counts them), reaching full wear after fullAfterWells. Looks only. rustColour is the rust.",
@@ -344,6 +349,22 @@
       "fogColour": "#9aa1a8",
       "blowWind": 4
     }
+  },
+  "shadows": {
+    "about": "Soft shadows under what moves (src/render/shadows.ts): patches lying overM over the floor, their edges fading over softM. contactDark is right under a thing (contactWide times its width); sunDark is the longer one away from the sun, once the sun light reaches fullSun. sunFrom is toward the bake's sun (build.py day_lights), so they lie the same way as the baked ones. handRadius and handHighM are a floorhand; topDrive's patch darkens as it comes within fromM of the table. most is the room for patches in the one draw call.",
+    "overM": 0.02,
+    "softM": 0.14,
+    "contactDark": 0.75,
+    "contactWide": 1.5,
+    "sunDark": 0.58,
+    "fullSun": 1.6,
+    "sunFrom": [0.35, 0.42, 0.84],
+    "handRadius": 0.2,
+    "handHighM": 1.75,
+    "topDrive": { "half": 0.4, "radius": 0.4, "dark": 0.5, "fromM": 9 },
+    "truckHalf": [0.75, 2.4],
+    "truckHighM": 1.5,
+    "most": 48
   },
   "supporter": {
     "about": "The Longlight Supporter crew kit (Kelbo, 18 Dec 2026): looks only, shown when this phone knows the player is a Supporter (src/game/supporter.ts). The crew's hard hats take crew.colours.supporterHat (Longlight lilac, which reads under the sodium floods; the motorhand in purple), and a pennant flies from a short staff clamped to the derrick's front left leg, heightM up it where the driller sees it from the doghouse (the crown is out of sight overhead): staffM tall, flagM long and flagHighM high at the staff, purple (flag) with an ivory stripe (stripe). It is lit like the snow (the sky, plus the floods at night) times litGain. waveHz and waveM are its flutter, which holds still with reduced motion.",

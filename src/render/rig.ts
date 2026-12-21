@@ -30,7 +30,7 @@ import { createKitCrew } from './rigkit/kitCrew';
 import { createHandler } from './rigkit/handler';
 import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
-import { CREW, blowoutLook, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
+import { CREW, blowoutLook, crewAt, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
 import { createCrew, type FloorJob } from './crew';
 import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
 import { createRainGlass } from './rainglass';
@@ -44,6 +44,8 @@ import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
+import { countryOf, createLandscape, type Landscape } from './landscape';
+import { createShadows } from './shadows';
 import { createShakerCam } from './shakercam';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
@@ -227,6 +229,9 @@ function seeded(seed: number): () => number {
   };
 }
 
+/** How far a clear day sees over the plain, m, before the haze takes it. */
+const CLEAR_FAR_M = 420;
+
 const SKY_VERTEX = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -368,6 +373,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   }
   /** A camera somewhere around the rig instead of the seat (the start screen, photo mode); null in the seat. */
   let shot: Shot | null = null;
+  /** The blowout's outside view while it plays (blowout.ts wideAt); a shot wins over it. */
+  let wide: Shot | null = null;
+  /** The view from the edge of the lease, `t` seconds after the cut. */
+  function wideShot(t: number): Shot {
+    const V = tuning.blowout.wide;
+    const back = Math.sqrt(R.mastHeight / R0.mastHeight);
+    const u = Math.min(1, Math.max(0, t / V.overS));
+    const f = 1 - (1 - u) * (1 - u);
+    const at = (k: number): number => V.from[k]! + (V.to[k]! - V.from[k]!) * f;
+    return {
+      position: { x: at(0) * back, y: at(1) - R.floorHeight, z: at(2) * back },
+      target: { x: 0, y: R.mastHeight * (camera.aspect < 1 ? V.tallLookShare : V.lookShare), z: 0 },
+      fovDeg: camera.aspect < 1 ? V.tallFovDeg : V.fovDeg,
+    };
+  }
 
   // --- Sky, stars, prairie ----------------------------------------------------
   const skyUniforms = {
@@ -416,7 +436,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -R.floorHeight - 0.3; // just under the lease pad
   scene.add(ground);
-  scene.fog = new THREE.Fog(0x141d2a, 60, 420);
+  scene.fog = new THREE.Fog(0x141d2a, 60, CLEAR_FAR_M);
 
   // --- Lights -----------------------------------------------------------------
   const hemi = new THREE.HemisphereLight(0xffffff, 0x202020, 0.5);
@@ -460,6 +480,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let sea: SeaView | null = null;
   // Spray, the supply boat, the crew change helicopter and gulls, offshore (sealife.ts).
   let seaLife: SeaLife | null = null;
+  // The region's own country round the lease, on land (landscape.ts), and how far a clear day sees there.
+  let landscape: Landscape | null = null;
+  let landscapeFor: string | null = null;
+  let clearFarM = CLEAR_FAR_M;
   /** The sky's hour this frame (light() sets it), for the boat's and helicopter's day. */
   let skyHour = 12;
   let latitudeDeg = tuning.sun.latitudeDeg;
@@ -491,6 +515,20 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       scaleParticles();
     }
     ground.visible = !offshore;
+    const country = offshore ? null : countryOf(well?.region ?? null);
+    const next = country ? (well?.region ?? null) : null;
+    if (next !== landscapeFor) {
+      landscapeFor = next;
+      landscape?.dispose();
+      landscape = country ? createLandscape(country, -R.floorHeight - 0.3, small) : null;
+      clearFarM = country?.clearFarM ?? CLEAR_FAR_M;
+      if (landscape) {
+        scene.add(landscape.group);
+        scaleParticles();
+      }
+    }
+    // The plain carries on past the country's edge, a little lower.
+    ground.position.y = -R.floorHeight - (country?.dropM ?? 0.3);
     baked?.setSite?.(offshore);
     // Offshore crews come and go by helicopter: no trucks.
     lease.setTrucks(!offshore);
@@ -696,6 +734,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   lease.group.visible = false;
   scene.add(lease.group);
   owned.push(lease);
+  // Soft shadows under the crew, the machines and the trucks (src/render/shadows.ts).
+  const shadows = createShadows(R.floorHalf);
+  scene.add(shadows.mesh);
+  owned.push(shadows);
+  /** How much sun gets through for them, 0 to 1 (set in light()). */
+  let sunThrough = 0;
   // The shaker camera (src/render/shakercam.ts): the shakers behind the
   // driller, as a small live picture in the corner of the window.
   const shakerCam = createShakerCam(R.floorHeight);
@@ -774,6 +818,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const cloudDay = colour(tuning.sky.golden.cloudDay);
   const cloudLit = colour(tuning.sky.golden.cloudLit);
   const snowColour = colour(W.snowColour);
+  const landSky = new THREE.Color();
+  const landSun = new THREE.Color();
+  const landSnow = new THREE.Color();
+  const landFire = new THREE.Color();
   const dropColour = colour(W.drops.colour);
   const fogColour = colour(W.wet.fogColour);
   const murkGrey = new THREE.Color();
@@ -910,6 +958,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     skyUniforms.uSunDir.value.copy(sunDir);
     sun.position.copy(sunDir).multiplyScalar(60);
     sun.intensity = look.sun;
+    sunThrough = Math.min(1, look.sun / tuning.shadows.fullSun);
     setColour(sun.color, look.sunColour);
     // Lightning in a summer storm after dark: the sky and the pad flash, and thunder follows.
     const flash = stillNow ? NO_FLASH : lightningAt(realClock, w.storm, 1 - skyLight, state.seed);
@@ -928,14 +977,29 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setColour(groundMaterial.color, look.ground);
     // Low sun gives the prairie almost no direct light: let it carry some of
     // the sky's glow, so dusk and dawn don't leave it black.
-    groundMaterial.emissive.copy(groundMaterial.color).multiplyScalar(Math.max(0, 1 - look.sun / 1.6));
+    const groundGlow = Math.max(0, 1 - look.sun / 1.6);
+    groundMaterial.emissive.copy(groundMaterial.color).multiplyScalar(groundGlow);
+    landscape?.update({
+      ground: groundMaterial.color,
+      glow: groundGlow,
+      snow: landSnow.copy(snowColour).multiplyScalar(Math.min(1, 0.015 + look.hemi * 1.1)),
+      cover: w.cover,
+      sky: landSky.copy(hemi.color).multiplyScalar(hemi.intensity * 0.6),
+      sun: landSun.copy(sun.color).multiplyScalar(look.sun * 0.45),
+      sunDir,
+      dark: 1 - skyLight,
+      green: season.green,
+      gold: season.autumn,
+      time: stillNow ? 0 : realClock,
+      fire: landFire.copy(fireColour).multiplyScalar(fire * 1.3),
+    });
     if (scene.fog instanceof THREE.Fog) {
       setColour(scene.fog.color, look.horizon);
       // Falling snow closes the view in; fog and blowing snow close it right in, rain a little.
       const thick = Math.max(murk, w.rain * 0.15);
       const Wet = tuning.weather.wet;
       scene.fog.near = Math.min(60 - 50 * w.snowfall, 60 * (Wet.fogNearM / 60) ** thick);
-      scene.fog.far = Math.min(420 - 300 * w.snowfall, 420 * (Wet.fogFarM / 420) ** thick);
+      scene.fog.far = Math.min(clearFarM + (120 - clearFarM) * w.snowfall, clearFarM * (Wet.fogFarM / clearFarM) ** thick);
     }
     starMaterial.opacity = look.stars;
     stars.visible = look.stars > 0.01;
@@ -1007,7 +1071,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // floods, turning orange and stronger while the rig burns.
     bakedDay.copy(hemi.color).multiplyScalar(look.hemi);
     const floodsOn = sodium.floodLevel;
-    const flicker = fire * (1.6 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
+    const flicker = fire * (3 + 0.25 * Math.sin(flickerClock * 13) + 0.15 * Math.sin(flickerClock * 31.7));
     nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
     // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
@@ -1192,6 +1256,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
     // With Fast or Skip the hands hurry between spots too (crew.ts caps it).
     crew.update(dt, realClock, job, lost ? { crew: lost.crew, t: sceneT } : null, still, speedUp);
+    castShadows(q, lost ? crewAt(sceneT, lost.crew).map((p) => p.off) : null);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
     // Reduced motion: the particles and the flicker hold still.
@@ -1220,7 +1285,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const want = blow ? low + (high - low) * tuning.blowout.lookUp : followTilt(low, high, pitchFor(0, inBand(cam.floorAt)), f);
     pitch = pitchKnown ? pitch + (want - pitch) * Math.min(1, dt * cam.followPerSecond) : want;
     pitchKnown = true;
-    if (shot) applyShot();
+    const cut = blow && lost && !shot ? wideAt(lost.times) : null;
+    const was = wide;
+    wide = cut !== null && sceneT >= cut ? wideShot(still ? 0 : sceneT - cut) : null;
+    if (was && !wide && !shot) sitDown();
+    if (shot || wide) applyShot();
     else {
       fitZoom();
       aim();
@@ -1228,6 +1297,20 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     spinAngle += (pose.rpm / 60) * Math.PI * 2 * dt;
     pipeGroup.rotation.y = spinAngle;
     spin.rotation.y = spinAngle;
+  }
+
+  /** Lays this frame's shadows: the floor crew (not anyone up the derrick), the machines, the block and the trucks. `off`: who has left the rig in a blowout. */
+  function castShadows(quillM: number, off: boolean[] | null): void {
+    const S = tuning.shadows;
+    shadows.begin(sunThrough);
+    crew.positions().forEach(([x, y, z], i) => {
+      if (!off?.[i]) shadows.stand(x, y, z, S.handRadius, S.handHighM);
+    });
+    tools.shadows(shadows.add);
+    const T = S.topDrive;
+    shadows.add(0, 0, 0, T.half, T.half, T.radius, 0, T.dark * Math.max(0, 1 - quillM / T.fromM));
+    if (lease.group.visible) lease.shadows(shadows.add, sunThrough);
+    shadows.end();
   }
 
   function resize(width: number, height: number, clear: { bottom: number; top: number }, pixelRatio: number): void {
@@ -1243,7 +1326,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     camera.updateProjectionMatrix();
     viewPx = { height, pixelRatio };
     shakerCam.resize(width, height, clearBand);
-    if (shot) applyShot();
+    if (shot || wide) applyShot();
     scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
     const halfH = Math.tan((camera.fov / 2) * DEG) * 0.5;
@@ -1264,12 +1347,24 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     rain.uniforms.uScale!.value = pxPerM;
     fx.setScale(pxPerM);
     seaLife?.setScale(pxPerM);
+    landscape?.setScale(pxPerM);
   }
   function applyShot(): void {
-    if (!shot) return;
+    const view = shot ?? wide;
+    if (!view) return;
     const fov = camera.fov;
-    aimShot(camera, shot);
+    aimShot(camera, view);
     if (camera.fov !== fov) scaleParticles();
+  }
+  /** Back in the driller's seat after a shot. */
+  function sitDown(): void {
+    camera.position.set(cam.x, cam.y, cam.z);
+    camera.up.set(0, 1, 0);
+    camera.fov = baseFov;
+    camera.updateProjectionMatrix();
+    fitZoom();
+    aim();
+    scaleParticles();
   }
 
   return {
@@ -1298,7 +1393,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       gazeYaw = on ? gaze.yawDeg : 0;
       gazePitch = on ? gaze.pitchDeg : 0;
       gazeZoom = on ? gaze.zoom : 1;
-      if (shot) return;
+      if (shot || wide) return;
       fitZoom();
       aim();
     },
@@ -1312,7 +1407,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     },
     setCabin(input) {
       // A shot stands outside the doghouse: no inside, no window frame (or its frost).
-      const seated = shot === null;
+      const seated = shot === null && wide === null;
       cabin.group.visible = seated && input !== null;
       frame.visible = seated && input === null;
       if (input && seated) cabin.update(input, skyLight, flickerClock);
@@ -1325,20 +1420,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         frame.visible = false;
         applyShot();
       } else if (was) {
-        // Back in the driller's seat.
-        camera.position.set(cam.x, cam.y, cam.z);
-        camera.up.set(0, 1, 0);
-        camera.fov = baseFov;
-        camera.updateProjectionMatrix();
-        fitZoom();
-        aim();
-        scaleParticles();
+        sitDown();
         frame.visible = true;
       }
     },
     drawMonitor(r, lite) {
       const fps = lite ? leaseTuning.shakerCam.liteFps : shakersBusy ? leaseTuning.shakerCam.fps : leaseTuning.shakerCam.quietFps;
-      if (shot || !useKit() || rigKind !== 'baked' || fps <= 0) {
+      if (shot || wide || !useKit() || rigKind !== 'baked' || fps <= 0) {
         shakerCam.reset();
         return false;
       }
@@ -1373,6 +1461,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       site?.dispose();
       sea?.dispose();
       seaLife?.dispose();
+      landscape?.dispose();
       baked?.dispose();
     },
   };
