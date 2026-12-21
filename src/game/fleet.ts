@@ -91,7 +91,8 @@ export function rigCanDrill(rig: RigId, t: WellTemplate): boolean {
   return rigRank(rig) >= rigRank(t.rig) && reaches;
 }
 
-function rigRank(rig: RigId): number {
+/** A land rig's size: its place in rigs.json, smallest first. */
+export function rigRank(rig: RigId): number {
   return Object.keys(RIGS).indexOf(rig);
 }
 

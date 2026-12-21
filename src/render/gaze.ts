@@ -22,6 +22,24 @@ export interface Gaze {
   idle: number;
 }
 
+/**
+ * The seat's tilt (radians, up) that puts a point `height` m above the rig
+ * floor at `at` of the view (-1 its bottom, 1 its top), for eyes `eyeM` above
+ * the floor and `reachM` back from the well, with a view `vfovDeg` tall.
+ */
+export function tiltFor(height: number, at: number, eyeM: number, reachM: number, vfovDeg: number): number {
+  return Math.atan2(height - eyeM, reachM) - Math.atan(at * Math.tan((vfovDeg * Math.PI) / 360));
+}
+
+/**
+ * Where the driller's eyes are while the top drive is `f` of the way up (0 at
+ * the table, 1 at the top): from `table` toward `block`, but never higher than
+ * `floor`, the tilt that still has the crew's feet in the window.
+ */
+export function followTilt(table: number, block: number, floor: number, f: number): number {
+  return table + (Math.max(table, Math.min(block, floor)) - table) * f;
+}
+
 export function createGaze(): Gaze {
   return { yawDeg: 0, pitchDeg: 0, zoom: 1, idle: Infinity };
 }

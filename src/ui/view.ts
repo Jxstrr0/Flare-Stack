@@ -2,6 +2,7 @@
 // levels. No DOM here, so tests can check every line the player can read.
 // screen.ts puts these values on the page.
 
+import { isDailyWell, loadRecord } from '../game/daily';
 import { shownRigName } from '../game/rigLook';
 import { t, tDynamic, type StringKey } from '../data/strings';
 import alarmTuning from '../data/tuning/alarms.json';
@@ -35,6 +36,27 @@ export const GAUGE_PAGES: readonly (readonly GaugeId[])[] = [
 ];
 /** The gauge page that only shows on a directional well. */
 export const SECTION_PAGE = 3;
+
+/**
+ * How the gauges are grouped now. Where they swipe by fours (a short phone, a
+ * phone on its side), a well being steered puts what you steer by beside the
+ * pit on the first page, and the rest of the core four on the next. Where they
+ * all show at once, or in trouble, the groups stay as GAUGE_PAGES has them,
+ * with the section page straight after the core four.
+ */
+export function gaugePages(o: { directional: boolean; steering: boolean; stacked: boolean }): { name: StringKey; ids: readonly GaugeId[] }[] {
+  const page = (i: number): { name: StringKey; ids: readonly GaugeId[] } => ({ name: `gauge.page.${i + 1}` as StringKey, ids: GAUGE_PAGES[i]! });
+  if (!o.directional) return [page(0), page(1), page(2)];
+  if (o.steering && !o.stacked) {
+    return [
+      { name: 'gauge.page.steer', ids: ['pit', 'zone', 'tf', 'dd'] },
+      { name: 'gauge.page.steerCore', ids: ['spp', 'ecd', 'gas', 'inc'] },
+      page(1),
+      page(2),
+    ];
+  }
+  return [page(0), page(SECTION_PAGE), page(1), page(2)];
+}
 export type GaugeId = (typeof GAUGES)[number];
 
 /** A gauge's colour: clear, amber or red. */
@@ -836,7 +858,7 @@ function finishedReport(state: TourState, f: Formatter): ReportView {
   // The rig's name in the line at the top (and on the share card), on a career well.
   const rig = shownRigName();
   if (c && c.tour === state && c.seconds === state.seconds && c.units === f.units && c.rig === rig) return c.view;
-  const view = reportView(buildReport(state, settle(state)), f, rig);
+  const view = reportView(buildReport(state, settle(state)), f, rig, isDailyWell(state.wellId) ? loadRecord() : null);
   reportCache = { tour: state, seconds: state.seconds, units: f.units, rig, view };
   return view;
 }

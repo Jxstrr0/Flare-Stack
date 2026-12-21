@@ -110,7 +110,8 @@
   "drillingBreakLookbackFt": 20,
   "gasGradientPsiPerFt": 0.1,
   "calls": {
-    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps. Flowing back hard: more than flowingHardBblPerMin over what the pumps put in, for flowingHardSeconds in a row.",
+    "about": "When the crew speaks up on the radio. Low flow: under the rate that cleans this hole (hole.minAnnularVelocityFtMin, more in a steep or washed-out hole), capped at lowFlowShareOfMaxPumps of the rig's pumps. rushLeftShare: a rush job's clock is called with this share of it left. Flowing back hard: more than flowingHardBblPerMin over what the pumps put in, for flowingHardSeconds in a row.",
+    "rushLeftShare": 0.2,
     "pitGainBbl": 5,
     "pitLossBbl": 10,
     "gasUnits": 100,

@@ -21,7 +21,9 @@ import { t } from '../data/strings';
 import { REGIONS, chartDepthFt, tvdOfMd, type WellSpec } from '../sim/data';
 import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
+import { loadRecord } from '../game/daily';
 import type { Session } from '../game/session';
+import { dailyPlan } from './daily';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { BITS, iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
@@ -53,7 +55,10 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   const menu = el('button', { class: 'choice plan__menu', type: 'button' }, [t('plan.menu')]);
   menu.addEventListener('click', () => hooks.onMenu());
   const wellLine = el('p', { class: 'plan__well' });
+  // On a daily tour: what counts, and the time to beat (docs/DAILY.md).
+  const daily = el('p', { class: 'overlay__note plan__daily', hidden: true });
   const facts = el('p', { class: 'overlay__note' });
+  const twist = el('p', { class: 'career__offer-twist', hidden: true });
   const safety = el('p', { class: 'plan__safety', hidden: true });
   // One of the named hands, in a word before the well (docs/rules/CREW.md).
   const hello = el('p', { class: 'overlay__note plan__hello', hidden: true });
@@ -241,7 +246,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'plan__head' }, [title, menu])]),
         el('div', { class: 'split__col' }, [
           wellLine,
+          daily,
           facts,
+          twist,
           safety,
           hello,
           sea,
@@ -331,6 +338,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     lastView = v;
     setText(wellLine, v.well);
     setText(facts, v.facts);
+    twist.hidden = v.twist === null;
+    setText(twist, v.twist ?? '');
     setText(shoeLabel, v.shoe);
     setAttr(presetDefault, 'aria-pressed', v.presets.default ? 'true' : 'false');
     setAttr(presetNoCasing, 'aria-pressed', v.presets.noCasing ? 'true' : 'false');
@@ -411,6 +420,10 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         // own if the page closed just after spud): start from it.
         const { contract, bit, casingPoints, mud, mudPpg } = tour.plan;
         choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
+        const today = dailyPlan(tour.wellId, well.template ?? '', loadRecord());
+        setText(title, today?.title ?? t('plan.title'));
+        daily.hidden = !today;
+        setText(daily, today?.note ?? '');
         buildChart(well);
         drawnKey = '';
         requestAnimationFrame(() => title.focus());

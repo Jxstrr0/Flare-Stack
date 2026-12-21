@@ -125,6 +125,23 @@ const NOT_VOICED = [
   'radio.sidetrackDone',
   // Helium wells (ESKER.md, section 8): a briefing line, kept as text (voice stays modest).
   'radio.heliumBriefing',
+  // Jobs with a twist: text, like the other briefings.
+  'radio.twist.rush',
+  'radio.eerie.strangeGas.1',
+  'radio.eerie.strangeGas.2',
+  'radio.eerie.strangeGas.3',
+  'radio.eerie.oldMine.1',
+  'radio.eerie.oldMine.2',
+  'radio.eerie.oldMine.3',
+  'radio.eerie.farLight.1',
+  'radio.eerie.farLight.2',
+  'radio.eerie.farLight.3',
+  'radio.eerie.farLight.4',
+  'radio.twist.rushSoon',
+  'radio.twist.rushLate',
+  'radio.twist.tight',
+  'radio.twist.lostMud',
+  'radio.twist.quiet',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */
@@ -135,9 +152,10 @@ function simRadioKeys(): string[] {
     const text = readFileSync(join(dir, f), 'utf8');
     for (const m of text.matchAll(/'(radio\.[A-Za-z.]+)'/g)) keys.add(m[1]!);
   }
-  // Built from a value: `radio.lost.${reason}` and `radio.nearMiss.${what}`.
+  // Built from a value: `radio.lost.${reason}` `radio.nearMiss.${what}`,
+  // `radio.eerie.${id}.${line}` and `radio.twist.${id}`.
   for (const k of Object.keys(strings)) {
-    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.')) keys.add(k);
+    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.') || k.startsWith('radio.eerie.') || k.startsWith('radio.twist.')) keys.add(k);
   }
   for (const k of ['radio.label', 'radio.log', 'radio.quiet']) keys.delete(k); // screen labels, not calls
   return [...keys].sort();

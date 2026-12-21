@@ -342,6 +342,8 @@ export interface NightInput {
   gasUnits: number;
   /** How hard the flare burns, 0 to 1, in place of the tour's gas (a shot's flareBurn); left out, the tour's own. */
   burn?: number | undefined;
+  /** Another rig's flare on the horizon, 0 out to 1 (src/sim/eerie.ts). */
+  farLight?: number;
   /** What lights a surface out in the air this frame (the sky, plus the floods at night). */
   lit: THREE.Color;
   camera: THREE.PerspectiveCamera;
@@ -511,6 +513,16 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
   skyGlow.renderOrder = -1; // just over the sky, behind the rig
   group.add(skyGlow);
 
+  // --- Another rig's flare, far out on the horizon on a few quiet nights (src/sim/eerie.ts).
+  const far = N.farLight;
+  const farMaterial = own(
+    new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(F.flameColour), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
+  );
+  const farFlare = new THREE.Sprite(farMaterial);
+  farFlare.position.set(far.at[0]!, far.at[1]!, far.at[2]!);
+  farFlare.visible = false;
+  group.add(farFlare);
+
   // --- Frost on the glass.
   const R = N.frost;
   const frostMap = own(frostTexture());
@@ -620,6 +632,11 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
       haloMaterial.opacity = (0.15 + 0.85 * input.dark) * (0.5 + 0.5 * burn);
       skyGlow.visible = burn > 0.05 && input.dark > 0.2;
       skyMaterial.opacity = 0.22 * burn * input.dark * flick;
+
+      const distant = (input.farLight ?? 0) * input.dark;
+      farFlare.visible = distant > 0;
+      farFlare.scale.setScalar(far.sizeM * (0.5 + 0.5 * distant) * flick);
+      farMaterial.opacity = distant;
 
       // Frost: grows over game minutes toward what the air wants.
       const target = frostTarget(input.airTempF, input.dark);

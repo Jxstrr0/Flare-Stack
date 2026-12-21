@@ -9,7 +9,8 @@ import {
   legendBoard,
   legendsComplete,
   newCareer,
-  offerIsBare,
+  kitForOffer,
+  payRent,
   seeFinale,
   wellForOffer,
   type Career,
@@ -59,11 +60,27 @@ describe('the Legend wells board', () => {
     expect(board.find((s) => s.templateId === 'legend-greybanks')!.needs).toEqual({ rig: 'semi' });
     expect(board.find((s) => s.templateId === 'legend-frostbank')!.needs).toEqual({ rig: 'arctic' });
     const oldNine = board.find((s) => s.templateId === 'legend-esker')!.offer!;
-    expect(offerIsBare(oldNine)).toBe(true);
+    const kitted = { ...manager(), upgrades: [{ id: 'pvt' as const, secondHand: false }] };
+    expect(kitForOffer(kitted, oldNine)).toEqual([]);
     expect(wellForOffer(manager(), oldNine).rig).toBe('single');
     const deep = board.find((s) => s.templateId === 'legend-ossara')!.offer!;
-    expect(offerIsBare(deep)).toBe(false);
+    expect(kitForOffer(kitted, deep)).toEqual(kitted.upgrades);
     expect(wellForOffer(manager(), deep).rig).toBe('heavy');
+  });
+
+  it('leases a semi for Storm Gate to a manager with the money and no semi, paid up front', () => {
+    const rent = legendTuning.lease.dollars;
+    const storm = (c: Career) => legendBoard(c).find((s) => s.templateId === 'legend-greybanks')!;
+    expect(storm(manager({ money: rent - 1 }))).toMatchObject({ offer: null, needs: { rig: 'semi' } });
+    const c = manager({ money: rent, rig: 'jackup' });
+    const offer = storm(c).offer!;
+    expect(offer).toMatchObject({ loan: 'semi', rentDollars: rent, contracts: ['turnkey'] });
+    expect(wellForOffer(c, offer)).toMatchObject({ rig: 'semi', loan: true });
+    expect(payRent(c, offer).money).toBe(0);
+    // With a semi of its own Sundog drills on that one, free.
+    expect(storm(manager({ money: rent, rig: 'semi' })).offer?.rentDollars).toBeUndefined();
+    // No other legend can be leased for: Last Road still wants the Arctic rig.
+    expect(legendBoard(c).find((s) => s.templateId === 'legend-frostbank')!.needs).toEqual({ rig: 'arctic' });
   });
 
   it('says what a legend needs: a rig that can drill it, or the bank line paid down', () => {

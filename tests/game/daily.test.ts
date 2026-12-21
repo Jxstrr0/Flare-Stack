@@ -10,6 +10,9 @@ import {
   dailyTemplate,
   isDailyWell,
   isWeekend,
+  lineOf,
+  lineToBeat,
+  longestStreak,
   resultFor,
   streak,
   type DailyRecord,
@@ -19,6 +22,8 @@ import type { WellReport } from '../../src/game/report';
 import { dailyTour, loadSettings } from '../../src/game/session';
 import { forgetSavedWells } from '../../src/sim/data';
 import { templateById } from '../../src/sim/templates';
+import { nextStreakPaint, streakDays, SWATCHES } from '../../src/game/rigLook';
+import { dailyPlan, streakLine } from '../../src/ui/daily';
 import { dailyView } from '../../src/ui/report';
 
 /** A finished well's report with only what the score reads filled in. */
@@ -145,5 +150,81 @@ describe('the daily record', () => {
     expect(cleanRecord({ results: [{ date: 'x' }, result('2026-12-21')] }).results).toHaveLength(1);
     const many = Array.from({ length: tuning.keepDays + 5 }, (_, i) => result(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)));
     expect(cleanRecord({ results: many }).results).toHaveLength(tuning.keepDays);
+  });
+});
+
+describe('the line to beat', () => {
+  const run = (date: string, hours: number, over: Partial<DailyResult> = {}): DailyResult => ({
+    ...result(date),
+    line: { hours: [0, hours], depthFt: [600, 4000] },
+    ...over,
+  });
+
+  it('is the fastest run to TD on the same well type, never a lost well or the run itself', () => {
+    const record: DailyRecord = {
+      results: [
+        run('2026-12-01', 40),
+        run('2026-12-02', 20, { template: 'esker-02' }),
+        run('2026-12-03', 5, { verdict: 'lost' }),
+        run('2026-12-10', 30),
+      ],
+    };
+    expect(lineToBeat(record, 'esker-01')?.date).toBe('2026-12-10');
+    expect(lineToBeat(record, 'esker-01', '2026-12-10')?.date).toBe('2026-12-01');
+    expect(lineToBeat(record, 'esker-05')).toBeNull();
+  });
+
+  it('thins a long curve but keeps both ends', () => {
+    const n = 500;
+    const log = { hours: Array.from({ length: n }, (_, i) => i / 10), depthFt: Array.from({ length: n }, (_, i) => 600 + i * 7) };
+    const line = lineOf(report({ log }))!;
+    expect(line.hours).toHaveLength(tuning.linePoints);
+    expect([line.hours[0], line.hours.at(-1)]).toEqual([0, 49.9]);
+    expect(line.depthFt.at(-1)).toBe(600 + 499 * 7);
+    expect(lineOf(report({ log: null }))).toBeNull();
+  });
+
+  it('drops a broken line but keeps its day', () => {
+    const r = cleanRecord({ results: [run('2026-12-01', 40, { line: { hours: [1], depthFt: [] } })] });
+    expect(r.results).toHaveLength(1);
+    expect(r.results[0]?.line).toBeUndefined();
+  });
+
+  it('is named on a daily plan screen, with what counts, and nowhere else', () => {
+    const record: DailyRecord = { results: [run('2026-12-10', 30)] };
+    expect(dailyPlan('esker-01~daily-2026-12-21', 'esker-01', record)?.title).toBe('Daily tour, 21 Dec');
+    expect(dailyPlan('esker-01~daily-2026-12-21', 'esker-01', record)?.note).toContain('30.0 h, from 10 Dec');
+    expect(dailyPlan('esker-01~daily-2026-12-10', 'esker-01', record)?.note).toContain('Practice');
+    expect(dailyPlan('esker-01~abc', 'esker-01', record)).toBeNull();
+  });
+});
+
+describe('streak paint', () => {
+  const days = (n: number): DailyRecord => {
+    let r: DailyRecord = { results: [] };
+    for (let i = 0; i < n; i++) r = addResult(r, result(new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10)));
+    return r;
+  };
+
+  it('keeps the longest streak after it breaks, and after the days are trimmed', () => {
+    let r = days(7);
+    r = addResult(r, result('2026-11-20'));
+    expect(streak(r, '2026-11-20')).toBe(1);
+    expect(longestStreak(r)).toBe(7);
+    expect(longestStreak(cleanRecord({ results: [], longest: 9 }))).toBe(9);
+    expect(longestStreak({ results: days(4).results })).toBe(4); // a record from before the count was kept
+  });
+
+  it('earns each colour in turn', () => {
+    const earned = SWATCHES.filter((id) => streakDays(id) > 0);
+    expect(earned.length).toBeGreaterThan(0);
+    let last = 0;
+    for (const id of earned) {
+      expect(nextStreakPaint(last)).toBe(id);
+      last = streakDays(id);
+      expect(streakLine(days(last), days(last).results.at(-1)!.date)).toContain('is yours');
+    }
+    expect(nextStreakPaint(last)).toBeNull();
+    expect(streakLine({ results: [] }, '2026-12-21')).toBeNull();
   });
 });
