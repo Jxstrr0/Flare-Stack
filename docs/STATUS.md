@@ -676,6 +676,16 @@ Kelbo (21 Dec 2026): "do we have any super-deep wells yet? like in Kazakhstan". 
 - [x] The job board and plan screen say "Super-deep"; the plan says how hot the bottom is
 - [x] Balance run: `docs/BALANCE-SUPERDEEP.md` (the careful bot breaks circulation easy after a long stop)
 
+## After 1.0: helium wells (1.2.32.0)
+
+Kelbo (21 Dec 2026): "yeah do helium too", after the super-deep wells, in an existing region.
+
+- [x] Three Esker helium wells, 5,600 to 6,600 ft, reputation 30, 40 and 50, on the double, each with a helium and nitrogen sand at the bottom (`docs/rules/ESKER.md`, section 8)
+- [x] The gas detector can't see helium: no kick gas, no creeping background, so the pits and a flow check on a break are the warning; the toolpush's briefing says so
+- [x] Helium doesn't burn: no flare, and a blowout sprays and vents with no fire; rig repairs are 15% of the rig's price instead of 25% (still a loss)
+- [x] The job board and plan screen say "Helium"; the well checker wants a gas zone and nothing sour. No save change
+- [x] Balance bot probe: careful 12 of 12 handed over, greedy lost 1, beginner lost 2 (all on `esker-11`)
+
 ## Next milestones (plan v2)
 
 **Foundation check:** Kelbo and one newcomer each play a whole tour on their own phones,
