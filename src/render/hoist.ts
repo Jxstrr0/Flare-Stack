@@ -26,9 +26,8 @@ const SHEAVES = H.lines / 2;
 /** The travelling block's sheaves: their middle over the quill, m, and how far apart they sit. */
 const BLOCK_Y = tuning.rig.topDriveLength + 1.32;
 const PITCH = 0.16;
-/** The links' length, m, and how high over the quill they hang from (the pipe handler works to these too). */
-export const LINK_M = 1.5;
-export const EAR_Y = 0.5;
+const LINK_M = 1.5;
+const EAR_Y = 0.5;
 const LINK_X = 0.28;
 /** Rings along the service loop. */
 const RINGS = 20;
