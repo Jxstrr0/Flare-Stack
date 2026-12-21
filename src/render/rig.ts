@@ -67,6 +67,7 @@ import { TWIN_PAINTS, bakedTwins, createHoist } from './hoist';
 import { BlockTravel } from './hoistmotion';
 import { GEAR_PAINTS, replacedIn } from './gear/replaces';
 import { hideBaked } from './rigkit/hide';
+import { drawInView } from './rigkit/inview';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
@@ -613,6 +614,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         // So does the moving mud gear (src/render/gear/).
         hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
       }
+      // Only what's in the window is drawn, cut to suit the view from the driller's seat.
+      const seat = new THREE.PerspectiveCamera(baseFov, camera.aspect, camera.near, camera.far);
+      seat.position.set(cam.x, cam.y, cam.z);
+      seat.rotation.set(pitch, yaw, 0, 'YXZ');
+      drawInView(rig.group, seat);
       rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');

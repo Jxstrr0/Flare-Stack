@@ -217,6 +217,17 @@ For other machines: `setLinks(tilt, closed)` holds the links out for the pipe
 handler, `elevatorAt` says where a pipe is held, and `mudHoseAt` where the mud
 hose joins the gooseneck.
 
+## Only what's in the window is drawn
+
+Each paint in the rig pack is one mesh that reaches over the whole lease, so
+three can't skip the parts off screen. `drawInView`
+(`src/render/rigkit/inview.ts`) puts each mesh's triangles in order along one
+direction, cuts them into 64 slices, and draws only the run of slices in view.
+It saves about 23,000 to 33,000 triangles from the driller's seat, adds no
+draw calls, and changes no pixels. It works for any camera, so photo mode and
+the shaker camera need nothing special. One mesh is cut each frame as the rig
+comes in. If a mesh gets a new index (`hideBaked`), it is cut again by itself.
+
 ## Why no Draco or KTX2
 
 Those compressed formats need a decoder that builds code at run time, which
