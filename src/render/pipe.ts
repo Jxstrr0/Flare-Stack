@@ -7,6 +7,7 @@
 // Call begin(), add() each length of pipe, then end(), once a frame.
 
 import * as THREE from 'three';
+import { merge, place, turned, type MachineKit } from './machine';
 
 /** One joint of drill pipe, m (31 ft). A double's stand is two of them, a triple's three. */
 export const JOINT_M = 31 * 0.3048;
@@ -27,6 +28,7 @@ export interface PipeRun {
   spin?: number;
   /** Times drill pipe's thickness (casing is wider). */
   wide?: number;
+  /** Tints it (plain drill pipe when left out). */
   colour?: THREE.Color;
 }
 
@@ -38,72 +40,32 @@ export interface Pipes {
   dispose(): void;
 }
 
-/** A joint hanging down from its box end at the origin: the tool joints polished, a paint stripe to show it turn. */
+/** A joint hanging down from its box end at the origin: polished tool joints, and a paint stripe to show it turn. */
 function jointGeometry(sides: number): THREE.BufferGeometry {
-  // Down the outside: radius, height, and how bright from here to the next.
-  const rings: readonly [number, number, number][] = [
-    [0.036, 0, 0.12],
-    [0.066, 0, 1.5],
-    [TOOL_JOINT_R, -0.014, 1.5],
-    [TOOL_JOINT_R, -0.075, 0.75], // the hard band
-    [TOOL_JOINT_R + 0.002, -0.115, 1.4],
-    [TOOL_JOINT_R, -TOOL_JOINT_M, 0.85],
-    [PIPE_R, -TOOL_JOINT_M - 0.07, 0.8],
-    [PIPE_R, -JOINT_M + TOOL_JOINT_M + 0.05, 0.85],
-    [TOOL_JOINT_R, -JOINT_M + TOOL_JOINT_M - 0.02, 1.35],
-    [TOOL_JOINT_R, -JOINT_M + 0.012, 1.5],
-    [0.05, -JOINT_M, 0.5],
-    [0, -JOINT_M, 0],
-  ];
-  const at: number[] = [];
-  const normal: number[] = [];
-  const colour: number[] = [];
-  const point = (r: number, y: number, a: number, nr: number, ny: number, shade: number): void => {
-    at.push(Math.sin(a) * r, y, Math.cos(a) * r);
-    normal.push(Math.sin(a) * nr, ny, Math.cos(a) * nr);
-    colour.push(shade, shade, shade);
-  };
-  for (let k = 0; k + 1 < rings.length; k++) {
-    const [r0, y0, shade] = rings[k]!;
-    const [r1, y1] = rings[k + 1]!;
-    const len = Math.hypot(r1 - r0, y1 - y0) || 1;
-    const nr = (y0 - y1) / len;
-    const ny = (r1 - r0) / len;
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2;
-      const b = ((i + 1) / sides) * Math.PI * 2;
-      // One side of the body carries the stripe.
-      const s = k === 6 && i === 0 ? 2.1 : shade;
-      const quad: [number, number, number][] = [
-        [r0, y0, a],
-        [r1, y1, a],
-        [r1, y1, b],
-        [r0, y0, a],
-        [r1, y1, b],
-        [r0, y0, b],
-      ];
-      for (const [r, y, t] of quad) point(r, y, t, nr, ny, s);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
-  return g;
+  const J = JOINT_M;
+  const T = TOOL_JOINT_M;
+  return merge([
+    // The box end: its shoulder, the threads' dark mouth, the hard band and the taper to the pipe.
+    place(turned([[PIPE_R, -T - 0.07], [TOOL_JOINT_R, -T], [TOOL_JOINT_R, -0.012], [0.068, 0], [0.036, 0]], sides), 'bright', { worn: 0.5 }),
+    place(turned([[0.036, 0], [0.03, -0.05]], sides), 'dark'),
+    place(turned([[PIPE_R, -J + T + 0.05], [PIPE_R, -T - 0.07]], sides), 'pipe', { worn: 0.15 }),
+    // The pin end.
+    place(turned([[0.05, -J], [TOOL_JOINT_R, -J + 0.012], [TOOL_JOINT_R, -J + T - 0.02], [PIPE_R, -J + T + 0.05]], sides), 'bright', { worn: 0.5 }),
+    place(new THREE.PlaneGeometry(0.035, 2.4), 'white', { at: [0, -J + 1.9, PIPE_R + 0.002], worn: 0.6 }),
+  ]);
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** `most` is the most joints drawn at once. */
-export function createPipes(colour: string, most: number, sides = 10): Pipes {
+export function createPipes(kit: MachineKit, most: number, sides = 10): Pipes {
   const geometry = jointGeometry(sides);
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const mesh = new THREE.InstancedMesh(geometry, material, most);
+  const mesh = new THREE.InstancedMesh(geometry, kit.material, most);
   mesh.name = 'pipes';
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const steel = new THREE.Color(colour);
-  mesh.setColorAt(0, steel);
+  const plain = new THREE.Color(1, 1, 1);
+  mesh.setColorAt(0, plain);
   mesh.count = 0;
   const m = new THREE.Matrix4();
   const at = new THREE.Vector3();
@@ -124,7 +86,7 @@ export function createPipes(colour: string, most: number, sides = 10): Pipes {
       at.fromArray(run.top);
       for (let i = 0; i < run.joints && mesh.count < most; i++) {
         mesh.setMatrixAt(mesh.count, m.compose(at, lean, scale));
-        mesh.setColorAt(mesh.count, run.colour ?? steel);
+        mesh.setColorAt(mesh.count, run.colour ?? plain);
         mesh.count++;
         at.addScaledVector(down, JOINT_M);
       }
@@ -135,7 +97,6 @@ export function createPipes(colour: string, most: number, sides = 10): Pipes {
     },
     dispose() {
       geometry.dispose();
-      material.dispose();
       mesh.dispose();
     },
   };

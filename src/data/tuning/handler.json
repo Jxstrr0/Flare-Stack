@@ -22,10 +22,12 @@
     "rpmEase": 2.5
   },
   "racker": {
-    "about": "The racker: a column beside the V-door (column: x, z) with two folding arms (upper and lower links linkM each) and a gripper head on each (headM from the wrist to the pipe). It carries stands at up to carryMps and moves empty at up to emptyMps, along rounded corners (cornerM): from the well straight back between the top drive's rails to gateZ, across at laneZ, and into its slot; it leans the stand back over the last part of the way (from leanFrom), its top never quicker than topMps. park is where its heads wait (x, z). It lets the top drive past once a stand is behind clearZ. The grips are lowGripM over the pin and topGripM under the box; heads stand standOffM off a pipe before they close (reachS) and clamp in jawS. For a joint from the V-door the lower arm reaches out in tailReachS once the pin end is tailFromM from the trough's lip, holds it tailGripM up, and walks it in at up to tailMps. Slots: columns across and rows (0 to 3, behind the baked stands' two); stockStands are racked at the start on a rig that drills with stands, stockSingles on the single, and one more comes forward when fewer than restockUnder are left. Finger latches turn in latchS, fingersBelowTopM under the stands' tops.",
+    "about": "The racker: a column beside the V-door (column: x, z) with two carriages that ride up and down it and slew round it. Each reaches out with a scissor arm (cells crossed pairs of bars, barM long, from pivotM off the column's middle) to a gripper head (headM from the end of the arm to the pipe). It carries stands at up to carryMps and moves empty at up to emptyMps, along rounded corners (cornerM): from the well straight back between the top drive's rails to gateZ, across at laneZ, and into its slot; it leans the stand back over the last part of the way (from leanFrom), its top never quicker than topMps. park is where its heads wait (x, z). It lets the top drive past once a stand is behind clearZ. The grips are lowGripM over the pin and topGripM under the box; heads stand standOffM off a pipe before they close (reachS) and clamp in jawS. For a joint from the V-door the lower arm reaches out in tailReachS once the pin end is tailFromM from the trough's lip, holds it tailGripM up, and walks it in at up to tailMps. Slots: columns across and rows (0 to 3, behind the baked stands' two); stockStands are racked at the start on a rig that drills with stands, stockSingles on the single, and one more comes forward when fewer than restockUnder are left. Finger latches turn in latchS, fingersBelowTopM under the stands' tops.",
     "column": [-0.5, -1.9],
-    "linkM": 1.6,
-    "headM": 0.34,
+    "cells": 3,
+    "barM": 1.1,
+    "pivotM": 0.24,
+    "headM": 0.2,
     "park": [-0.5, -1.15],
     "parkFootM": 1.1,
     "gateZ": -1.2,

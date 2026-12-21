@@ -25,7 +25,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
-import type { BakedRig, RigManifest } from '../bakedRig';
+import type { BakedRig, LeaveOut, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
 
@@ -300,11 +300,31 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
 
+  // Baked parts the game leaves out for now, by who asked: each test says
+  // which triangles go (by material name and middle). Every mesh keeps its
+  // whole index, so a part comes back when nobody leaves it out any more.
+  const whole = new Map<THREE.Mesh, THREE.BufferAttribute>();
+  const leftOut = new Map<string, LeaveOut>();
+  function leaveOut(who: string, out: LeaveOut | null): void {
+    if (out) leftOut.set(who, out);
+    else if (!leftOut.delete(who)) return;
+    const tests = [...leftOut.values()];
+    for (const mesh of meshes) {
+      const index = whole.get(mesh) ?? mesh.geometry.index;
+      if (!index) continue;
+      whole.set(mesh, index);
+      mesh.geometry.setIndex(index);
+      const name = (mesh.material as THREE.Material).name;
+      let thin = false;
+      for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
+      if (tests.length > 0) mesh.geometry.setIndex(sift(mesh, (x, y, z) => !tests.some((t) => t(name, x, y, z, thin))));
+    }
+  }
+
   // Offshore the lease's own things go (setSite): the berm, the road and
   // power poles out past the pad, and the mast's guy wires, which run out
   // along the pad's diagonals to anchors at guyM. The pad and the timber
   // mats take steel deck paint, keeping their baked light.
-  const landIndex = new Map<THREE.Mesh, THREE.BufferAttribute>();
   const landPaint = new Map<THREE.MeshBasicMaterial, { colour: THREE.Color; map: THREE.Texture | null }>();
   const deckMap = detail.get('floor')?.clone() ?? null;
   if (deckMap) {
@@ -312,14 +332,14 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     owned.push(deckMap);
   }
   const mastLeg = kitSizes(style).mastBaseHalf + 0.6;
-  const afloat = (name: string, thin: boolean) => (x: number, y: number, z: number): boolean => {
-    if (name === 'berm') return false;
+  const ashore: LeaveOut = (name, x, y, z, thin) => {
+    if (name === 'berm') return true;
     const half = kitSizes(style).padHalf;
-    if (Math.abs(x) > half || z > half) return false;
+    if (Math.abs(x) > half || z > half) return true;
     const guy = Math.abs(Math.abs(x) - Math.abs(z));
-    if (thin && name === 'dark' && guy < 0.12 && Math.abs(x) > 1.5 && Math.abs(x) < SITE.guyM + 0.5 && y < kitSizes(style).mastHeight) return false;
-    if (name === 'steelDark' && guy < 0.5 && Math.abs(Math.abs(x) - SITE.guyM) < 0.5 && Math.abs(x) > mastLeg) return false;
-    return true;
+    if (thin && name === 'dark' && guy < 0.12 && Math.abs(x) > 1.5 && Math.abs(x) < SITE.guyM + 0.5 && y < kitSizes(style).mastHeight) return true;
+    if (name === 'steelDark' && guy < 0.5 && Math.abs(Math.abs(x) - SITE.guyM) < 0.5 && Math.abs(x) > mastLeg) return true;
+    return false;
   };
 
   return {
@@ -337,20 +357,9 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
         m.color.copy(m.userData.on as THREE.Color).multiplyScalar(level);
       }
     },
+    leaveOut,
     setSite(offshore) {
-      for (const mesh of meshes) {
-        const name = (mesh.material as THREE.Material).name;
-        let thin = false;
-        for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
-        if (offshore === landIndex.has(mesh) || !mesh.geometry.index) continue;
-        if (offshore) {
-          landIndex.set(mesh, mesh.geometry.index);
-          mesh.geometry.setIndex(sift(mesh, afloat(name, thin)));
-        } else {
-          mesh.geometry.setIndex(landIndex.get(mesh)!);
-          landIndex.delete(mesh);
-        }
-      }
+      leaveOut('site', offshore ? ashore : null);
       for (const m of made.values()) {
         if (!(m instanceof THREE.MeshBasicMaterial) || (m.name !== 'pad' && m.name !== 'mats')) continue;
         const land = landPaint.get(m) ?? { colour: m.color.clone(), map: m.map };

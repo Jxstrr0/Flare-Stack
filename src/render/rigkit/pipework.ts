@@ -144,11 +144,12 @@ export interface Layout {
   troughM: number;
 }
 
-const JOINTS: Record<KitStyle, number> = { single: 1, double: 2, triple: 3, heavy: 3 };
+/** The rest carry three. */
+const JOINTS: Partial<Record<KitStyle, number>> = { single: 1, double: 2 };
 
 export function layoutOf(style: KitStyle): Layout {
   const k = kitSizes(style);
-  const joints = JOINTS[style];
+  const joints = JOINTS[style] ?? 3;
   const standM = joints * JOINT_M;
   // Stands lean the way the baked ones beside them do (land.py racked_stands).
   const mastHalf = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (k.rackingBoardY / k.mastHeight);
@@ -233,6 +234,8 @@ export interface Grip {
   off: number;
   /** Jaws: 0 open, 1 closed on the pipe. */
   jaw: number;
+  /** What it is closing on is casing, which is wider. */
+  casing: boolean;
 }
 
 export interface PipeScene {
@@ -892,14 +895,14 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function grips(): { upper: Grip; lower: Grip } {
     const rackJaw = tailing ? 0 : jaw;
     const low = along(foot, up, K.lowGripM);
-    const upper: Grip = { at: along(foot, up, l.standM - K.topGripM), up, off: tailing ? 0 : off, jaw: rackJaw };
+    const upper: Grip = { at: along(foot, up, l.standM - K.topGripM), up, off: tailing ? 0 : off, jaw: rackJaw, casing: false };
     if (tail > 0) {
       // While the pin end is still down the trough the pipe runs through the open jaws at the lip.
       if (loose) tailAt = { at: along(loose.foot, loose.up, K.tailGripM + Math.max(0, tailLipZ - loose.foot[2])), up: loose.up };
       const to = tailAt ?? { at: low, up };
-      return { upper, lower: { at: lerp3(low, to.at, tail), up: unit(lerp3(up, to.up, tail)), off, jaw } };
+      return { upper, lower: { at: lerp3(low, to.at, tail), up: unit(lerp3(up, to.up, tail)), off, jaw, casing: loose?.casing ?? false } };
     }
-    return { upper, lower: { at: low, up, off, jaw } };
+    return { upper, lower: { at: low, up, off, jaw, casing: false } };
   }
 
   let wasConnection = false;
