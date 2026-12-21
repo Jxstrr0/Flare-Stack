@@ -181,6 +181,8 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
       return f.full(f.pressure, value);
     case 'ftHr':
       return f.full(f.rate, value);
+    case 'gpm':
+      return f.full(f.flow, value);
     case 'klb':
     case 'maxKlb':
       return f.full(f.weight, value);
