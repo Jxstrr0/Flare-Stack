@@ -33,6 +33,7 @@ import type { HandlerSound } from '../../audio/handlersounds';
 import { Glide, smooth, type FloorStep, type FloorWork } from '../pose';
 import { EAR_Y, LINK_M } from '../hoistmotion';
 import { JOINT_M, type PipeLength } from '../pipe';
+import { createRoughneckJob } from '../roughneckwork';
 import { kitSizes, mastHalfAt, rampRun, type KitStyle } from './style';
 
 export type V3 = [number, number, number];
@@ -40,7 +41,6 @@ export type V3 = [number, number, number];
 const K = tuning.racker;
 const C = tuning.catwalk;
 const H = tuning.hoist;
-const F = render.floorTools;
 const STICK = render.rig.stickUp;
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -288,6 +288,15 @@ export function pinOnTrough(held: V3, lip: V3, dir: V3, reach: number): number {
 
 const UP: V3 = [0, 1, 0];
 
+/** How many turns the iron roughneck gives a joint, so the pin goes home exactly as it stops. */
+function jointTurns(work: 'make' | 'break'): number {
+  const job = createRoughneckJob();
+  let turns = 0;
+  while (!job.done) turns += (Math.abs(job.step(STEP_S, work).rpm) / 60) * STEP_S;
+  return turns;
+}
+const JOINT_TURNS = { make: jointTurns('make'), break: jointTurns('break') };
+
 export function createPipeWork(style: KitStyle): PipeWorker {
   const l = layoutOf(style);
   const drillsWithStands = l.joints > 1;
@@ -302,8 +311,9 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   const quill = new Glide(TOP, H.mps, H.ease);
   let slips = 0;
   let step: FloorStep = 'idle';
-  let reach = 0;
-  let torque = 0;
+  const roughneck = createRoughneckJob();
+  /** What the iron roughneck is asked to do. */
+  let joint: 'make' | 'break' | null = null;
   let linkTilt = BACK;
   let elevator = 0;
   /** The pipe in the well: its top is on the quill while `engaged`, else in the slips at `stringTop`. */
@@ -408,33 +418,30 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function* tableJoint(making: boolean): Script {
     const way = making ? 1 : -1;
     step = 'makeUp';
-    const drop = (seconds: number): Script => {
-      // The pin threads down into the box (or backs up out of it).
-      const y0 = loose!.foot[1];
-      const q0 = quill.x;
-      return over(seconds, (t) => {
-        loose!.foot[1] = y0 - way * H.threadM * t;
-        if (engaged) quill.snap(q0 - way * H.threadM * t);
-      });
+    // The pin threads down into the box (or backs up out of it).
+    const y0 = loose!.foot[1];
+    const q0 = quill.x;
+    const thread = (t: number): void => {
+      loose!.foot[1] = y0 - way * H.threadM * t;
+      if (engaged) quill.snap(q0 - way * H.threadM * t);
     };
-    const what = engaged ? 'both' : 'pipe';
     if (!input.roughneck) {
-      yield* all(turn(way * H.spinRpm, H.topDriveSpinS, what), drop(H.topDriveSpinS));
+      yield* all(turn(way * H.spinRpm, H.topDriveSpinS, engaged ? 'both' : 'pipe'), over(H.topDriveSpinS, thread));
       return;
     }
-    floorSounds.push('roughneck');
-    yield* over(F.roughneckTravelS, (t) => (reach = t));
-    const bite = over(F.roughneckTorqueS, (t) => (torque = t));
-    const spin = all(turn(way * F.spinRpm, F.roughneckSpinS, what), drop(F.roughneckSpinS));
-    if (making) {
-      yield* spin;
-      yield* bite;
-    } else {
-      yield* bite;
-      yield* spin;
+    let turned = 0;
+    joint = making ? 'make' : 'break';
+    while (!roughneck.done) {
+      yield;
+      const turns = (roughneck.pose.rpm / 60) * h;
+      turned += turns;
+      loose!.spin += turns * Math.PI * 2;
+      if (engaged) quillRpm = roughneck.pose.rpm;
+      thread(Math.min(1, Math.abs(turned) / JOINT_TURNS[joint]));
     }
-    yield* over(F.letOffS, (t) => (torque = 1 - t));
-    yield* over(F.roughneckTravelS, (t) => (reach = 1 - t));
+    thread(1);
+    quillRpm = 0;
+    joint = null;
   }
 
   /** The top drive lets go of the pipe under it and rises clear. */
@@ -842,7 +849,9 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     scripts.clear();
     main = rig();
     quill.snap(Math.max(STICK, input.simQuillM));
-    slips = reach = torque = elevator = quillRpm = off = jaw = tail = kicker = 0;
+    roughneck.park();
+    joint = null;
+    slips = elevator = quillRpm = off = jaw = tail = kicker = 0;
     linkTilt = BACK;
     step = 'idle';
     engaged = true;
@@ -914,6 +923,8 @@ export function createPipeWork(style: KitStyle): PipeWorker {
         const n = Math.max(1, Math.ceil(Math.max(0, dt) / STEP_S));
         for (let i = 0; i < n && dt > 0; i++) {
           h = dt / n;
+          roughneck.step(h, joint);
+          if (roughneck.sound) floorSounds.push('roughneck');
           main.next();
           for (const s of [...scripts]) if (s.next().done) scripts.delete(s);
         }
@@ -926,8 +937,9 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           newJoint: loose !== null,
           rpm: quillRpm,
           slips,
-          reach,
-          torque,
+          reach: roughneck.pose.travel,
+          torque: roughneck.pose.torque,
+          roughneck: roughneck.pose,
           tongs: false,
           elevator,
           crew: { slips: 'off', tongs: false },
