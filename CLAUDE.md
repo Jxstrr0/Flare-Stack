@@ -109,6 +109,11 @@ Pages on this public repo are free.
   `flarestack-backup-YYYY-MM-DD.txt`. Players' save codes are their own data:
   decode locally, never send or commit them.
 - Game code for audio and line ids: `DOG` (for example `DOG-PUSH-0001`).
+- **Release notes, not version bumps** (21 Dec 2026): a feature PR never edits
+  `VERSION`, `src/data/news.json` or `docs/STATUS.md`. It adds one note,
+  `docs/next/<name>.md`, with its What's new lines and status, and its title
+  has no version number. `npm run release` on its own PR collects the notes
+  and raises `VERSION` once (`docs/next/README.md`).
 - Version: four numbers in `VERSION` (Major.Minor.Patch.Build), starting
   `0.1.0.0`. `package.json` keeps a three-number version players never see.
 - Fictional names for people, companies, places and brands, kept in the

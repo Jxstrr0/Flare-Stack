@@ -14,6 +14,7 @@
     "wells": "node scripts/validate-wells.mjs",
     "balance": "node scripts/balance.mjs",
     "check": "npm run typecheck && npm run test && npm run build && npm run size && npm run layout && npm run render-check",
+    "release": "node scripts/release.mjs",
     "credits": "node scripts/credits.mjs",
     "layout": "node scripts/layout.mjs",
     "render-check": "node scripts/render-check.mjs",

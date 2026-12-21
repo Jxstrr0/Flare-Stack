@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.36.0 (every kick graded, shut in or not; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.37.0 (the blowout's sound, even voices and a rig you hear on a phone's speaker; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -782,18 +782,6 @@ bought ("much less need for dudes flying across the floor").
       works the table, and nobody steps up for the next connection either
 - [x] The derrickhand eases in and out of the walk and the climb too
 
-## A richer 3D world (21 Dec 2026)
+## After 1.0: louder where it counts (1.2.37.0)
 
-Kelbo, 21 Dec 2026, from the audit's list: take the prairie off the offshore
-rigs, keep the rig floor in view, a smart cab camera, small 3D flaws, shadows,
-a landscape for each region, the blowout as a set piece, real offshore decks.
-
-- [x] Offshore, the baked rig's lease (berm, road, poles, guy wires) is
-      hidden and the pad is painted as steel deck with a handrail round the
-      hull (`setSite` in `rigkit/kitRig.ts`, `site.ts`)
-- [x] The seat's view never tilts so far that the floor leaves the window;
-      it leans in at connections (not at Fast or Skip, or with reduced motion)
-- [x] The shaker camera's picture is about half size until a KICK, GAS, H2S
-      or LOSS lamp lights or the BOP closes, never sooner than the lamps
-- [x] A thinner beam over the cab's glass, the name sign clear of the window
-      post, fog that reaches the rig and the horizon, a softer desert mirage
+- [x] The blowout roars and burns out loud, with the cab shaking through it; crew voices evened out; the diesel and pump carry on a phone's own speaker; repeated sounds vary (docs/SOUND.md, docs/VOICES.md; audit fixes L1, L8, L11, L13) (1.2.37.0)
