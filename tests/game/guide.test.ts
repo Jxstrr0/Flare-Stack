@@ -36,7 +36,7 @@ describe('the guided well', () => {
 });
 
 describe('the guided first tour, played by the book', () => {
-  it('stops at the first connection, the drilling break, the gain, the kill sheet and the dead well', { timeout: 60_000 }, () => {
+  it('stops at the first connection, the drilling break, the gain, the kill sheet, the dead well and TD', { timeout: 60_000 }, () => {
     const s = createTour('first', 'guide');
     const g = createGuide(s)!;
     const seen: GuideId[] = [];
@@ -99,6 +99,12 @@ describe('the guided first tour, played by the book', () => {
     for (let i = 0; i < 100; i++) advance(s, { ...shut, chokeOpen: 0.1 }, 0.1, 'normal');
     seen.push(runUntilGuide(s, g, () => shut, 300)!);
     expect(s.kill?.phase).toBe('dead');
+    carryOn();
+
+    // 6. Open up, drill on to TD: tap Run casing.
+    act(s, 'openUp');
+    seen.push(runUntilGuide(s, g, () => ({ ...DRILL, mudTargetPpg: mix }), 600)!);
+    expect(s.mode).toBe('td');
 
     expect(seen).toEqual([...GUIDE_ORDER]);
     expect(dueGuide(s, g)).toBeNull();
@@ -119,6 +125,38 @@ describe('the guided first tour, played by the book', () => {
     expect(id).toBe('killSheet');
     showGuide(g, id!);
     expect(g.seen).toContain('gain');
+  });
+});
+
+describe('the weight-up moment (driller\u2019s method)', () => {
+  it('shows when the kick is out and the pits still need weighting up, and never on a wait and weight kill', { timeout: 60_000 }, () => {
+    const s = createTour('first', 'guide-drillers');
+    const g = createGuide(s)!;
+    g.seen.push('connection', 'flowCheck', 'gain');
+    for (let i = 0; i < 6000 && s.holeDepthFt < 1812; i++) advance(s, DRILL, 0.1, 'normal');
+    act(s, 'shutIn');
+    for (let i = 0; i < 6000 && !s.killSheet; i++) advance(s, STILL, 0.1, 'normal');
+    showGuide(g, 'killSheet');
+    g.showing = null;
+    // Pumps on with the light mud still in the pits: the driller's method.
+    let choke = 0.45;
+    const pumping = (): Inputs => {
+      const target = s.live.killTargetPsi;
+      if (target !== null) choke = Math.min(1, Math.max(0, choke + 0.0001 * (s.live.sppPsi - target)));
+      return { ...STILL, gpm: slowRateGpm(), chokeOpen: choke };
+    };
+    let id: GuideId | null = null;
+    for (let i = 0; i < 40_000 && !id; i++) {
+      advance(s, pumping(), 0.1, 'normal');
+      expect(s.kill?.method ?? 'drillers').toBe('drillers');
+      id = dueGuide(s, g);
+    }
+    expect(id).toBe('weightUp');
+    expect(s.kill?.phase).toBe('weightUp');
+    showGuide(g, 'weightUp');
+    expect(g.seen).not.toContain('dead'); // outside the order: it marks nothing else seen
+    g.showing = null;
+    expect(dueGuide(s, g)).toBeNull();
   });
 });
 

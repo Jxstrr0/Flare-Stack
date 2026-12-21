@@ -1967,6 +1967,36 @@ button {
   margin-top: 6px;
 }
 
+/* The first-time card on how the career works (src/ui/career.ts), until Got it. */
+.career__help {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--cab-line);
+  border-radius: 12px;
+  background: var(--cab-2);
+}
+
+.career__help-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.career__help-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.career__help-ok {
+  justify-self: start;
+  min-height: 44px;
+}
+
 /* The rig shop: two buy buttons side by side, wrapping at big text. */
 /* Between wells: the kicker over the record. */
 .career__kicker {

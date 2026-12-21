@@ -768,6 +768,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     openUp: actions.shutIn,
     killTab: cab.tabs.kill,
     brake: brake.root,
+    runCasing: actions.casing,
+    mud: (faders.get('mud') as Fader).root,
   };
   const incident = createIncidentCard();
   const career = createCareerScreen({
@@ -1012,6 +1014,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
               // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
               rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
               wob: f.full(f.weight, guideTuning.brakeWobKlb),
+              // The weight-up moment: the kill mud and the drillpipe pressure to hold meanwhile.
+              kmw: f.full(f.density, tour.killSheet?.mixPpg ?? 0),
+              icp: f.full(f.pressure, tour.killSheet?.icpPsi ?? 0),
             }),
           );
           const target = GUIDE_TARGET[showing];

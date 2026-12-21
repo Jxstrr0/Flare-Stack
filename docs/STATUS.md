@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.26.0 (rain, fog, blowing snow, lightning and cab shake; after 1.2.25.0's crew voices and 1.2.24.0's pictures on the career cards), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.27.0 (tutorial cards for TD, weighting up and the career screen; after 1.2.26.0's weather and cab shake), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -686,4 +686,13 @@ cab, after everything that changed since it was built:
       on the day rate for a player waiting for the crew to do it)
 - [x] The kill rate call gives gpm as well as spm, since the pump fader
       reads gpm (1.2.20.0)
+- [x] Three more teaching cards (Kelbo picked A to C of four, 21 Dec 2026),
+      all text, no voice: at TD the toolpush stops the clock and rings Run
+      casing (`td`, last in the guide's order); on a driller's method kill
+      a card rings the Mud fader when the kick is out and the pits need
+      weighting up (`weightUp`, outside the order like `brake`); and the
+      career screen opens with a short "How the career works" card (jobs,
+      Shop/Rigs/Crew, crew pace, spring breakup) until the player taps Got
+      it (`flarestack.careerHelp.v1`, kept for the player, not the save)
+      (1.2.27.0)
 
