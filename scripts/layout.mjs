@@ -218,6 +218,8 @@ const SCENES = [
   { name: 'gauges, page 3', open: async (page) => gaugePage(page, 2) },
   // The section page shows only on a directional well (a Fireweed horizontal, mid-slide).
   { name: 'section gauges, sliding', query: '?scene=lateral', open: async (page) => gaugePage(page, 3) },
+  { name: 'section gauges, first page', query: '?scene=lateral', open: async (page) => gaugePage(page, 0) },
+  { name: 'section gauges, second page', query: '?scene=lateral', open: async (page) => gaugePage(page, 1) },
   { name: 'section gauges, metric', query: '?scene=lateral', units: 'metric', open: async (page) => gaugePage(page, 3) },
   { name: 'lateral, hole view', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=1') },
   // Grey Banks: the plan screen's sea lines, and the cab waiting on weather at a casing point.

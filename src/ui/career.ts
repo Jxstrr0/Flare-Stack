@@ -198,12 +198,14 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const sheet = el('div', { class: 'overlay__card career__card' });
   // The first time a player has a career: a short card on how the screen
   // works (the tabs, the job board, crew pace, spring breakup), until they
-  // tap Got it. Kept for the player (localStorage), not the save, like the
+  // tap Got it. One line that opens, so the tabs stay near the top. Kept for the player (localStorage), not the save, like the
   // toolpush's tips: a second career doesn't need it again.
   const helpOk = el('button', { class: 'choice career__help-ok', type: 'button' }, [t('career.help.ok')]);
   const help = el('section', { class: 'career__help', 'aria-labelledby': 'career-help-title', hidden: true }, [
-    el('h3', { class: 'career__help-title', id: 'career-help-title' }, [t('career.help.title')]),
-    el('ul', { class: 'career__help-list' }, (['jobs', 'spend', 'pace', 'breakup'] as const).map((line) => el('li', {}, [t(`career.help.${line}`)]))),
+    el('details', { class: 'career__help-more' }, [
+      el('summary', { class: 'career__help-title', id: 'career-help-title' }, [t('career.help.title')]),
+      el('ul', { class: 'career__help-list' }, (['jobs', 'spend', 'pace', 'breakup'] as const).map((line) => el('li', {}, [t(`career.help.${line}`)]))),
+    ]),
     helpOk,
   ]);
   let helpRead = readHelp();

@@ -9,7 +9,7 @@ import { en } from '../../src/data/strings/en';
 import { hasString } from '../../src/data/strings';
 import { LAMPS } from '../../src/sim/alarms';
 import { REGIONS, ROCKS, WELLS } from '../../src/sim/data';
-import { GAUGE_PAGES, GAUGES } from '../../src/ui/view';
+import { GAUGE_PAGES, GAUGES, gaugePages } from '../../src/ui/view';
 import { WELL_CHOICES } from '../../src/game/session';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
@@ -48,6 +48,16 @@ describe('the string table', () => {
   it('puts every gauge on exactly one page', () => {
     expect([...GAUGE_PAGES.flat()].sort()).toEqual([...GAUGES].sort());
     for (const page of GAUGE_PAGES) expect(page.length).toBeLessThanOrEqual(4);
+    for (const steering of [true, false]) {
+      for (const stacked of [true, false]) {
+        const pages = gaugePages({ directional: true, steering, stacked });
+        expect(pages.flatMap((p) => p.ids).sort()).toEqual([...GAUGES].sort());
+        // The pit never leaves the front page: it is how a kick shows.
+        expect(pages[0]!.ids).toContain('pit');
+      }
+    }
+    // Steering, on pages of four: what you steer by is on the front one.
+    expect(gaugePages({ directional: true, steering: true, stacked: false })[0]!.ids).toEqual(['pit', 'zone', 'tf', 'dd']);
   });
 
   it('uses Canadian spelling', () => {

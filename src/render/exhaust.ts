@@ -177,7 +177,7 @@ export function createExhaust(floorHeight: number, genSets: number, kit: boolean
       mirage.visible = state.shimmer > 0.01;
       if (mirage.visible) {
         mirageUniforms.uTime.value = input.time;
-        mirageUniforms.uStrength.value = 0.85 * state.shimmer;
+        mirageUniforms.uStrength.value = E.mirageStrength * state.shimmer;
         mirageUniforms.uSky.value.copy(input.sky);
       }
     },

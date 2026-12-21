@@ -262,7 +262,7 @@ button {
 }
 
 .readout__label {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0;
   color: var(--text-dim);
   white-space: nowrap;
@@ -844,7 +844,7 @@ button {
   position: absolute;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: 0.65rem; /* Plex is a little wider than the old face */
+  font-size: 0.75rem; /* Plex is a little wider than the old face */
   font-weight: 600;
   line-height: 1.2;
   padding: 0 4px;
@@ -856,17 +856,17 @@ button {
 /* Bit and shoe depths sit just right of the rock column, above their line. */
 .cab__label--bit,
 .cab__label--shoe {
-  transform: translate(2px, -115%);
+  transform: translate(8px, -115%); /* a clear gap from the depth track */
 }
 
 /* Pore and frac sit under the bit row, at the edges of the window band. */
 .cab__label--pore {
-  transform: translate(-100%, 15%);
+  transform: translate(-100%, 35%);
   color: var(--warn);
 }
 
 .cab__label--frac {
-  transform: translate(0, 15%);
+  transform: translate(0, 35%);
   color: var(--danger);
 }
 
@@ -879,6 +879,11 @@ button {
   transform: translate(-50%, -115%);
   color: var(--text);
   border: 1px solid var(--text);
+}
+
+/* A row higher where it would cover the bit's label. */
+.cab__label--ecd[data-raised='true'] {
+  transform: translate(-50%, -235%);
 }
 
 .cab__top,
@@ -931,32 +936,16 @@ button {
 
 /* --- Speed switch (Kelbo, 21 Dec 2026: option B, "small tho, or fading?") -----
    Three slim segments bottom right, where the old Fast button was. Each is drawn 30 px tall but its tap area
-   reaches 44 px (the ::after). It fades back after a few seconds untouched
-   (screen.ts SPEED_FADE_MS), never while held. */
-@media (prefers-reduced-motion: reduce) {
-  .speed {
-    transition: none;
-  }
-}
-
+   reaches 44 px (the ::after). After a few seconds untouched it goes quiet
+   (screen.ts SPEED_FADE_MS), never while held: the bright segment turns to
+   the view tabs' brown and the words dim. The backing stays as solid as the
+   tabs' and the words readable, over a bright sky too. */
 .speed {
   display: flex;
   background: var(--glass);
   border: 1px solid var(--cab-line);
   border-radius: var(--radius);
   padding: 1px;
-  transition: opacity 0.4s;
-}
-
-.speed[data-dim='true']:not(:has(:focus-visible)):not([data-guide='on']) {
-  opacity: 0.45;
-}
-
-/* A mouse over it brings it up (a finger's tap does that in screen.ts). */
-@media (hover: hover) {
-  .speed[data-dim='true']:hover {
-    opacity: 1;
-  }
 }
 
 .speed__seg {
@@ -970,6 +959,13 @@ button {
   color: var(--text-dim);
   font-size: 0.8rem;
   font-weight: 600;
+  transition: background-color 0.4s, color 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speed__seg {
+    transition: none;
+  }
 }
 
 .speed__seg::after {
@@ -981,6 +977,13 @@ button {
 .speed__seg[aria-checked='true'] {
   background: var(--text);
   color: var(--cab-0);
+}
+
+/* Quiet, unless the keys are on it or a mouse is over it (a finger's tap
+   brings it back in screen.ts). */
+.speed[data-dim='true']:not(:hover, :has(:focus-visible), [data-guide='on']) .speed__seg[aria-checked='true'] {
+  background: var(--cab-3);
+  color: var(--text-dim);
 }
 
 /* Held: the lit segment keeps its place but shows amber, so the button no
@@ -999,7 +1002,15 @@ button {
   padding: 2px;
 }
 
+/* Drawn 36 px tall; the ::after makes the tap area 44. */
+.tab::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
 .tab {
+  position: relative;
   min-height: 36px;
   min-width: 56px;
   padding: 0 12px;
@@ -1086,7 +1097,7 @@ button {
 .lamp {
   position: relative;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0;
   padding: 5px 0;
@@ -1160,8 +1171,14 @@ button {
   animation: none;
 }
 
+/* The lamps are drawn 27 px tall; the panel (one big button) reaches a little
+   into the gaps above and below, so a finger gets 44. */
 .lamps {
   cursor: pointer;
+  position: relative;
+  z-index: 1;
+  padding-block: 9px;
+  margin-block: -9px;
 }
 
 /* Radio strip. */
@@ -1194,7 +1211,7 @@ button {
 
 .radio__speaker {
   flex: none;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0;
   color: var(--speaker-toolpush);
@@ -1243,7 +1260,7 @@ button {
 
 .guide__speaker {
   flex: none;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0;
   color: var(--speaker-toolpush);
@@ -1354,12 +1371,14 @@ button {
   text-align: left;
 }
 
-/* The last half hour of the reading, faint, behind the words (src/ui/trends.ts). */
+/* The last half hour of the reading, faint, behind the words (src/ui/trends.ts).
+   It ends short of the reading and its unit on the right, so "now" is never
+   under the numbers; the small gauges read on the left, so theirs runs on. */
 .gauge__trend {
   position: absolute;
   left: 0;
   top: 4px;
-  width: 100%;
+  width: calc(100% - 5.6rem);
   height: calc(100% - 24px); /* stops above the bar */
   pointer-events: none;
 }
@@ -1454,6 +1473,16 @@ button {
   border-left: 3px solid var(--gauge-tint, var(--cab-line));
 }
 
+/* Kept from before a connection (src/ui/hold.ts): dim, not gone. */
+.gauge[data-held='true'] :is(.gauge__value, .gauge__label) {
+  color: var(--text-dim);
+  text-shadow: none;
+}
+
+.gauge[data-held='true'] .gauge__bar {
+  opacity: 0.45;
+}
+
 /* Where trouble starts, under the track: thin amber, thicker red. */
 .gauge__zone--warn {
   fill: var(--warn);
@@ -1468,6 +1497,9 @@ button {
 .gauge__reading {
   margin-left: auto;
   white-space: nowrap;
+  /* A patch of the gauge's own face, so a trend line never runs through the unit. */
+  background: var(--face);
+  box-shadow: -3px 0 2px var(--face);
 }
 
 .gauge__value {
@@ -1479,7 +1511,7 @@ button {
 
 .gauge__unit {
   margin-left: 3px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-dim);
 }
 
@@ -1537,59 +1569,71 @@ button {
 /* A tall phone in portrait (Kelbo, 20 Dec 2026: more gauges on one page):
    the pages stack instead of swiping, so every gauge shows at once. The core
    four stay big, two by two; the other pages turn into rows of four small
-   tiles, the label over the reading and a thinner bar. Short phones and the
-   landscape cab keep the swiped pages of four. Not at big text, where four
-   small tiles to a row would cut the readings off. */
-@media (min-height: 700px) and (min-width: 17.5em) {
-  .screen:not([data-layout='cab']) .gauges__pager {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    overflow: visible;
-    gap: 4px;
-  }
+   tiles, the label over the reading and a thinner bar. The computer cab does
+   the same (21 Dec 2026). Short phones and a phone on its side keep the swiped
+   pages of four. src/ui/layout.ts gaugesStack decides. */
+.screen[data-gauges='stack'] .gauges__pager {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  overflow: visible;
+  gap: 4px;
+}
 
-  .screen:not([data-layout='cab']) .gauges .dots {
-    display: none;
-  }
+.screen[data-gauges='stack'] .gauges .dots {
+  display: none;
+}
 
-  .screen:not([data-layout='cab']) .gauges .helper {
-    margin-top: 4px;
-  }
+.screen[data-gauges='stack'] .gauges .helper {
+  margin-top: 4px;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-  }
+.screen[data-gauges='stack'] .gauges__page--small {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge {
-    padding: 2px 6px 4px;
-    gap: 2px;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge {
+  padding: 2px 6px 4px;
+  gap: 2px;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__head {
+  flex-direction: column;
+  align-items: flex-start;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__reading {
-    margin-left: 0;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__reading {
+  margin-left: 0;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__label {
-    font-size: 0.7rem;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__trend {
+  width: 100%;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__value {
-    font-size: 0.95rem;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__label {
+  font-size: 0.75rem;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__unit {
-    font-size: 0.66rem;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__value {
+  font-size: 0.95rem;
+}
 
-  .screen:not([data-layout='cab']) .gauges__page--small .gauge__bar {
-    height: 8px;
-  }
+.screen[data-gauges='stack'] .gauges__page--small .gauge__unit {
+  font-size: 0.75rem;
+}
+
+.screen[data-gauges='stack'] .gauges__page--small .gauge__bar {
+  height: 8px;
+}
+
+/* The computer cab: the core four (and the section page) across the front
+   column, then the two small pages side by side. */
+.screen[data-gauges='stack'][data-desk='true'] .gauges__pager {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.screen[data-gauges='stack'][data-desk='true'] .gauges__page:not([hidden], :nth-last-child(-n + 2 of :not([hidden]))) {
+  grid-column: 1 / -1;
 }
 
 .dots {
@@ -1697,12 +1741,12 @@ button {
 }
 
 .fader[data-disabled='true'] .fader__readout {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-dim);
   white-space: normal;
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 
 /* Tactile faders (src/ui/fader.ts). The "Fine ×¼" note covers the readout
@@ -2308,19 +2352,38 @@ button {
 }
 
 /* The first-time card on how the career works (src/ui/career.ts), until Got it. */
+/* One line until it's opened, so the tabs stay near the top. */
 .career__help {
-  display: grid;
+  display: flex;
+  align-items: flex-start;
   gap: 6px;
   margin-bottom: 10px;
-  padding: 12px;
+  padding: 4px 4px 4px 12px;
   border: 1px solid var(--cab-line);
   border-radius: 12px;
   background: var(--cab-2);
 }
 
+.career__help-more:not([open]) .career__help-list {
+  display: none;
+}
+
+.career__help-more {
+  flex: 1;
+  min-width: 0;
+}
+
 .career__help-title {
-  margin: 0;
-  font-size: 1rem;
+  display: list-item; /* keeps the little arrow */
+  list-style: disclosure-closed inside;
+  padding: 0.6em 0;
+  min-height: var(--tap);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.career__help-more[open] .career__help-title {
+  list-style-type: disclosure-open;
 }
 
 .career__help-list {
@@ -2333,8 +2396,7 @@ button {
 }
 
 .career__help-ok {
-  justify-self: start;
-  min-height: 44px;
+  flex: none;
 }
 
 /* The rig shop: two buy buttons side by side, wrapping at big text. */
@@ -3608,8 +3670,8 @@ a.studio__link {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 0.6rem;
-  font-size: max(0.6rem, 7cqi);
+  font-size: 0.75rem;
+  font-size: max(0.75rem, 7cqi);
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -3626,8 +3688,8 @@ a.studio__link {
 }
 
 .weight__hook {
-  font-size: 0.58rem;
-  font-size: max(0.58rem, 6.5cqi);
+  font-size: 0.75rem;
+  font-size: max(0.75rem, 6.5cqi);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -3641,7 +3703,7 @@ a.studio__link {
 }
 
 .weight__label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0;
   color: var(--text-dim);
@@ -3707,7 +3769,7 @@ a.studio__link {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-dim);
   pointer-events: none;
@@ -3738,7 +3800,7 @@ a.studio__link {
 }
 
 .brake[data-disabled='true'] .brake__readout {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--text-dim);
 }
 
@@ -3852,7 +3914,7 @@ a.studio__link {
 }
 
 .trends__label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--track-tint, var(--text-dim));
 }
@@ -3881,7 +3943,7 @@ a.studio__link {
 }
 
 .trends__unit {
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   color: var(--text-dim);
 }
 
@@ -3908,7 +3970,7 @@ a.studio__link {
   flex-direction: column;
   justify-content: space-between;
   padding-right: 2px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   color: var(--text-dim);
   text-align: right;
   white-space: nowrap;
@@ -4012,9 +4074,10 @@ a.studio__link {
   }
 
   /* IBM Plex runs a touch wider than the old face; the panel scrolls here,
-     so the radio shows the whole call, as it does at big text. */
+     so the radio shows the whole call, as it does at big text. The lamps'
+     words stop growing just before 200%, to stay inside their boxes. */
   .screen:not([data-layout='cab']) .lamp {
-    font-size: 0.66rem;
+    font-size: min(0.75rem, 20px);
   }
 
   .screen:not([data-layout='cab']) .readout__value {
@@ -5474,6 +5537,7 @@ figcaption.overlay__subtitle {
 
 /* Gauges and readouts: dark faces, digital readings. */
 .screen[data-screens='true'] :is(.gauge, .readout, .radio) {
+  --face: var(--hmi-face);
   background: var(--hmi-face);
   border-color: var(--hmi-line);
 }
@@ -5574,7 +5638,7 @@ figcaption.overlay__subtitle {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;

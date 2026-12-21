@@ -76,8 +76,11 @@ In the landscape cab the window is seen from the driller's chair, inside the
 doghouse (`src/render/cabin.ts`, tuning in `render.json` under `cabin`):
 
 - the front glass in its steel frame, with the roof window over it: the
-  view follows the top drive, looking straight out over the rig floor with
-  the block low and up through the roof window as it climbs (`cabin.aim`);
+  view follows the top drive, but only as far up as keeps the crew on the
+  floor in the bottom of the window (`camera.floorAt`; Kelbo, 21 Dec 2026).
+  It comes back down to the table for a connection and leans in a little
+  while the crew works there (`camera.leanIn`). Drag up to see the derrick
+  through the roof window;
 - the annunciator along the top of the glass, its twelve lamps matching the
   lamp panel (amber and red flash);
 - the console under the sill with two screens, the brake handle on the left
