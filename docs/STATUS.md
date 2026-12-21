@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.20.0 (music downloads each track once and goes quiet in a background tab, with a link-preview picture; 1.2.19.0 took the Hole and Kill screens digital; after 1.2.16.0's What's new note and auto-slow), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.21.0 (music downloads each track once and goes quiet in a background tab, with a link-preview picture; after 1.2.20.0's guided tour wording and 1.2.19.0's digital Hole and Kill screens), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -573,7 +573,7 @@ wells (docs/LOOK.md, "Menu flair").
       fetched again every time a piece looped or came back): the game keeps
       each track it has played in the `flarestack-music` cache and plays it
       from there, and the music pauses while the tab is in the background
-      (1.2.20.0). The page also got link-preview tags with `public/og.jpg`,
+      (1.2.21.0). The page also got link-preview tags with `public/og.jpg`,
       the rig at night rendered by the live game
 - [x] Menus livened up, second pass (Kelbo, 21 Dec: "liven up the menus a
       bit"): the rig behind the menus moves at 20 frames a second and holds
@@ -646,3 +646,24 @@ and the newcomer catches a kick by their second tour.
 - Kick's source code or a recording, to copy its exact formulas into the
   tests (and what standpipe pressure read on a connection)
 - Name clash for a later Steam listing (a subtitle would help)
+
+## Tutorial check (1.2.20.0)
+
+Kelbo, 21 Dec 2026: "check the tutorial". The guided first tour, played end
+to end as a new player on a 360 x 560 phone, a tall phone and the landscape
+cab, after everything that changed since it was built:
+
+- [x] The toolpush's briefing on the guided well no longer asks for the mud
+      to be weighted up before the sand (`radio.briefingGuided`): a player
+      who did as told never saw the kick, and the flow check, shut-in, kill
+      and dead-well moments never came
+- [x] The kill sheet moment says to open the choke halfway first, then
+      bring the pumps up: pumps first with a shut choke spiked the casing
+      past MAASP in seconds and set off "Losing returns"
+- [x] The dead-well moment says to bring the pumps, rotary and weight back
+      up (shutting in zeroes all three) and to tap Run casing at TD; the TD
+      and casing point calls say "tap Run casing" too (the well waited at TD
+      on the day rate for a player waiting for the crew to do it)
+- [x] The kill rate call gives gpm as well as spm, since the pump fader
+      reads gpm (1.2.20.0)
+
