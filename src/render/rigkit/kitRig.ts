@@ -27,7 +27,6 @@ import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
-import { replacedIn } from '../gear/replaces';
 import { kitSizes, type KitStyle } from './style';
 
 export interface KitManifest extends RigManifest {
@@ -135,25 +134,6 @@ const SURFACE = `
 /** A puddle mirrors the sky a little, whatever light falls on the pad. */
 const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
-
-/**
- * Keeps the triangles of a mesh that `keep` says yes to (by their middle, in
- * the rig's frame): a new index over the same vertices.
- */
-function sift(mesh: THREE.Mesh, keep: (x: number, y: number, z: number) => boolean): THREE.BufferAttribute {
-  const index = mesh.geometry.index!;
-  const at = mesh.geometry.getAttribute('position');
-  const v = new THREE.Vector3();
-  const mid = new THREE.Vector3();
-  const kept: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    mid.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) mid.add(v.fromBufferAttribute(at, index.getX(i + k)));
-    mid.multiplyScalar(1 / 3).applyMatrix4(mesh.matrixWorld);
-    if (keep(mid.x, mid.y, mid.z)) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
-  }
-  return new THREE.BufferAttribute(new (index.array.constructor as Uint32ArrayConstructor)(kept), 1);
-}
 
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
 export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): Promise<BakedRig> {
@@ -298,13 +278,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
   group.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
-  // The shaker and the rest of the moving gear (src/render/gear/) take the
-  // place of their baked stand-ins.
-  const replaced = replacedIn(style);
-  for (const mesh of meshes) {
-    const paint = (mesh.material as THREE.Material).name;
-    if (mesh.geometry.index) mesh.geometry.setIndex(sift(mesh, (x, y, z) => !replaced(paint, x, y, z)));
-  }
 
   return {
     group,
