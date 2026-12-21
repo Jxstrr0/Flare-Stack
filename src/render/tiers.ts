@@ -156,6 +156,6 @@ export class TierGovernor {
  * A little slack (`0.9`) keeps a 60 Hz screen from skipping every other
  * frame at a 60 cap, and lands a 30 cap on every second refresh.
  */
-export function dueForFrame(sinceLastS: number, cap: FrameCap): boolean {
+export function dueForFrame(sinceLastS: number, cap: number): boolean {
   return sinceLastS >= 0.9 / cap;
 }

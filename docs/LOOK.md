@@ -103,10 +103,13 @@ screen uses those variables and no new hex values.
 - **Menu flair, the rig in view** (the third block): behind the pause card,
   a well report and the career screen (`.overlay--backdrop`) stands the rig:
   the start screen's drawing (`createMenuBackdrop()` in `src/ui/title.ts`),
-  then a still of the live 3D rig at the tour's own hour and weather.
-  `placeStage()` in `main.ts` draws it for a couple of frames with the start
-  screen's camera and then stops, so a menu never keeps the phone drawing
-  (scrolling stays smooth). It shows straight from CSS (`:has`), so the
+  then the live 3D rig at the tour's own hour and weather, with the start
+  screen's camera. Since 1.2.14.0 it moves (the flare flickers, the clouds
+  drift, the camera swings slowly) at `BACKDROP_FPS` (20) frames a second,
+  and holds still from the moment a card is touched or scrolled until
+  `BACKDROP_HOLD_MS` after, so scrolling stays smooth. With reduced motion,
+  and behind the full-height career screen on a tall phone, it draws a
+  couple of frames and stops. It shows straight from CSS (`:has`), so the
   pause card never lets the gauges through. On a tall phone the rig stands
   in a band across the top (`--backdrop-band`) and the card sits below it; on
   a wide screen the card stands to the right.
@@ -114,7 +117,7 @@ screen uses those variables and no new hex values.
   more digital when you're watching the screen not the rig"; he picked B of
   three mockups, the whole panel): while the window shows Hole or Kill,
   `screen.ts` sets `data-screens="true"` on `.screen` and the "Digital
-  screens" block at the end of `src/style.css` takes over. The window is a
+  screens" block in `src/style.css` takes over. The window is a
   dark monitor (fine grid, faint scanlines, glowing lines, a slow scan sweep
   that stops with reduced motion); the gauges, readouts, radio and window
   buttons get dark faces (`--hmi-*`) and glowing readings; gauge readings,
@@ -124,6 +127,13 @@ screen uses those variables and no new hex values.
   they fit a small window and big text. Amber and red still mean trouble and each gauge keeps its own
   colour. More contrast drops the glow and scanlines. Back on Rig, it all
   turns warm again.
+- **Menu flair, second pass** (Kelbo, 21 Dec 2026, "liven up the menus a
+  bit"; the last block of `src/style.css`): the option lists (New tour,
+  Daily tour, Saves, Settings) get small uppercase group labels with a
+  region tick, the chosen option gets the region's bar and a little light
+  (the tick stays), and options come in one after another. A promotion
+  throws up embers in white and the region's colour off the career
+  screen's news strip.
 - **Sections and type** (Kelbo, 20 Dec 2026, "make sections in the menu so
   it's not all the same font and scrolling long pages"): the career screen
   is in tabs like Settings (Overview, Shop, Rigs, Crew, Jobs; `createTabs()`
