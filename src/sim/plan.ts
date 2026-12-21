@@ -284,6 +284,65 @@ export function kickToleranceBbl(
   return heightFt * annulusCapacityBblPerFt(s.holeIn ?? rig.holeIn, rig.pipeOdIn) * Math.min(1, shoeFracPsi / kickPsi);
 }
 
+/** One change that gives a section more kick tolerance: its mud, or the first casing point (added or moved). */
+export type KickHelp = { kind: 'mud'; ppg: number; kickBbl: number } | { kind: 'addCasing' | 'moveCasing'; ft: number; kickBbl: number };
+
+/**
+ * What to change when a section's kick tolerance is low, found by trying
+ * each choice the plan screen offers: this section's mud a step at a time,
+ * then the first casing point along its range. The smallest change that
+ * clears the warning wins (mud first: it costs less); failing that, the one
+ * that helps the most. Never one that breaks the weakest rock, drops the
+ * mud under the pore pressure or leaves another section worse off than this
+ * one was. Null when nothing helps enough to be worth saying.
+ */
+export function kickHelp(well: WellSpec, choices: PlanChoices, index: number): KickHelp | null {
+  const { warnBbl, helpBbl } = economy.kickTolerance;
+  const now = sectionsOf(well, choices.casingPoints, choices.mudPpg);
+  const here = now[index];
+  if (!here || here.level === 'ok') return null;
+  const worth = here.kickBbl + helpBbl;
+  const sound = (s: Section): boolean => !s.underPore && !s.mudOverFrac;
+  const best = <T extends KickHelp>(tries: T[], change: (x: T) => number): T | null => {
+    const good = tries.filter((x) => x.kickBbl >= worth);
+    const clears = good.filter((x) => x.kickBbl >= warnBbl);
+    if (clears.length > 0) return clears.reduce((a, b) => (change(b) < change(a) ? b : a));
+    return good.length > 0 ? good.reduce((a, b) => (b.kickBbl > a.kickBbl ? b : a)) : null;
+  };
+
+  const { minPpg, maxPpg } = mudRange(well);
+  const muds: Extract<KickHelp, { kind: 'mud' }>[] = [];
+  for (let tenth = Math.round(minPpg * 10); tenth <= Math.round(maxPpg * 10); tenth++) {
+    const ppg = tenth / 10;
+    const picks = now.map((_, i) => (i === index ? ppg : (choices.mudPpg?.[i] ?? null)));
+    const s = sectionsOf(well, choices.casingPoints, picks)[index];
+    if (s && sound(s)) muds.push({ kind: 'mud', ppg, kickBbl: s.kickBbl });
+  }
+  const mud = best(muds, (x) => Math.abs(x.ppg - here.mudPpg));
+  if (mud && mud.kickBbl >= warnBbl) return mud;
+
+  // The first casing point is the only one the marker moves: it's the base of
+  // the first section and the shoe of the second.
+  const casings: Extract<KickHelp, { ft: number }>[] = [];
+  if (index <= 1) {
+    const had = choices.casingPoints[0];
+    const { minFt, maxFt } = casingRange(well);
+    for (let ft = minFt; ft <= maxFt; ft += 50) {
+      const sections = sectionsOf(well, [ft, ...choices.casingPoints.slice(1)], choices.mudPpg);
+      const kicks = sections.map((s) => s.kickBbl);
+      if (!sections.every(sound)) continue;
+      // A new string splits this section: what counts is the hole below it,
+      // with the short one above no worse than now. A moved one has to help
+      // the sections on both sides.
+      if (had !== undefined) casings.push({ kind: 'moveCasing', ft, kickBbl: Math.min(...kicks) });
+      else if ((kicks[0] as number) >= here.kickBbl) casings.push({ kind: 'addCasing', ft, kickBbl: kicks[1] as number });
+    }
+  }
+  const casing = best(casings, (x) => Math.abs(x.ft - (choices.casingPoints[0] ?? casingRange(well).minFt)));
+  if (!mud) return casing;
+  return casing && casing.kickBbl > mud.kickBbl ? casing : mud;
+}
+
 /**
  * Par: the well drilled by an expert crew on this plan, with no trouble.
  * Walks the hole in small steps: drilling time from the sim's own ROP

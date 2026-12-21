@@ -37,7 +37,7 @@ import {
   type PathPlan,
   type Profile,
 } from '../../src/sim/path';
-import { bitTvd, createTour, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, bitTvd, createTour, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { LATERAL } from './helpers/lateral';
 
 afterEach(() => forgetSavedWells());
@@ -420,6 +420,27 @@ describe('the directional driller', () => {
     // The crew hands the rotary back and the pipe turns again.
     play(t, ROTATE, 5);
     expect(t.stillSeconds).toBe(0);
+  });
+
+  it('hands a called slide to the crew on the Slide button, and the rotary back after it', () => {
+    useSavedWell({ ...LATERAL, path: { ...LATERAL.path!, kopFt: 7400 } });
+    const t = createTour('lateral-test', 'slide-button');
+    expect(act(t, 'slide')).toBe(false); // nothing called above the KOP
+    t.path!.call = { kind: 'slide', ft: 30, leftFt: 30, toolface: 'low', atSeconds: t.seconds, untilMd: t.holeDepthFt + 500 };
+    expect(act(t, 'slide')).toBe(true);
+    play(t, ROTATE, 5);
+    expect(t.live.rpm).toBe(0);
+    expect(t.path!.toolface).toBe('low');
+    act(t, 'slide'); // a second tap takes the rotary back
+    play(t, ROTATE, 5);
+    expect(t.live.rpm).toBe(ROTATE.rpm);
+    act(t, 'slide');
+    for (let i = 0; i < 200 && t.path!.call!.leftFt > 0; i++) play(t, ROTATE, 30);
+    expect(t.path!.call!.leftFt).toBe(0);
+    play(t, ROTATE, 5);
+    expect(t.live.rpm).toBe(ROTATE.rpm);
+    expect(ddKeys(t)).not.toContain('radio.ddDone'); // nothing for the driller to do
+    expect(t.assistedEver).toBe(false);
   });
 
   it('says so when a slide runs with none called, or on the wrong toolface, and when it is done', () => {

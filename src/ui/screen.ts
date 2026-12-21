@@ -26,7 +26,7 @@ import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Command } from './controls';
-import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
+import { act, checkKillSheet, getWell, killedAndDead, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
 import { formatter, num, readNumber } from './format';
@@ -36,6 +36,8 @@ import {
   handleToMatch,
   inputsFrom,
   positionsFor,
+  rememberLevers,
+  resumeLevers,
   sheetState,
   WELL_CHOICES,
   canRetry,
@@ -48,7 +50,7 @@ import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
+import { GUIDE_TARGET, guideWaits, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
@@ -59,7 +61,7 @@ import { createGauge, type Gauge } from './gauge';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
+import { cabView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -387,7 +389,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     guideText,
     el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
   ]);
-  guideBox.addEventListener('click', () => hooks.onGuideDone('card'));
+  guideBox.addEventListener('click', () => {
+    // The kill sheet card asks for the Kill tab, so a tap on it opens the tab too.
+    if (getSession().guide?.showing === 'killSheet') cab.tabs.kill.click();
+    hooks.onGuideDone('card');
+  });
   const guideHint = guideBox.querySelector('.visually-hidden') as HTMLElement;
   let guideShown: string | null = null;
   // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
@@ -582,7 +588,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const press = (action: Action): void => {
     const session = getSession();
     hooks.onGuideDone(action); // using a control answers the guide card
-    if (act(session.tour, action) && action === 'shutIn') {
+    // The kick's killed and there's hole to make: opening up is Back to drilling.
+    const drillOn = action === 'openUp' && killedAndDead(session.tour) && drillsOn(session.tour);
+    if (action === 'shutIn' && session.tour.mode !== 'shutIn') rememberLevers(session);
+    const done = act(session.tour, action);
+    if (done && drillOn) {
+      resumeLevers(session);
+      for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) faders.get(id)?.set(session.faders[id]);
+      brake.set(session.brake ?? 0);
+      session.settings.view = 'rig';
+    }
+    if (done && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
       for (const id of ['wob', 'rotary', 'pumps', 'choke'] as const) {
@@ -594,8 +610,20 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     }
     hooks.onSettings(); // saves straight away after a button
   };
+  /** Through a kill the flow check button works the pumps and the choke instead (view.ts killStep). */
+  const pressFlowCheck = (): void => {
+    const session = getSession();
+    const action = flowCheckAction(session.tour);
+    const step = action === 'flowCheck' ? killStep(session.tour, inputsFrom(session), sheetState(session)) : null;
+    if (!step) return press(action);
+    const id = step === 'shutChoke' ? 'choke' : 'pumps';
+    const to = step === 'killRate' ? positionsFor(session.tour, { ...inputsFrom(session), gpm: killRateGpm(session.tour) }).pumps : 0;
+    session.faders[id] = to;
+    faders.get(id)?.set(to);
+    hooks.onSettings();
+  };
   const actions = {
-    flowCheck: actionButton('flowCheck', () => press(flowCheckAction(getSession().tour))),
+    flowCheck: actionButton('flowCheck', () => pressFlowCheck()),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
     casing: actionButton('casing', () => press(casingAction(getSession().tour))),
     bitTrip: actionButton('bitTrip', () => press(tripAction(getSession().tour))),
@@ -829,6 +857,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({
     onAgain: () => hooks.onRestart(),
+    onCareer: () => hooks.onCareerStart(),
+    offerCareer: () => {
+      const { career: started, tour } = getSession();
+      return started === null && tour.mode === 'done' && (WELL_CHOICES as readonly string[]).includes(tour.wellId);
+    },
     onRetry: () => hooks.onRetry?.(),
     canRetry: () => canRetry(getSession()),
     runs: () => hooks.runs?.(getSession()) ?? [],
@@ -851,6 +884,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   /** The element the guide card points at. */
   const guideTargets: Record<GuideTarget, HTMLElement> = {
+    pumps: (faders.get('pumps') as Fader).root,
+    rotary: (faders.get('rotary') as Fader).root,
+    wob: (faders.get('wob') as Fader).root,
+    rate: rateBox,
+    choke: (faders.get('choke') as Fader).root,
+    killRate: actions.flowCheck,
+    killChart: cab.killReadings,
+    speed: speedSwitch,
     pit: (gauges.get('pit') as Gauge).root,
     flowCheck: actions.flowCheck,
     shutIn: actions.shutIn,
@@ -1100,6 +1141,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
+      // The kill console up with a kick to kill: on a short phone it takes the gauges' room (style.css).
+      setData(root, 'killing', settings.view === 'kill' && tour.mode === 'shutIn' && tour.killSheet !== null ? 'true' : 'false');
 
       const plain = !!getWell(tour.wellId).guide;
       if (plain !== plainShown) {
@@ -1134,9 +1177,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (guideKey !== guideShown) {
         guideShown = guideKey;
         guideBox.hidden = showing === null;
-        // The kick card waits for Shut in: tapping it does nothing.
-        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : t('guide.carryOn')}`);
-        setData(guideBox, 'wait', showing === 'gain' ? 'true' : 'false');
+        // The kick card waits for Shut in, and a hands-on step for its control: tapping them does nothing.
+        const waits = showing !== null && guideWaits(showing);
+        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : waits ? t('guide.doIt') : t('guide.carryOn')}`);
+        setData(guideBox, 'wait', waits ? 'true' : 'false');
         radioBox.hidden = showing !== null;
 
         for (const target of Object.values(guideTargets)) delete target.dataset.guide;
@@ -1146,6 +1190,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             guideText,
             tDynamic(`guide.${showing}`, {
               joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
+              // The hands-on steps at the start: what to bring each fader up to.
+              gpm: f.full(f.flow, guideTuning.gpm),
+              rpm: guideTuning.rpm,
               // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
               rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
               wob: f.full(f.weight, guideTuning.brakeWobKlb),
@@ -1293,8 +1340,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setText(button.querySelector('.action__label') as HTMLElement, a.label);
         button.disabled = !a.enabled;
         setData(button, 'hold', a.hold ? 'true' : 'false');
+        setData(button, 'lit', a.lit ? 'true' : 'false');
         setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
-        if (id === 'shutIn') setData(button, 'kind', 'danger');
+        // Red for shutting in or opening up live; plain once the well's dead.
+        if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');
       }
 
       // The tour's region colours the menus (style.css, "Menu flair: the look").

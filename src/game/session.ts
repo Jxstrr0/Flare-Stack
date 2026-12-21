@@ -115,6 +115,34 @@ export interface Session {
    * player checks their sheet again, unless the kill has started.
    */
   sheetChecked?: number;
+  /**
+   * The weight, rotary, pumps and brake as they were at the last shut in,
+   * for Back to drilling after the kill. Not saved: after a reload the usual
+   * drilling settings stand in (resumeLevers).
+   */
+  beforeShutIn?: Partial<Record<LeverId, number>>;
+}
+
+/** The levers a shut-in sets to nothing, and Back to drilling puts back. The mud stays at kill weight. */
+const LEVERS = ['wob', 'rotary', 'pumps', 'brake'] as const;
+type LeverId = (typeof LEVERS)[number];
+
+/** Remembers where the levers are as the well is shut in. One already at nothing keeps its last setting. */
+export function rememberLevers(session: Session): void {
+  const now: Record<LeverId, number> = { ...session.faders, brake: session.brake ?? 0 };
+  const kept = { ...session.beforeShutIn };
+  for (const id of LEVERS) if (now[id] > 0) kept[id] = now[id];
+  session.beforeShutIn = kept;
+}
+
+/** Back to drilling: the levers go back to where they were at the shut in, the choke shut. */
+export function resumeLevers(session: Session): void {
+  const usual = startingFaders(session.tour);
+  const before = session.beforeShutIn ?? {};
+  for (const id of ['wob', 'rotary', 'pumps'] as const) session.faders[id] = before[id] ?? usual[id];
+  session.faders.choke = 0;
+  // With no brake setting to go back to, the handle feeds at the rate she was drilling.
+  if (session.brake !== undefined) session.brake = before.brake ?? releaseFor(session.tour.ropAvgFtHr / 3600);
 }
 
 /** The tour being played: written on every autosave (localStorage finishes before the page closes). */
@@ -148,10 +176,12 @@ function startingFaders(tour: TourState): FaderPositions {
   const well = getWell(tour.wellId);
   const rig = rigOf(tour);
   // A lesson well may start a fader where the lesson needs it (tuning/tutorial.json).
-  const lesson = lessonFaders(well.tutorial?.lesson);
+  // The guided first tour starts with nothing running: the toolpush has the
+  // player bring up the pumps, the rotary and the weight one at a time (guide.ts).
+  const lesson = well.guide ? { wobKlb: 0, rpm: 0, gpm: 0 } : lessonFaders(well.tutorial?.lesson);
   return {
     wob: toPosition(lesson.wobKlb ?? 35, rig.wobKlb),
-    rotary: toPosition(170, rig.rpm),
+    rotary: toPosition(lesson.rpm ?? 170, rig.rpm),
     pumps: toPosition(lesson.gpm ?? 850, rig.gpm),
     mud: toPosition(tour.mud.targetPpg, rig.mudPpg),
     choke: 0,

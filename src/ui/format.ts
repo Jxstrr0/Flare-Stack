@@ -62,6 +62,8 @@ export interface Formatter {
   moneyPerDepth: (dollarsPerFt: number) => string;
   /** Value and unit together, for helper and radio lines. */
   full: (m: Measure, x: number) => string;
+  /** Shown units per oilfield unit, for a chart's scale (axisTicks). */
+  scale: { depth: number; density: number; pressure: number };
   /**
    * What the player typed, read back into oilfield units for the sim
    * (their kill sheet). Null when it isn't a number.
@@ -81,6 +83,34 @@ export function readNumber(text: string): number | null {
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/** One mark on a chart's scale: where it goes (in oilfield units) and its number (in the player's). */
+export interface Tick {
+  at: number;
+  text: string;
+}
+
+/**
+ * Round numbers for a chart's scale between two values, at most `most` of
+ * them, in steps of 1, 2 or 5. `scale` turns the values into the player's
+ * units (Formatter.scale), so a metric chart gets round metric numbers.
+ */
+export function axisTicks(lo: number, hi: number, scale: number, most: number): Tick[] {
+  const from = lo * scale;
+  const to = hi * scale;
+  if (!(to > from) || most < 1) return [];
+  const rough = 10 ** Math.floor(Math.log10((to - from) / most));
+  let step = rough;
+  for (const k of [1, 2, 5, 10, 20]) {
+    step = rough * k;
+    if (Math.floor(to / step + 1e-9) - Math.ceil(from / step - 1e-9) + 1 <= most) break;
+  }
+  const out: Tick[] = [];
+  for (let n = Math.ceil(from / step - 1e-9); n * step <= to * (1 + 1e-9); n++) {
+    out.push({ at: (n * step) / scale, text: num(n * step, step < 1 ? 1 : 0) });
+  }
+  return out;
 }
 
 function money(dollars: number): string {
@@ -104,6 +134,7 @@ export function formatter(units: Units): Formatter {
   const full = (m: Measure, x: number): string => `${m.value(x)} ${m.unit}`;
   return {
     units,
+    scale: metric ? { depth: M_PER_FT, density: KGM3_PER_PPG, pressure: KPA_PER_PSI } : { depth: 1, density: 1, pressure: 1 },
     depth: metric ? { value: (ft) => num(ft * M_PER_FT), unit: 'm' } : { value: (ft) => num(ft), unit: 'ft' },
     rate: metric
       ? { value: (fph) => num(fph * M_PER_FT), unit: 'm/hr' }

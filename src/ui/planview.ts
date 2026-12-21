@@ -31,6 +31,7 @@ import {
   mudRange,
   sectionsOf,
   tidyCasingPoints,
+  kickHelp,
   type PlanChoices,
 } from '../sim/plan';
 import { formatter, num, type Formatter, type Units } from './format';
@@ -52,6 +53,8 @@ export interface PlanSectionView {
   level: 'ok' | 'warn' | 'danger';
   /** A warning under the line, if the planned mud breaks the rock. */
   note: string | null;
+  /** What to do about a low kick tolerance, or null when it's fine. */
+  advice: string | null;
   /** The section's mud stepper: the weight now, and whether it can go a step lighter or heavier. */
   mud: {
     ppg: number;
@@ -75,7 +78,8 @@ export interface PlanView {
   twist: string | null;
   /** The surface shoe's label on the chart. */
   shoe: string;
-  presets: { default: boolean; noCasing: boolean };
+  /** Which preset the plan is on. noCasing is null when the default plan has no casing already: the button would do nothing new. */
+  presets: { default: boolean; noCasing: boolean | null };
   /** The casing marker: where it is (null with no casing), and how far it may go. */
   marker: {
     ft: number | null;
@@ -130,6 +134,15 @@ function noRiserMargin(well: WellSpec, shoeFt: number, baseFt: number, mudPpg: n
   );
 }
 
+/** One line on what to change when a kick would be hard to handle here. */
+function kickAdvice(f: Formatter, well: WellSpec, choices: PlanChoices, index: number): string {
+  const help = kickHelp(well, choices, index);
+  if (!help) return t('plan.advice.none');
+  const kick = f.full(f.volume, help.kickBbl);
+  if (help.kind === 'mud') return t('plan.advice.mud', { mud: f.full(f.density, help.ppg), kick });
+  return t(help.kind === 'addCasing' ? 'plan.advice.addCasing' : 'plan.advice.moveCasing', { depth: f.full(f.depth, help.ft), kick });
+}
+
 function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSectionView[] {
   const range = mudRange(well);
   return sectionsOf(well, choices.casingPoints, choices.mudPpg).map((s, i) => {
@@ -150,6 +163,7 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
         ]
           .filter((x): x is string => x !== null)
           .join(' ') || null,
+      advice: s.level === 'ok' ? null : kickAdvice(f, well, choices, i),
       mud: {
         ppg: s.mudPpg,
         text: mud,
@@ -248,7 +262,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
         plan.bit === defaults.bit &&
         plan.mudPpg === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
-      noCasing: plan.casingPoints.length === 0,
+      noCasing: defaults.casingPoints.length === 0 ? null : plan.casingPoints.length === 0,
     },
     marker: {
       ft: markerFt,

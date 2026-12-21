@@ -159,7 +159,8 @@ describe('call-outs', () => {
     for (let s = 0; s < 2 * 3600 && tour.pit.influxBbl < 5; s++) step(tour, drill, 1);
     expect(tour.pit.influxBbl).toBeGreaterThanOrEqual(5);
     expect(act(tour, 'shutIn')).toBe(true);
-    // Killed (the kill itself is the kill tests' business): dead gauges, the kick out.
+    // Killed (the kill itself is the kill tests' business): dead gauges, the kick out, the mud holding the sand.
+    tour.live.poreMarginPpg = 0.1;
     tour.live.sidppPsi = 0;
     tour.live.casingPsi = 0;
     tour.live.kickInHoleBbl = 0;
