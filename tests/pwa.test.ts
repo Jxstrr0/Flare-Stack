@@ -2,7 +2,7 @@
 // ever touches its own caches (and Doghouse's old ones).
 
 import { describe, expect, it } from 'vitest';
-import { CACHE_PREFIX, PACKS_STORE, SKIP_MESSAGE, coreFiles, packFolders, serviceWorkerSource } from '../src/pwa/serviceWorker';
+import { CACHE_PREFIX, MUSIC_STORE, PACKS_STORE, SKIP_MESSAGE, coreFiles, packFolders, serviceWorkerSource } from '../src/pwa/serviceWorker';
 import kitPacks from '../src/data/rig/kit-packs.json';
 
 describe('service worker', () => {
@@ -26,7 +26,7 @@ describe('service worker', () => {
     expect(CACHE_PREFIX).toBe('flarestack-');
     expect(source).toContain("const PREFIX = 'flarestack-';");
     expect(source).toContain("const OLD_PREFIX = 'doghouse-';");
-    expect(source).toContain('(k.startsWith(PREFIX) && k !== STORE && k !== PACKS) || k.startsWith(OLD_PREFIX)');
+    expect(source).toContain('(k.startsWith(PREFIX) && k !== STORE && k !== PACKS && k !== MUSIC) || k.startsWith(OLD_PREFIX)');
     expect(source).toContain('["./","assets/index-abc.js"]');
     expect(source).toContain(SKIP_MESSAGE);
   });
@@ -34,6 +34,7 @@ describe('service worker', () => {
   it('keeps the rig v2 packs from build to build, only for the folders the game names', () => {
     const folders = packFolders(kitPacks);
     expect(PACKS_STORE.startsWith(CACHE_PREFIX)).toBe(true);
+    expect(MUSIC_STORE.startsWith(CACHE_PREFIX)).toBe(true);
     expect(folders).toContain(`${kitPacks.base}${kitPacks.packs.single}/`);
     expect(folders).toContain(`${kitPacks.base}${kitPacks.crew}/`);
     for (const f of folders) expect(f).toMatch(/^https:\/\/assets\.longlight\.games\/flarestack\/rigkit\/[a-z]+-[0-9a-f]+\/$/);

@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.20.0 (the guided first tour's wording fixed after a full play-through; after 1.2.19.0's digital Hole and Kill screens), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.21.0 (music downloads each track once and goes quiet in a background tab, with a link-preview picture; after 1.2.20.0's guided tour wording and 1.2.19.0's digital Hole and Kill screens), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -569,6 +569,12 @@ wells (docs/LOOK.md, "Menu flair").
       "See the rigs", which opens the Rigs tab (for breakup, the ice road, or
       an offshore rig with too little reputation for any offshore well)
       (1.2.12.0)
+- [x] Music downloads each track once (Kelbo, 21 Dec: the tracks were
+      fetched again every time a piece looped or came back): the game keeps
+      each track it has played in the `flarestack-music` cache and plays it
+      from there, and the music pauses while the tab is in the background
+      (1.2.21.0). The page also got link-preview tags with `public/og.jpg`,
+      the rig at night rendered by the live game
 - [x] Menus livened up, second pass (Kelbo, 21 Dec: "liven up the menus a
       bit"): the rig behind the menus moves at 20 frames a second and holds
       still while a card is touched or scrolled (same smoothness as the
