@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
 import {
+  createCabShake,
   createFloorWork,
   ease,
   followQuill,
@@ -209,5 +210,51 @@ describe('reduced motion', () => {
     const w = createFloorWork();
     const f = w.step({ ...base, connection: true, slips: true }, 1, true);
     expect(f).toMatchObject({ step: 'idle', holdQuill: false, holdSlips: false, reach: 0, sounds: [] });
+  });
+});
+
+describe('cab shake', () => {
+  const calm = { share: 0.3, stalled: false, slipsSet: false };
+  const run = (shake: ReturnType<typeof createCabShake>, input: typeof calm, frames: number, on = true) => {
+    let biggest = 0;
+    for (let i = 0; i < frames; i++) {
+      const v = shake.step(input, 1 / 60, on);
+      biggest = Math.max(biggest, Math.abs(v.pitchDeg), Math.abs(v.yawDeg));
+    }
+    return biggest;
+  };
+
+  it('holds still on light torque and rattles near the limit', () => {
+    expect(run(createCabShake(), calm, 60)).toBe(0);
+    const near = run(createCabShake(), { ...calm, share: 0.98 }, 60);
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(1);
+  });
+
+  it('jolts once on a stall or a torque spike, then settles', () => {
+    const shake = createCabShake();
+    shake.step(calm, 1 / 60, true);
+    expect(shake.step({ ...calm, share: 0.95 }, 1 / 60, true).jolt).toBe('torque');
+    expect(shake.step({ ...calm, share: 0.95 }, 1 / 60, true).jolt).toBeNull();
+    expect(shake.step({ ...calm, share: 1.1, stalled: true }, 1 / 60, true).jolt).toBe('stall');
+    expect(shake.step({ ...calm, share: 1.1, stalled: true }, 1 / 60, true).jolt).toBeNull();
+    // Two seconds on, the light torque leaves nothing but a whisper.
+    run(shake, calm, 120);
+    expect(run(shake, calm, 10)).toBeLessThan(0.01);
+  });
+
+  it('thumps down as the slips go in', () => {
+    const shake = createCabShake();
+    const first = shake.step({ ...calm, slipsSet: true }, 1 / 60, true);
+    expect(first.jolt).toBe('slips');
+    expect(shake.step(calm, 1 / 30, true).pitchDeg).toBeLessThan(0);
+    run(shake, calm, 30);
+    expect(run(shake, calm, 10)).toBe(0);
+  });
+
+  it('keeps the view still when off but still reports the jolt', () => {
+    const shake = createCabShake();
+    const v = shake.step({ share: 1.2, stalled: true, slipsSet: false }, 1 / 60, false);
+    expect(v).toEqual({ pitchDeg: 0, yawDeg: 0, jolt: 'stall' });
   });
 });

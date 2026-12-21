@@ -123,5 +123,26 @@
     "level": 0.18,
     "hz": 3200,
     "q": 2
+  },
+  "rattle": {
+    "about": "The doghouse rattling when the top drive stalls or its torque spikes (src/audio/synth.ts rattle, cab shake): taps of band-passed noise on the machinery bus, every gapS seconds (taps of them), each quieter by fade.",
+    "strength": { "stall": 1, "torque": 0.6 },
+    "taps": 5,
+    "gapS": 0.045,
+    "seconds": 0.02,
+    "level": 0.22,
+    "fade": 0.75,
+    "hz": 1400,
+    "q": 3
+  },
+  "thunder": {
+    "about": "Thunder after lightning in a summer storm (src/audio/synth.ts thunderClap, Kelbo 21 Dec 2026): filtered noise that swells over swellS and rolls away over rollS [near, far] seconds, low-passed from rumbleHz (twice that for a close strike). Strikes heard sooner than farS after the flash are nearer: louder, shorter, and above crackNear a sharp crack at crackHz first. On the machinery bus, behind the weather's muffle.",
+    "level": 0.5,
+    "farS": 5,
+    "rollS": [2.5, 5],
+    "swellS": 0.15,
+    "rumbleHz": 160,
+    "crackNear": 0.7,
+    "crackHz": 1400
   }
 }

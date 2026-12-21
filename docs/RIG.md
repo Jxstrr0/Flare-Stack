@@ -53,6 +53,31 @@ These are built in code, not baked, because they change while you watch.
   tour always has the same weather. Presentation only: it never changes the
   well. Chances by month are in the `weather` block of `render.json`.
   `?weather=snow`, `cloud` or `clear` forces a look.
+- **Rain, sleet, fog, blowing snow and storms** (Kelbo, 21 Dec 2026; the
+  `weather.wet` block of `render.json`): rain days in the warm months, turning
+  to sleet as the floor's air nears freezing and to snow below that; fog
+  mornings; windy days that blow lying snow about; and summer thunderstorms
+  whose lightning flashes the sky after dark (`lightningAt`: at most one
+  flash in each 9 s slot, none with reduced motion) with thunder after it.
+  Fog and blowing snow pull the view in and wash out the sky. Rain falls as
+  streaks (`createRain` in `effects.ts`); the wind and the fall are added up
+  on the CPU (`moveParticles`) so a change of wind never makes them jump.
+  `?weather=rain`, `sleet`, `storm`, `fog` or `blow` forces a look.
+- **Rain on the glass** (`src/render/rainglass.ts`, `render.json`
+  `cabin.rainGlass`): a pane in front of the view like the frost, whose
+  shader places drops from a grid and the time. Drops gather after the wiper
+  clears them, big ones run down in heavy rain, and the wiper (intermittent,
+  slow or fast with the rain) sweeps them off. Where the blade has been is
+  worked out from its sweep and its own clock (`wipeAge`), so nothing is
+  remembered per drop. Lite draws bigger cells and no runners.
+- **Cab shake** (`createCabShake` in `src/render/pose.ts`, `render.json`
+  `shake`): the seated view rattles a fraction of a degree while the top
+  drive's torque runs near its limit, jolts when it stalls or the torque
+  spikes, and dips once as the slips go in. It nudges the camera after the
+  gaze (`aim()`), never in a shot or the blowout scene, and is off with
+  reduced motion or the Settings switch (`settings.shake`). The jolts still
+  reach `main.ts` through the stage's `onJolt`, which rattles the panels
+  (`synth.ts` `rattle`) and buzzes the phone (`haptics.json` `jolts`).
 - **Crew** (`src/render/crew.ts`): two floorhands and the motorhand, simple
   figures in coveralls and hard hats. The floorhands step in to the rotary
   table for each connection.
