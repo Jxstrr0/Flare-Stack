@@ -13,7 +13,7 @@ import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
-import { REGIONS, RIGS, ROCKS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type WellLayer, type WellSpec } from './data';
+import { REGIONS, RIGS, ROCKS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type RockType, type WellLayer, type WellSpec } from './data';
 import { bitEdge, bitWearPct, ropFtPerHr } from './drilling';
 import { expectedWeatherShare } from './sea';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
@@ -409,6 +409,20 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
   const mark = (): void => {
     curve.push({ hours: Math.round(hours * 1000) / 1000, depthFt: Math.round(depth) });
   };
+  // Riding just inside the rock's edges, as the expert feels them: the same
+  // all the way through a rock, so worked out once for each (this sum runs
+  // hundreds of times over when the career plans wells off screen).
+  const edges = new Map<RockType, { wobKlb: number; rpm: number; rate: number }>();
+  const inside = (rock: RockType): { wobKlb: number; rpm: number; rate: number } => {
+    let e = edges.get(rock);
+    if (!e) {
+      const wobKlb = Math.min(p.wobKlb, p.edgeShare * ROCKS[rock].edgeWob * rig.wobKlb[1]);
+      const rpm = Math.min(p.rpm, p.edgeShare * ROCKS[rock].edgeRpm * rig.rpm[1]);
+      e = { wobKlb, rpm, rate: bitEdge(rock, wobKlb, rpm, rig).rate };
+      edges.set(rock, e);
+    }
+    return e;
+  };
   for (const [i, s] of sections.entries()) {
     // A new bit for every section: the casing job had the string out of the hole.
     const bit = bitFor(choices, i);
@@ -433,10 +447,8 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
       // Rock by TVD; a directional expert lands in the target, so the plan's path is par's.
       const layer = layerAt(well, tvdOfMd(well, depth + ft / 2));
       const overbalancePsi = Math.max(0, hydrostaticPsi(mud - layer.porePpg, tvdOfMd(well, depth + ft)));
-      // Riding just inside the rock's edges, as the expert feels them.
-      const wobKlb = Math.min(p.wobKlb, p.edgeShare * ROCKS[layer.rock].edgeWob * rig.wobKlb[1]);
-      const rpm = Math.min(p.rpm, p.edgeShare * ROCKS[layer.rock].edgeRpm * rig.rpm[1]);
-      const rop = bitEdge(layer.rock, wobKlb, rpm, rig).rate * ropFtPerHr({
+      const { wobKlb, rpm, rate } = inside(layer.rock);
+      const rop = rate * ropFtPerHr({
         rock: layer.rock,
         bit,
         wobKlb,
