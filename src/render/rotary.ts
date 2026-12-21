@@ -122,7 +122,7 @@ export function createRotary(kit: MachineKit): Rotary {
     const a = ((i + 0.5) / 12) * Math.PI * 2;
     // Cleats for boots to grip, and the rim's bolts.
     pieces.push(place(box(0.2, 0.008, 0.022, 0), 'steel', { at: [Math.cos(a) * 0.51, top + 0.003, Math.sin(a) * 0.51], turn: [0, -a, 0], worn: 1 }));
-    pieces.push(place(rod(0.014, 0.014, 6), 'bright', { at: [Math.cos(a + 0.26) * (T.tableRadius - 0.025), top + 0.013, Math.sin(a + 0.26) * (T.tableRadius - 0.025)], worn: 0.6 }));
+    pieces.push(place(rod(0.014, 0.014, 4), 'bright', { at: [Math.cos(a + 0.26) * (T.tableRadius - 0.025), top + 0.013, Math.sin(a + 0.26) * (T.tableRadius - 0.025)], worn: 0.6 }));
   }
   // The table's lock, on its rim.
   pieces.push(
