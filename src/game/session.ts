@@ -12,7 +12,7 @@ import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type To
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
@@ -310,10 +310,9 @@ export function takeOffer(session: Session, offer: Offer): void {
   forgetSavedWells();
   const well = wellForOffer(career, offer);
   useSavedWell(well);
-  // A pad's first well takes the whole pad.
-  session.career = takePad(career, offer);
-  // Old Nine goes on the single as it came: none of Sundog's kit.
-  const tour = createTour(well.id, newSeed(), undefined, offerIsBare(offer) ? [] : career.upgrades, crewStarsFor(career), workingTraits(career.hands));
+  // A pad's first well takes the whole pad; a leased rig is paid for now.
+  session.career = payRent(takePad(career, offer), offer);
+  const tour = createTour(well.id, newSeed(), undefined, kitForOffer(career, offer), crewStarsFor(career), workingTraits(career.hands));
   setAssists(tour, session.settings.assists);
   session.tour = tour;
   session.guide = null;

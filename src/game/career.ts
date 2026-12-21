@@ -25,7 +25,8 @@ import { dayOfYear, deadlineDay, forecastSeason } from '../sim/arctic';
 import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
-import { offerSent, ownedRigs, resolveFleet, rigCanDrill, type Callout, type FleetResult, type FleetRig } from './fleet';
+import { withTwist } from './twists';
+import { offerSent, ownedRigs, resolveFleet, rigCanDrill, rigRank, type Callout, type FleetResult, type FleetRig } from './fleet';
 import { companyPerDay, cushioned, joiningTrust, newCompany, sponsorsGain, starAfterWells, yardStars, type Company } from './company';
 import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
 import handsTuning from '../data/tuning/hands.json';
@@ -71,6 +72,8 @@ export interface CareerWell {
   assisted: boolean;
   /** Career day the well finished. */
   day: number;
+  /** Kicks killed cleanly on it, for the hands to talk about (left out when none, and on older wells). */
+  kicksKilled?: number;
   /** Which well of a pad it was ("2 of 3"), if it was a pad well. */
   pad?: { well: number; wells: number };
   /** Drilled off screen by a fleet rig (save version 19): which rig. */
@@ -393,8 +396,10 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const walking = padLeft === true;
   const nextPad: Pad | null = career.pad && walking ? { ...career.pad, done: padWell } : null;
   const padBonus = career.pad && handedOver && padWell >= 2 ? pads.bonusDollars : 0;
-  // A jackup moves on and then waits for a calm sea to jack up (docs/rules/GREYBANKS.md, section 4).
-  const jack = walking ? { hours: 0, dollars: 0 } : jackupMoveWait(career.rig, result.wellId);
+  // A jackup moves on and then waits for a calm sea to jack up (docs/rules/GREYBANKS.md, section 4);
+  // not after a well on a lent rig, when Sundog's own stayed where it was.
+  const lent = wellById(result.wellId)?.loan === true;
+  const jack = walking || lent ? { hours: 0, dollars: 0 } : jackupMoveWait(career.rig, result.wellId);
   const moveDays = walking ? pads.walkHours / 24 : careerTuning.rigMoveDays + jack.hours / 24;
   const days = s.hours / 24 + moveDays;
   // Interest on what Sundog owed going into the well.
@@ -418,7 +423,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
     wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
     // Every well wears the rig a little (looks only; rigLook.ts).
-    looks: wornAfterWell(career.looks, career.rigUid),
+    looks: lent ? career.looks : wornAfterWell(career.looks, career.rigUid),
     // A lost-time incident starts the count again; this well counts only without one.
     wellsTowardPromotion: result.lostTime > 0 ? 0 : career.wellsTowardPromotion + (handedOver ? 1 : 0),
     kicksKilledCleanly: career.kicksKilledCleanly + result.kicksKilledCleanly,
@@ -442,6 +447,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
         lostTime: result.lostTime,
         assisted: result.assisted,
         day: finished,
+        ...(result.kicksKilledCleanly > 0 ? { kicksKilled: result.kicksKilledCleanly } : {}),
         ...(career.pad ? { pad: { well: padWell, wells: career.pad.wells } } : {}),
       },
     ],
@@ -561,6 +567,10 @@ export interface Offer {
   contracts: ContractType[];
   /** A pad job: its seed, how many wells, and which one this offer drills. */
   pad?: { seed: string; wells: number; well: number };
+  /** The operator lends this rig for the well (loanOffer). */
+  loan?: RigId;
+  /** What Sundog pays up front for that rig, dollars (a leased rig; an operator's loan is free). */
+  rentDollars?: number;
 }
 
 /** Why a template isn't on the board yet, for the career screen to show as a goal. */
@@ -582,7 +592,7 @@ function canDrill(career: Career, t: WellTemplate): boolean {
 /** True when the rig the player sits in can drill an offer's well (the board may hold wells only a fleet rig can). */
 export function playerCanDrill(career: Career, offer: Offer): boolean {
   const t = templateById(offer.templateId);
-  return t !== undefined && rigCanDrill(career.rig, t);
+  return t !== undefined && rigCanDrill(offer.loan ?? career.rig, t);
 }
 
 /**
@@ -644,35 +654,71 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
     });
 }
 
+/** True when a logged well was drawn from this template (its id is the template's, a tilde and the seed). */
+export function isOfType(wellId: string, t: WellTemplate): boolean {
+  return wellId.startsWith(`${t.id}~`);
+}
+
+/**
+ * How stale a template is on the board, 0 freshest (docs/CAREER.md, the job
+ * board): 1 for a type drilled on one of the last two wells, 2 for a type
+ * outgrown (every rig Sundog owns that could drill it is `outgrownBy` styles
+ * bigger than it needs), 3 for a type drilled on both of the last two.
+ */
+function staleness(career: Career, t: WellTemplate): 0 | 1 | 2 | 3 {
+  const last = career.log.filter((w) => !w.offScreen && !w.chair).slice(-2);
+  const times = last.filter((w) => isOfType(w.wellId, t)).length;
+  if (times === 2) return 3;
+  if (outgrown(career, t)) return 2;
+  return times === 1 ? 1 : 0;
+}
+
+function outgrown(career: Career, t: WellTemplate): boolean {
+  return ownedRigs(career).every((rig) => !rigCanDrill(rig, t) || rigRank(rig) - rigRank(t.rig) >= careerTuning.board.outgrownBy);
+}
+
 /**
  * The job board after the career's last well: up to `offers` different wells
  * from the open templates, drawn from the career's seed and its well count,
- * so the same career shows the same board after a reload. Contracts are the
- * template's, cut to what the rank may take (daywork only past the bank line).
+ * so the same career shows the same board after a reload. The freshest types
+ * come first (staleness), and one is always the kind the player's rig was
+ * built for. Contracts are the template's, cut to what the rank may take
+ * (daywork only past the bank line).
  */
 export function jobBoard(career: Career, region?: string): Offer[] {
   const allowed = pastBankLine(career) ? (['daywork'] as ContractType[]) : contractsFor(rankOf(career));
   // On a pad, the board is the pad's next well and nothing else.
   if (career.pad) return [padOffer(career.pad, allowed)];
-  const everyOpen = openTemplates(career, region).filter((t) => workable(career, t));
-  const open = seasonPool(career, everyOpen, careerTuning.board.offers + career.fleet.length);
-  const board = career.log.length;
-  const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
-  const pool = [...open];
-  const offers: Offer[] = [];
-  const pads = careerTuning.pads;
+  const contractsOf = (t: WellTemplate) => (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
+  const everyOpen = openTemplates(career, region).filter((t) => workable(career, t) && contractsOf(t).length > 0);
   // A fleet sees one more offer for each of its other rigs.
   const wanted = careerTuning.board.offers + career.fleet.length;
-  const contractsOf = (t: WellTemplate) => (t.contracts ?? ['daywork']).filter((c) => allowed.includes(c));
+  const current = everyOpen.filter((t) => !outgrown(career, t));
+  const pool = [...seasonPool(career, current.length >= wanted ? current : everyOpen, wanted)];
+  const board = career.log.length;
+  const rng = Rng.fromSeed(`${career.seed}:${board}:board`);
+  const offers: Offer[] = [];
+  const pads = careerTuning.pads;
   const offer = (t: WellTemplate, seed: string): Offer =>
     // A pad's well count comes from its own stream, so boards without pads come out as they always did.
     pads.regions.includes(t.region)
       ? { templateId: t.id, wellSeed: `${seed}-1`, contracts: contractsOf(t), pad: { seed, wells: Rng.fromSeed(`${seed}:pad`).int(pads.wells[0] ?? 2, pads.wells[1] ?? 4), well: 1 } }
       : { templateId: t.id, wellSeed: seed, contracts: contractsOf(t) };
-  while (offers.length < wanted && pool.length > 0) {
-    const t = pool.splice(rng.int(0, pool.length - 1), 1)[0] as WellTemplate;
-    if (contractsOf(t).length > 0) offers.push(offer(t, `${career.seed}-${board}-${offers.length}`));
-  }
+  /** Puts one of the freshest templates in `from` on the board. */
+  const draw = (from: readonly WellTemplate[]): void => {
+    const freshest = Math.min(...from.map((t) => staleness(career, t)));
+    const fresh = from.filter((t) => staleness(career, t) === freshest);
+    const t = fresh[rng.int(0, fresh.length - 1)] as WellTemplate;
+    if (pool.includes(t)) pool.splice(pool.indexOf(t), 1);
+    offers.push(offer(t, `${career.seed}-${board}-${offers.length}`));
+  };
+  const notThrice = (t: WellTemplate): boolean => staleness(career, t) < 3;
+  // One well of the kind the player's rig was built for, in season if there is one.
+  const ownKind = (t: WellTemplate): boolean => t.rig === career.rig && notThrice(t);
+  const own = pool.some(ownKind) ? pool.filter(ownKind) : everyOpen.filter(ownKind);
+  if (own.length > 0) draw(own);
+  // The rest, never a type that was the last two wells running.
+  while (offers.length < wanted && pool.some(notThrice)) draw(pool);
   // Each rig Sundog has free (the player's and every stacked fleet rig) sees at
   // least one well it can drill, when one is open: an offshore or Arctic rig
   // drills only its own few templates, so a random board often had nothing for
@@ -680,14 +726,42 @@ export function jobBoard(career: Career, region?: string): Offer[] {
   // from the rig's own stream and seed, so sending another offer never changes it.
   const free = [{ uid: career.rigUid, rig: career.rig }, ...career.fleet.filter((r) => r.job === null)];
   for (const { uid, rig } of free) {
-    if (offers.some((o) => rigCanDrill(rig, templateById(o.templateId)!))) continue;
-    const fits = everyOpen.filter((t) => rigCanDrill(rig, t) && contractsOf(t).length > 0);
+    // A pad is drilled from the chair, so it's no work for a fleet rig.
+    const suits = (t: WellTemplate): boolean => rigCanDrill(rig, t) && (uid === career.rigUid || !pads.regions.includes(t.region));
+    if (offers.some((o) => suits(templateById(o.templateId)!))) continue;
+    const fits = everyOpen.filter(suits);
     if (fits.length === 0) continue;
     const t = fits[Rng.fromSeed(`${career.seed}:${board}:board:${uid}`).int(0, fits.length - 1)] as WellTemplate;
     offers.push(offer(t, `${career.seed}-${board}-rig${uid}`));
   }
+  const loan = region === undefined ? loanOffer(career, board) : null;
+  if (loan) offers.unshift(loan);
   // An offer already sent to a fleet rig is off the board.
   return offers.filter((o) => !offerSent(career, o));
+}
+
+/**
+ * The loaned triple (Kelbo, 21 Dec 2026: get out of Esker sooner): once a
+ * driller has `firstAfterWells` wells behind them, an operator lends a triple
+ * for one Coldspring well, on daywork. The offer waits on the board until
+ * it's drilled, and another comes `everyWells` wells after the last one, until
+ * Sundog has a triple of its own.
+ */
+function loanOffer(career: Career, board: number): Offer | null {
+  const loan = careerTuning.board.loan;
+  if (career.wellsDrilled < loan.firstAfterWells || rankOf(career) === 'relief' || pastBankLine(career)) return null;
+  const list = TEMPLATES[loan.region] ?? [];
+  if (list.some((t) => canDrill(career, t))) return null;
+  const last = career.log.map((w) => list.some((t) => isOfType(w.wellId, t))).lastIndexOf(true);
+  if (last >= 0 && career.log.length - last < loan.everyWells) return null;
+  const open = list.filter((t) => reputationOf(career) >= t.needs.reputation && workable(career, t));
+  // A type not lent last time, if there is one.
+  const fresh = open.filter((t) => !isOfType(career.log[last]?.wellId ?? '', t));
+  const from = fresh.length > 0 ? fresh : open;
+  if (from.length === 0) return null;
+  const seed = `${career.seed}-${board}-loan`;
+  const t = from[Rng.fromSeed(seed).int(0, from.length - 1)] as WellTemplate;
+  return { templateId: t.id, wellSeed: seed, contracts: ['daywork'], loan: t.rig };
 }
 
 /**
@@ -751,6 +825,11 @@ export function takePad(career: Career, offer: Offer): Career {
   return { ...career, pad: { templateId: offer.templateId, seed: offer.pad.seed, wells: offer.pad.wells, done: 0 } };
 }
 
+/** Pays an offer's rent, if it has one: the leased rig's price, up front and gone whatever the well does. */
+export function payRent(career: Career, offer: Offer): Career {
+  return offer.rentDollars ? { ...career, money: career.money - offer.rentDollars } : career;
+}
+
 /** Walks away from the pad part-way: the rest of its wells go, and so does some reputation. */
 export function quitPad(career: Career): Career {
   if (!career.pad) return career;
@@ -771,19 +850,29 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   const template = templateById(offer.templateId);
   if (!template) throw new Error(`No well template ${offer.templateId}`);
   // Old Nine is drilled on the bare single as it came, whatever Sundog owns.
-  const rig = template.bare ? template.rig : career.rig;
-  const well = generateWell(template, offer.wellSeed);
+  const rig = offer.loan ?? (template.bare ? template.rig : career.rig);
+  const well = { ...generateWell(template, offer.wellSeed), ...(offer.loan ? { loan: true } : {}) };
   // The well starts on the career's date, so its weather, sea and ice road
   // are the season's (docs/rules/SEASONS.md). A legend keeps its own month:
   // it's hand-made.
   if (template.legend) return { ...well, rig, contracts: [...offer.contracts] };
   const date = careerDate(career.day);
-  return { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
+  const dated = { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
+  // From Driller, some jobs carry a special term; a pad or a loaned rig is twist enough.
+  return offer.pad || offer.loan || rankOf(career) === 'relief' ? dated : withTwist(dated, offer.wellSeed);
 }
 
-/** True when an offer's well goes without Sundog's kit (Old Nine: the rig as it came). */
-export function offerIsBare(offer: Offer): boolean {
-  return templateById(offer.templateId)?.bare === true;
+/** The kit on the rig for an offer's well: none on Old Nine, the loaned rig's own and what travels on a loan, Sundog's otherwise. */
+export function kitForOffer(career: Career, offer: Offer): OwnedUpgrade[] {
+  if (templateById(offer.templateId)?.bare) return [];
+  return offer.loan ? kitOnto(career, offer.loan) : career.upgrades;
+}
+
+/** Sundog's kit on another rig: what travels comes along, and what is built into that rig is there, new. */
+function kitOnto(career: Career, rig: RigId): OwnedUpgrade[] {
+  const built = (RIGS[rig].comesWith ?? []) as UpgradeId[];
+  const kept = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels' && !built.includes(u.id));
+  return [...kept, ...built.map((id) => ({ id, secondHand: false }))];
 }
 
 // ------------------------------------------------------- the legend wells
@@ -820,11 +909,15 @@ export function legendBoard(career: Career): LegendSlot[] {
     if (!template) return [];
     const done = career.legends.find((l) => l.id === id) ?? null;
     let needs: LegendSlot['needs'] = null;
-    if (!template.bare && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
+    // A rig Sundog doesn't own can be leased for the one well (Kelbo, 21 Dec
+    // 2026: the last legend no longer waits on the semi's full price).
+    const lease = legendTuning.lease;
+    const leased = template.rig === lease.rig && !ownedRigs(career).includes(template.rig) && career.money >= lease.dollars;
+    if (!template.bare && !leased && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
     else if (pastBankLine(career)) needs = { bankLine: true };
     else if (regionClosed(career.seed, career.day, template.region)) needs = { breakup: true };
     const offer: Offer | null =
-      done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'] };
+      done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'], ...(leased ? { loan: template.rig, rentDollars: lease.dollars } : {}) };
     return [{ templateId: id, done, offer, needs: done ? null : needs }];
   });
 }
@@ -1016,16 +1109,12 @@ export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
   if (!rigsFor(rankOf(career)).includes(rig)) return 'rank';
   const cost = rigCost(career, rig);
   if (career.money < cost) return 'money';
-  // Kit that travels comes along; kit built into the new rig (the triple's
-  // autodriller) comes with it, new.
-  const built = (RIGS[rig].comesWith ?? []) as UpgradeId[];
-  const kept = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels' && !built.includes(u.id));
   return {
     ...career,
     money: career.money - cost,
     rig,
     rigSpent: RIGS[rig].price,
-    upgrades: [...kept, ...built.map((id) => ({ id, secondHand: false }))],
+    upgrades: kitOnto(career, rig),
     // A new rig: a new number (names and paint stay with the old one).
     rigUid: career.nextRigUid,
     nextRigUid: career.nextRigUid + 1,

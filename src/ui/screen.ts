@@ -29,7 +29,7 @@ import type { Command } from './controls';
 import { act, checkKillSheet, getWell, type Action } from '../sim/tour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
-import { formatter, readNumber } from './format';
+import { formatter, num, readNumber } from './format';
 import {
   brakeInCharge,
   faderSteps,
@@ -1301,7 +1301,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         // the career (Kelbo played several and wondered where the money went).
         const free = session.career !== null && WELL_CHOICES.includes(tour.wellId as WellChoice);
         setText(pauseWell, t(free ? 'pause.well.free' : 'pause.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }));
-        setText(pauseClock, t('pause.clock', { clock: view.clock, mode: view.mode }));
+        const due = well.twist?.hours;
+        const left = due === undefined ? 0 : Math.max(0, due - tour.seconds / 3600);
+        setText(pauseClock, [t('pause.clock', { clock: view.clock, mode: view.mode }), ...(due === undefined ? [] : [t('pause.rush', { hours: num(left, 1) })])].join(' '));
       }
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;

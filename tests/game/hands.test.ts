@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/hands.json';
-import { afterWell, cleanHands, firstHands, handVoices, lineFor, traitWorks, trustChange, trustWord, type WellForHands } from '../../src/game/hands';
+import type { CareerWell } from '../../src/game/career';
+import { afterWell, cleanHands, firstHands, handVoices, HAND_LINES, lastWellFor, lineFor, ROLES, type LastWell, traitWorks, trustChange, trustWord, type WellForHands } from '../../src/game/hands';
 import { hasString } from '../../src/data/strings';
 
 const clean: WellForHands = { handedOver: true, kicksKilledCleanly: 1, nearMisses: 1, recordables: [], lostTime: [], h2sExposures: 0 };
@@ -49,8 +50,26 @@ describe('crew personalities', () => {
     expect(traitWorks(gord!)).toBe(false);
     expect(traitWorks({ ...gord!, trust: 60 })).toBe(true);
     expect(traitWorks(mitch!)).toBe(true);
-    for (const w of ['wary', 'steady', 'trusts']) for (let n = 1; n <= 3; n++) expect(hasString(`hand.say.${w}.${n}`)).toBe(true);
-    expect(lineFor({ ...gord!, trust: 80 }, 4)).toBe('hand.say.trusts.2');
+  });
+
+  it('says something about the last well, in each role\u2019s own words', () => {
+    const kinds = (Object.keys(HAND_LINES) as LastWell[]).flatMap((k) => (k === 'clean' ? ['clean.wary', 'clean.steady', 'clean.trusts'] : [k]).map((key) => [key, HAND_LINES[k]] as const));
+    for (const role of ROLES) for (const [key, n] of kinds) for (let i = 1; i <= n; i++) expect(hasString(`hand.say.${role}.${key}.${i}`), `${role} ${key} ${i}`).toBe(true);
+
+    const well = (over: Partial<CareerWell>): CareerWell => ({ wellId: 'esker-01~a', contract: 'daywork', outcome: 'handedOver', profit: 1000, reputationChange: 4, recordables: 0, lostTime: 0, assisted: false, day: 5, ...over });
+    expect(lastWellFor([])).toBe('first');
+    expect(lastWellFor([well({})])).toBe('clean');
+    expect(lastWellFor([well({ kicksKilled: 1 })])).toBe('kick');
+    expect(lastWellFor([well({ kicksKilled: 1, recordables: 1 })])).toBe('hurt');
+    expect(lastWellFor([well({ profit: -5 })])).toBe('broke');
+    expect(lastWellFor([well({ wellId: 'legend-esker~a' })])).toBe('legend');
+    // A fleet rig's lost well isn't this crew's.
+    expect(lastWellFor([well({}), well({ outcome: 'lost', offScreen: { uid: 2, rig: 'double' } })])).toBe('clean');
+
+    // The whole crew has a different thing to say, and a hand's line moves on well by well.
+    const crew = firstHands().crew;
+    expect(new Set(crew.map((h) => lineFor(h, [well({})]))).size).toBe(4);
+    expect(lineFor(crew[0]!, [well({})])).not.toBe(lineFor(crew[0]!, [well({}), well({})]));
   });
 
   it('never loses a hand on a good well, and never the toolpush', () => {

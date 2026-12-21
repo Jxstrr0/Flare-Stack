@@ -1,6 +1,7 @@
 {
-  "about": "Legend wells (milestone 12, docs/rules/LEGENDS.md). wells: the legend template ids in board order (one per region). feeScale: a legend's turnkey price over a normal turnkey price for the same well. handOverReputation: reputation for handing a legend over (a lost legend costs the usual). botKit: the kit the balance bot gives the careful and greedy drivers on each region's legend, the region's usual kit; Old Nine is drilled on the bare single, so Esker has none.",
+  "about": "Legend wells (milestone 12, docs/rules/LEGENDS.md). wells: the legend template ids in board order (one per region). feeScale: a legend's turnkey price over a normal turnkey price for the same well. lease: a rig Sundog can lease for one legend well, and the price up front (a third of the semi's own price). handOverReputation: reputation for handing a legend over (a lost legend costs the usual). botKit: the kit the balance bot gives the careful and greedy drivers on each region's legend, the region's usual kit; Old Nine is drilled on the bare single, so Esker has none.",
   "wells": ["legend-esker", "legend-coldspring", "legend-fireweed", "legend-ossara", "legend-greybanks", "legend-frostbank"],
+  "lease": { "rig": "semi", "dollars": 6000000 },
   "feeScale": 1.5,
   "handOverReputation": 10,
   "botKit": {

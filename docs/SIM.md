@@ -410,6 +410,27 @@ left in the hole and the whipstock, and a new bit. These costs go in the
 well's Other line. Never on the guided or lesson wells, and not while shut
 in, running casing or at TD. Tour shape: `tour.stuck` (save 16).
 
+## Eerie moments (`eerie.ts`)
+
+Most Esker wells never kick, so about one job-board or daily well in six
+carries an eerie moment (Kelbo, 21 Dec 2026; numbers in `eerie.json`). Which
+one, and the depth it waits for (35 to 80% of the way down), come from the
+tour's seed on a stream of its own, so nothing else on the well shifts. It
+starts only while drilling on a well with no kick so far, and it never decides
+a well. Its radio lines hand the clock back from Skip.
+
+- **Strange gas:** three equal gas peaks ten minutes apart from rock that
+  can't flow. The gas is on the gauge (55 units a peak); the pits stay steady.
+  Never on a helium well.
+- **Old mine:** Esker, above 3,600 ft. The bit drops, the pits lose 12 bbl in a
+  minute, and wood comes over the shakers. The derrickhand then zeroes the count, as
+  after any cured loss, so a later kick still shows.
+- **Light on the horizon:** land rigs, from 22:00 to 04:00. A glow far past the
+  lease grows, turns out to be another rig's flare, and goes out about an hour
+  later (`farLight()`, drawn by `src/render/night.ts`; `?scene=eerie&at=1`).
+
+Lesson, legend and free-play wells have none.
+
 ## Known simplifications
 
 - Stuck pipe has no spotting fluid, no free-point log and no backing off

@@ -111,6 +111,16 @@ export function supporterOnly(id: SwatchId): boolean {
   return (paint.supporterOnly as string[]).includes(id);
 }
 
+/** The daily-tour streak that earns a colour, in days (paint.json streakDays), or 0 for a colour everyone has. */
+export function streakDays(id: SwatchId): number {
+  return (paint.streakDays as Partial<Record<SwatchId, number>>)[id] ?? 0;
+}
+
+/** The next colour a longer streak earns, or null once they're all earned. */
+export function nextStreakPaint(longest: number): SwatchId | null {
+  return SWATCHES.filter((id) => streakDays(id) > longest).sort((a, b) => streakDays(a) - streakDays(b))[0] ?? null;
+}
+
 /**
  * The paint as it shows: a Supporter-only colour shows only for a Supporter,
  * and falls back to the part's stock colour otherwise (the save keeps it, so
