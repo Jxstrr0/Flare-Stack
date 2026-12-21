@@ -1329,13 +1329,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (shot || wide) applyShot();
     scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
-    const halfH = Math.tan((camera.fov / 2) * DEG) * 0.5;
+    const halfH = Math.tan((baseFov / 2) * DEG) * 0.5;
     const halfW = halfH * aspect;
     const [sill, mullion, header] = frame.children as THREE.Mesh[];
     sill!.position.y = -halfH + 0.02;
     header!.position.y = halfH - 0.01;
     mullion!.position.x = -halfW * 0.38;
     mullion!.scale.y = halfH;
+    // The frost fills it, just behind the bars (leaning in scales the whole frame: fitZoom).
+    const behind = -night.frostView.position.z / 0.5;
+    night.frostView.scale.set(2 * halfW * behind, 2 * halfH * behind, 1);
   }
 
   /** The window's height and pixel ratio, for sizing particles to the view. */
