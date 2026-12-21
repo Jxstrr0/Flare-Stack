@@ -83,7 +83,7 @@ describe('attribution ledger', () => {
         // Big files live on the studio's assets host, in this game's folder
         // only (the page policy allows nothing else), never in this repo.
         expect(file.startsWith('https://assets.longlight.games/flarestack/'), `${row.id}: ${file} on the assets host`).toBe(true);
-      } else if (file.startsWith('tools/')) {
+      } else if (file.startsWith('tools/') || file.startsWith('src/')) {
         expect(existsSync(join(root, file)), `${row.id}: ${file} exists`).toBe(true);
       } else {
         expect(existsSync(join(publicDir, file)), `${row.id}: public/${file} exists`).toBe(true);
@@ -95,6 +95,15 @@ describe('attribution ledger', () => {
     const credited = new Set(ledger.rows.map((r) => r.file));
     const missing = filesUnder(join(publicDir, 'assets')).filter((f) => !credited.has(f));
     expect(missing, 'files with no ledger row').toEqual([]);
+  });
+
+  it('has a row for every crew portrait (drawn from Rocketbox people)', () => {
+    const credited = new Set(ledger.rows.map((r) => r.file));
+    const missing = readdirSync(join(root, 'src/ui/pictures'))
+      .filter((f) => f.startsWith('hand-'))
+      .map((f) => `src/ui/pictures/${f}`)
+      .filter((f) => !credited.has(f));
+    expect(missing, 'portraits with no ledger row').toEqual([]);
   });
 
   it('has a row for every Blender texture, and packs only copy them unchanged', () => {

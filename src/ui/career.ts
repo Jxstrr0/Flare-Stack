@@ -14,6 +14,7 @@ import type { CompanyRefusal, SponsorId } from '../game/company';
 import type { RigId } from '../sim/data';
 import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
 import { careerView, type CareerView, type RigPaintButton, type ShopButton } from './careerview';
+import { picture, type PictureKind } from './pictures';
 import { createRigLookCard } from './rigLook';
 import { defaultRigName, type RigLook } from '../game/rigLook';
 import { countTo } from './motion';
@@ -68,6 +69,12 @@ export interface CareerHooks {
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
 const CONFIRM_MS = 4000;
+
+/** A card's picture (src/ui/pictures.ts) as a list to spread into its parts: empty when there's none yet. */
+function pic(kind: PictureKind, id: string): HTMLElement[] {
+  const p = picture(kind, id);
+  return p ? [p] : [];
+}
 
 export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const title = el('h2', { id: 'career-title', class: 'overlay__title', tabindex: -1 });
@@ -410,6 +417,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           buttons.push(buyButton(item.buySecondHand, formatPrice(item.buySecondHand), () => hooks.onBuyKit(item.id, true, fitFor), done));
         }
         return el('li', { class: 'career__offer' }, [
+          ...pic('kit', item.id),
           el('span', { class: 'career__offer-title' }, [item.name]),
           el('span', { class: 'career__offer-facts' }, [item.effect]),
           el('span', { class: 'career__offer-facts' }, [item.owned ? `${item.kind} · ${item.owned}` : item.kind]),
@@ -464,6 +472,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       ? []
       : [
           el('li', { class: 'career__offer' }, [
+            ...pic('rig', view.rig.rig),
             el('span', { class: 'career__offer-title' }, [view.rig.title]),
             el('div', { class: 'career__buys' }, [paintButton(view.rig.uid, view.rig.paint)]),
           ]),
@@ -474,6 +483,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       ...view.shop.rigs.map((rig) => {
         const done = t('career.rig.bought', { rig: tDynamic(`career.rig.${rig.rig}`) });
         return el('li', { class: 'career__offer' }, [
+          ...pic('rig', rig.rig),
           el('span', { class: 'career__offer-title' }, [rig.title]),
           el('span', { class: 'career__offer-facts' }, [rig.facts]),
           el('span', { class: 'career__offer-facts' }, [rig.note]),
@@ -529,6 +539,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           );
         }
         return el('li', { class: 'career__offer' }, [
+          ...pic('rig', rig.rig),
           el('span', { class: 'career__offer-title' }, [rig.title]),
           el('span', { class: 'career__offer-facts' }, [rig.status]),
           el('span', { class: 'career__offer-facts' }, [rig.kit]),
@@ -539,6 +550,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     handsList.replaceChildren(
       ...view.hands.list.map((h) =>
         el('li', { class: 'career__offer career__hand', 'data-trust': h.word }, [
+          ...pic('hand', h.id),
           el('span', { class: 'career__offer-title' }, [h.name]),
           el('span', { class: 'career__offer-facts career__trust' }, [h.trust]),
           el('span', { class: 'career__offer-facts' }, [h.trait]),
