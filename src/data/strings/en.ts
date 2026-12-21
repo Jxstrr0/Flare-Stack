@@ -488,8 +488,6 @@ export const en = {
   'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
   'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',
-  'news.quickLoad': 'The rig loads much sooner: a first visit downloads half as much, and the start screen shows its rig right away.',
-  'news.fullGraphics': 'Auto graphics no longer gets stuck on Lite, for example after a visit in Low Power Mode.',
   'news.blowoutSound': 'A blowout now sounds like one: the gas roars, the fire crackles and the cab shakes until the crew is clear.',
   'news.evenVoices': 'Crew voices are evened out, so the toolpush is easy to hear, and the rig carries better on a phone speaker.',
   'news.jobBoard': 'The job board shows what each well should pay, how long it takes at par and what to watch for.',
