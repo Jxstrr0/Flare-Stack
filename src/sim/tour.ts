@@ -694,7 +694,23 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   if (sourFt !== null) say(state.radio, 0, 'toolpush', 'radio.h2sBriefing', 'info', { depthFt: Math.round(sourFt / 100) * 100 }, 0);
   // A helium well: the gas detector won't see it coming (ESKER.md, section 8).
   if (well.helium) say(state.radio, 0, 'toolpush', 'radio.heliumBriefing', 'info', {}, 0);
+  // The job's special term, said once at the start.
+  const twist = well.twist;
+  if (twist?.id === 'rush') say(state.radio, 0, 'toolpush', 'radio.twist.rush', 'info', { hours: twist.hours ?? 0 }, 0);
+  if (twist?.id === 'tight') say(state.radio, 0, 'mudLogger', 'radio.twist.tight', 'info', {}, 0);
+  if (twist?.id === 'lostMud') say(state.radio, 0, 'toolpush', 'radio.twist.lostMud', 'info', { depthFt: twist.depthFt ?? 0 }, 0);
+  if (twist?.id === 'quiet') say(state.radio, 0, 'toolpush', 'radio.twist.quiet', 'info', {}, 0);
   return state;
+}
+
+/** A rush job: the toolpush calls the clock once near the end and once when it runs out. */
+function rushClock(state: TourState, well: WellSpec, dt: number): void {
+  const hours = well.twist?.hours;
+  if (hours === undefined) return;
+  const passed = (atHours: number): boolean => state.seconds >= atHours * 3600 && state.seconds - dt < atHours * 3600;
+  const left = hours * drill.calls.rushLeftShare;
+  if (passed(hours - left)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushSoon', 'info', { hours: round1(left) }, 0);
+  if (passed(hours)) say(state.radio, state.seconds, 'toolpush', 'radio.twist.rushLate', 'info', {}, 0);
 }
 
 /** Moves the tour forward by `dtSeconds` of game time (1 or less per call). */
@@ -706,6 +722,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const dt = Math.min(dtSeconds, 1);
   const minutes = dt / 60;
   state.seconds += dt;
+  rushClock(state, well, dt);
   const region = regionOf(well);
   updateWeather(state, well, region, streams.weather);
   // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
@@ -1592,6 +1609,8 @@ function arrivals(state: TourState, well: WellSpec): void {
  * gets there.
  */
 function lookAhead(state: TourState, well: WellSpec): void {
+  // A tight hole: he has been told to keep it to himself.
+  if (well.twist?.id === 'tight') return;
   const c = drill.calls;
   well.layers.forEach((layer, i) => {
     if (i <= state.warnedLayer) return;
@@ -1617,7 +1636,8 @@ function updateRopAverage(state: TourState, rop: number, dt: number, formationJu
   // the rate has to jump and the formation at the bit has to drill faster
   // than the one just above at the same weight and rpm. Without that second
   // test every push on the brake was a break (Kelbo, 21 Dec 2026).
-  if (before > 50 && rop > before * drill.drillingBreakRatio && formationJump >= drill.drillingBreakFormationRatio) {
+  // On a tight hole nobody calls it.
+  if (getWell(state.wellId).twist?.id !== 'tight' && before > 50 && rop > before * drill.drillingBreakRatio && formationJump >= drill.drillingBreakFormationRatio) {
     if (state.heat.mwdDark) {
       // The MWD is dark: the mud logger sees the break in the cuttings a bottoms-up later.
       if (!state.heat.lateBreak) state.heat.lateBreak = { atSeconds: state.seconds + bottomsUpSeconds(state), ftHr: Math.round(rop) };

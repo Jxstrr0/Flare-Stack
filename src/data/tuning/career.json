@@ -33,6 +33,15 @@
     "cheapTemplates": 3,
     "risks": { "most": 2, "narrowWindowPpg": 1.75, "thinZoneFt": 40, "highPressurePpg": 13.5 }
   },
+  "twists": {
+    "about": "Jobs with a twist (Kelbo, 21 Dec 2026; src/game/twists.ts): from Driller, this chance that a well offered to the player carries one special term. Each term pays share x what the well should make at par on its best contract, at least minDollars, fixed when offered. rush: the clock is parScale x par hours, and a late handover costs lateShare. lostMud: the weak rock fractures windowPpg over its section's planned mud. No twist on pads, loaned rigs or legend wells. My picks, not yet reviewed by Kelbo.",
+    "chance": 0.35,
+    "minDollars": 1000,
+    "rush": { "share": 0.35, "lateShare": 0.2, "parScale": 1.1 },
+    "tight": { "share": 0.2 },
+    "lostMud": { "share": 0.3, "windowPpg": 0.6 },
+    "quiet": { "share": 0.2 }
+  },
   "rigMoveDays": 1,
   "pads": {
     "about": "Pads (docs/rules/FIREWEED.md, section 7). A job in one of these regions is a pad: wells (2 to 4, drawn per offer) from one template, drilled one after another from one surface spot, each with its own seed, report and pay. Taking a pad takes all its wells; walking away part-way costs quitReputation. Between pad wells the rig walks walkHours in place of the rig move day (rigMoveDays), and the operator pays bonusDollars for every pad well after the first (the move it didn't have to pay for). A lost well ends the pad.",

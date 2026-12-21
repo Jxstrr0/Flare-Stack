@@ -13,6 +13,7 @@ import { kickGrade } from '../sim/kill';
 import { RIGS, type WellSpec } from '../sim/data';
 import { markupScale, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { getWell, inZonePct, rigOf, type TourState } from '../sim/tour';
+import { termResult, type TermResult } from './twists';
 
 /** Why reputation moved, for the report to name each line. */
 export type ReputationReason =
@@ -51,7 +52,9 @@ export interface Settlement {
   costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
   /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
   consumablesPaidBy: 'operator' | 'sundog';
-  /** Fee and bonus less what Sundog paid, dollars. */
+  /** The job's special term, if it had one: whether it was met and what it paid or cost (src/game/twists.ts). */
+  term?: TermResult;
+  /** Fee, bonus, standby and special term less what Sundog paid, dollars. */
   profit: number;
   reputation: { change: number; reasons: { id: ReputationReason; change: number }[] };
 }
@@ -117,6 +120,7 @@ export function settle(tour: TourState): Settlement {
   const standby = weatherStandby(well, plan, weatherHours);
   const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
   const paid = costs.rig + costs.repairs + (consumablesPaidBy === 'sundog' ? consumables : 0);
+  const term = termResult(well, tour, outcome === 'handedOver');
   return {
     contract: plan.contract,
     outcome,
@@ -127,7 +131,8 @@ export function settle(tour: TourState): Settlement {
     standby,
     costs,
     consumablesPaidBy,
-    profit: fee + bonus + standby - paid,
+    ...(term ? { term } : {}),
+    profit: fee + bonus + standby + (term?.dollars ?? 0) - paid,
     reputation: reputationFor(tour, outcome),
   };
 }

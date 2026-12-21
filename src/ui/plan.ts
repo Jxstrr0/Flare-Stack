@@ -57,6 +57,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   // On a daily tour: what counts, and the time to beat (docs/DAILY.md).
   const daily = el('p', { class: 'overlay__note plan__daily', hidden: true });
   const facts = el('p', { class: 'overlay__note' });
+  const twist = el('p', { class: 'career__offer-twist', hidden: true });
   const safety = el('p', { class: 'plan__safety', hidden: true });
   // One of the named hands, in a word before the well (docs/rules/CREW.md).
   const hello = el('p', { class: 'overlay__note plan__hello', hidden: true });
@@ -246,6 +247,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
           wellLine,
           daily,
           facts,
+          twist,
           safety,
           hello,
           sea,
@@ -335,6 +337,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     lastView = v;
     setText(wellLine, v.well);
     setText(facts, v.facts);
+    twist.hidden = v.twist === null;
+    setText(twist, v.twist ?? '');
     setText(shoeLabel, v.shoe);
     setAttr(presetDefault, 'aria-pressed', v.presets.default ? 'true' : 'false');
     setAttr(presetNoCasing, 'aria-pressed', v.presets.noCasing ? 'true' : 'false');

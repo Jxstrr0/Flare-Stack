@@ -114,6 +114,13 @@ const NOT_VOICED = [
   'radio.sidetrackDone',
   // Helium wells (ESKER.md, section 8): a briefing line, kept as text (voice stays modest).
   'radio.heliumBriefing',
+  // Jobs with a twist: text, like the other briefings.
+  'radio.twist.rush',
+  'radio.twist.rushSoon',
+  'radio.twist.rushLate',
+  'radio.twist.tight',
+  'radio.twist.lostMud',
+  'radio.twist.quiet',
 ];
 
 /** Every radio key the sim can say: plain keys in src/sim, plus the ones it builds. */

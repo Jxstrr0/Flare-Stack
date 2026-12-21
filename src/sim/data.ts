@@ -214,6 +214,22 @@ export interface TutorialSpec {
   startCuttingsPct?: number;
 }
 
+/**
+ * A job's one special term (src/game/twists.ts). rush: hand over within
+ * `hours`. tight: a confidential well, so the mud logger doesn't call the rock
+ * ahead or a drilling break. lostMud: the well next door lost its mud at
+ * `depthFt`. quiet: no kicks.
+ */
+export interface WellTwist {
+  id: 'rush' | 'tight' | 'lostMud' | 'quiet';
+  /** Paid at handover if the term is met, dollars. */
+  dollars: number;
+  /** rush: the clock, game hours from the start of the tour, and what a late handover costs, dollars. */
+  hours?: number;
+  lateDollars?: number;
+  depthFt?: number;
+}
+
 export interface WellSpec {
   id: string;
   region: string;
@@ -245,6 +261,8 @@ export interface WellSpec {
   helium?: boolean;
   /** The rig is lent by the operator for this well (the career's loaned triple): a lost well costs Sundog only the insurance excess. */
   loan?: boolean;
+  /** The job's special term, if it has one. */
+  twist?: WellTwist;
   /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
   quietDrillingScale?: number;
   killCirculationMaxRealMinutes?: number;

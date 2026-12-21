@@ -71,6 +71,8 @@ export interface PlanSectionView {
 export interface PlanView {
   well: string;
   facts: string;
+  /** The job's special term, if it has one. */
+  twist: string | null;
   /** The surface shoe's label on the chart. */
   shoe: string;
   presets: { default: boolean; noCasing: boolean };
@@ -238,6 +240,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
           shoe: f.full(f.depth, well.shoeFt),
           mud: f.full(f.density, well.startMudPpg),
         }),
+    twist: twistLine(well, f),
     shoe: t('plan.shoe', { depth: f.full(f.depth, well.shoeFt) }),
     presets: {
       default:
@@ -277,6 +280,21 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       bonus: `${num(economy.contracts.bonusShare * 100)}%`,
     }),
   };
+}
+
+/** The job's special term in one line, for the offer and the plan screen; null when it has none. */
+export function twistLine(well: WellSpec, f: Formatter): string | null {
+  const twist = well.twist;
+  if (!twist) return null;
+  return t('career.twist.line', {
+    term: tDynamic(`career.twist.${twist.id}.name`),
+    about: tDynamic(`career.twist.${twist.id}.about`, {
+      bonus: f.money(twist.dollars),
+      late: f.money(twist.lateDollars ?? 0),
+      hours: num(twist.hours ?? 0),
+      depth: f.full(f.depth, twist.depthFt ?? 0),
+    }),
+  });
 }
 
 /**

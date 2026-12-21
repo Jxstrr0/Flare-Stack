@@ -117,6 +117,24 @@ shows the same two lines.
 A well from a single's template drilled on the double uses the double
 (`wellForOffer`).
 
+### Jobs with a twist
+
+From Driller, about one offer in three carries one special term (Kelbo,
+21 Dec 2026; `src/game/twists.ts`, numbers in `career.json` `twists`). It is
+drawn from the well's seed, and its dollars are a share of what the well
+should make at par, fixed when it is offered. The offer, the plan screen and
+the first radio call say it; the report has a line for it.
+
+| Term | What it asks | Met | Missed |
+| --- | --- | --- | --- |
+| Rush job | Hand over within 1.1 x par hours. The toolpush calls the last fifth and the end; the pause card counts down. Never offshore or on the ice road. | +35% | late: -20% |
+| Tight hole | The mud logger doesn't call the rock ahead or a drilling break. Pit, gas and loss calls stay. | +20% | |
+| Trouble next door | One layer fractures 0.6 ppg over the planned mud. The forecast shows it. Vertical wells only. | +30% | |
+| No-kick bonus | No kick on the well's record. | +20% | |
+
+A well that isn't handed over pays nothing on its term. Pads, loaned rigs,
+legend wells and wells sent to a fleet rig have none.
+
 ## Pads (Fireweed Basin)
 
 A job from a region in `career.json` `pads.regions` (Fireweed) is a pad:

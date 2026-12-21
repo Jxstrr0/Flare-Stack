@@ -2076,6 +2076,14 @@ button {
   color: var(--text-dim);
 }
 
+/* A job's special term: set off by a bar, not by colour alone. */
+.career__offer-twist {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--text);
+  font-size: 0.95rem;
+}
+
 /* What the job should make: the line to compare between offers. */
 .career__offer-pay {
   font-size: 0.95rem;

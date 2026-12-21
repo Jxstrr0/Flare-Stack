@@ -48,7 +48,7 @@ import { defaultChoices, makePlan, parProfit, type ContractType } from '../sim/p
 import { risksOf } from '../game/risks';
 import { careerMap, type CareerMapView } from './careermap';
 import { num, type Formatter } from './format';
-import { safetyLine } from './planview';
+import { safetyLine, twistLine } from './planview';
 
 /** One well on the job board. */
 export interface OfferCard {
@@ -61,6 +61,8 @@ export interface OfferCard {
   pay: string;
   /** What the forecast says to watch for (src/game/risks.ts). */
   risk: string;
+  /** The job's special term, if it has one. */
+  twist: string | null;
   /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after, or the terms of a loaned rig; null for a plain well. */
   pad: string | null;
   /** True when the rig the player sits in can drill it (a fleet's board holds wells for its other rigs too). */
@@ -628,6 +630,7 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     }),
     pay: payLine(well, offer.contracts, f),
     risk: riskLine(well),
+    twist: twistLine(well, f),
     pad: offer.loan ? t('career.offer.loan', { rig: tDynamic(`career.rig.${offer.loan}`), excess: f.money(RIGS[offer.loan].price * economy.blowout.loanExcessShare) }) : padLine(offer, f),
   };
 }

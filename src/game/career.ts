@@ -25,6 +25,7 @@ import { dayOfYear, deadlineDay, forecastSeason } from '../sim/arctic';
 import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
+import { withTwist } from './twists';
 import { offerSent, ownedRigs, resolveFleet, rigCanDrill, rigRank, type Callout, type FleetResult, type FleetRig } from './fleet';
 import { companyPerDay, cushioned, joiningTrust, newCompany, sponsorsGain, starAfterWells, yardStars, type Company } from './company';
 import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
@@ -851,7 +852,9 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   // it's hand-made.
   if (template.legend) return { ...well, rig, contracts: [...offer.contracts] };
   const date = careerDate(career.day);
-  return { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
+  const dated = { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
+  // From Driller, some jobs carry a special term; a pad or a loaned rig is twist enough.
+  return offer.pad || offer.loan || rankOf(career) === 'relief' ? dated : withTwist(dated, offer.wellSeed);
 }
 
 /** The kit on the rig for an offer's well: none on Old Nine, the loaned rig's own and what travels on a loan, Sundog's otherwise. */

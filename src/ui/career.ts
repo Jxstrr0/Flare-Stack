@@ -406,6 +406,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           el('span', { class: 'career__offer-facts' }, [card.facts]),
           el('span', { class: 'career__offer-pay' }, [card.pay]),
           el('span', { class: 'career__offer-facts' }, [card.risk]),
+          ...(card.twist ? [el('span', { class: 'career__offer-twist' }, [card.twist])] : []),
           ...(card.pad ? [el('span', { class: 'career__offer-facts' }, [card.pad])] : []),
           ...(card.takeNote ? [el('span', { class: 'career__offer-facts' }, [card.takeNote])] : []),
           take,
