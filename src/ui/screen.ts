@@ -109,7 +109,7 @@ export interface ScreenHooks {
   /** A finger moved a fader across a step (src/ui/fader.ts): tick the phone and click. */
   onDetent?: () => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
-  onGuideDone: () => void;
+  onGuideDone: (by?: Action | 'card') => void;
   /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
   onAck: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
@@ -336,8 +336,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     guideText,
     el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
   ]);
-  guideBox.addEventListener('click', () => hooks.onGuideDone());
+  guideBox.addEventListener('click', () => hooks.onGuideDone('card'));
+  const guideHint = guideBox.querySelector('.visually-hidden') as HTMLElement;
   let guideShown: string | null = null;
+  // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
+  // and WOB read as words until the player has met them once.
+  let plainShown: boolean | null = null;
 
   // --- Gauges ------------------------------------------------------------------
   const ranges: Record<GaugeId, [number, number, number?]> = {
@@ -512,7 +516,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   };
   const press = (action: Action): void => {
     const session = getSession();
-    hooks.onGuideDone(); // using a control answers the guide card
+    hooks.onGuideDone(action); // using a control answers the guide card
     if (act(session.tour, action) && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
@@ -1010,14 +1014,34 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
 
+      const plain = !!getWell(tour.wellId).guide;
+      if (plain !== plainShown) {
+        plainShown = plain;
+        for (const id of ['spp', 'ecd'] as const) {
+          const label = gauges.get(id)?.root.querySelector('.gauge__label');
+          if (label) setText(label as HTMLElement, plain ? tDynamic(`gauge.plain.${id}`) : t(`gauge.${id}`));
+        }
+        const wob = faders.get('wob')?.root.querySelector('.fader__label');
+        if (wob) setText(wob as HTMLElement, plain ? t('fader.plain.wob') : t('fader.wob'));
+      }
+
+      // The first tour starts bare: the alarm row waits for the first kick and
+      // the Kill tab for the kill sheet, so the toolpush brings each one up.
+      const seen = session.guide?.seen;
+      cab.tabs.kill.hidden = !!seen && !seen.includes('killSheet');
+      const lampsLater = !!seen && !seen.includes('gain');
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
       const guideKey = showing && `${showing}:${settings.units}`;
+      lampRow.hidden = showing !== null || lampsLater;
       if (guideKey !== guideShown) {
         guideShown = guideKey;
         guideBox.hidden = showing === null;
+        // The kick card waits for Shut in: tapping it does nothing.
+        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : t('guide.carryOn')}`);
+        setData(guideBox, 'wait', showing === 'gain' ? 'true' : 'false');
         radioBox.hidden = showing !== null;
-        lampRow.hidden = showing !== null;
+
         for (const target of Object.values(guideTargets)) delete target.dataset.guide;
         if (showing) {
           const f = formatter(settings.units);

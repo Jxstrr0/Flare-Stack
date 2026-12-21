@@ -394,8 +394,10 @@ async function boot(): Promise<void> {
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, performance.now());
     },
-    onGuideDone(): void {
+    onGuideDone(by?: string): void {
       if (!session.guide?.showing) return;
+      // The first kick: only Shut in carries on, so nobody drills through it.
+      if (session.guide.showing === 'gain' && by !== 'shutIn') return;
       session.guide.showing = null;
       saveSession(session);
     },

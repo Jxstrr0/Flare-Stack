@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.30.0 (super-deep Ossara wells; after 1.2.29.0's alarm acknowledge and calmer calls), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.32.0 (helium wells in Esker; after 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -651,6 +651,12 @@ detents, precision drag and − / + buttons).
       there (the storage is shared with every itch game), and the pause
       card's Passport and Support Longlight links are hidden (docs/ITCH.md)
       (1.2.30.0)
+- [x] A first tour that teaches (itch review, 21 Dec 2026): on the guided
+      well only Shut in carries on past the first kick (tapping the card or
+      another control used to let the tour finish without ever shutting
+      in), SPP, ECD and WOB read Pump psi, Hole weight and Bit weight, and
+      the alarm row and the Kill tab stay hidden until the toolpush brings
+      them up (1.2.31.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

@@ -120,6 +120,8 @@ export const en = {
   'gauge.dd.none': 'no call',
   'gauge.dd.rotate': 'rotate',
   'gauge.rate': 'Rate',
+  'gauge.plain.spp': 'Pump psi',
+  'gauge.plain.ecd': 'Hole weight',
   'gauge.pages': 'Gauges, page {page} of {pages}',
   'gauge.page.1': 'Core gauges',
   'gauge.page.2': 'Mud and flow gauges',
@@ -173,6 +175,7 @@ export const en = {
 
   // Faders
   'fader.wob': 'WOB',
+  'fader.plain.wob': 'Bit weight',
   'fader.rotary': 'Rotary',
   'fader.pumps': 'Pumps',
   'fader.mud': 'Mud',
@@ -265,6 +268,7 @@ export const en = {
 
   // --- Guided first tour (src/game/guide.ts): the clock stops for each ---
   'guide.carryOn': 'Tap to carry on.',
+  'guide.holdShutIn': 'Hold Shut in to carry on.',
   'guide.connection': 'First connection. Every {joint} the crew adds a joint and the pumps stop, so only the mud\u2019s weight holds the well. Watch the pit: if it climbs now, she\u2019s flowing.',
   'guide.flowCheck': 'Drilling break: the bit sped up, so you\u2019re in the sand, and sands carry pressure. Tap Flow check: pumps off, and watch the pit for 15 minutes.',
   'guide.gain': 'She\u2019s flowing: the pit is gaining with the pumps off. That\u2019s a kick, and every barrel makes it harder to kill. Hold Shut in.',
@@ -470,6 +474,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
   'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',

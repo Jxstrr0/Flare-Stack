@@ -2,6 +2,7 @@
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
     { "version": "1.2.32.0", "lines": ["news.helium"] },
+    { "version": "1.2.31.0", "lines": ["news.firstTour"] },
     { "version": "1.2.30.0", "lines": ["news.superDeep"] },
     { "version": "1.2.29.0", "lines": ["news.ack", "news.calmCalls"] },
     { "version": "1.2.26.0", "lines": ["news.weather", "news.shake"] },
