@@ -485,6 +485,8 @@ export const en = {
   'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
   'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',
+  'news.floorView': 'The view from the cab keeps the rig floor in sight, and leans in when the crew works at the table. The shaker camera stays small until something is up.',
+  'news.offshoreDeck': 'The offshore rigs stand on a steel deck now: no more prairie, power poles or gravel out at sea.',
   'news.speedSwitch': 'New speed switch: 1×, 4× and Skip side by side. When a warning holds the clock at 1×, the switch turns amber and the corner says why.',
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
   'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',

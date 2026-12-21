@@ -322,7 +322,11 @@ class Builder:
 
     def to_object(self, name: str) -> bpy.types.Object:
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        # The ground's boxes have no undersides, and an open box gives Blender
+        # nothing to tell inside from outside (some of the heavy's pad tiles
+        # came out face down and didn't draw). They are made facing out: leave them.
+        ground = {self.materials.index(m) for m in ("pad", "berm", "mats")}
+        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f.material_index not in ground])
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
         self.bm.free()

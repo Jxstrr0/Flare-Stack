@@ -2,7 +2,7 @@
 // and the eyes drift back to the work a few seconds after you let go.
 
 import { describe, expect, it } from 'vitest';
-import { createGaze, dragGaze, lookingAway, settleGaze, tapGaze } from '../../src/render/gaze';
+import { createGaze, dragGaze, followTilt, lookingAway, settleGaze, tapGaze, tiltFor } from '../../src/render/gaze';
 import tuning from '../../src/data/tuning/render.json';
 
 const G = tuning.cabin.gaze;
@@ -45,5 +45,35 @@ describe('looking around the doghouse', () => {
     expect(g.yawDeg).toBeCloseTo(40, 6); // a finger is down
     for (let i = 0; i < 600; i++) settleGaze(g, 1 / 60, false);
     expect(lookingAway(g)).toBe(false);
+  });
+});
+
+describe('following the top drive', () => {
+  // A phone's window held upright: chips on top, tabs below.
+  const C = tuning.camera;
+  const band = { bottom: -0.75, top: 0.8 };
+  const at = (f: number): number => band.bottom + (band.top - band.bottom) * f;
+  const tilt = (height: number, f: number, vfov: number): number => tiltFor(height, at(f), C.y, C.z, vfov);
+
+  it('keeps the rig floor in the window with the top drive anywhere, sitting back or leaning in', () => {
+    for (const vfov of [C.vfovMinDeg, 45, C.vfovMaxDeg]) {
+      const table = tilt(0, C.tableAt, vfov);
+      const floor = tilt(0, C.floorAt, vfov);
+      for (const topM of [15, 30, 46]) {
+        const block = tilt(topM, C.blockAt, vfov);
+        for (let f = 0; f <= 1; f += 0.1) {
+          const pitch = followTilt(table, block, floor, f);
+          // Where the floor at the well shows, -1 the window's bottom.
+          const y = Math.tan(Math.atan2(-C.y, C.z) - pitch) / Math.tan((vfov * Math.PI) / 360);
+          expect(y).toBeGreaterThan(band.bottom);
+        }
+      }
+    }
+  });
+
+  it('comes back down to the table for a connection', () => {
+    expect(followTilt(-0.1, 0.6, 0.2, 0)).toBe(-0.1);
+    expect(followTilt(-0.1, 0.6, 0.2, 1)).toBeCloseTo(0.2);
+    expect(followTilt(-0.1, 0.1, 0.2, 1)).toBeCloseTo(0.1); // a short stand: the block fits below the limit
   });
 });
