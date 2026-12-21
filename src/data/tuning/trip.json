@@ -1,0 +1,12 @@
+{
+  "about": "Swab and surge on trips (docs/SIM.md, Swab and surge; sim audit finding 9, 21 Dec 2026). Pulling the string sucks at the hole and running it back in pushes on it: psi = k x MW x pipe speed x TVD / 1000 / (hole - pipe OD), the same shape as the semi's connections (sea.json surgeK), at pipeFtPerMin times the crew's pace. pace is how hard each pace pulls next to Steady: swab climbs faster than the pipe's speed, so Push pulls far harder than its hours alone would say. A dirty hole makes the gap smaller: x (1 + dirtyFactor x the share of the hole that is not clean). Running in pushes surgeShare as hard as pulling out sucks. Managed pressure drilling holds mpdHoldShare of it back with the choke. For pumpOutHours after a kick is killed the crew pumps the pipe out, which doesn't swab: kill mud only just balances the rock, so the same trip would otherwise kick again and again. warnGainBbl is how much the trip tank must be out before the mud logger calls a hole that isn't taking its fill (once every warnEverySeconds). My picks, not yet reviewed by Kelbo.",
+  "k": 0.03,
+  "pipeFtPerMin": 90,
+  "pace": { "careful": 0.6, "steady": 1, "push": 1.8 },
+  "dirtyFactor": 1.5,
+  "surgeShare": 0.7,
+  "mpdHoldShare": 0.7,
+  "pumpOutHours": 24,
+  "warnGainBbl": 2,
+  "warnEverySeconds": 3600
+}

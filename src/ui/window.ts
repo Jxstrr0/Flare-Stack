@@ -395,7 +395,9 @@ export function createCabWindow(
       // no room for that under the chips (a short window), the bit's label gives
       // way: the depth readout already says where the bit is.
       const crowded = !bitLabel.hidden && !ecdLabel.hidden && sideBySide(bitLabel, ecdLabel);
-      const room = (parseFloat(ecdLabel.style.top) / 100) * viewHeightPx - labelHeightPx * 2.4 > chipsBottomPx;
+      // (Raised, its top is 235% of its height up, frame included: 2.7 text
+      // lines. Any less room and it touches the chips, hides, and blinks.)
+      const room = (parseFloat(ecdLabel.style.top) / 100) * viewHeightPx - labelHeightPx * 2.7 > chipsBottomPx;
       setData(ecdLabel, 'raised', crowded && room ? 'true' : 'false');
       if (crowded && !room) bitLabel.hidden = true;
     },
