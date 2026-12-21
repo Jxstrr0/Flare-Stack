@@ -698,8 +698,12 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   return state;
 }
 
-/** Moves the tour forward by `dtSeconds` of game time (1 or less per call). */
-export function step(state: TourState, inputs: Inputs, dtSeconds: number): void {
+/**
+ * Moves the tour forward by `dtSeconds` of game time (1 or less per call).
+ * `jobRate`: how much faster than the well the job in hand runs, on a slowed
+ * clock (clock.ts advance).
+ */
+export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRate = 1): void {
   if (dtSeconds <= 0 || state.mode === 'done' || state.mode === 'lost') return;
   const well = getWell(state.wellId);
   const rig = rigOf(state);
@@ -1071,7 +1075,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 15. The crew's tasks roll as they go; timed modes run out; a blowout ends the well.
   crewWork(state, well, streams.incident, target, rig.standFt);
-  tickMode(state, well, streams);
+  tickMode(state, well, streams, dt * jobRate);
   checkBlowout(state, rig.bopPsi);
 
   // 16. The crew speaks up when something changes.
@@ -1800,7 +1804,7 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
   say(state.radio, t, 'toolpush', key, 'danger', { depthFt: Math.round(state.holeDepthFt) }, 0);
 }
 
-function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
+function tickMode(state: TourState, well: WellSpec, streams: RngStreams, jobSeconds: number): void {
   const t = state.seconds;
   // Flow with the pumps off (the step that starts an automatic check still
   // has the pumps' returns in it).
@@ -1810,7 +1814,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
   if (state.modeSecondsLeft <= 0) return;
   // Stuck on a connection or a trip: nothing moves until the string is free.
   if (state.stuck.pipe && (state.mode === 'connection' || state.mode === 'trip')) return;
-  state.modeSecondsLeft -= Math.min(state.modeSecondsLeft, 1);
+  state.modeSecondsLeft -= Math.min(state.modeSecondsLeft, jobSeconds);
   if (state.modeSecondsLeft > 0) return;
 
   switch (state.mode) {

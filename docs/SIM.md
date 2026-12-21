@@ -517,8 +517,8 @@ Game seconds per real second, by rig state (plan v2):
 | Routine connection, trip, leak-off test (crew clock) | 240x |
 | Running and cementing casing (crew clock) | 1,440x: about 15 game hours in 40 real seconds |
 | Waiting on weather offshore (crew clock) | 1,440x: a day in a minute |
-| Played connection (a warning sign showed) | 15x: a 4-minute connection plays in 16 real seconds |
-| Flow check | 15x |
+| Played connection (a warning sign showed) | 15x, but the job itself at 60x (`jobSecondsPerRealSecond`): a 4-minute connection plays in 4 real seconds on any frame rate |
+| Flow check | 15x, the check itself at 60x: 5 real seconds |
 | Shut in, pressures building | 10x |
 | Shut in, pressures read, waiting on kill mud | 60x (10x if SHOE lights) |
 | Circulating a kill | 30x: plan v2's 181-minute kill in 6 real minutes |

@@ -295,7 +295,9 @@ export function advance(state: TourState, inputs: Inputs, realSeconds: number, s
     // the well is shut in).
     const scale = timeScale(state, speed, acked);
     const dt = Math.min(time.maxStepSeconds, realLeft * scale);
-    step(state, inputs, dt);
+    // A warning slows the clock so there's time to look, but the job in hand
+    // (a connection, a flow check) still gets done at the crew's pace.
+    step(state, inputs, dt, Math.max(1, time.jobSecondsPerRealSecond / scale));
     realLeft -= dt / scale;
     ran += dt;
   }
