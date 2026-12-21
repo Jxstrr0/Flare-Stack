@@ -68,6 +68,8 @@ export interface ParPoint {
 
 export interface Par {
   hours: number;
+  /** The part of hours that is crew work (connections, trips, casing): what the crew's pace speeds up or slows down. */
+  crewHours: number;
   /** Bits used, the first included. */
   bits: number;
   bitDollars: number;
@@ -297,6 +299,12 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
   const rig = RIGS[well.rig];
   const sections = sectionsOf(well, choices.casingPoints, choices.mudPpg);
   let hours = 0;
+  let crewHours = 0;
+  /** Hours of crew work: they go by the crew's pace (safety.json pace). */
+  const crewWork = (h: number): void => {
+    hours += h;
+    crewHours += h;
+  };
   let depth = well.startDepthFt;
   let life = 100;
   let bits = 1;
@@ -315,7 +323,7 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
     if (i > 0) {
       // Casing at the top of this section: trip out, run it, cement, trip in; then the leak-off test.
       const c = casingTuning;
-      hours += (s.shoeFt / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours;
+      crewWork((s.shoeFt / 1000) * (drill.bit.tripHoursPer1000Ft + c.runHoursPer1000Ft) + c.cementHours);
       hours += c.leakOffMinutes / 60;
       casingDollars += s.shoeFt * c.dollarsPerFt + c.cementJobDollars;
       mark();
@@ -348,10 +356,10 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
       sinceStand += ft;
       if (sinceStand >= rig.standFt - 1e-6 && depth < well.tdFt - 1e-6) {
         sinceStand -= rig.standFt;
-        hours += rig.connectionMinutes / 60;
+        crewWork(rig.connectionMinutes / 60);
       }
       if (life <= p.bitChangeAtPct && depth < well.tdFt - 1e-6) {
-        hours += (depth / 1000) * drill.bit.tripHoursPer1000Ft;
+        crewWork((depth / 1000) * drill.bit.tripHoursPer1000Ft);
         life = 100;
         bits += 1;
         mark();
@@ -361,7 +369,7 @@ export function parFor(well: WellSpec, choices: PlanChoices): Par {
   }
   mark();
   const rigDollars = hours * rigHourDollars(rig);
-  return { hours, bits, bitDollars: bits * drill.bit.price[choices.bit], mudDollars, casingDollars, rigDollars, curve };
+  return { hours, crewHours, bits, bitDollars: bits * drill.bit.price[choices.bit], mudDollars, casingDollars, rigDollars, curve };
 }
 
 /** A par well's cost: rig time plus bits, mud and casing, dollars. */
@@ -395,45 +403,78 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const tidy: PlanChoices = { ...rest, casingPoints, mud, ...(mudPpg ? { mudPpg } : {}) };
   const par = parFor(well, tidy);
   const cost = parCost(par);
-  // The operator prices footage and turnkey on a water-based plan at its own
-  // mud weights: oil-based mud and the player's own mud picks are Sundog's
-  // choice and Sundog's cost there (on daywork the operator pays the mud, so
-  // the daywork budget follows the plan as picked).
+  // The operator prices the well on its own plan: the well file's casing,
+  // water-based mud and its own mud weights. Oil-based mud and the player's
+  // mud picks are Sundog's choice and Sundog's cost, so they never raise the
+  // price; casing past the operator's plan is paid back at cost, less
+  // Sundog's share (economy.json extraCasing). A plan with less casing than
+  // the operator's is still priced lower.
   // Offshore, the operator's footage and turnkey prices also allow for the
   // weather the month should bring (docs/rules/GREYBANKS.md, section 4).
-  const operators: PlanChoices = { ...rest, casingPoints, mud: 'water' };
-  const priced = (tidy.mud === 'oil' || mudPpg ? parCost(parFor(well, operators)) : cost) * (1 + weatherShare(well));
+  const ownCasing = tidyCasingPoints(well, well.casingPoints);
+  const asPlanned = parCost(parFor(well, { ...rest, casingPoints, mud: 'water' }));
+  const standard = Math.min(asPlanned, parCost(parFor(well, { ...rest, casingPoints: ownCasing, mud: 'water' })));
+  const priced = standard * (1 + weatherShare(well));
+  const casingBack = (asPlanned - standard) * (1 - c.extraCasingShare);
+  // On daywork the operator pays the mud too, so the budget follows the mud
+  // as picked, but not casing past the operator's plan: an extra string uses
+  // up the slack, and with it the bonus.
+  const budgeted = Math.min(cost, parCost(parFor(well, { ...tidy, casingPoints: ownCasing })));
+  const slack = casingPoints.length > ownCasing.length ? 0 : (well.budgetSlack ?? c.dayworkBudgetSlack);
   const footageFt = Math.max(1, well.tdFt - well.startDepthFt);
   let rate: number;
   let budget: number;
   switch (tidy.contract) {
     case 'daywork':
       rate = rigHourDollars(RIGS[well.rig]) * (1 + c.dayworkMarkup * m);
-      budget = cost * (1 + (well.budgetSlack ?? c.dayworkBudgetSlack));
+      budget = budgeted * (1 + slack);
       break;
     case 'footage':
-      budget = priced * (1 + c.footageMarkup * m);
+      budget = priced * (1 + c.footageMarkup * m) + casingBack;
       rate = budget / footageFt;
       break;
     case 'turnkey':
       // A legend well pays its legend fee over a normal turnkey price (docs/rules/LEGENDS.md).
-      rate = priced * (1 + c.turnkeyMarkup * m) * (well.legend ? legendTuning.feeScale : 1);
+      rate = priced * (1 + c.turnkeyMarkup * m) * (well.legend ? legendTuning.feeScale : 1) + casingBack;
       budget = rate;
       break;
   }
   return { ...tidy, parHours: par.hours, parCost: cost, rate, budget: Math.round(budget) };
 }
 
+const budgetHoursOf = new WeakMap<TourPlan, number>();
+
+/**
+ * The daywork hours paid with the markup, at most: par hours plus the budget
+ * slack. With more casing strings than the operator's plan, par hours on the
+ * operator's plan and no slack, so an extra string never earns marked-up
+ * hours. Kept per plan, as the settlement asks for it often.
+ */
+export function dayworkBudgetHours(well: WellSpec, plan: TourPlan): number {
+  let hours = budgetHoursOf.get(plan);
+  if (hours === undefined) {
+    const own = tidyCasingPoints(well, well.casingPoints);
+    hours = plan.casingPoints.length > own.length ? parFor(well, { ...plan, casingPoints: own }).hours : plan.parHours * (1 + economy.contracts.dayworkBudgetSlack);
+    budgetHoursOf.set(plan, hours);
+  }
+  return hours;
+}
+
 /**
  * What Sundog would make on a par well with this plan, dollars: the
  * estimated profit on the plan screen. Daywork: the markup on par rig time
- * plus the bonus. Footage and turnkey: the fee less the par cost.
+ * plus the bonus. Footage and turnkey: the fee less the par cost. `hours`
+ * past or under par (a crew's pace) move it by the rig time.
  */
-export function parProfit(well: WellSpec, plan: TourPlan): number {
+export function parProfit(well: WellSpec, plan: TourPlan, hours = plan.parHours): number {
+  const rigRate = rigHourDollars(RIGS[well.rig]);
+  const cost = plan.parCost + (hours - plan.parHours) * rigRate;
   if (plan.contract === 'daywork') {
-    const fee = plan.parHours * plan.rate;
-    const rig = plan.parHours * rigHourDollars(RIGS[well.rig]);
-    return fee - rig + fee * economy.contracts.bonusShare * markupScale(well);
+    const c = economy.contracts;
+    const over = Math.max(0, hours - dayworkBudgetHours(well, plan));
+    const fee = (hours - over) * plan.rate + over * rigRate * (1 + c.dayworkOvertimeMarkup * markupScale(well));
+    const bonus = cost <= plan.budget ? fee * c.bonusShare * markupScale(well) : 0;
+    return fee - hours * rigRate + bonus;
   }
-  return plan.budget - plan.parCost;
+  return plan.budget - cost;
 }

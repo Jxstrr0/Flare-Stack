@@ -34,9 +34,10 @@ single rig (valued at $300k).
   it. The career screen names the heal; the plan screen's safety line shows
   the streak. Near misses never cost reputation.
 - Crew pace (Kelbo, 20 Dec 2026; `safety.json` `pace`, pause card): Careful
-  makes connections, trips and casing runs ×1.25 as long at ×0.5 the
+  makes connections, trips and casing runs ×1.1 as long (×1.25 before the sim audit of 21 Dec 2026) at ×0.5 the
   incident risk; Push ×0.75 as long at ×2. Steady changes nothing. The speed
-  button (Fast, Skip) only skips time and never changes the risk.
+  button (Fast, Skip) only skips time and never changes the risk. The plan screen shows the
+  hours and the money at the pace picked.
 - Promotion: wells handed over at TD count toward the next rank; a lost-time
   incident starts the count again. Relief driller → Driller after 3 wells.
   Driller → Senior driller needs 5 more and reputation 40 (plan v2.1's "8

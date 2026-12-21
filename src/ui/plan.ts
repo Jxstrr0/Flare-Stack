@@ -40,6 +40,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   let builtFor = '';
   let drawnKey = '';
   let units: Session['settings']['units'] = 'oilfield';
+  let pace: Session['settings']['pace'] = 'steady';
   let lastView: PlanView | null = null;
 
   const change = (next: Partial<PlanChoices>): void => {
@@ -326,7 +327,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   }
 
   function draw(w: WellSpec, c: PlanChoices): void {
-    const v = planView(w, c, units);
+    const v = planView(w, c, units, pace);
     lastView = v;
     setText(wellLine, v.well);
     setText(facts, v.facts);
@@ -415,6 +416,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         requestAnimationFrame(() => title.focus());
       }
       units = session.settings.units;
+      pace = session.settings.pace;
       // The career's safety record, kept in view while planning (free play has none).
       const record = safetyLine(session.career);
       safety.hidden = record === null;
@@ -427,7 +429,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       sea.hidden = seaText === null;
       setText(sea, seaText?.join(' ') ?? '');
       if (!well || !choices) return;
-      const drawKey = `${units}|${JSON.stringify(choices)}`;
+      const drawKey = `${units}|${pace}|${JSON.stringify(choices)}`;
       if (drawKey === drawnKey) return;
       drawnKey = drawKey;
       draw(well, choices);

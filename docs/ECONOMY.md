@@ -57,6 +57,16 @@ gives depth against hours, for the well report's "you against par" line.
 Any lost well also costs Sundog the rig repairs after the blowout's fire:
 a quarter of the rig's price (`blowout.repairShare`), on every contract.
 
+The price follows the **operator's own plan**: the well file's casing,
+water-based mud and its own mud weights. Casing past that is the player's
+choice (`contracts.extraCasingShare`, 0.15): on footage and turnkey the
+operator pays the extra string back at cost less 15%, with no markup; on
+daywork the budget and the marked-up hours stay on the operator's plan with
+no slack (`dayworkBudgetHours`), which costs the bonus. So a safer hole costs part
+of the profit, and the plan screen says how much. Before the sim audit
+(21 Dec 2026) every extra string raised the price by more than it cost. A
+plan with less casing than the operator's is still priced lower.
+
 The overtime rule and the repairs came from the balance bot (17 Dec 2026,
 `docs/BALANCE.md`): when every slow hour paid the marked-up rate, a
 beginner who took kicks and ran twice par earned more than a careful

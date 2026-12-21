@@ -48,6 +48,19 @@ describe('the plan screen', () => {
     expect(foot.marker.short).toBe('899 m');
   });
 
+  it('shows the hours and the money at the crew\u2019s pace, and what extra casing costs Sundog', () => {
+    const foot = { ...defaultChoices(practice), contract: 'footage' as const };
+    const steady = planView(practice, foot, 'oilfield');
+    const careful = planView(practice, foot, 'oilfield', 'careful');
+    expect(steady.rows[0]?.[1]).not.toContain('pace');
+    expect(steady.casingLine).not.toContain('off what Sundog makes');
+    expect(careful.rows[0]?.[1]).toMatch(/ or .* at Careful pace$/);
+    expect(careful.contracts[1]?.figure).toMatch(/at Careful pace$/);
+    expect(careful.rows[4]?.[1]).not.toBe(steady.rows[4]?.[1]);
+    const more = planView(practice, { ...foot, casingPoints: [2000, ...practice.casingPoints] }, 'oilfield');
+    expect(more.casingLine).toMatch(/about \$[\d,]+ off what Sundog makes/);
+  });
+
   it('offers the guided well on daywork only', () => {
     const v = planView(first, defaultChoices(first), 'oilfield');
     expect(v.contracts.map((c) => c.id)).toEqual(['daywork']);

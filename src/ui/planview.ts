@@ -34,6 +34,7 @@ import {
   type PlanChoices,
 } from '../sim/plan';
 import { formatter, num, type Formatter, type Units } from './format';
+import { paceFactors, type Pace } from '../sim/crew';
 import { wellName } from '../game/wellname';
 
 export const BITS: readonly BitType[] = ['pdc', 'tricone'];
@@ -161,11 +162,21 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
   });
 }
 
-export function planView(well: WellSpec, choices: PlanChoices, units: Units): PlanView {
+export function planView(well: WellSpec, choices: PlanChoices, units: Units, pace: Pace = 'steady'): PlanView {
   const f = formatter(units);
   const plan = makePlan(well, choices);
   const par = parFor(well, plan);
   const defaults = defaultChoices(well);
+  // The hours and the money at the crew's pace: Sundog pays the slower hours
+  // on footage and turnkey, so the player sees that before signing.
+  const paceHours = (p: { hours: number; crewHours: number }): number => p.hours + p.crewHours * (paceFactors(pace).time - 1);
+  const wellHours = paceHours(par);
+  const paced = pace !== 'steady';
+  const paceName = tDynamic(`pause.pace.${pace}`);
+  // What casing past the operator's plan costs Sundog (economy.json extraCasingShare).
+  const extraCasing = plan.casingPoints.length > tidyCasingPoints(well, well.casingPoints).length;
+  const ownPlan = extraCasing ? makePlan(well, { ...plan, casingPoints: well.casingPoints }) : plan;
+  const extraCost = extraCasing ? parProfit(well, ownPlan, paceHours(parFor(well, ownPlan))) - parProfit(well, plan, wellHours) : 0;
   const range = casingRange(well);
   const markerFt = plan.casingPoints[0] ?? null;
 
@@ -199,7 +210,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
     id: contract,
     title: tDynamic(`contract.${contract}`),
     note: tDynamic(`contract.note.${contract}`),
-    figure: t('plan.contract.profit', { profit: f.money(parProfit(well, makePlan(well, { ...plan, contract }))) }),
+    figure: t(paced ? 'plan.contract.profitPace' : 'plan.contract.profit', { profit: f.money(parProfit(well, makePlan(well, { ...plan, contract }), wellHours)), pace: paceName }),
     picked: contract === plan.contract,
   }));
 
@@ -217,7 +228,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       fee = t('plan.fee.turnkey', { fee: f.money(plan.rate) });
       break;
   }
-  const profit = parProfit(well, plan);
+  const profit = parProfit(well, plan, wellHours);
   const superDeep = isSuperDeep(well);
 
   return {
@@ -257,13 +268,14 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
     casingLine:
       plan.casingPoints.length === 0
         ? t('plan.casing.none')
-        : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }),
+        : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }) +
+          (extraCost > 0 ? ` ${t('plan.casing.extra', { cost: f.money(extraCost) })}` : ''),
     sections: sectionText(f, well, plan),
     bits,
     muds,
     contracts,
     rows: [
-      [t('plan.row.par'), hours(plan.parHours)],
+      [t('plan.row.par'), paced ? t('plan.row.parPace', { par: hours(plan.parHours), hours: hours(wellHours), pace: paceName }) : hours(plan.parHours)],
       [t('plan.row.budget'), f.money(plan.budget)],
       [
         t('plan.row.consumables'),

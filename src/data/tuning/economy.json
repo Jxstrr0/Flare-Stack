@@ -19,6 +19,8 @@
     "bonusShare": 0.1,
     "footageMarkup": 0.25,
     "turnkeyMarkup": 0.3,
+    "extraCasingAbout": "Casing past the operator's own plan (more than the well file's casing points): on footage and turnkey the operator pays its cost back less extraCasingShare, with no markup, so a safer hole takes a bite out of Sundog's profit instead of adding to it. On daywork the operator pays for it, but the budget and the marked-up hours stay on the operator's plan with no slack, so it costs the bonus (sim audit, 21 Dec 2026: an extra string used to earn more than it cost). My pick, not yet reviewed by Kelbo.",
+    "extraCasingShare": 0.15,
     "dayworkOvertimeAbout": "Daywork hours past the operator's budget (par hours plus dayworkBudgetSlack) are still paid, but at Sundog's own rig cost, with no markup: the balance bot found that paying every slow hour at the marked-up rate made slow, kick-prone wells earn more than clean ones (17 Dec 2026).",
     "dayworkOvertimeMarkup": 0
   },
