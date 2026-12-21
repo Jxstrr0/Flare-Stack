@@ -19,7 +19,7 @@ import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit'
 import { defaultChoices, makePlan, markupScale, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import { crewAfterWell, fitKit, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { crewAfterWell, crewVoiceSet, fitKit, fleetVoiceSet, hiredVoiceSet, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { weatherStandby } from './economy';
 import { yardStars, type Company } from './company';
 import { cleanedUp, wornAfterWell } from './rigLook';
@@ -123,7 +123,7 @@ export function buyFleetRig(career: Career, rig: RigId): Career | FleetRefusal {
     rig,
     rigSpent: price,
     upgrades: built.map((id) => ({ id, secondHand: false })),
-    crew: { stars: yardStars(career.company, fleetTuning.newCrewStars), cleanWells: 0 },
+    crew: { stars: yardStars(career.company, fleetTuning.newCrewStars), cleanWells: 0, voices: fleetVoiceSet(career.nextRigUid) },
     job: null,
   };
   return { ...career, money: career.money - price, nextRigUid: career.nextRigUid + 1, fleet: [...career.fleet, added] };
@@ -167,14 +167,15 @@ export function sitIn(career: Career, uid: number): Career | FleetRefusal {
   // the rig they leave, so no kit is lost in the swap.
   const kept = travels.filter((u) => !there.upgrades.some((k) => k.id === u.id));
   const rigKit = career.upgrades.filter((u) => !kept.includes(u));
-  const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: career.crew, job: null };
+  // Each crew keeps its voices through the swap (crewVoiceSet fills them in for an older save's crews).
+  const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: { ...career.crew, voices: crewVoiceSet(career.crew) }, job: null };
   return {
     ...career,
     rig: there.rig,
     rigUid: there.uid,
     rigSpent: there.rigSpent,
     upgrades: [...kept, ...there.upgrades],
-    crew: there.crew,
+    crew: { ...there.crew, voices: crewVoiceSet(there.crew, there.uid) },
     day: career.day + careerTuning.rigMoveDays,
     fleet: career.fleet.map((r) => (r.uid === uid ? left : r)),
   };
@@ -268,7 +269,7 @@ export function outfitFleetRig(career: Career, uid: number, id: UpgradeId, secon
 export function hireFleetCrew(career: Career, uid: number, hire: Hire): Career | FleetRefusal {
   const rig = stackedRig(career, uid);
   if (typeof rig === 'string') return rig;
-  return { ...career, fleet: withFleetRig(career, uid, (r) => ({ ...r, crew: { stars: hire.stars, cleanWells: 0 } })) };
+  return { ...career, fleet: withFleetRig(career, uid, (r) => ({ ...r, crew: { stars: hire.stars, cleanWells: 0, voices: hiredVoiceSet(crewVoiceSet(r.crew, r.uid)) } })) };
 }
 
 /**

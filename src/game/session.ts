@@ -11,8 +11,8 @@ import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
-import { workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { handVoices, ROLES, workingTraits } from './hands';
+import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, offerIsBare, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
@@ -378,6 +378,23 @@ function payChair(session: Session, career: Career, tour: TourState): CareerChan
   if (!out) return null;
   session.career = out.career;
   return fleetOnlyChange(out.career, out.result);
+}
+
+/**
+ * Which recorded cast speaks for each crew role on this tour (docs/VOICES.md,
+ * crews): a call-out's fleet crew, or the player's own crew with its named
+ * hands. Free play keeps the first cast.
+ */
+export function crewVoicesFor(session: Session): Record<string, number> {
+  const career = session.career;
+  if (!career) return {};
+  const chair = session.tour.chair;
+  const rig = chair ? career.fleet.find((r) => r.uid === chair.uid) : undefined;
+  if (rig) {
+    const set = crewVoiceSet(rig.crew, rig.uid);
+    return Object.fromEntries(ROLES.map((role) => [role, set]));
+  }
+  return handVoices(crewVoiceSet(career.crew), career.hands);
 }
 
 /** A career change that is only one fleet rig's well (a call-out, played or left). */

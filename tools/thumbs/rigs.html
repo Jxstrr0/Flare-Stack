@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <title>Flare Stack rig pictures</title>
+    <!-- A dev-server page only (never built): draws each rig with the game's
+         own 3D stage for the career's Rigs tab. See docs/LOOK.md, "Card pictures". -->
+    <style>
+      html, body { margin: 0; background: #000; }
+      #host { position: relative; overflow: hidden; }
+      #host canvas { display: block; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script type="module" src="./rigs.ts"></script>
+  </body>
+</html>

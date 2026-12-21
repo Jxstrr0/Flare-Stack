@@ -1,7 +1,9 @@
 {
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
-    { "version": "1.2.22.0", "lines": ["news.weather", "news.shake"] },
+    { "version": "1.2.26.0", "lines": ["news.weather", "news.shake"] },
+    { "version": "1.2.25.0", "lines": ["news.crewVoices"] },
+    { "version": "1.2.24.0", "lines": ["news.pictures"] },
     { "version": "1.2.21.0", "lines": ["news.music"] },
     { "version": "1.2.19.0", "lines": ["news.digital"] },
     { "version": "1.2.16.0", "lines": ["news.autoSlow"] },

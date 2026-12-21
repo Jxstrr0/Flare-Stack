@@ -1929,9 +1929,10 @@ button {
 }
 
 .career__offer {
+  --offer-pad: 12px; /* the card pictures (end of file) reach out by this much */
   display: grid;
   gap: 4px;
-  padding: 12px;
+  padding: var(--offer-pad);
   border: 1px solid var(--cab-line);
   border-radius: 12px;
   background: var(--cab-2);
@@ -5151,3 +5152,38 @@ figcaption.overlay__subtitle {
 .menu-page:not([hidden]) .choices > .choice:nth-child(4) { animation-delay: 80ms; }
 .menu-page:not([hidden]) .choices > .choice:nth-child(5) { animation-delay: 120ms; }
 .menu-page:not([hidden]) .choices > .choice:nth-child(n + 6) { animation-delay: 160ms; }
+/* Card pictures (src/ui/pictures.ts): a rig or a piece of kit across the top
+   of its card, edge to edge, in the card's own corners. The box keeps its
+   16:9 shape while the picture loads, so nothing jumps. */
+.career__offer > .pic--rig,
+.career__offer > .pic--kit {
+  display: block;
+  width: calc(100% + 2 * var(--offer-pad));
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--offer-pad)) calc(-1 * var(--offer-pad)) 6px;
+  border-radius: 11px 11px 0 0; /* the card's 12px corner, inside its border */
+  object-fit: cover;
+  background: var(--cab-1);
+}
+
+/* A named hand's portrait: a small square beside their name and words, in
+   its own column so the lines wrap beside it, at any text size. */
+.career__hand:has(> .pic--hand) {
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.career__hand:has(> .pic--hand) > :not(.pic--hand) {
+  grid-column: 2;
+}
+
+.career__hand > .pic--hand {
+  grid-row: 1 / span 4;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--cab-1);
+}

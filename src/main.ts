@@ -80,6 +80,7 @@ import {
   TOUR_KEY,
   type Session,
   brakeInCharge,
+  crewVoicesFor,
   dailyTour,
 } from './game/session';
 import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
@@ -1069,6 +1070,8 @@ async function boot(): Promise<void> {
   let sinceSave = 0;
   // The last finished tour written to the well history (src/game/report.ts).
   let runNoted = '';
+  /** What the sound's crew voices were last worked out from (see the frame below). */
+  let voicesFrom: { career: unknown; tour: unknown } = { career: undefined, tour: undefined };
 
   // Keep the screen awake while a well runs (Settings, Display), through the
   // browser's Screen Wake Lock where there is one. The browser lets go by
@@ -1206,6 +1209,11 @@ async function boot(): Promise<void> {
     // Gloves mode (Settings, Display): style.css makes the faders bigger, with − / + buttons.
     const gloves = session.settings.gloves ? 'on' : 'off';
     if (document.documentElement.dataset.gloves !== gloves) document.documentElement.dataset.gloves = gloves;
+    // The crew's voices change only with the career (a hire, a quit, sitting in) or a new tour (a call-out).
+    if (session.career !== voicesFrom.career || session.tour !== voicesFrom.tour) {
+      voicesFrom = { career: session.career, tour: session.tour };
+      sound.crew(crewVoicesFor(session));
+    }
     sound.update(session.tour, session.settings.sound, still);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
     sound.music(musicInput(dt));

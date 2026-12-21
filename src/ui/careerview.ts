@@ -84,6 +84,8 @@ export interface LegendCard {
 /** One of Sundog's rigs on the Fleet card. */
 export interface FleetRigCard {
   uid: number;
+  /** Which kind of rig it is (its card's picture). */
+  rig: RigId;
   /** The rig's name (src/game/rigLook.ts): "Sundog 11" until the player names it. */
   name: string;
   title: string;
@@ -145,7 +147,7 @@ export interface CareerView {
   /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
   breakup: { line: string; wait: ShopButton | null; waited?: string } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
-  rig: { uid: number; name: string; title: string; paint: RigPaintButton };
+  rig: { uid: number; rig: RigId; name: string; title: string; paint: RigPaintButton };
   /** The Company card, a Rig manager's: the training yard and community sponsorships (src/game/company.ts). */
   company: CompanyCard | null;
 }
@@ -160,6 +162,8 @@ export interface CompanyCard {
 
 /** One named hand on the Hands card. */
 export interface HandCard {
+  /** Their name's key in the string table without "hand." ("noor"): their portrait's id too. */
+  id: string;
   /** "Noor Haddad, mud logger" */
   name: string;
   /** Trust as a word, never only a colour: "Trusts you". */
@@ -257,6 +261,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     callout: calloutCard(career, f),
     rig: {
       uid: career.rigUid,
+      rig: career.rig,
       name: rigName(career.looks, career.rigUid),
       title: t('rigLook.rigLine', { name: rigName(career.looks, career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
       paint: paintButton(career, career.rigUid, career.rig),
@@ -402,6 +407,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
   if (slots < fleetTuning.moreSlots) parts.push(t('career.fleet.more', { wells: num(fleetTuning.moreAtWells), rep: num(fleetTuning.moreAtReputation) }));
   const here: FleetRigCard = {
     uid: career.rigUid,
+    rig: career.rig,
     name: rigName(career.looks, career.rigUid),
     title: t('career.fleet.rig', { name: rigName(career.looks, career.rigUid), rig: tDynamic(`report.rig.${career.rig}`) }),
     paint: paintButton(career, career.rigUid, career.rig),
@@ -416,6 +422,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
     if (r.job) {
       return {
         uid: r.uid,
+        rig: r.rig,
         name,
         title,
         paint: paintButton(career, r.uid, r.rig),
@@ -427,6 +434,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
     }
     return {
       uid: r.uid,
+      rig: r.rig,
       name,
       title,
       paint: paintButton(career, r.uid, r.rig),
@@ -613,6 +621,7 @@ function handsCard(career: Career): CareerView['hands'] {
     const word = trustWord(h.trust);
     const trait = h.trait === null ? t('hand.trait.none') : traitWorks(h) ? tDynamic(`hand.trait.${h.trait}`) : t('hand.trait.idle', { trait: tDynamic(`hand.trait.${h.trait}`) });
     return {
+      id: h.name,
       name: t('hand.title', { name: tDynamic(`hand.${h.name}`), role: tDynamic(`speaker.${h.role}`).toLowerCase() }),
       trust: tDynamic(`hand.word.${word}`),
       word,

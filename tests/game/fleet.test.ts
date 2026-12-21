@@ -11,13 +11,14 @@ import { RIGS } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import { defaultChoices, makePlan, rigHourDollars } from '../../src/sim/plan';
 import { generateWell, templateById } from '../../src/sim/templates';
-import { crewAfterWell, crewHires } from '../../src/game/career';
+import { crewAfterWell, crewHires, crewVoiceSet, hireCrew } from '../../src/game/career';
 import { careerView } from '../../src/ui/careerview';
 import crewTuning from '../../src/data/tuning/crew.json';
 import upgrades from '../../src/data/upgrades.json';
 import { formatter } from '../../src/ui/format';
 import fleetTuning from '../../src/data/tuning/fleet.json';
 import { newCompany } from '../../src/game/company';
+import { crewVoicesFor, type Session } from '../../src/game/session';
 
 /** A Rig manager with money, sitting in the jackup. */
 function manager(over: Partial<Career> = {}): Career {
@@ -306,7 +307,7 @@ describe('fitting out a fleet rig (late-career update)', () => {
     expect(hires).toEqual(crewHires(c, 2));
     expect(hires).not.toEqual(crewHires(c));
     const hired = hireFleetCrew(c, 2, hires[0]!) as Career;
-    expect(hired.fleet[0]!.crew).toEqual({ stars: hires[0]!.stars, cleanWells: 0 });
+    expect(hired.fleet[0]!.crew).toEqual({ stars: hires[0]!.stars, cleanWells: 0, voices: 2 });
     expect(hired.day).toBe(c.day);
     expect(hired.crew).toEqual(c.crew);
     expect(hireFleetCrew(c, 9, hires[0]!)).toBe('none');
@@ -357,7 +358,7 @@ describe('fleet crews learn (late-career update)', () => {
       return out.career.callout === null && w?.outcome === 'handedOver' && w.recordables === 0 && w.lostTime === 0;
     })!;
     const out = finishWell(sent, played(sent));
-    expect(out.career.fleet[0]!.crew).toEqual({ stars: 3, cleanWells: 1 });
+    expect(out.career.fleet[0]!.crew).toEqual({ stars: 3, cleanWells: 1, voices: 1 });
   });
 });
 
@@ -406,3 +407,44 @@ describe('top-tier kit off screen (late-career update)', () => {
     expect(b.well.profit).toBeCloseTo(a.well.profit + (a.hours - b.hours) * hour - (b.hours * 12_000) / 24, -1);
   });
 });
+
+describe('each crew has its own voices (docs/VOICES.md, crews)', () => {
+  it("gives fleet crews and hired crews crew B's or C's voices, and keeps every crew's voices through a swap", () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    expect(crewVoiceSet(c.crew)).toBe(0); // Sundog's own crew keeps the first voices
+    expect(c.fleet[0]!.crew.voices).toBe(1); // rig 2: crew B
+    // A hire never sounds like the crew it replaces.
+    const hired = hireFleetCrew(c, 2, { stars: 4, wageDollarsPerDay: 1500 }) as Career;
+    expect(hired.fleet[0]!.crew.voices).toBe(2);
+    expect(hireCrew(c, { stars: 4, wageDollarsPerDay: 1500 }).crew.voices).toBe(1);
+    expect(hireCrew(hireCrew(c, { stars: 4, wageDollarsPerDay: 1500 }), { stars: 4, wageDollarsPerDay: 1500 }).crew.voices).toBe(2);
+    // Sitting in swaps crews, voices and all.
+    const moved = sitIn(c, 2) as Career;
+    expect(moved.crew.voices).toBe(1);
+    expect(moved.fleet[0]!.crew.voices).toBe(0);
+    // A star won or lost keeps the voices.
+    expect(crewAfterWell({ stars: 3, cleanWells: 9, voices: 2 }, { handedOver: true, recordables: 0, lostTime: 0 }, newCompany()).crew.voices).toBe(2);
+    expect(crewAfterWell({ stars: 3, cleanWells: 0, voices: 2 }, { handedOver: true, recordables: 0, lostTime: 1 }, newCompany()).crew.voices).toBe(2);
+  });
+
+  it("fills in an older save's crews: the player's crew first voices, a fleet crew B or C by rig number, kept once it sits in", () => {
+    const old: Career = { ...manager(), fleet: [] };
+    const c = buyFleetRig(old, 'heavy') as Career;
+    const before: Career = { ...c, crew: { stars: 3, cleanWells: 0 }, fleet: c.fleet.map((r) => ({ ...r, crew: { stars: 3, cleanWells: 0 } })) };
+    expect(crewVoiceSet(before.crew)).toBe(0);
+    expect(crewVoiceSet(before.fleet[0]!.crew, 2)).toBe(1);
+    expect(crewVoiceSet(before.fleet[0]!.crew, 3)).toBe(2);
+    const moved = sitIn(before, 2) as Career;
+    expect(moved.crew.voices).toBe(1);
+    expect(moved.fleet[0]!.crew.voices).toBe(0);
+  });
+
+  it("speaks with the fleet crew's voices on a call-out, the player's own otherwise, and the first voices in free play", () => {
+    const c = buyFleetRig(manager(), 'heavy') as Career;
+    const at = (career: Career | null, chair: { uid: number } | null) => crewVoicesFor({ career, tour: { chair } } as unknown as Session);
+    expect(at(c, null)).toEqual({ toolpush: 0, mudLogger: 0, derrickhand: 0, floorhand: 0 });
+    expect(at(c, { uid: 2 })).toEqual({ toolpush: 1, mudLogger: 1, derrickhand: 1, floorhand: 1 });
+    expect(at(null, null)).toEqual({});
+  });
+});
+

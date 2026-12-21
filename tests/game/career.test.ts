@@ -445,7 +445,7 @@ describe('a Toolpush\'s crew', () => {
     }
     expect(crewHires(toolpush())).toEqual(hires);
     const hired = hireCrew(toolpush(3, 4), { stars: 5, wageDollarsPerDay: 3000 });
-    expect(hired.crew).toEqual({ stars: 5, cleanWells: 0 });
+    expect(hired.crew).toEqual({ stars: 5, cleanWells: 0, voices: 1 });
     expect(hired.day).toBe(1);
   });
 });

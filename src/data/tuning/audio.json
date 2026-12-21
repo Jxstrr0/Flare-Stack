@@ -52,7 +52,7 @@
     "minGapSeconds": 0.25
   },
   "voice": {
-    "about": "Recorded crew lines (src/data/voice/esker.json) heard through the radio: the voice starts just after the click, through the narrow band a handheld passes (lowHz to highHz) with a little drive, over a faint bed of static, and ends with a short burst of static as the mic is let go. One voice at a time: a more urgent call cuts in, anything else waits its turn, and a line still waiting after staleSeconds is dropped (the strip already shows it). The radio slider sets the level.",
+    "about": "Recorded crew lines (src/data/voice/esker.json) heard through the radio: the voice starts just after the click, through the narrow band a handheld passes (lowHz to highHz) with a little drive, over a faint bed of static, and ends with a short burst of static as the mic is let go. The radio click is played when the voice is ready, so a line still loading never leaves a click hanging on its own (a line that can't load gets the voiceless click and beeps instead). One voice at a time: a more urgent call fades the one on air and keys up cutGapSeconds later, anything else waits its turn, and a line still waiting after staleSeconds is dropped (the strip already shows it; a warning still beeps). The pools for the radio keys in warm load as soon as sound starts, so the first drilling break or pit gain of a session has no download wait. The radio slider sets the level.",
     "lowHz": 320,
     "highHz": 3200,
     "drive": 2.2,
@@ -62,6 +62,8 @@
     "tailSeconds": 0.1,
     "tailLevel": 0.18,
     "staleSeconds": 4,
+    "cutGapSeconds": 0.3,
+    "warm": ["radio.drillingBreak", "radio.pitGain", "radio.flowCheckFlowing", "radio.gas"],
     "previewLine": "DOG-PUSH-0015"
   },
   "bop": {
