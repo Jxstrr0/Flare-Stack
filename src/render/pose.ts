@@ -13,6 +13,7 @@ import type { FloorSound } from '../audio/floorsounds';
 import { jobDone } from '../sim/crew';
 import { RIGS } from '../sim/data';
 import { getWell, type TourState } from '../sim/tour';
+import { createRoughneckJob, type RoughneckPose } from './roughneckwork';
 
 const FT = 0.3048;
 
@@ -265,6 +266,8 @@ export interface FloorWork {
   torque: number;
   /** The hand tongs do this rig's make-up (no iron roughneck, no pipe handler). */
   tongs: boolean;
+  /** Every part of the iron roughneck (roughneckwork.ts); reach and torque follow it where it does the work. */
+  roughneck: RoughneckPose;
   /** The elevators: 0 tilted back clear of the pipe, 1 latched round the stand. */
   elevator: number;
   /** What the crew should be doing: their hand on the slips, and on the tongs. */
@@ -293,6 +296,7 @@ export function createFloorWork(): FloorWorker {
   const slips = new Glide(0, 1 / tuning.rotary.moveSeconds, F.toolEase);
   const reach = new Glide(0, 1 / F.swingS, F.toolEase);
   const torque = new Glide(0, 1 / F.torqueS, F.toolEase);
+  const roughneck = createRoughneckJob();
   let elevator = 0;
 
   function go(next: FloorStep): void {
@@ -325,8 +329,9 @@ export function createFloorWork(): FloorWorker {
           newJoint: !onTrip && (step === 'latch' || step === 'makeUp' || step === 'pullSlips'),
           rpm,
           slips: slips.x,
-          reach: reach.x,
-          torque: torque.x,
+          reach: input.roughneck ? roughneck.pose.travel : reach.x,
+          torque: input.roughneck ? roughneck.pose.torque : torque.x,
+          roughneck: roughneck.pose,
           tongs: byHand,
           elevator,
           crew: {
@@ -342,6 +347,7 @@ export function createFloorWork(): FloorWorker {
         owed = false;
         reach.snap(0);
         torque.snap(0);
+        roughneck.park();
         elevator = 0;
         slips.snap(input.connection || input.tripping ? 1 : 0);
         tripS = 0;
@@ -355,7 +361,6 @@ export function createFloorWork(): FloorWorker {
         waited += dt;
         return waited > F.waitS;
       };
-      const swingS = input.roughneck ? F.roughneckTravelS : F.swingS;
       /** Draws the slips out of the table; true once they are out. */
       const drawSlips = (): boolean => {
         if (!ready(input.holding.slips)) return false;
@@ -397,7 +402,7 @@ export function createFloorWork(): FloorWorker {
         rpm = 0;
         if (slips.at(1)) {
           go(onTrip ? 'makeUp' : 'breakOut');
-          if (onTrip) sounds.push(makeUpSound(input.roughneck));
+          if (onTrip && !input.roughneck) sounds.push('spinner');
         } else if (input.atTable && ready(input.holding.slips)) {
           if (slips.x === 0) sounds.push('slipsSet');
           slips.step(1, dt);
@@ -422,13 +427,17 @@ export function createFloorWork(): FloorWorker {
         rpm = 0;
         if (t >= F.latchS) {
           go('makeUp');
-          sounds.push(makeUpSound(input.roughneck));
+          if (!input.roughneck) sounds.push('spinner');
         }
       }
-      if (step === 'makeUp') {
+      if (step === 'makeUp' && input.roughneck) {
+        // The machine works through its own steps: spin, bite, pull, home.
+        if (roughneck.done) go('pullSlips');
+        else if (roughneck.leaving) part = 4;
+      } else if (step === 'makeUp') {
         rpm = 0;
         // With the pipe handler and no roughneck the top drive makes it up itself.
-        const tool = input.roughneck || !input.handsOff;
+        const tool = !input.handsOff;
         reaching = part < 4 && tool && ready(!byHand || input.holding.tongs);
         torquing = part === 2 && tool;
         const next = (): void => {
@@ -439,7 +448,7 @@ export function createFloorWork(): FloorWorker {
           if (!tool || reach.at(1)) next();
         } else if (part === 1) {
           rpm = F.spinRpm;
-          if (t >= (input.roughneck ? F.roughneckSpinS : F.spinS)) {
+          if (t >= F.spinS) {
             next();
             // The hand tongs bite and break the joint tight as the torque starts.
             if (byHand) sounds.push('tongBreak');
@@ -458,15 +467,18 @@ export function createFloorWork(): FloorWorker {
           if (onTrip) tripS += 1e-6; // past the mark, so this stand isn't worked twice
         }
       }
+      const joint = roughneck.step(dt, step === 'makeUp' && input.roughneck ? 'make' : null);
+      if (roughneck.sound) sounds.push('roughneck');
+      if (step === 'makeUp' && input.roughneck) rpm = joint.rpm;
       // Work dropped halfway: the slips come back out, by hand as ever.
       if (step === 'idle' && slips.x > 0) drawSlips();
       // Parked, the tongs need no hands: they hang on their lines.
-      if (reaching) reach.step(1, dt, 1 / swingS);
+      if (reaching) reach.step(1, dt, 1 / F.swingS);
       else if (!(step === 'makeUp' && part < 4) && torque.x < 0.05) {
-        reach.step(0, dt, 1 / swingS);
+        reach.step(0, dt, 1 / F.swingS);
         reach.at(0);
       }
-      torque.step(torquing ? 1 : 0, dt, 1 / (!torquing ? F.letOffS : input.roughneck ? F.roughneckTorqueS : F.torqueS));
+      torque.step(torquing ? 1 : 0, dt, 1 / (!torquing ? F.letOffS : F.torqueS));
       if (!torquing) torque.at(0);
       // The elevators: on a connection they swing in at the top to take the
       // new stand, and lean back once it is made up; otherwise they hang back
@@ -476,11 +488,6 @@ export function createFloorWork(): FloorWorker {
       return frame(rpm);
     },
   };
-}
-
-/** The sound a make-up starts with: the roughneck's own, or the spinner (the tongs' bite follows). */
-function makeUpSound(roughneck: boolean): FloorSound {
-  return roughneck ? 'roughneck' : 'spinner';
 }
 
 // --- Cab shake ---------------------------------------------------------------
