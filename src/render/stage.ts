@@ -202,6 +202,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   function sizeTo(w: number, h: number): void {
     width = w;
     height = h;
+    lookable = document.documentElement.scrollHeight <= window.innerHeight + 1;
     if (!renderer || !rig || w <= 0 || h <= 0) return;
     renderer.setSize(w, h, false);
     rig.resize(w, h, clearBand(), renderer.getPixelRatio());
@@ -253,6 +254,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   // --- Looking around the doghouse (landscape cab): drag to turn, tap to lean in.
   const gaze = createGaze();
   let cabinOn = false;
+  /** Portrait: a drag on the window looks around only while the page fits; with big text the page scrolls instead. */
+  let lookable = false;
   let held: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   function onDown(e: PointerEvent): void {
     if (!cabinOn || !rig || lastView !== 'rig' || held) return;
@@ -374,12 +377,13 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const jolt = scene.takeJolt();
       if (jolt) hooks.onJolt?.(jolt);
       scene.setCabin(input.cabin ?? null);
-      cabinOn = !!input.cabin && shot === null;
+      cabinOn = !!input.cabin && shot === null && (input.cabin.whole || lookable);
       if (!cabinOn) Object.assign(gaze, createGaze());
       settleGaze(gaze, dt, held !== null);
       scene.setGaze(gaze);
       // Says on the page whether the doghouse's inside is drawn (the 3D window check reads it).
-      host.dataset.cabin = input.cabin ? 'on' : 'off';
+      host.dataset.cabin = input.cabin?.whole ? 'on' : 'off';
+      host.dataset.look = cabinOn ? 'on' : 'off';
       // Draw calls and triangles add up over the frame's pictures (the
       // window, the shaker camera's when one is due, its monitor) for ?perf=1.
       r.info.autoReset = false;
