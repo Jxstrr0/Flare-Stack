@@ -254,11 +254,18 @@ export const en = {
   'action.glycolIn': 'Glycol in',
   'action.hold': 'Hold to fire',
   'action.pause': 'Pause',
-  'action.fast': 'Fast',
-  'action.normal': 'Normal speed',
-  'action.fastOn': 'Fast ×4',
-  'action.skipOn': 'Skip ▸▸',
-  'action.skipLabel': 'Skipping to the next warning. Press for played time.',
+
+  // The speed switch over the window, and what holds it at 1×
+  'speed.group': 'Game speed',
+  'speed.normal': '1×',
+  'speed.normalLabel': 'Played time',
+  'speed.fast': '4×',
+  'speed.fastLabel': 'Fast, four times played time',
+  'speed.skip': 'Skip',
+  'speed.skipLabel': 'Skip to the next warning',
+  'speed.heldBy': 'Held 1× · {why}',
+  'speed.whySign': 'Kick signs',
+  'speed.whyCall': 'Crew call',
 
   // Radio speakers
   'speaker.toolpush': 'Toolpush',

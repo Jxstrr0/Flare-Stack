@@ -716,6 +716,13 @@ button {
 .cab__bottom {
   bottom: 6px;
   justify-content: space-between;
+  /* At big text the speed switch may drop to its own row, still on the right. */
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.cab__bottom > .cab__corner:last-child {
+  margin-left: auto;
 }
 
 .chip {
@@ -731,6 +738,74 @@ button {
 .chip--crew {
   color: var(--text-dim);
   margin-right: auto;
+}
+
+/* Fast or Skip held at 1×: the mode chip says why, in amber. */
+.chip--mode[data-held='true'] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+/* --- Speed switch (Kelbo, 21 Dec 2026: option B, "small tho, or fading?") -----
+   Three slim segments bottom right, where the old Fast button was. Each is drawn 30 px tall but its tap area
+   reaches 44 px (the ::after). It fades back after a few seconds untouched
+   (screen.ts SPEED_FADE_MS), never while held. */
+@media (prefers-reduced-motion: reduce) {
+  .speed {
+    transition: none;
+  }
+}
+
+.speed {
+  display: flex;
+  background: var(--glass);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  padding: 1px;
+  transition: opacity 0.4s;
+}
+
+.speed[data-dim='true']:not(:has(:focus-visible)) {
+  opacity: 0.45;
+}
+
+/* A mouse over it brings it up (a finger's tap does that in screen.ts). */
+@media (hover: hover) {
+  .speed[data-dim='true']:hover {
+    opacity: 1;
+  }
+}
+
+.speed__seg {
+  position: relative;
+  min-width: var(--tap);
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.speed__seg::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.speed__seg[aria-checked='true'] {
+  background: var(--text);
+  color: var(--cab-0);
+}
+
+/* Held: the lit segment keeps its place but shows amber, so the button no
+   longer claims a speed the clock isn't running. */
+.speed[data-held='true'] .speed__seg[aria-checked='true'] {
+  background: transparent;
+  color: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--warn);
 }
 
 .cab__tabs {
@@ -755,8 +830,29 @@ button {
   background: var(--cab-3);
 }
 
-.icon-button,
-.speed-button {
+/* Narrow phones: the pause button, the view tabs and the switch share one
+   row, so the tabs and segments give up some padding. */
+@media (max-width: 400px) {
+  .cab__bottom {
+    column-gap: 4px;
+  }
+
+  .tab {
+    min-width: 46px;
+    padding: 0 6px;
+  }
+
+  .speed__seg {
+    padding: 0 4px;
+  }
+
+  /* On the digital screens too: mono letters would push the switch to a second row. */
+  .screen[data-screens='true'] .cab .cab__bottom .cab__tabs .tab {
+    font-family: var(--font);
+  }
+}
+
+.icon-button {
   min-width: var(--tap);
   min-height: var(--tap);
   border-radius: var(--radius);
@@ -766,10 +862,6 @@ button {
   place-items: center;
   font-weight: 600;
   padding: 0 10px;
-}
-
-.speed-button[aria-pressed='true'] {
-  border-color: var(--text);
 }
 
 .icon--pause {
@@ -4345,14 +4437,6 @@ body {
   --tint-pink: var(--text);
 }
 
-/* --- Skip (the speed button's third press) ------------------------------------
-   Skipping to the next warning: the button fills in, so it's plain at a glance
-   that the clock is running much faster than Fast. */
-.speed-button[data-speed='skip'] {
-  background: var(--text);
-  color: var(--cab-0);
-}
-
 /* --- Menu flair (Kelbo, 20 Dec 2026: "add some flair and life") ----------------
    Motion for the menus, never the cab: cards rise in, menu pages slide in from
    the side they belong to, buttons sink and catch the light when pressed, the
@@ -5051,8 +5135,14 @@ figcaption.overlay__subtitle {
 }
 
 /* The chips and buttons over the window. */
-.screen[data-screens='true'] .cab :is(.chip, .tab, .cab__tabs, .cab__corner button) {
+.screen[data-screens='true'] .cab :is(.chip, .tab, .cab__tabs, .cab__corner .icon-button) {
   font-family: var(--font-mono);
+  background-color: var(--hmi-chip);
+  border-color: var(--hmi-line);
+}
+
+/* The speed switch keeps its usual letters: mono is too wide for that row on a small phone. */
+.screen[data-screens='true'] .cab .speed {
   background-color: var(--hmi-chip);
   border-color: var(--hmi-line);
 }

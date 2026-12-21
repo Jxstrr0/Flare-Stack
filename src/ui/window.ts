@@ -19,6 +19,8 @@ export type CabWindowView = 'rig' | 'hole' | 'kill';
 export interface CabWindowLabels {
   clock: string;
   mode: string;
+  /** True when the mode chip says what holds Fast or Skip back (amber). */
+  held?: boolean;
   crewClock: boolean;
   hole: { bit: string; ecd: string; shoe: string; casingPoint: string | null; pore: string; frac: string };
   killSheet: KillSheetView;
@@ -30,7 +32,7 @@ export interface CabWindow {
   sheet: HTMLElement;
   /** The view tabs, so the guided tour can point at one. */
   tabs: Record<CabWindowView, HTMLElement>;
-  /** The corner slots for the pause and speed buttons. */
+  /** The corner slots for the pause button and the speed switch. */
   corners: { left: HTMLElement; right: HTMLElement };
   update(state: TourState, view: CabWindowView, labels: CabWindowLabels): void;
 }
@@ -293,6 +295,7 @@ export function createCabWindow(
     update(state, view, labels) {
       setText(clockChip, labels.clock);
       setText(modeChip, labels.mode);
+      setData(modeChip, 'held', labels.held ? 'true' : 'false');
       crewChip.hidden = !labels.crewClock;
       setData(root, 'view', view);
       setAttr(tabRig, 'aria-pressed', view === 'rig' ? 'true' : 'false');
