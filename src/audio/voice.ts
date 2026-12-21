@@ -10,6 +10,7 @@
 import esker from '../data/voice/esker.json';
 import coldspring from '../data/voice/coldspring.json';
 import crews from '../data/voice/crews.json';
+import levels from '../data/voice/levels.json';
 import { ROLES, type Role } from '../game/hands';
 import type { RadioCall } from '../sim/radio';
 
@@ -95,4 +96,9 @@ export function crewLine(line: string, voices: CrewVoices): string {
 /** Where a line's file is served from: its pack's folder and file name, or the assets host for a crew B or C take. */
 export function voiceFile(line: string): string | null {
   return lines[line]?.path ?? null;
+}
+
+/** How much to turn a line up or down (1 = as recorded) so every voice is equally loud (levels.json, scripts/voice-levels.mjs). */
+export function voiceGain(line: string): number {
+  return 10 ** (((levels.db as Record<string, number>)[line] ?? 0) / 20);
 }

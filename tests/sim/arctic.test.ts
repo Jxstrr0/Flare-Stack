@@ -20,6 +20,7 @@ import {
   hydrateStableF,
   hydrateWallGasBblPerHour,
   monthDay,
+  dateAfter,
   permafrostTempF,
   pluggedOpening,
   roadGone,
@@ -48,6 +49,7 @@ describe('the ice road', () => {
     expect(dayOfYear(4, 15)).toBe(105);
     expect(monthDay(105)).toEqual({ month: 4, day: 15 });
     expect(monthDay(1)).toEqual({ month: 1, day: 1 });
+    expect(dateAfter({ month: 12, day: 28 }, 5)).toEqual({ month: 1, day: 2 });
   });
 
   it('forecasts 5 January to 15 April, with the rig out three days before', () => {

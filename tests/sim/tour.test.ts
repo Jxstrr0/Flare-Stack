@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lamps, slowsClock } from '../../src/sim/alarms';
 import { advance, crewClock, recentCrewCall, timeScale, wallClock } from '../../src/sim/clock';
 import { createColumn } from '../../src/sim/column';
-import { layerAt } from '../../src/sim/data';
+import { layerAt, useSavedWell, WELLS, type WellSpec } from '../../src/sim/data';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 import { ecdPpg } from '../../src/sim/well';
 import {
@@ -381,6 +381,42 @@ describe('forecast, truth and casing (plan v2)', () => {
     expect(s.shoe.testedPpg).toBe(s.shoe.strengthPpg);
     const said = s.radio.calls.find((c) => c.key === 'radio.leakOff' || c.key === 'radio.leakOffPoor');
     expect(said).toBeDefined();
+  });
+
+  it('won’t run casing on a well that is flowing, at the casing point or at TD', () => {
+    for (const [mode, depthFt] of [['casingPoint', 2950], ['td', getWell('practice').tdFt]] as const) {
+      const s = createTour('practice', 'flowing');
+      placeAt(s, depthFt, 8.4);
+      s.mode = mode;
+      run(s, { ...GOOD, gpm: 0, mudTargetPpg: 8.4 }, 60);
+      expect(s.live.influxBblMin).toBeGreaterThan(0);
+      expect(act(s, 'runCasing')).toBe(false);
+      expect(s.mode).toBe(mode);
+      expect(s.radio.calls.at(-1)?.key).toBe('radio.casingFlowing');
+      // Shutting in is still open, and a well that holds still takes its casing.
+      expect(act(s, 'shutIn')).toBe(true);
+      const quiet = createTour('practice', 'quiet');
+      placeAt(quiet, depthFt, 11.5);
+      quiet.mode = mode;
+      run(quiet, { ...GOOD, gpm: 0 }, 600);
+      expect(act(quiet, 'runCasing')).toBe(true);
+    }
+  });
+
+  it('keeps a long water flow to a short list in the save', () => {
+    const well = WELLS.practice as WellSpec;
+    const wet: WellSpec = { ...well, id: 'practice-wet', layers: well.layers.map((l) => ({ ...l, fluid: 'water' })) };
+    useSavedWell(wet);
+    const s = createTour(wet.id, 'wet');
+    placeAt(s, 2900, 8.4);
+    let most = 0;
+    for (let i = 0; i < 900 && s.mode !== 'lost'; i++) {
+      step(s, { ...GOOD, wobKlb: 0, mudTargetPpg: 8.4 }, 1);
+      most = Math.max(most, s.water.parcels.length);
+    }
+    expect(most).toBeGreaterThan(0);
+    // One entry for each 5 bbl pumped (about 15 s here), not one a second.
+    expect(most).toBeLessThan(900 / 10);
   });
 
   it('charges a casing job once, even if a shut-in interrupts it', () => {
