@@ -249,7 +249,7 @@ three files (Kelbo, 21 Dec 2026):
   sent home from any point, and it looks the same at any frame rate.
 - `src/render/roughneck.ts` draws it: pedestal, folding arm with levelling
   rods and cylinder, head, jaws, wrench and its two cylinders, spinner,
-  panel and hoses. About 7,000 triangles in one draw call.
+  panel and hoses. About 5,500 triangles in one draw call.
 - `src/render/steelwork.ts` is how any machine with moving parts is drawn in
   one go: every piece rides on a numbered part, all merged into one skinned
   mesh, and a hose blends from one part to the next. The slips and the hand
