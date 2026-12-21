@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.40.0 (a career map, jobs with a twist, and a way out of Esker; bigger words, steadier gauges, steering gauges first; the floorhand shouts when the well flows hard; ossara's gravel lease, and frost to the window's edges; a landscape for each region, and a full-screen blowout; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.41.0 (clearer kills, lessons and plans; a crew that walks and works like people; careless trips can kick, fairer casing prices and rig trades; fast drivers paid, a smarter Skip and warnings that help; the Frostbank legend bites a careless driller; kill school; a new bit after every casing job; the Hole screen's pressure label no longer blinks; balance reports refresh every Sunday; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -877,3 +877,78 @@ a landscape for each region, the blowout as a set piece, real offshore decks.
 - [x] The blowout as a set piece: full screen with a Skip, tall gas, fire and
       smoke, and an outside view once everyone is off
 - [ ] Real offshore decks
+
+## Clearer kills, lessons and plans (1.2.41.0)
+
+From the play audit's list (Kelbo's picks, 21 Dec 2026).
+
+- [x] Back to drilling: once a kick is killed, one tap opens up, puts the
+      weight, rotary, pumps and brake back where they were at the shut in
+      and shows the rig. An open choke on a flowing well no longer passes
+      for a dead one (`gaugesDead`, tour.ts)
+- [x] The kill console (`src/ui/killconsole.ts`): pressure against strokes
+      with scales, the drillpipe's band to hold, both gauges' traces, the
+      shoe's limit and the gas climbing the well. On a short phone it takes
+      the gauges' room while the Kill tab is up
+- [x] Shorter kills: through a kill the flow check button is Kill rate, then
+      Stop pumps, then Shut choke (`killStep`, view.ts); 4× runs the pumping
+      while the drillpipe is on schedule (`killOnSchedule`, tour.ts); the
+      toolpush calls each drift once, not every few seconds
+- [x] The first tour starts with nothing running and teaches the pumps,
+      rotary and weight one card at a time with the clock running, then the
+      kill in five steps (`src/game/guide.ts`, HANDS_ON). The kill sheet says
+      drillpipe and casing in words, with the oilfield short names beside them
+- [x] Slide button: on a horizontal well the casing button lights as Slide
+      when the directional driller calls one; the crew takes the rotary to
+      zero and hands it back after (`crewSliding`, tour.ts)
+- [x] Plan screen: mud weights and depths on the chart, what to change when
+      kick tolerance is low (`kickHelp`, plan.ts), and no No casing preset
+      where the default plan has none
+- [x] The first tour's report, and the lessons', offer the career first
+
+## A crew that walks and works like people (1.2.41.0)
+
+- [x] The crew's feet, hips and hands are worked out every frame instead of
+  playing a recorded walk (`docs/RIG.md` "How they move"). Not yet checked on
+  a real phone.
+
+## Careless trips can kick, fairer casing prices and rig trades (1.2.41.0)
+
+- [x] Sim audit: trips swab and surge (`trip.ts`, `trip.json`; Kelbo picked "Fair"). The plan's mud is safe at Steady and Careful if the forecast holds; Push, light mud or a dirty hole can pull in a kick. The plan screen, the toolpush and the mud logger warn. For a day after a kill the crew pumps the pipe out, so one trip can't kick over and over
+- [x] Sim audit: contracts are priced on the operator's own casing plan. An extra string costs Sundog 15% of it on footage and turnkey, and the bonus on daywork
+- [x] Sim audit: Careful crew jobs take 10% longer, not 25%, and the plan shows hours and money at the crew's pace
+- [x] Sim audit: a rig can be traded down at any balance, and Sundog is paid the difference, so a career can't get stuck
+
+## Fast drivers paid, a smarter Skip and warnings that help (1.2.41.0)
+
+- [x] **Skip** no longer stops for a near miss, only for something the driller has to act on, and says what stopped it
+- [x] **Job timers** count the same real time at any frame rate, so a slow phone no longer changes how long the kill and crew jobs take
+- [x] **Early bonus:** a clean daywork well pays 60% of the hourly rate for each hour under par, and hours past par are paid at Sundog's cost with no markup; par is the operator's own plan, so an extra casing string never earns one (docs/ECONOMY.md)
+- [x] **Starting mud:** the plan's first stepper shows the mud in the hole at spud, says what to weight up to, and warns when a lighter start can't hold the first rock that flows
+- [x] **Warnings** name the fix, and are said once while they still hold instead of over and over
+
+## The Frostbank legend bites a careless driller (1.2.41.0)
+
+- [x] Sim audit: the Frostbank legend's frac pressures sit 30% closer to the pore pressure, so light mud on Push loses it and the plan's mud still gets it home
+
+## Kill school (1.2.41.0)
+
+- [x] Kill school (Kelbo's pick PD, 21 Dec 2026): five kicks from an easy oil
+      kick to a deep gas one, each a small well of its own on a fixed seed
+      (`src/data/tuning/school.json`, `src/game/school.ts`). Bronze for a dead
+      well, silver for one with no write-up, gold inside the gold time. A run
+      is never saved: the player's own tour waits and comes back. The best
+      medal and time stay on the phone (`flarestack.school.v1`)
+
+## A new bit after every casing job (1.2.41.0)
+
+- [x] Sim audit: a casing job puts a new bit on, paid for and counted in par, with the kind picked per section (`plan.bits`, save version 29). Prices follow the operator's own bit, so a slower or dearer pick is Sundog's cost
+
+## The Hole screen's pressure label no longer blinks (1.2.41.0)
+
+- [x] Raised above the bit's label, the pressure label could touch the chips, hide, and come back every third frame; it now moves up only where it clears them
+- [x] The Hole labels skip the reduced-motion rule's 0.01 ms transition, which drew them one frame behind
+
+## Balance reports refresh every Sunday (1.2.41.0)
+
+- [x] Sim audit: the balance bot plays all six reports on GitHub every Sunday morning (`balance.yml`, free on this public repo) and opens one PR when a number changed, so `docs/BALANCE*.md` can't go stale
