@@ -4,10 +4,14 @@
 
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/landscape.json';
+import render from '../../src/data/tuning/render.json';
+import title from '../../src/data/tuning/title.json';
 import { countryOf, heightAt, plant, woodsAt } from '../../src/render/landscape';
 
 const ids = Object.keys(tuning.regions);
-const G = tuning.clearing;
+const CLEARINGS = tuning.clearings;
+/** Degrees between a spot and the way a clearing faces. */
+const degOff = (x: number, z: number, [ux, uz]: number[]): number => Math.acos((x * ux! + z * uz!) / Math.hypot(x, z)) * (180 / Math.PI);
 
 describe('landscape', () => {
   it('has a country for every region on land, and the plain or the sea for the rest', () => {
@@ -34,8 +38,16 @@ describe('landscape', () => {
       const r = Math.hypot(t.x, t.z);
       expect(r).toBeGreaterThan(tuning.flatM);
       expect(t.y).toBe(heightAt(c, t.x, t.z));
-      const off = Math.acos((t.x * G.toward[0]! + t.z * G.toward[1]!) / r) * (180 / Math.PI);
-      if (r < G.toM) expect(off).toBeGreaterThan(G.halfDeg - 1);
+      for (const k of CLEARINGS) if (r < k.toM) expect(degOff(t.x, t.z, k.toward)).toBeGreaterThan(k.halfDeg - 1);
+    }
+  });
+
+  it('keeps the start screen\u2019s and the blowout\u2019s cameras inside a clearing', () => {
+    const spots = [[title.portrait.position[0]!, title.portrait.position[2]!], [title.wide.position[0]!, title.wide.position[2]!], [render.blowout.wide.to[0]!, render.blowout.wide.to[2]!]];
+    for (const [x, z] of spots) {
+      // On the bare lease, or in the middle half of a clearing.
+      const clear = CLEARINGS.some((k) => Math.hypot(x!, z!) < k.toM && degOff(x!, z!, k.toward) < k.halfDeg / 2);
+      expect(clear || Math.hypot(x!, z!) < tuning.flatM).toBe(true);
     }
   });
 

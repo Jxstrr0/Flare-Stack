@@ -182,12 +182,11 @@ export function plant(c: Country, most: number): Tree[] {
   const out: Tree[] = [];
   if (!c.trees) return out;
   const [near, far] = c.trees.ring as [number, number];
-  const gap = L.clearing;
   const [short, tall] = c.trees.tallM as [number, number];
   const leafy = c.trees.leafy ?? 0;
   most = Math.round(most * (c.trees.share ?? 1));
   const inClearing = (x: number, z: number, r: number): boolean =>
-    r < gap.toM && (x * gap.toward[0]! + z * gap.toward[1]!) / r > Math.cos((gap.halfDeg * Math.PI) / 180);
+    L.clearings.some((k) => r < k.toM && (x * k.toward[0]! + z * k.toward[1]!) / r > Math.cos((k.halfDeg * Math.PI) / 180));
   for (const row of c.rows ?? []) {
     const n = Math.floor(Math.hypot(row.to[0]! - row.from[0]!, row.to[1]! - row.from[1]!) / row.gapM);
     for (let i = 0; i <= n; i++) {
@@ -288,7 +287,7 @@ void main() {
   vec4 root = modelMatrix * vec4(aTree.xyz, 1.0);
   vec2 to = normalize(cameraPosition.xz - root.xz);
   vec3 across = vec3(to.y, 0.0, -to.x);
-  float w = aTree.w * (aKind < 2.0 ? 0.42 : 0.72);
+  float w = aTree.w * (aKind < 2.0 ? 0.42 : 0.8);
   root.xyz += across * position.x * w + vec3(0.0, (position.y + 0.5) * aTree.w - 0.3, 0.0);
   // Four pictures of trees side by side, either way round.
   float flip = fract(aKind * 7.0) < 0.5 ? uv.x : 1.0 - uv.x;
@@ -328,9 +327,9 @@ varying float vTint;
 #include <fog_pars_fragment>
 void main() {
   vec4 t = texture2D(uTree, vUv);
-  // A leafy tree turns and drops its leaves in its own week; green is its bare branches.
+  // A leafy tree turns and drops its leaves in its own week, and the snow takes the last of them; green is its bare branches.
   float gold = vLeafy * smoothstep(vOwn - 0.15, vOwn + 0.15, uTurned * 1.3 - 0.15);
-  float bare = vLeafy * step(max(uGreen, uTurned), 0.1 + 0.7 * vOwn);
+  float bare = vLeafy * step(max(uGreen, uTurned) * (1.0 - 0.7 * uCover), 0.35 + 0.6 * vOwn);
   if (mix(t.a, t.g, bare) < 0.42) discard;
   vec3 leaf = mix(uLeaf, uGold, gold) * (0.35 + 0.9 * t.r);
   vec3 paint = mix(mix(uDark, uLit, t.r), mix(leaf, uBark, bare), vLeafy) * vTint;
@@ -366,6 +365,8 @@ function leafyPicture(g: CanvasRenderingContext2D, W: number, H: number, k: numb
   g.beginPath();
   g.rect(W * k + 2, 0, W - 4, H);
   g.clip();
+  g.translate(mid * 0.22, 0);
+  g.scale(0.78, 1);
   g.lineCap = 'round';
   g.strokeStyle = 'rgb(60,0,0)';
   branches();

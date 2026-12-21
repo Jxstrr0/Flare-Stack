@@ -386,7 +386,7 @@ ice with pressure ridges and open leads. It is one mesh of rings, one draw
 call of trees that turn to face the camera, one mesh of buildings
 (`landprops.ts`) and the far lights, about 40k triangles on Full and 9k on Lite. It
 follows the season, the snow and the hour by taking the ground's own colour.
-The land is flat out to `flatM`, and no tree stands in `clearing`, where the
+The land is flat out to `flatM`, and no tree stands in `clearings`, where the
 start screen's, photo mode's and the blowout's cameras stand.
 
 Everyone and everything on the floor and the lease also has a soft shadow
