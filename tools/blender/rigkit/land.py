@@ -43,6 +43,8 @@ class Rig:
         self.gen_sets = spec.get("genSets", 2)
         # How far the V-door ramp runs out to the catwalk: longer on a high floor.
         self.ramp_run = spec.get("rampRun", 11.0)
+        # Offshore: steel deck underfoot, and no lease round it (afloat.py).
+        self.afloat = spec.get("afloat", False)
 
     def half_at(self, y: float) -> float:
         return self.base_half + (self.top_half - self.base_half) * (y / self.mast_h)
@@ -150,6 +152,8 @@ def mast(r: Rig, lm: Builder, vl: Builder) -> None:
     g = [b, (b[0], b[1] + 0.45, b[2] - 0.1), (b[0] - 0.25, b[1] + 0.6, b[2] - 0.35), (b[0] - 0.4, b[1] + 0.35, b[2] - 0.55)]
     vl.path(g, 0.07, "steel")
 
+    if r.afloat:
+        return  # no guys or escape line anchors on a deck
     # Guy lines from the racking board and the crown to four anchors on the pad.
     for (gx, gz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         anchor = (gx * 22.0, r.ground + 0.4, gz * 22.0)
@@ -504,7 +508,10 @@ def pad(r: Rig, lm: Builder, vl: Builder) -> None:
 
 
 def mats(lm: Builder, x0: float, x1: float, z0: float, z1: float, g: float, along: str = "x") -> None:
-    """Timber rig mats (2.4 m wide, 0.2 m thick) laid side by side under a skid."""
+    """Timber rig mats (2.4 m wide, 0.2 m thick) laid side by side under a skid; offshore, one steel skid base."""
+    if getattr(lm, "afloat", False):
+        lm.slab(x0, x1, g, g + 0.2, z0, z1, "steelDark", skip_bottom=True)
+        return
     w = 2.4
     if along == "x":
         k = max(1, round((z1 - z0) / w))
@@ -553,6 +560,8 @@ def mud_system(r: Rig, lm: Builder, vl: Builder) -> None:
             lm.vessel(0.45, 3.6, -8.5, g + 2.0, 8.0, "whitePlain")
             vl.pipe((-8.5, g + 3.8, 8.0), (-8.5, g + 11.5, 8.0), 0.08, "steel")
             vl.tube((-8.5, g + 6.0, 8.0), (-9.2, top + 0.2, 7.6), 0.05, "steel")
+            if r.afloat:
+                continue  # its flare line runs out along the burner boom (afloat.py)
             # The flare line from the separator out to the flare stack.
             vl.path([(-8.5, g + 0.6, 8.4), (-6.0, r.ground + 0.25, 11.0), (14.0, r.ground + 0.25, 11.0), (20.0, r.ground + 0.25, -30.0), (r.s["flare"][0], r.ground + 0.25, r.s["flare"][1])], 0.09, "steel")
     # Mud pumps: triplexes on skids (two, or three on the bigger rigs), their
@@ -656,6 +665,8 @@ def lease_kit(r: Rig, lm: Builder, vl: Builder) -> None:
     for (x, z) in ((-27.0, 27.0), (27.0, -27.0), (4.0, 14.0)):
         vl.pipe((x, G, z), (x, G + 7.5, z), 0.05, "steel")
         lm.cylinder(0.32, 1.6, x + 0.8, G + 7.3, z, "orange", axis="x", n=12, r2=0.16)
+    if r.afloat:
+        return
     # Flare stack out past the lease, its pilot on top.
     fx, fz = r.s["flare"]
     mats(lm, fx - 1.8, fx + 1.8, fz - 1.8, fz + 1.8, G, along="x")

@@ -291,7 +291,7 @@ export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: numb
   heli.add(beacon);
   heli.visible = false;
   group.add(heli);
-  const pad = new THREE.Vector3(S.heli.x, deckY + 0.4, S.heli.z);
+  const pad = new THREE.Vector3(S.heli.x, deckY + S.heli.upM, S.heli.z);
   const far = new THREE.Vector3(H.far[0]!, deckY + H.far[1]!, H.far[2]!);
   const over = pad.clone().add(new THREE.Vector3(0, 25, 0));
   const heliAt = new THREE.Vector3();

@@ -279,7 +279,8 @@ bakes each one:
 | single | 26 m | 4.2 m | 10.2 m | 11 m | 2, 2, 2 | the single |
 | double | 37 m | 5.5 m | 19.6 m | 12 m | 2, 2, 3 | the double, the Arctic rig |
 | triple | 44 m | 7.6 m | 28.8 m | 15 m | 3, 3, 4 | the triple |
-| heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig, the jackup and the semi (with the hull under the deck, `src/render/site.ts`) |
+| heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig |
+| offshore | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 3 | the jackup and the semi |
 
 Each racking board sits a stand up (62 ft for the double, 93 ft for the
 triple and heavy), with room for the top drive and block above it. Every rig
@@ -294,6 +295,17 @@ its pack is named in `kit-packs.json`; until then it draws as the single),
 moves back with a bigger floor (the doghouse walk stays the same), the floods,
 flare, pipe handler and name banner follow the style's sizes. With
 `?rig=v1` (the first rig), every rig is still the single.
+
+The offshore style is the heavy's floor and mast on a deck of its own
+(`afloat` in `kit.json`, `tools/blender/rigkit/afloat.py`): steel plate with a
+kerb and handrail, a five-storey accommodation block with the helideck on its
+roof, two pedestal cranes, bays of casing and riser beside the catwalk,
+containers, lifeboats on davits and a burner boom out over the water. The mud
+system, pumps, gen sets and cabins stand where they do on land; the berm,
+lease road, power line, guy wires and flare stack aren't built. The hull, legs
+and columns under it are the game's (`src/render/site.ts`), since the two rigs
+differ there. `render.json` `site.hull` and `site.heli` repeat the deck's plan
+and helideck from `afloat.py`: change them together.
 
 ## Crew v2: Rocketbox people (with rig v2)
 
