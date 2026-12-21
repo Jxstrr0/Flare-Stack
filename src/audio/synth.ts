@@ -20,7 +20,7 @@ import musicTuning from '../data/tuning/music.json';
 import type { TourState } from '../sim/tour';
 import type { Urgency } from '../sim/radio';
 import { cuesBetween, dangerLit, machinery, MACHINERY_FILES, sirenOnly, snapshot, type Cue, type SoundSnapshot } from './cues';
-import { voiceFile, voiceLineForEvent, voicePool, type VoiceEvent } from './voice';
+import { crewLine, voiceFile, voiceLineForEvent, voicePool, type CrewVoices, type VoiceEvent } from './voice';
 import { createMusicPlayer, type MusicInput, type MusicPlayer } from './musicplayer';
 import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from './handlersounds';
 import handlerTuning from '../data/tuning/handler.json';
@@ -60,6 +60,8 @@ export interface Sound {
   music(input: MusicInput): void;
   /** A fader's soft click as it steps (src/ui/fader.ts detents). */
   detent(): void;
+  /** Which cast speaks for each crew role on this rig (src/game/session.ts crewVoicesFor); call when the career or tour changes. */
+  crew(voices: CrewVoices): void;
 }
 
 /** Sliders feel even when the level goes with the square of their position. */
@@ -119,7 +121,11 @@ export function createSound(): Sound {
     lastRadioAt = at;
     radioClick(e, at, urgency, beep);
   };
-  const voices = createVoices(key);
+  /** The rig's crew voices: crews B and C say the same lines in other voices (docs/VOICES.md). */
+  let crew: CrewVoices = {};
+  const voices = createVoices(key, () => crew);
+  /** The warning calls that matter most, loaded ahead so the first one is heard the moment it's called (audio.json voice.warm). */
+  const warm = (e: Engine): void => voices.warm(e, t.voice.warm.flatMap(voicePool));
   const handler = createHandlerSounds();
   /** How hard the flare burns, for its roar (src/render/flareburn.ts). */
   const flare = new FlareMeter();
@@ -132,9 +138,7 @@ export function createSound(): Sound {
     if (!engine) {
       engine = start();
       engine?.music.unlock();
-      // The warning calls that matter most load now, so the first drilling
-      // break or pit gain is heard the moment it's called (audio.json voice.warm).
-      if (engine) voices.warm(engine, t.voice.warm.flatMap(voicePool));
+      if (engine) warm(engine);
     } else if (engine.ctx.state === 'suspended') void engine.ctx.resume().catch(() => undefined);
   };
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
@@ -310,6 +314,12 @@ export function createSound(): Sound {
       // Nothing plays before the first tap allows sound, and nothing is missed:
       // the first piece starts once it does.
       engine?.music.frame(input);
+    },
+    crew(next) {
+      if (JSON.stringify(next) === JSON.stringify(crew)) return;
+      crew = next;
+      // A new crew's warning calls load ahead too.
+      if (engine) warm(engine);
     },
   };
 }
@@ -736,7 +746,7 @@ type Key = (e: Engine, at: number, urgency: Urgency, beep: boolean) => void;
  * say), a keyed call falls back to the click and beeps it would have had
  * with no voice.
  */
-function createVoices(key: Key): Voices {
+function createVoices(key: Key, crew: () => CrewVoices): Voices {
   const loaded = new Map<string, Promise<AudioBuffer | null>>();
   let onAir: { stop: (at: number) => void; urgency: Urgency; endsAt: number } | null = null;
   let waiting: { line: string; urgency: Urgency; since: number; keyed: boolean } | null = null;
@@ -786,7 +796,8 @@ function createVoices(key: Key): Voices {
   }
 
   return {
-    say(e, line, urgency, keyed) {
+    say(e, said, urgency, keyed) {
+      const line = crewLine(said, crew());
       const now = e.ctx.currentTime;
       const busy = onAir !== null && onAir.endsAt > now;
       if (!busy || RANK[urgency] > RANK[onAir!.urgency]) {
@@ -809,7 +820,7 @@ function createVoices(key: Key): Voices {
       );
     },
     warm(e, lines) {
-      for (const line of lines) void load(e, line);
+      for (const line of lines) void load(e, crewLine(line, crew()));
     },
     hush(e) {
       waiting = null;

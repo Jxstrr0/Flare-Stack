@@ -132,3 +132,46 @@ says one).
   danger, tutorial and prep). So `radio.killSheetWrong` and
   `radio.killSheetRight` stay radio text. Their three takes (DOG-PUSH-0070 to
   0072) are paid for and kept with the masters, but are not in the game.
+
+## Crews B and C (1.2.18.0)
+
+Kelbo (21 Dec 2026): "the same style and quantity of voices, just some
+variety for different crews". Every crew line (toolpush, mud logger,
+derrickhand, floorhand: 117 lines across Esker and Coldspring) was recorded
+again by two more casts, same words and tags. The company man and the
+dispatcher are not crew and keep their one voice.
+
+| Role | Crew B | Crew C |
+| --- | --- | --- |
+| Toolpush | Blue | Gonge |
+| Mud logger | Bradley | Aubrey |
+| Derrickhand | Juno | Arthur |
+| Floorhand | Beckett | Brittney |
+
+- **Recorded** (21 Dec 2026, Kelbo's yes on a quote of about 6,950 credits)
+  in the ElevenLabs flow "Flare Stack — crew voices B and C v1": 234 takes,
+  one each, eleven_v4, 6,900 credits. Sheet `audio/script-crews.csv` (line id
+  = the first cast's id plus `-B` or `-C`, `same_as` names it). Masters
+  (128 kbps) are in the project's files, `flarestack-crew-voices/`.
+- **Where they live:** the studio's assets host,
+  `https://assets.longlight.games/flarestack/voice/crew-b/` and `crew-c/`
+  (Jxstrr0/longlight-assets `files/flarestack/voice/`), because they would
+  take the game's streamed packs past 8 MB. Encoded like the packs (mono,
+  24 kHz, 48 kbps); each file is its first-cast file's name with `-b` or `-c`
+  before `.mp3` (`src/data/voice/crews.json`). Fetched the first time a line
+  is said; offline, a crew B or C call falls back to the click and beeps.
+- **Who speaks with which cast** (`src/game/session.ts` `crewVoicesFor`):
+  Sundog's own crew, the one the player starts with, keeps the first cast.
+  A fleet rig's crew speaks as crew B or C by rig number, heard on a
+  call-out or after sitting in (each crew keeps its voices through the
+  swap). A newly hired crew gets B or C, never the cast of the crew it
+  replaces. When a named hand quits, the role's cast moves on one, so the
+  new hand never sounds like the one they replaced. The cast is
+  `crew.voices` on the career's crew and each fleet rig's (0, 1, 2); an
+  older save's crews have none and get the rule above
+  (`crewVoiceSet`), so no save version change.
+- **Playback:** `crewLine` in `src/audio/voice.ts` swaps a crew line for its
+  B or C take as it is said; everything else (pools, timing, the radio
+  filter) is the same as the first cast.
+- **Credits:** ledger rows `voice-128` to `voice-361`, the file being the
+  assets host address.

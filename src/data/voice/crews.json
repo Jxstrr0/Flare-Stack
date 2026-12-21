@@ -1,0 +1,8 @@
+{
+  "about": "Crews B and C (Kelbo, 21 Dec 2026: the same style and number of voices, some variety for different crews). Every crew line in esker.json and coldspring.json (toolpush, mud logger, derrickhand, floorhand: 117 lines) was recorded again by two more casts with ElevenLabs eleven_v4, one take each (Kelbo's yes, 21 Dec 2026), from audio/script-crews.csv. The company man and the dispatcher are not crew and keep their one voice. A line's B or C file has its own file's name with -b or -c before .mp3, in the folder below on the studio's assets host (Jxstrr0/longlight-assets files/flarestack/voice/, kept off the game's streamed packs, which would go past 8 MB). Mono 24 kHz 48 kbps like the other packs, fetched the first time a line is said. src/audio/voice.ts crewLine picks the file; docs/VOICES.md says which crew speaks with which set.",
+  "base": "https://assets.longlight.games/flarestack/voice/",
+  "sets": [
+    { "id": "B", "folder": "crew-b/" },
+    { "id": "C", "folder": "crew-c/" }
+  ]
+}
