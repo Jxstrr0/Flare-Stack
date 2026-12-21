@@ -355,6 +355,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),
           el('span', { class: 'career__offer-facts' }, [card.state]),
+          ...(card.pay ? [el('span', { class: 'career__offer-pay' }, [card.pay])] : []),
+          ...(card.risk ? [el('span', { class: 'career__offer-facts' }, [card.risk])] : []),
           take,
         ]);
       }),
@@ -396,7 +398,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         return el('li', { class: 'career__offer' }, [
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),
-          el('span', { class: 'career__offer-facts' }, [card.contracts]),
+          el('span', { class: 'career__offer-pay' }, [card.pay]),
+          el('span', { class: 'career__offer-facts' }, [card.risk]),
           ...(card.pad ? [el('span', { class: 'career__offer-facts' }, [card.pad])] : []),
           ...(card.takeNote ? [el('span', { class: 'career__offer-facts' }, [card.takeNote])] : []),
           take,

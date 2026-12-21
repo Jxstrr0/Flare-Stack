@@ -30,9 +30,10 @@ describe('the career screen', () => {
     expect(v.change).toBeNull();
     expect(v.offers).toHaveLength(3);
     for (const card of v.offers) {
-      expect(card.facts).toMatch(/^TD [\d,]+ ft · Single rig$/);
+      expect(card.facts).toMatch(/^Esker Plains · TD [\d,]+ ft · Single rig$/);
       // A relief driller drills on daywork only.
-      expect(card.contracts).toBe('Daywork');
+      expect(card.pay).toMatch(/^At par, [\d.]+ h: daywork \$[\d,]+$/);
+      expect(card.risk).toMatch(/^(Watch for: |Nothing flagged)/);
     }
     // The wells still closed, grouped by what opens them.
     expect(v.locked.length).toBeGreaterThan(0);
@@ -43,7 +44,7 @@ describe('the career screen', () => {
   it('works in metric too', () => {
     const v = careerView(newCareer('test'), formatter('metric'));
     checkWords(v);
-    for (const card of v.offers) expect(card.facts).toMatch(/^TD [\d,]+ m · /);
+    for (const card of v.offers) expect(card.facts).toMatch(/^Esker Plains · TD [\d,]+ m · /);
   });
 
   it('says what the last well did, and a promotion stands out', () => {
@@ -70,7 +71,7 @@ describe('the career screen', () => {
     );
     expect(careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).promotion).toBe('To Rig manager: 0 of 10 wells handed over, reputation 70.');
     // A driller may also drill on footage where the well offers it.
-    expect(v.offers.some((card) => card.contracts === 'Daywork or footage')).toBe(true);
+    expect(v.offers.some((card) => /daywork \$[\d,]+, footage \$[\d,]+$/.test(card.pay))).toBe(true);
   });
 
   it('shows the bank line in amber, and red past the line', () => {
