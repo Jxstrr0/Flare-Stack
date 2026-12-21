@@ -17,6 +17,8 @@ export interface Look extends Pick<Placing, 'worn' | 'shade' | 'mud'> {
   part?: number;
   /** How far a point goes with its part, 0 (stays) to 1 (goes with it), by its place before the part moves. */
   hang?: (x: number, y: number, z: number) => number;
+  /** For a hose: how many parts along it a point is, by its place before the parts move. It bends between the two nearest. */
+  along?: (x: number, y: number, z: number) => number;
 }
 
 type V3 = readonly [number, number, number];
@@ -136,6 +138,13 @@ export class GearBuilder {
     const bones = new Uint8Array(p.count * 4);
     const share = new Float32Array(p.count * 4);
     for (let i = 0; i < p.count; i++) {
+      if (look.along) {
+        const at = Math.max(0, look.along(p.getX(i), p.getY(i), p.getZ(i)));
+        const first = Math.floor(at);
+        bones.set([first, first + 1], i * 4);
+        share.set([1 - (at - first), at - first], i * 4);
+        continue;
+      }
       const goes = look.hang ? look.hang(p.getX(i), p.getY(i), p.getZ(i)) : 1;
       bones[i * 4] = look.part ?? 0;
       share.set([goes, 1 - goes], i * 4);

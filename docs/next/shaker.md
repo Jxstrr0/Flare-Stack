@@ -1,10 +1,11 @@
-# a shale shaker that really shakes
+# mud and well control gear that moves
 
 ## What's new
 
-- The shaker is a working machine now: mud pours over its weir, the screens shake on their springs, and cuttings walk off into a bin.
-- Drill faster and more cuttings come over. Take a kick and the mud foams up and spills off the end: watch for it on the shaker camera.
+- The shaker works: screens shake, cuttings walk off faster as you drill faster, and on a kick the mud foams over. Watch the shaker camera.
+- Mud pumps stroke, the mud hose sways and pulses, and the open pits show their level climb on a gain. Look around in photo mode.
+- The BOP, closing unit and choke manifold are rebuilt: rams drive in, handles throw, gauges read and the choke's stem follows yours.
 
 ## Status
 
-- [x] A moving shale shaker in place of the baked one (`src/render/gear/shaker.ts`, `mudflow.ts`), and the shaker camera moved to look up its screens
+- [x] Moving shaker, mud hose, pumps, pits, separator, BOP stack, closing unit and choke manifold (`src/render/gear/`)

@@ -474,9 +474,10 @@ people near moving pipe. Each move posts its recorded sound
 kick you can see. When the well gives back more than the pumps put in (a
 flow check that keeps flowing, gas unloading), gas cut mud wells up into the
 master bushing's bore, boiling with gas, and spills across the bushing on a
-strong flow. A shut-in closes the top pipe ram (game-built tail rods slide
-back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
-squeezes the annular; the shaker camera turns to a cellar camera for
+strong flow. A shut-in closes the top pipe ram on the
+game-built stack (`gear/bop.ts`: the tail rods slide back into the bonnets,
+the hoses shudder and the choke line's hydraulic valve opens) and squeezes
+the annular; the shaker camera turns to a cellar camera for
 `cellarSeconds` to show it (land rigs only; offshore the stack is out of
 sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
 
