@@ -260,6 +260,29 @@ describe('kills in the tour (by-the-book bot)', () => {
     expect(s.radio.calls.some((c) => c.key === 'radio.killStartHigh')).toBe(true);
   });
 
+  it('calls a drift once, not every few seconds, and again after it has come back', () => {
+    const { s, sheet } = kickAndShutIn('drift');
+    circulate(s, 10.9, () => s.kill !== null && s.seconds - s.kill.startedAt > 300);
+    const calls = (key: string): number => s.radio.calls.filter((c) => c.key === key).length;
+    // The pumps too fast for ten minutes: one call.
+    for (let i = 0; i < 600; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: 150, mudTargetPpg: 10.9, chokeOpen: 0.45 }, 1);
+    expect(calls('radio.killRate')).toBe(1);
+    // Back at the rate, then the choke pinched: the drillpipe gets its own call.
+    circulate(s, 10.9, () => Math.abs(s.live.sppPsi - sheet.icpPsi) < 20);
+    const before = calls('radio.killHigh');
+    for (let i = 0; i < 400; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: 10.9, chokeOpen: 0.25 }, 1);
+    expect(calls('radio.killHigh')).toBe(before + 1);
+  });
+
+  it('runs four times as fast on Fast while the drillpipe holds the schedule, and hands back on a drift', () => {
+    const { s } = kickAndShutIn('fast');
+    circulate(s, 10.9, () => s.kill !== null && s.seconds - s.kill.startedAt > 300 && Math.abs(s.live.sppPsi - (s.live.killTargetPsi ?? 0)) < 20);
+    expect(timeScale(s, 'normal')).toBe(30);
+    expect(timeScale(s, 'fast')).toBe(120);
+    s.live.sppPsi = (s.live.killTargetPsi as number) + 60;
+    expect(timeScale(s, 'fast')).toBe(30);
+  });
+
   it('says to bleed when migrating gas pushes the drillpipe up while waiting on kill mud', () => {
     const { s, sheet, still } = kickAndShutIn('bleed');
     for (let i = 0; i < 1800 && s.live.sidppPsi < sheet.sidppPsi + 110; i++) step(s, still, 1);

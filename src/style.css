@@ -1839,6 +1839,13 @@ button {
   position: relative;
 }
 
+/* The thing to do now (a kill's next pump or choke step). */
+.action[data-lit='true']:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--cab-0);
+}
+
 .action__fill {
   position: absolute;
   inset: 0;

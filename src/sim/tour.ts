@@ -2156,8 +2156,12 @@ function runKill(state: TourState, pumpedBbl: number): void {
     secondCirculation: { kmw: sheet.mixPpg, icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi) },
     killMudAtSurface: {},
   };
-  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, 'info', params[e], 0);
+  // Kill mud round wants the pumps stopped: coachKill repeats that one if they aren't.
+  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
 }
+
+/** The toolpush's calls for a kill gone off its schedule. */
+const DRIFT_CALLS = ['radio.killRate', 'radio.killHigh', 'radio.killLow'];
 
 /**
  * The toolpush on the kill: the pump rate, then the drillpipe gauge against
@@ -2174,13 +2178,15 @@ function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): voi
   // migrates, and the shoe takes the strain. Bleed to hold the drillpipe.
   if (state.mode === 'shutIn' && sheet && sheet.atSeconds >= state.shutIn.startedAt && live.gpm <= 0 && kill?.phase !== 'check') {
     if (live.sidppPsi > sheet.sidppPsi + k.bleedAbovePsi) {
-      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachEverySeconds);
+      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachRepeatSeconds);
     }
   }
   // The choke open with the pumps off: both gauges fall to zero, but only
   // because the well is flowing out through the choke and more is coming in.
-  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && chokeOpen && gaugesNearZero(state) && !gaugesDead(state)) {
-    say(state.radio, t, 'toolpush', 'radio.chokeFlowing', 'warn', {}, k.coachEverySeconds);
+  // He lets the moment before the pumps come on go by: it takes more kick to say so.
+  const more = state.pit.gainBbl - state.shutIn.sizeBbl > drill.shutIn.kickInHoleBbl;
+  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && chokeOpen && more && gaugesNearZero(state) && !gaugesDead(state)) {
+    say(state.radio, t, 'toolpush', 'radio.chokeFlowing', 'warn', {}, k.coachRepeatSeconds);
     return;
   }
   if (state.mode !== 'shutIn' || !kill || !sheet) return;
@@ -2202,6 +2208,11 @@ function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): voi
     }, 0);
     return;
   }
+  // Still pumping with kill mud round: say it again now and then.
+  if (kill.phase === 'check' && live.gpm > 0) {
+    say(state.radio, t, 'toolpush', 'radio.killMudAtSurface', 'warn', {}, k.coachRepeatSeconds);
+    return;
+  }
   if (live.gpm <= 0 || live.killTargetPsi === null) return;
   // Bringing the pumps up: the choke should hold the casing where it was.
   if (t - kill.startedAt < k.coachGraceSeconds) {
@@ -2212,21 +2223,46 @@ function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): voi
     }
     return;
   }
-  if (t - kill.coachedAt < k.coachEverySeconds) return;
+  // One call for each drift: back on schedule clears it (coachedAt 0), and
+  // a drift of another kind is a new one.
+  const last = state.radio.calls.filter((c) => DRIFT_CALLS.includes(c.key)).at(-1)?.key;
+  const callDrift = (key: string, params: Record<string, number>): void => {
+    if (key === last && kill.coachedAt > 0 && t - kill.coachedAt < k.coachRepeatSeconds) return;
+    if (say(state.radio, t, 'toolpush', key, 'warn', params, k.coachEverySeconds)) kill.coachedAt = t;
+  };
   if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
     // The fader reads gpm, so the call gives both (to the fader's 10 gpm).
     const gpm = Math.round((sheet.scrSpm * wellTuning.geometry.pumpBblPerStroke * 42) / 10) * 10;
-    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: sheet.scrSpm, gpm }, 0);
-    kill.coachedAt = t;
+    callDrift('radio.killRate', { spm: sheet.scrSpm, gpm });
     return;
   }
   const off = live.sppPsi - live.killTargetPsi;
-  if (Math.abs(off) <= k.coachTolerancePsi) return;
-  say(state.radio, t, 'toolpush', off > 0 ? 'radio.killHigh' : 'radio.killLow', 'warn', {
-    psi: Math.round(live.sppPsi),
-    target: Math.round(live.killTargetPsi),
-  }, 0);
-  kill.coachedAt = t;
+  if (Math.abs(off) <= k.coachTolerancePsi) {
+    if (Math.abs(off) <= k.coachTolerancePsi * k.coachBackShare) kill.coachedAt = 0;
+    return;
+  }
+  callDrift(off > 0 ? 'radio.killHigh' : 'radio.killLow', { psi: Math.round(live.sppPsi), target: Math.round(live.killTargetPsi) });
+}
+
+/**
+ * True while a kill is being pumped the way it should be: the pumps near the
+ * kill rate, the drillpipe on its schedule and the casing under the shoe's
+ * limit. The clock may run Fast then (clock.ts); any drift hands it back.
+ */
+export function killOnSchedule(state: TourState): boolean {
+  const { kill, killSheet: sheet, live } = state;
+  const k = wellTuning.kill;
+  return (
+    state.mode === 'shutIn' &&
+    !!kill &&
+    !!sheet &&
+    (kill.phase === 'circulating' || kill.phase === 'weightUp') &&
+    live.killTargetPsi !== null &&
+    state.seconds - kill.startedAt >= k.coachGraceSeconds &&
+    Math.abs(live.spm - sheet.scrSpm) <= sheet.scrSpm * k.coachRateShare &&
+    Math.abs(live.sppPsi - live.killTargetPsi) <= k.coachTolerancePsi &&
+    live.casingPsi < live.maaspPsi
+  );
 }
 
 /** How the tour's kicks were handled, for the report. */

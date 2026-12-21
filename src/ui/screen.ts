@@ -60,7 +60,7 @@ import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, drillsOn, flowCheckAction, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
+import { cabView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, SECTION_PAGE, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -590,8 +590,20 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     }
     hooks.onSettings(); // saves straight away after a button
   };
+  /** Through a kill the flow check button works the pumps and the choke instead (view.ts killStep). */
+  const pressFlowCheck = (): void => {
+    const session = getSession();
+    const action = flowCheckAction(session.tour);
+    const step = action === 'flowCheck' ? killStep(session.tour, inputsFrom(session), sheetState(session)) : null;
+    if (!step) return press(action);
+    const id = step === 'shutChoke' ? 'choke' : 'pumps';
+    const to = step === 'killRate' ? positionsFor(session.tour, { ...inputsFrom(session), gpm: killRateGpm(session.tour) }).pumps : 0;
+    session.faders[id] = to;
+    faders.get(id)?.set(to);
+    hooks.onSettings();
+  };
   const actions = {
-    flowCheck: actionButton('flowCheck', () => press(flowCheckAction(getSession().tour))),
+    flowCheck: actionButton('flowCheck', () => pressFlowCheck()),
     shutIn: actionButton('shutIn', () => press(getSession().tour.mode === 'shutIn' ? 'openUp' : 'shutIn')),
     casing: actionButton('casing', () => press(casingAction(getSession().tour))),
     bitTrip: actionButton('bitTrip', () => press(tripAction(getSession().tour))),
@@ -1289,6 +1301,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setText(button.querySelector('.action__label') as HTMLElement, a.label);
         button.disabled = !a.enabled;
         setData(button, 'hold', a.hold ? 'true' : 'false');
+        setData(button, 'lit', a.lit ? 'true' : 'false');
         setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
         // Red for shutting in or opening up live; plain once the well's dead.
         if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');

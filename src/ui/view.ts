@@ -80,6 +80,8 @@ export interface ActionView {
   enabled: boolean;
   /** Needs a hold to fire (the costly or dangerous ones). */
   hold: boolean;
+  /** Lit up: the thing to do now. */
+  lit?: boolean;
 }
 
 export interface CabView {
@@ -245,13 +247,13 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     directional: section !== null,
     zoneBand: section ? { from: -section.halfFt, to: section.halfFt } : { from: null, to: null },
     zones: gaugeZones(state, pore, frac, section),
-    killSheet: killSheetView(state, f, own),
+    killSheet: killSheetView(state, f, own, faders),
     // A section gauge chosen on an earlier, directional well: back to the pit.
-    helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own),
+    helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own, faders),
     faders: faderViews(state, f, faders),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
-    actions: actionViews(state, well.tdFt, f),
+    actions: actionViews(state, well.tdFt, f, killStep(state, faders, own), faders),
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
@@ -426,6 +428,7 @@ function helperLine(
   pore: number | null,
   frac: number | null,
   own: OwnSheet,
+  faders: FaderSettings,
 ): string {
   const live = state.live;
   if (own === 'open') {
@@ -444,6 +447,7 @@ function helperLine(
     });
   }
   if (killedAndDead(state)) return deadLine(state);
+  if (state.kill?.phase === 'check') return checkLine(state, faders);
   if (state.mode === 'shutIn') {
     return live.shutInSettled
       ? t('help.shutIn', {
@@ -516,7 +520,7 @@ function scheduleVerdict(dp: number, target: number): StringKey {
 }
 
 /** The Kill sheet view: what the toolpush filled in, and where the kill stands. */
-function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheetView {
+function killSheetView(state: TourState, f: Formatter, own: OwnSheet, faders: FaderSettings): KillSheetView {
   const sheet = state.killSheet;
   const live = state.live;
   if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [], form: null };
@@ -552,7 +556,7 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
         form,
       };
     }
-    return { ...killSheetView(state, f, 'none'), form };
+    return { ...killSheetView(state, f, 'none', faders), form };
   }
   const kill = state.kill;
   const total = sheet.strokesToBit + sheet.strokesBitToSurface;
@@ -584,11 +588,11 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
   const open = state.mode === 'shutIn' && sheet.atSeconds >= state.shutIn.startedAt;
   if (!open) status = t('kill.closed');
   else if (!kill) {
-    status = t('kill.ready', { mix, icp: p(sheet.icpPsi) });
+    status = t(faders.chokeOpen > 0 ? 'kill.readyPump' : 'kill.ready');
     note = t('kill.readyNote', { mix, icp: p(sheet.icpPsi) });
   } else if (kill.phase === 'dead') status = deadLine(state);
   else if (kill.phase === 'check') {
-    status = t('kill.check');
+    status = checkLine(state, faders);
     note = t('kill.checkNote');
   } else if (kill.phase === 'weightUp') {
     status = t('kill.weightUp', { mix });
@@ -813,6 +817,44 @@ function stuckActions(state: TourState): Pick<CabView['actions'], 'casing' | 'bi
   };
 }
 
+/** What the flow check button does through a kill (screen.ts), or null when there's nothing for it to do. */
+export type KillStep = 'killRate' | 'stopPumps' | 'shutChoke';
+
+/**
+ * The next pump or choke step of a kill, one at a time: pumps to the kill
+ * rate; then, once kill mud is round, stop them, then shut the choke. The
+ * driller works the choke in between.
+ */
+export function killStep(state: TourState, faders: FaderSettings, own: OwnSheet): KillStep | null {
+  const { kill, killSheet: sheet } = state;
+  if (state.mode !== 'shutIn' || !sheet || sheet.atSeconds < state.shutIn.startedAt || own === 'open' || kill?.phase === 'dead') return null;
+  if (kill?.phase === 'check') return faders.gpm > 0 ? 'stopPumps' : faders.chokeOpen > 0 ? 'shutChoke' : null;
+  return 'killRate';
+}
+
+/** The pump rate the kill sheet is worked out at, gpm. */
+export function killRateGpm(state: TourState): number {
+  return (state.killSheet?.scrSpm ?? wellTuning.kill.scrSpm) * wellTuning.geometry.pumpBblPerStroke * 42;
+}
+
+function killStepAction(state: TourState, step: KillStep, faders: FaderSettings): ActionView {
+  if (step !== 'killRate') return { label: t(`action.${step}`), enabled: true, hold: false, lit: true };
+  // The choke has to be open first: pumping on a shut choke breaks down the shoe in seconds.
+  const there = Math.abs(faders.gpm - killRateGpm(state)) <= KILL_RATE_NEAR_GPM;
+  const enabled = faders.chokeOpen > 0 && !there;
+  return { label: t('action.killRate'), enabled, hold: false, ...(enabled ? { lit: true } : {}) };
+}
+
+/** Kill mud's round: stop the pumps, then shut the choke, then read the gauges. */
+function checkLine(state: TourState, faders: FaderSettings): string {
+  if (faders.gpm > 0) return t('kill.checkStop');
+  if (faders.chokeOpen > 0) return t('kill.checkShut');
+  return t(state.live.shutInSettled ? 'kill.check' : 'kill.checkWait');
+}
+
+/** The pump fader steps by 10 gpm, so this near is at the kill rate. */
+const KILL_RATE_NEAR_GPM = 10;
+
 /** The well's dead: which button to tap now. */
 function deadLine(state: TourState): string {
   return t(drillsOn(state) ? 'kill.dead' : 'kill.deadOpenUp');
@@ -825,13 +867,13 @@ export function drillsOn(state: TourState): boolean {
   return !state.chair && state.holeDepthFt < well.tdFt && (casingFt === undefined || state.holeDepthFt < casingFt);
 }
 
-function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
+function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillStep | null, faders: FaderSettings): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
   // The riser off in a storm: nothing to do but wait for it to latch back up.
   const off = !!state.riser?.eds;
   const views: CabView['actions'] = {
-    flowCheck: glycolAction(state) ?? riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
+    flowCheck: glycolAction(state) ?? riserAction(state) ?? (step ? killStepAction(state, step, faders) : null) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
     shutIn:
       m === 'shutIn'
         ? // The kick's killed: one tap opens up and drills on (screen.ts puts the

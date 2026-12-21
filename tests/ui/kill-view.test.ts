@@ -65,7 +65,14 @@ describe('the Kill tab', () => {
     const sheet = s.killSheet!;
     const v = cabView(s, 'oilfield', STILL, 'spp');
     checkWords(v);
-    expect(v.killSheet.status).toContain('Hold');
+    // One step at a time: the choke first (the button waits for it), then the kill rate.
+    expect(v.killSheet.status).toContain('Open the choke');
+    expect(v.actions.flowCheck).toEqual({ label: 'Kill rate', enabled: false, hold: false });
+    const open = cabView(s, 'oilfield', { ...STILL, chokeOpen: 0.5 }, 'spp');
+    expect(open.killSheet.status).toContain('Tap Kill rate');
+    expect(open.actions.flowCheck).toEqual({ label: 'Kill rate', enabled: true, hold: false, lit: true });
+    const at = cabView(s, 'oilfield', { ...STILL, chokeOpen: 0.5, gpm: 130 }, 'spp');
+    expect(at.actions.flowCheck.enabled).toBe(false);
     expect(v.killSheet.note).toContain('driller\u2019s method');
     expect(v.killSheet.summary).toMatch(/^ICP .+ psi · FCP .+ psi · mix .+ ppg$/);
     expect(v.killSheet.rows.map(([k]) => k)).toContain('ICP');
@@ -107,6 +114,23 @@ describe('the Kill tab', () => {
     expect(chart.gas[0]![1]).toBeLessThanOrEqual(1);
     expect(v.killSheet.note).toBeNull();
     expect(v.helper).toMatch(/^Drillpipe .+ schedule .+ Strokes /);
+  });
+});
+
+describe('the end of a kill', () => {
+  it('asks for the pumps, then the choke, on the button and in words', () => {
+    const s = shutInOnAKick();
+    step(s, { ...STILL, gpm: slowRateGpm(), chokeOpen: 0.45 }, 1);
+    s.kill!.phase = 'check';
+    s.live.killTargetPsi = null; // as the sim leaves it once the schedule is done
+    s.live.shutInSettled = false;
+    const at = (gpm: number, chokeOpen: number) => cabView(s, 'oilfield', { ...STILL, gpm, chokeOpen }, 'spp');
+    expect(at(130, 0.4).actions.flowCheck).toMatchObject({ label: 'Stop pumps', enabled: true, lit: true });
+    expect(at(130, 0.4).helper).toContain('Stop pumps');
+    expect(at(0, 0.4).actions.flowCheck).toMatchObject({ label: 'Shut choke', enabled: true, lit: true });
+    expect(at(0, 0.4).helper).toContain('Shut choke');
+    expect(at(0, 0).actions.flowCheck).toEqual({ label: 'Flow check', enabled: false, hold: false });
+    expect(at(0, 0).helper).toContain('Reading the gauges');
   });
 });
 
