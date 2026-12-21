@@ -402,4 +402,23 @@ describe('a zone barely over the mud', () => {
     expect(s.killSheet).not.toBeNull();
     expect(s.killSheet!.mixPpg).toBeGreaterThan(mudPpg);
   });
+
+  it('gets heavier mud even when the mud already sits on a mixing step', () => {
+    const s = createTour('practice', 'on-step');
+    placeAt(s, 4650, 11);
+    // Tight sand 0.03 ppg over the mud: so slow that the gauges steady before
+    // the drillpipe shows anything at all.
+    Object.assign(trueLayerAt(s.truth.layers, 4640), { porePpg: 11.03, cPerm: 0.004, fluid: 'gas' });
+    s.mode = 'td';
+    const still: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 11 };
+    for (let i = 0; i < 24 * 3600 && s.live.kickInHoleBbl < 3; i++) step(s, still, 1);
+    s.mode = 'drilling';
+    act(s, 'shutIn');
+    for (let i = 0; i < 1800 && !s.killSheet; i++) step(s, still, 1);
+    expect(s.killSheet!.sidppPsi).toBeLessThan(1);
+    // 11.0 again would never hold it: the well would flow each time it was opened.
+    expect(s.killSheet!.mixPpg).toBeCloseTo(11.1, 9);
+    const read = s.radio.calls.find((c) => c.key === 'radio.shutInRead');
+    expect(read?.params?.kmw).toBeCloseTo(11.1, 9);
+  });
 });
