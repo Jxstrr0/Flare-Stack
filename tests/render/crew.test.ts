@@ -141,6 +141,11 @@ describe('the steps', () => {
     expect(FLOOR(half + 0.02, 0.3, -Math.PI / 2).x).toBeGreaterThan(half + 0.2);
     expect(FLOOR(half - 0.02, 0.3, -Math.PI / 2).x).toBeLessThan(half - 0.03);
     expect(FLOOR(half - 0.02, 0.3, Math.PI / 2).x).toBeLessThan(half - 0.2);
+    // And nobody stands in the rathole.
+    for (const [x, z, r] of tuning.crew.holes.at as [number, number, number][]) {
+      const at = FLOOR(x + 0.05, z, 0);
+      expect(Math.hypot(at.x - x, at.z - z)).toBeGreaterThan(r);
+    }
   });
 });
 
