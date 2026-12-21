@@ -466,6 +466,7 @@ export const en = {
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
   'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',
   'news.autoSlow': 'Auto-slow (Settings, Game): Fast drops to normal speed when the crew starts a job, if you want to watch.',
+  'news.digital': 'The Hole and Kill views now look like a control screen: dark glass, a grid and digital readings. Tap Rig to go back.',
   'news.crewVoices': 'Every crew has its own voices: fleet rigs and newly hired crews sound like different people.',
   'update.reload': 'Reload',
   'update.later': 'Later',
