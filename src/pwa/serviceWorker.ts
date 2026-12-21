@@ -13,6 +13,8 @@
 //   store, `flarestack-packs`, which outlives builds: a rig seen once draws
 //   offline. Files from folders the game no longer names are cleared when a
 //   new build takes over.
+// - The region music is kept by the music player itself in
+//   `flarestack-music` (src/audio/musicplayer.ts), which also outlives builds.
 // - Each build has its own store, `flarestack-<build>`. A new build's worker
 //   waits until the player taps Reload on the update bar (register.ts), then
 //   takes over, and older stores are deleted. Only names starting
@@ -28,6 +30,9 @@ export const SKIP_MESSAGE = 'flarestack-skip-waiting';
 /** The store for the rig v2 packs from the assets host, kept from build to build. */
 export const PACKS_STORE = 'flarestack-packs';
 
+/** The store the music player keeps its downloaded pieces in (src/audio/musicplayer.ts MUSIC_STORE), kept from build to build. */
+export const MUSIC_STORE = 'flarestack-music';
+
 /** The folders (full addresses, ending in a slash) of the rig v2 packs the game uses, from kit-packs.json. */
 export function packFolders(packs: { base: string; packs: Record<string, string>; crew?: string }): string[] {
   const names = [...Object.values(packs.packs), ...(packs.crew ? [packs.crew] : [])];
@@ -42,6 +47,7 @@ const STORE = PREFIX + '${build}';
 const CORE = ${JSON.stringify(['./', ...files])};
 const CORE_URLS = new Set(CORE.map((f) => new URL(f, self.registration.scope).pathname));
 const PACKS = '${PACKS_STORE}';
+const MUSIC = '${MUSIC_STORE}';
 const PACK_FOLDERS = ${JSON.stringify(packs)};
 const inPack = (url) => PACK_FOLDERS.some((f) => url.startsWith(f));
 
@@ -52,7 +58,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith(PREFIX) && k !== STORE && k !== PACKS) || k.startsWith(OLD_PREFIX)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith(PREFIX) && k !== STORE && k !== PACKS && k !== MUSIC) || k.startsWith(OLD_PREFIX)).map((k) => caches.delete(k))))
       // Rig packs from folders this build no longer names go too.
       .then(() => caches.open(PACKS))
       .then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => !inPack(r.url)).map((r) => c.delete(r)))))
