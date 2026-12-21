@@ -97,11 +97,10 @@ export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW, burn
     // but nothing comes out at the surface and nothing burns.
     return { sprayAt: null, allOff, fireAt: null, cardAt: allOff + B.cardAfterS };
   }
-  // A helium well (docs/rules/ESKER.md, section 7): the spray, the crew
-  // clearing, and no fire, since helium and nitrogen don't burn.
-  if (!burns) return { sprayAt: B.sprayAtS, allOff, fireAt: null, cardAt: allOff + B.fireAfterAllOffS + B.cardAfterS };
+  // A helium well (docs/rules/ESKER.md, section 8) sprays and the crew
+  // clears, but nothing burns; the card comes when the fire would have.
   const fireAt = allOff + B.fireAfterAllOffS;
-  return { sprayAt: B.sprayAtS, allOff, fireAt, cardAt: fireAt + B.cardAfterS };
+  return { sprayAt: B.sprayAtS, allOff, fireAt: burns ? fireAt : null, cardAt: fireAt + B.cardAfterS };
 }
 
 export interface CrewPose {

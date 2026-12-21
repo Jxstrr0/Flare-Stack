@@ -34,7 +34,7 @@ import esker05 from '../data/templates/esker/esker-05.json';
 import esker06 from '../data/templates/esker/esker-06.json';
 import esker07 from '../data/templates/esker/esker-07.json';
 import esker08 from '../data/templates/esker/esker-08.json';
-// Helium wells (docs/rules/ESKER.md, section 7).
+// Helium wells (docs/rules/ESKER.md, section 8).
 import esker09 from '../data/templates/esker/esker-09.json';
 import esker10 from '../data/templates/esker/esker-10.json';
 import esker11 from '../data/templates/esker/esker-11.json';

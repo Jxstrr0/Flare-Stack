@@ -222,7 +222,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
 
   return {
     // A legend well says so up front (docs/rules/LEGENDS.md).
-    // A super-deep or helium well too (OSSARA.md section 11, ESKER.md section 7).
+    // A super-deep or helium well too (OSSARA.md section 11, ESKER.md section 8).
     well: t(well.legend ? 'plan.wellLegend' : superDeep ? 'plan.wellDeep' : well.helium ? 'plan.wellHelium' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: well.path
       ? t('plan.factsHorizontal', {

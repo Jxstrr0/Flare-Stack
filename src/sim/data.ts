@@ -239,7 +239,7 @@ export interface WellSpec {
   /** A legend well (docs/rules/LEGENDS.md): hand-made, a fixed forecast, turnkey at the legend fee, never on the regular job board. */
   legend?: boolean;
   /**
-   * A helium well (docs/rules/ESKER.md, section 7): its gas layers hold helium
+   * A helium well (docs/rules/ESKER.md, section 8): its gas layers hold helium
    * and nitrogen, which won't burn and which the gas detector can't see.
    */
   helium?: boolean;

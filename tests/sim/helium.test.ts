@@ -1,4 +1,4 @@
-// Helium wells (docs/rules/ESKER.md, section 7): the gas is helium and
+// Helium wells (docs/rules/ESKER.md, section 8): the gas is helium and
 // nitrogen, so the gas detector can't see a kick and nothing burns. The pits
 // are the only warning; a blowout vents without a fire and the rig repairs
 // cost less.

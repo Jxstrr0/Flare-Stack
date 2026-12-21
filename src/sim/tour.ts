@@ -692,7 +692,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   // A sour well: the toolpush says where the H2S zone is and to treat early.
   const sourFt = firstSourFt(well);
   if (sourFt !== null) say(state.radio, 0, 'toolpush', 'radio.h2sBriefing', 'info', { depthFt: Math.round(sourFt / 100) * 100 }, 0);
-  // A helium well: the gas detector won't see it coming (ESKER.md, section 7).
+  // A helium well: the gas detector won't see it coming (ESKER.md, section 8).
   if (well.helium) say(state.radio, 0, 'toolpush', 'radio.heliumBriefing', 'info', {}, 0);
   return state;
 }
@@ -1384,7 +1384,7 @@ function handBackChair(state: TourState): void {
   say(state.radio, state.seconds, 'toolpush', 'radio.chairBack', 'info', { rig: state.chair?.uid ?? 0 }, 0);
 }
 
-/** Whether the well's gas burns: everywhere but a helium well (ESKER.md, section 7), whose blowout and flare don't light. */
+/** Whether the well's gas burns: everywhere but a helium well (ESKER.md, section 8), whose blowout and flare don't light. */
 export function burnsGas(state: TourState): boolean {
   return getWell(state.wellId).helium !== true;
 }
@@ -1430,9 +1430,12 @@ function takeReturns(state: TourState, well: WellSpec, out: Slug[], pumpedBbl: n
   for (const slug of out) {
     total += slug.bbl;
     if (slug.fluid === 'gas') {
-      state.pit.ventedBbl += slug.bbl;
-      // Helium and nitrogen don't show on the gas detector (ESKER.md, section 7).
-      if (!well.helium) state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+      // Helium and nitrogen don't burn at the flare or show on the gas
+      // detector (ESKER.md, section 8).
+      if (!well.helium) {
+        state.pit.ventedBbl += slug.bbl;
+        state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+      }
     } else {
       liquid += slug.bbl;
       if (slug.fluid === 'oil') state.gas.arrivedUnits += slug.bbl * g.unitsPerOilBbl;
@@ -1714,7 +1717,7 @@ function bitMarginPpg(state: TourState): number {
 function updateGas(state: TourState, well: WellSpec, streams: RngStreams, bitMargin: number, dt: number): void {
   const g = drill.gas;
   // Background creeps up while the overbalance at the bit is thin; a helium
-  // well's gas doesn't show on the detector, so nothing creeps (ESKER.md, section 7).
+  // well's gas doesn't show on the detector, so nothing creeps (ESKER.md, section 8).
   const thin = well.helium ? 0 : 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
   state.gas.creepUnits += (g.creepUnits * thin - state.gas.creepUnits) * Math.min(1, dt / (g.creepMinutes * 60));
   if (state.seconds >= state.gas.nextWanderAt) {

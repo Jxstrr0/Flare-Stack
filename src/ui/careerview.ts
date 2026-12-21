@@ -605,7 +605,7 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     }),
     offer,
     title: wellName(well),
-    facts: t(well.helium ? 'career.offer.factsHelium' : isSuperDeep(well) ? 'career.offer.factsDeep' : 'career.offer.facts', {
+    facts: t(isSuperDeep(well) ? 'career.offer.factsDeep' : well.helium ? 'career.offer.factsHelium' : 'career.offer.facts', {
       td: f.full(f.depth, well.tdFt),
       rig: tDynamic(`report.rig.${well.rig}`),
     }),

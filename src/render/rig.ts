@@ -801,7 +801,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
   // The blowout: the crew's escape from where they stood when the window
   // first saw the well lost, and the scene's times from that.
-  let lost: { crew: CrewMember[]; times: BlowoutTimes } | null = null;
+  let lost: { crew: CrewMember[]; times: BlowoutTimes; burns: boolean } | null = null;
   let fire = 0;
   /** The clock flames flicker by; it stands still with reduced motion. */
   let flickerClock = 0;
@@ -939,8 +939,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       dark: 1 - skyLight,
       airTempF: state.live.airTempF,
       snowfall: w.snowfall,
-      // A helium well's gas doesn't burn: the flare stays at its pilot (ESKER.md, section 7).
-      ventedBbl: burnsGas(state) ? state.pit.ventedBbl : 0,
+      // A helium well's gas doesn't burn: the flare stays at its pilot (ESKER.md, section 8).
+      ventedBbl: state.pit.ventedBbl,
       gasUnits: shot?.gasUnits ?? gasUnits(state),
       lit,
       camera,
@@ -1055,10 +1055,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // The derrickhand, if they're up the derrick: the fire waits for them too.
       const aloft = crew.aloft?.();
       if (aloft) escape.push(aloft);
-      lost = { crew: escape, times: blowoutTimes(state.lost.reason, escape, burnsGas(state)) };
+      const burns = burnsGas(state);
+      lost = { crew: escape, times: blowoutTimes(state.lost.reason, escape, burns), burns };
     } else if (!state.lost) lost = null;
     const sceneT = sceneClock ?? 0;
-    const blow = lost && state.lost ? blowoutLook(state.lost.reason, sceneT, lost.crew, burnsGas(state)) : null;
+    const blow = lost && state.lost ? blowoutLook(state.lost.reason, sceneT, lost.crew, lost.burns) : null;
     fire = blow?.fire ?? 0;
     flickerClock = still ? 1.7 : realClock;
     stillNow = still;
