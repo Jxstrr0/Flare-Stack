@@ -192,6 +192,30 @@ glb and JPEG load with nothing extra and keep the policy strict. The pack
 is about 1 to 3 MB and streams after the first frame, outside the 6 MB
 first-load budget (`npm run size` checks it against its own 8 MB budget).
 
+## What the machines are made of
+
+Every machine the game builds (as opposed to the baked rig) is made of one
+material, `createMachineKit` in `src/render/machine.ts` (Kelbo, 21 Dec 2026).
+It draws worn paint that chips to bare steel on the edges, polished contact
+points, rust, grease and grime running down the sides, and snow on top.
+
+- **One material, one draw call.** Each corner of a mesh carries its surface
+  (`yellow`, `blue`, `steel`, `bright`, `rubber`, `grease`...), so a machine
+  with many paints is still one merged mesh: `kit.mesh([place(box(...),
+  'blue', { at, turn, worn, shade }), ...])`. It also works on instanced and
+  skinned meshes. The wear is laid on before anything moves, so it never
+  swims over a moving part.
+- **One rig.** Colours come from the bake's `kit-materials.json`. Yellow
+  follows the mast's paint and blue the machinery's (`paint.ts`), and the
+  rig's wear, the snow, the sky and the sun reach it each frame (`rig.ts`).
+- **Nothing to download.** The wear picture is drawn in code when the scene
+  is made (256 px, 128 on Lite).
+- **Triangles.** `box` cuts its edges off so they catch the light: 44
+  triangles instead of 12. Pass a bevel of 0 for small or far things: phones
+  on Lite are close to the scene's limit.
+
+Finishes are in render.json `machine`.
+
 ## Changing the rig
 
 - Moving parts: `src/render/rig.ts` and `src/render/pose.ts`.
@@ -279,7 +303,8 @@ bakes each one:
 | single | 26 m | 4.2 m | 10.2 m | 11 m | 2, 2, 2 | the single |
 | double | 37 m | 5.5 m | 19.6 m | 12 m | 2, 2, 3 | the double, the Arctic rig |
 | triple | 44 m | 7.6 m | 28.8 m | 15 m | 3, 3, 4 | the triple |
-| heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig, the jackup and the semi (with the hull under the deck, `src/render/site.ts`) |
+| heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig |
+| offshore | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 3 | the jackup and the semi |
 
 Each racking board sits a stand up (62 ft for the double, 93 ft for the
 triple and heavy), with room for the top drive and block above it. Every rig
@@ -294,6 +319,17 @@ its pack is named in `kit-packs.json`; until then it draws as the single),
 moves back with a bigger floor (the doghouse walk stays the same), the floods,
 flare, pipe handler and name banner follow the style's sizes. With
 `?rig=v1` (the first rig), every rig is still the single.
+
+The offshore style is the heavy's floor and mast on a deck of its own
+(`afloat` in `kit.json`, `tools/blender/rigkit/afloat.py`): steel plate with a
+kerb and handrail, a five-storey accommodation block with the helideck on its
+roof, two pedestal cranes, bays of casing and riser beside the catwalk,
+containers, lifeboats on davits and a burner boom out over the water. The mud
+system, pumps, gen sets and cabins stand where they do on land; the berm,
+lease road, power line, guy wires and flare stack aren't built. The hull, legs
+and columns under it are the game's (`src/render/site.ts`), since the two rigs
+differ there. `render.json` `site.hull` and `site.heli` repeat the deck's plan
+and helideck from `afloat.py`: change them together.
 
 ## Crew v2: Rocketbox people (with rig v2)
 

@@ -14,18 +14,22 @@ import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
 import { chattering, pastEdge } from '../sim/drilling';
 import { NO_MARGIN, bitTvd, budgetLeft, edgeNow, geometryOf, getWell, holePct, killedAndDead, crewSliding, slideDue, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import render from '../data/tuning/render.json';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
 import { annulusLayout } from '../sim/column';
 import type { KillChart } from './killconsole';
 import { seaNowFt } from '../sim/seatour';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
-import { formatter, num, radioValue, type Formatter, type Units } from './format';
+import { formatter, num, radioValue, type Formatter, type Measure, type Units } from './format';
 import { buildReport } from '../game/report';
 import { settle } from '../game/economy';
 import { reportView, type ReportView } from './report';
 import { feedFtPerSec } from '../sim/hookload';
 import type { WeightView } from './weight';
+import type { CabinPanel, PanelRow } from '../render/consolescreens';
+import { torqueShare } from '../audio/floorsounds';
+import { hasKit } from '../sim/kit';
 
 export const GAUGES = ['pit', 'spp', 'ecd', 'gas', 'mud', 'temp', 'returns', 'rate', 'drag', 'hole', 'bit', 'h2s', 'inc', 'zone', 'tf', 'dd'] as const;
 
@@ -770,6 +774,40 @@ export function weightView(state: TourState, f: Formatter): WeightView {
     unit: f.weight.unit,
     level: live.wobKlb > rig.wobKlb[1] ? 'warn' : 'off',
     spoken: t('weight.spoken', { wob: f.full(f.weight, live.wobKlb), hook: f.full(f.weight, live.hookLoadKlb) }),
+  };
+}
+
+/**
+ * The 3D console's monitors (src/render/consolescreens.ts): the weight asked
+ * for against the weight on the bit, and the machinery. The autodriller is
+ * holding while it has the bit on bottom. With the brake in charge
+ * (`byBrake`) no weight is asked for: the driller's hand holds it.
+ */
+export function consoleView(state: TourState, f: Formatter, s: FaderSettings, byBrake: boolean): CabinPanel {
+  const live = state.live;
+  const rig = rigOf(state);
+  const fitted = hasKit(state.kit, 'autodriller');
+  const onBottom = state.mode === 'drilling' && live.wobKlb > 0;
+  const crew = state.mode !== 'drilling' && state.mode !== 'done' && state.mode !== 'lost';
+  const most = rig.wobKlb[1];
+  const torque = torqueShare(state);
+  const row = (label: string, m: Measure, x: number, of: number): PanelRow => ({ label, value: m.value(x), unit: m.unit, share: of > 0 ? x / of : 0 });
+  return {
+    auto: !fitted ? 'none' : onBottom ? 'holding' : 'ready',
+    title: t(fitted ? 'console.autodriller' : 'console.manual'),
+    status: t(crew ? 'console.crew' : !fitted ? 'console.byHand' : onBottom ? 'console.holding' : 'console.ready'),
+    weight: row(t('fader.wobLong'), f.weight, live.wobKlb, most),
+    set: byBrake ? null : { text: t('console.setPoint', { weight: f.full(f.weight, s.wobKlb) }), share: s.wobKlb / most },
+    rate: { label: t('gauge.rate'), value: f.rate.value(live.ropFtHr), unit: f.rate.unit },
+    machines: {
+      title: t('console.machines'),
+      rows: [
+        { label: t('fader.rotary'), value: num(live.rpm), unit: t('unit.rpm'), share: live.rpm / rig.rpm[1] },
+        { label: t('console.torque'), value: num(torque * 100), unit: t('unit.pct'), share: torque },
+        row(t('fader.pumps'), f.flow, live.gpm, rig.gpm[1]),
+        row(t('gauge.plain.spp'), f.pressure, live.sppPsi, render.cabin.desk.sppFullPsi),
+      ],
+    },
   };
 }
 

@@ -325,7 +325,7 @@ class Builder:
         # The ground's boxes have no undersides, and an open box gives Blender
         # nothing to tell inside from outside (some of the heavy's pad tiles
         # came out face down and didn't draw). They are made facing out: leave them.
-        ground = {self.materials.index(m) for m in ("pad", "berm", "mats")}
+        ground = {self.materials.index(m) for m in ("pad", "berm", "mats", "hullDeck")}
         bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f.material_index not in ground])
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)

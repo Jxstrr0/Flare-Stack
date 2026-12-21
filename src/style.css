@@ -4197,9 +4197,8 @@ a.studio__link {
   }
 }
 
-/* The inside of the doghouse (landscape cab): drag the window to look
-   around, tap it to lean in (src/render/gaze.ts). */
-.cab[data-gfx='3d'][data-cabin='on'] {
+/* The driller's seat: drag the window to look around and down at the console, tap it to lean in (src/render/gaze.ts). */
+.cab[data-gfx='3d'][data-look='on'] {
   touch-action: none;
   cursor: grab;
 }
