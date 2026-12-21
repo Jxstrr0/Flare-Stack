@@ -296,7 +296,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       if (!armed || armed.button !== button || performance.now() > armed.until) {
         disarm();
         armed = { button, label: spec.label, until: performance.now() + CONFIRM_MS };
-        setText(button, t('career.shop.confirm', { price }));
+        // A trade down pays Sundog, so there is no price to name.
+        setText(button, spec.price < 0 ? t('career.rig.confirmTrade') : t('career.shop.confirm', { price }));
         return;
       }
       armed = null;

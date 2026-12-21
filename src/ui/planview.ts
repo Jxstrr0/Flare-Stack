@@ -21,6 +21,7 @@ import { deadlineDay, forecastSeason, monthDay } from '../sim/arctic';
 import { forecastDaysLeft } from '../sim/arctictour';
 import type { TourState } from '../sim/tour';
 import {
+  bitFor,
   casingRange,
   defaultChoices,
   makePlan,
@@ -33,8 +34,11 @@ import {
   tidyCasingPoints,
   kickHelp,
   type PlanChoices,
+  type Section,
 } from '../sim/plan';
+import { swabPpg } from '../sim/trip';
 import { formatter, num, type Formatter, type Units } from './format';
+import { paceFactors, type Pace } from '../sim/crew';
 import { wellName } from '../game/wellname';
 
 export const BITS: readonly BitType[] = ['pdc', 'tricone'];
@@ -53,6 +57,8 @@ export interface PlanSectionView {
   level: 'ok' | 'warn' | 'danger';
   /** A warning under the line, if the planned mud breaks the rock. */
   note: string | null;
+  /** The bit this section is drilled with (the casing job before it runs in a new one). */
+  bit: BitType;
   /** What to do about a low kick tolerance, or null when it's fine. */
   advice: string | null;
   /** The section's mud stepper: the weight now, and whether it can go a step lighter or heavier. */
@@ -134,6 +140,13 @@ function noRiserMargin(well: WellSpec, shoeFt: number, baseFt: number, mudPpg: n
   );
 }
 
+/** True when pulling pipe at the crew's pace takes more off the mud than it has to spare here (trip.ts). */
+function thinForTrips(well: WellSpec, s: Section, pace: Pace): boolean {
+  const pull = { mudPpg: s.mudPpg, holeIn: s.holeIn, pipeOdIn: RIGS[well.rig].pipeOdIn, pace, holePct: 100, kit: [] };
+  const swab = swabPpg(pull);
+  return !s.underPore && swab > s.overPorePpg;
+}
+
 /** One line on what to change when a kick would be hard to handle here. */
 function kickAdvice(f: Formatter, well: WellSpec, choices: PlanChoices, index: number): string {
   const help = kickHelp(well, choices, index);
@@ -143,7 +156,8 @@ function kickAdvice(f: Formatter, well: WellSpec, choices: PlanChoices, index: n
   return t(help.kind === 'addCasing' ? 'plan.advice.addCasing' : 'plan.advice.moveCasing', { depth: f.full(f.depth, help.ft), kick });
 }
 
-function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSectionView[] {
+
+function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices, pace: Pace): PlanSectionView[] {
   const range = mudRange(well);
   return sectionsOf(well, choices.casingPoints, choices.mudPpg).map((s, i) => {
     const from = f.full(f.depth, s.shoeFt);
@@ -160,9 +174,11 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
           s.mudOverFrac ? t('plan.section.overFrac') : null,
           s.underPore ? t('plan.section.underPore') : null,
           noRiserMargin(well, s.shoeFt, s.baseFt, s.mudPpg) ? t('plan.section.noRiserMargin') : null,
+          thinForTrips(well, s, pace) ? t('plan.section.tripThin', { pace: tDynamic(`pause.pace.${pace}`) }) : null,
         ]
           .filter((x): x is string => x !== null)
           .join(' ') || null,
+      bit: bitFor(choices, i),
       advice: s.level === 'ok' ? null : kickAdvice(f, well, choices, i),
       mud: {
         ppg: s.mudPpg,
@@ -177,16 +193,26 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
   });
 }
 
-export function planView(well: WellSpec, choices: PlanChoices, units: Units): PlanView {
+export function planView(well: WellSpec, choices: PlanChoices, units: Units, pace: Pace = 'steady'): PlanView {
   const f = formatter(units);
   const plan = makePlan(well, choices);
   const par = parFor(well, plan);
   const defaults = defaultChoices(well);
+  // The hours and the money at the crew's pace: Sundog pays the slower hours
+  // on footage and turnkey, so the player sees that before signing.
+  const paceHours = (p: { hours: number; crewHours: number }): number => p.hours + p.crewHours * (paceFactors(pace).time - 1);
+  const wellHours = paceHours(par);
+  const paced = pace !== 'steady';
+  const paceName = tDynamic(`pause.pace.${pace}`);
+  // What casing past the operator's plan costs Sundog (economy.json extraCasingShare).
+  const extraCasing = plan.casingPoints.length > tidyCasingPoints(well, well.casingPoints).length;
+  const ownPlan = extraCasing ? makePlan(well, { ...plan, casingPoints: well.casingPoints }) : plan;
+  const extraCost = extraCasing ? parProfit(well, ownPlan, paceHours(parFor(well, ownPlan))) - parProfit(well, plan, wellHours) : 0;
   const range = casingRange(well);
   const markerFt = plan.casingPoints[0] ?? null;
 
   const bits: PlanCard[] = BITS.map((bit) => {
-    const p = parFor(well, { ...plan, bit });
+    const p = parFor(well, { ...plan, bit, bits: [] });
     return {
       id: bit,
       title: `${tDynamic(`plan.bit.${bit}`)} \u00b7 ${t('plan.bit.price', { price: f.money(drilling.bit.price[bit]) })}`,
@@ -195,7 +221,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
         hours: hours(p.hours),
         bits: p.bits === 1 ? t('plan.bits.one') : t('plan.bits.many', { n: p.bits }),
       }),
-      picked: bit === plan.bit,
+      picked: bit === plan.bit && !plan.bits,
     };
   });
   // The mud system (Kelbo, 18 Dec 2026): oil-based costs more but slides
@@ -215,7 +241,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
     id: contract,
     title: tDynamic(`contract.${contract}`),
     note: tDynamic(`contract.note.${contract}`),
-    figure: t('plan.contract.profit', { profit: f.money(parProfit(well, makePlan(well, { ...plan, contract }))) }),
+    figure: t(paced ? 'plan.contract.profitPace' : 'plan.contract.profit', { profit: f.money(parProfit(well, makePlan(well, { ...plan, contract }), wellHours)), pace: paceName }),
     picked: contract === plan.contract,
   }));
 
@@ -233,7 +259,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       fee = t('plan.fee.turnkey', { fee: f.money(plan.rate) });
       break;
   }
-  const profit = parProfit(well, plan);
+  const profit = parProfit(well, plan, wellHours);
   const superDeep = isSuperDeep(well);
 
   return {
@@ -260,6 +286,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       default:
         plan.contract === defaults.contract &&
         plan.bit === defaults.bit &&
+        plan.bits === undefined &&
         plan.mudPpg === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
       noCasing: defaults.casingPoints.length === 0 ? null : plan.casingPoints.length === 0,
@@ -274,13 +301,14 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
     casingLine:
       plan.casingPoints.length === 0
         ? t('plan.casing.none')
-        : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }),
-    sections: sectionText(f, well, plan),
+        : t('plan.casing.at', { depth: plan.casingPoints.map((ft) => f.full(f.depth, ft)).join(', ') }) +
+          (extraCost > 0 ? ` ${t('plan.casing.extra', { cost: f.money(extraCost) })}` : ''),
+    sections: sectionText(f, well, plan, pace),
     bits,
     muds,
     contracts,
     rows: [
-      [t('plan.row.par'), hours(plan.parHours)],
+      [t('plan.row.par'), paced ? t('plan.row.parPace', { par: hours(plan.parHours), hours: hours(wellHours), pace: paceName }) : hours(plan.parHours)],
       [t('plan.row.budget'), f.money(plan.budget)],
       [
         t('plan.row.consumables'),

@@ -3,6 +3,7 @@
 // size the triple drills before its intermediate casing.
 
 import { describe, expect, it } from 'vitest';
+import drilling from '../../src/data/tuning/drilling.json';
 import { forecastTruth } from '../../src/sim/truth';
 import { REGIONS, RIGS, WELLS, useSavedWell, type WellSpec } from '../../src/sim/data';
 import { holeInFor, sectionsOf } from '../../src/sim/plan';
@@ -62,11 +63,17 @@ describe('the triple pad rig', () => {
     s.shoe.testedPpg = s.shoe.strengthPpg;
     for (let i = 0; i < 600 && s.mode !== 'casingPoint'; i++) step(s, GOOD, 1);
     expect(s.mode).toBe('casingPoint');
+    // The plan asks for a tricone below the casing: it goes back in new, and is paid for.
+    s.plan.bits = [null, 'tricone'];
+    s.bit.lifePct = 40;
+    const bitsPaid = s.money.bits;
     expect(act(s, 'runCasing')).toBe(true);
     const casingSeconds = Math.ceil(s.modeSecondsLeft);
     for (let i = 0; i <= casingSeconds && s.mode === 'casing'; i++) step(s, GOOD, 1);
     expect(s.shoe.ft).toBe(2950);
     expect(holeNow(s).holeIn).toBe(8.75);
+    expect(s.bit).toMatchObject({ type: 'tricone', lifePct: 100, count: 2 });
+    expect(s.money.bits - bitsPaid).toBe(drilling.bit.price.tricone);
     // The casing job left the hole full of pit mud at the new size.
     expect(annulusCapacityBbl(geometryOf(s))).toBeCloseTo(2950 * annulusCapacityBblPerFt(8.75, 5), 6);
     const inAnnulus = s.column.annulus.reduce((sum, slug) => sum + slug.bbl, 0);

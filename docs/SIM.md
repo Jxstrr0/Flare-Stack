@@ -89,7 +89,8 @@ measures the shoe's true strength.
 A well file lists its casing points (`casingPoints`); the surface casing
 (`shoeFt`) is set and tested before the tour. At a casing point drilling
 stops (`casingPoint`) until the driller presses Run casing. The crew trips
-out, runs the casing, cements it and trips back in (`casing`): 1 game hour
+out, runs the casing, cements it and trips back in with a new bit, the kind
+the plan picked for that section (`plan.bits`) (`casing`): 1 game hour
 per 1,000 ft for the trip, 2 for the casing, 6 for the cement, on a 1,440x
 crew clock. It costs $30 a foot and a $40,000 cement job (`casing.json`),
 paid once even if a shut-in interrupts it. The crew won't start it, or hand
@@ -183,6 +184,35 @@ run mixes into the mud going past (cut mud). When the stack of slugs is
 full, the neighbouring pair whose blend changes least (volume times change
 in weight) is blended, and a blend with mud in it is mud, so the kill mud
 front stays sharp and a sliver of oil never passes for a big kick.
+
+## Swab and surge (`trip.ts`)
+
+Pulling the string out of the hole sucks at the rock (swab); running it back
+in pushes on it (surge). On a bit trip, and while the string is pulled at the
+start of a casing job, the pressure at the bottom moves by
+
+```
+psi = k x MW x pipe speed x TVD / 1000 / (hole - pipe OD)
+```
+
+- The pipe speed is the crew's pace. Push pulls 1.8 times as hard as Steady,
+  Careful 0.6 times.
+- It is strongest with the bit on bottom and gone with it at surface. Running
+  in pushes 0.7 as hard as pulling out sucks.
+- A dirty hole makes it worse (up to 2.5 times). Managed pressure drilling
+  holds back 70%.
+- Depth is TVD: counted along the hole, every long lateral would swab itself
+  in on the plan's own mud.
+
+At Steady on 12 ppg mud it is worth about 0.17 ppg. The plan's mud is about
+0.3 ppg over the forecast, so it is safe at Steady or Careful if the forecast
+holds. Push takes about 0.3 ppg or more in heavy mud, and lighter mud has less
+to give (Kelbo, 21 Dec 2026: "Fair: careless trips bite"). The plan screen
+says which sections are too thin at the crew's pace, the toolpush says it
+again before the pipe moves, and the mud logger calls it at 2 bbl, when the
+hole stops taking its fill. For a day after a kick is killed the crew pumps
+the pipe out, which doesn't swab: kill mud only just balances the rock, and
+the same trip would kick again and again. Numbers in `trip.json`.
 
 ## Hook load and the brake (`hookload.ts`)
 
