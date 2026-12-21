@@ -124,8 +124,8 @@ describe('attribution ledger', () => {
 
   it('has a row for every rig kit texture (rig v2) not drawn by its own script', () => {
     const credited = new Set(ledger.rows.map((r) => r.file));
-    // tools/blender/rigkit/textures.py draws these two itself: no outside file.
-    const drawn = new Set(['grating.png', 'hazard.jpg']);
+    // tools/blender/rigkit/textures.py draws these itself: no outside file.
+    const drawn = new Set(['grating.png', 'grating.webp', 'hazard.jpg']);
     const textures = join(root, 'tools', 'blender', 'rigkit', 'textures');
     const names = existsSync(textures) ? readdirSync(textures) : [];
     const missing = names

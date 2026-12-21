@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.37.0 (the blowout's sound, even voices and a rig you hear on a phone's speaker; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.38.0 (no casing on a flowing well, and the calendar turns the month; release notes in files of their own; shutting in never skips a job, and kicks show on time after lost mud; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -785,3 +785,35 @@ bought ("much less need for dudes flying across the floor").
 ## After 1.0: louder where it counts (1.2.37.0)
 
 - [x] The blowout roars and burns out loud, with the cab shaking through it; crew voices evened out; the diesel and pump carry on a phone's own speaker; repeated sounds vary (docs/SOUND.md, docs/VOICES.md; audit fixes L1, L8, L11, L13) (1.2.37.0)
+
+## No casing on a flowing well, and the calendar turns the month (1.2.38.0)
+
+From the sim audit of 21 Dec 2026 (Kelbo picked every finding), first batch.
+
+- [x] The crew won't run casing, or hand over at TD, while the well flows or
+      KICK is lit: the toolpush says to shut in first. A casing job waiting
+      on weather offshore follows the same rule
+- [x] The cab's calendar turns the month ("35 January" is gone), and the air
+      temperature follows it
+- [x] Water on its way up is saved in lots of 5 bbl of pumping instead of one
+      entry a second, so a save code no longer balloons on a long water flow
+
+## Release notes in files of their own (1.2.38.0)
+
+- [x] A feature PR adds one note in `docs/next/` instead of editing `VERSION`,
+      `news.json` and this file, so merging one no longer puts a conflict in
+      the others. `npm run release` collects the notes and raises the version
+      once (`docs/next/README.md`)
+
+## Shutting in never skips a job, and kicks show on time after lost mud (1.2.38.0)
+
+From the sim audit of 21 Dec 2026 (Kelbo picked every finding), second batch.
+
+- [x] Shut in and Open up no longer skips a connection or a bit trip: the
+      crew finishes the job it was on
+- [x] The derrickhand zeroes the pit count once losses have healed, so KICK
+      lights on the next kick at its usual gain, not after the old loss
+- [x] The floorhand calls a well flowing back hard, so a rig without pit
+      sensors hears about a big kick before the next pit reading
+- [x] The hook load and the 3D cab follow a connection or trip over the time
+      it really takes (pipe handler, crew pace, a hand down, breathing air)

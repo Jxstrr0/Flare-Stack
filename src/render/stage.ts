@@ -295,7 +295,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     const key = `${g.choice}`;
     if (key === choiceSeen) return;
     choiceSeen = key;
-    const start = startTier(g, urlTier);
+    const start = startTier(g, urlTier, Date.now());
     governor = start.pinned ? null : new TierGovernor(start.tier);
     if (start.tier !== tier || (!renderer && start.tier !== 'flat')) build(start.tier);
   }

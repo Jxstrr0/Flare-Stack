@@ -38,6 +38,7 @@ describe('rig floor pose', () => {
     const t = structuredClone(tour);
     t.mode = 'connection';
     const total = rig.connectionMinutes * 60;
+    t.crew.work = { mode: 'connection', rolls: 1, done: 1, seconds: total };
     const at = (p: number) => {
       t.modeSecondsLeft = total * (1 - p);
       return rigPose(t, 0);

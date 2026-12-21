@@ -235,6 +235,12 @@ the game's address) and checks the first rig with `?rig=v1`.
   (Jxstrr0/longlight-assets `files/flarestack/rigkit/`). Files there are
   never replaced; a new bake gets a new folder and
   `src/data/rig/kit-packs.json` moves to it.
+- The host sends a glb as it is, so the packs carry a `.glbz` instead
+  (21 Dec 2026): the same glb with its corner numbers and positions stored as
+  steps from the one before, then gzipped. `src/render/rigkit/pack.ts` undoes
+  that, bit for bit. The single went from 3.96 MB to 0.65 MB, the crew from
+  1.5 to 0.57. The surface pictures live in one `textures-<hash>` folder every
+  rig shares. The loader still reads plain `.glb` packs.
 - The game's loader is `src/render/rigkit/kitRig.ts`. It hands `rig.ts` the
   same object as the first rig, so the moving parts, weather and lamps work
   on it unchanged.
@@ -244,6 +250,12 @@ To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
     cd tools/blender/rigkit
     blender -b --factory-startup --python build.py -- --rig single --quality full
     cd ../../.. && node scripts/rigkit-pack.mjs
+
+Copy the rig's folder and the `textures-<hash>` folder beside it (when it's a
+new one) to longlight-assets, and name both in `kit-packs.json`.
+`node scripts/rigkit-pack.mjs --repack <folder>` writes an older pack again in
+today's format without its bake. If the single or the start screen's view
+changes, run `node scripts/title-still.mjs` too (docs/LOOK.md).
 
 `--look picture.png --look-at seat|floor|lease` renders a quick view
 without baking, for checking the build by eye. A full bake takes about

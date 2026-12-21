@@ -106,6 +106,7 @@ import {
   airTempF,
   crewTroubles,
   crewWork,
+  jobDone,
   drawWeather,
   linesFrozen,
   newCrew,
@@ -222,7 +223,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 27; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored)
+export const TOUR_STATE_VERSION = 28; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds)
 
 /** What the rig is doing. */
 export type Mode =
@@ -492,6 +493,11 @@ export interface TourState {
     ventedBbl: number;
     /** influxBbl when the well was last opened up (or the tour began): the kick size counts from here. */
     kickBaseBbl: number;
+    /** The lowest gainBbl since the count was last zeroed, and when it last fell (or the pumps last stopped): cured losses are zeroed from here. */
+    lowBbl: number;
+    lowAt: number;
+    /** Seconds in a row that the well has given back well over what the pumps put in. */
+    flowingHardSeconds: number;
   };
   /**
    * Gas at the shakers, units. Background wanders; creep is background gas
@@ -521,6 +527,8 @@ export interface TourState {
     settledSeconds: number;
     lastDpPsi: number;
     stillSeconds: number;
+    /** The connection or bit trip the shut-in stopped, which the crew finishes once the well is open again. */
+    job: null | { mode: 'connection' | 'trip'; secondsLeft: number };
   };
   /** The last slow circulating rate the crew took. */
   scr: SlowRate;
@@ -645,7 +653,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     column: createColumn(geometry(rig, well.startDepthFt, holeInFor(rig, 0, planned.casingPoints), null, riserOf(well, rig)), startMud),
     surfacePsi: 0,
     dpPsi: 0,
-    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0 },
+    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0, lowBbl: 0, lowAt: 0, flowingHardSeconds: 0 },
     gas: {
       backgroundUnits: streams.gas.range(g.backgroundMin, g.backgroundMax),
       creepUnits: 0,
@@ -834,6 +842,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
   state.surfacePsi = surfacePsi;
   const outBbl = takeReturns(state, well, out, pumpedBbl, region);
+  const flowingHard = !shut && outBbl - pumpedBbl > drill.calls.flowingHardBblPerMin * minutes;
+  state.pit.flowingHardSeconds = flowingHard ? state.pit.flowingHardSeconds + dt : 0;
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
@@ -985,6 +995,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
 
   // 11. The pit gauge and gas readout: live with the kit, else the crew's readings.
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
+  zeroCuredLosses(state, gpm);
   readPit(state);
   readGas(state);
   updateH2s(state, well, { gpm, dt });
@@ -1134,10 +1145,10 @@ export function act(state: TourState, action: Action): boolean {
 
     case 'shutIn':
       if (state.mode === 'shutIn' || state.mode === 'done' || state.mode === 'lost') return false;
+      // Kick size: what has come in since the well was last opened up.
+      state.shutIn = { ...newShutIn(t, state.pit.influxBbl - state.pit.kickBaseBbl, state.dpPsi), job: jobUnderWay(state) };
       state.mode = 'shutIn';
       state.modeSecondsLeft = 0;
-      // Kick size: what has come in since the well was last opened up.
-      state.shutIn = newShutIn(t, state.pit.influxBbl - state.pit.kickBaseBbl, state.dpPsi);
       state.kill = null;
       state.stats.shutIns += 1;
       say(state.radio, t, 'floorhand', 'radio.shutIn', 'warn', {}, 0);
@@ -1152,7 +1163,10 @@ export function act(state: TourState, action: Action): boolean {
       riserOffHole(state, well, 'reconnect');
       const dead = drill.shutIn.deadWithinPsi;
       const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
-      state.mode = restingMode(state, well);
+      const job = state.shutIn.job;
+      state.mode = job?.mode ?? restingMode(state, well);
+      if (job) state.modeSecondsLeft = job.secondsLeft;
+      else state.crew.work = null;
       const kick = openKick(state);
       if (kick) {
         kick.openedAt = t;
@@ -1164,8 +1178,7 @@ export function act(state: TourState, action: Action): boolean {
       // the pit totals, so what the kick left in the pits (water or oil that
       // came up with it) no longer reads as a gain and keeps KICK lit.
       if (!stillLive && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl) {
-        state.pit.gainBbl = 0;
-        state.pit.shownBbl = 0;
+        zeroPit(state, state.pit.gainBbl);
       }
       state.shutIn = newShutIn(t, 0, state.dpPsi);
       say(state.radio, t, 'toolpush', stillLive ? 'radio.openUpLive' : 'radio.openUpDead', stillLive ? 'danger' : 'info', {}, 0);
@@ -1359,7 +1372,7 @@ function moveString(
 function stringHangingKlb(state: TourState, freeKlb: number): number {
   if (state.mode === 'casing' || state.mode === 'done') return 0;
   if (state.mode !== 'trip') return freeKlb;
-  const done = tripDone(state);
+  const done = jobDone(state);
   return freeKlb * (done < 0.5 ? 1 - 2 * done : 2 * done - 1);
 }
 
@@ -1371,12 +1384,11 @@ function pullConditions(state: TourState): PullConditions {
 /** Pulling the pipe swabs the hole and running it in surges it (trip.ts), psi on bottom; 0 when it isn't moving. */
 function pipeSwingPsi(state: TourState, tvdFt: number): number {
   if (state.stuck.pipe || pumpingOut(state)) return 0;
-  if (state.mode === 'trip') return tripSwingPsi(tripDone(state), tvdFt, pullConditions(state));
+  if (state.mode === 'trip') return tripSwingPsi(jobDone(state), tvdFt, pullConditions(state));
   // A casing job starts by pulling the string; by the time casing goes in, slowly, it hardly moves the pressure.
-  const total = state.crew.work?.mode === 'casing' ? state.crew.work.seconds : 0;
-  if (state.mode !== 'casing' || total <= 0) return 0;
+  if (state.mode !== 'casing') return 0;
   const out = casingPullShare(state);
-  const done = 1 - state.modeSecondsLeft / total;
+  const done = jobDone(state);
   return done < out ? tripSwingPsi((done / out) * 0.5, tvdFt, pullConditions(state)) : 0;
 }
 
@@ -1416,22 +1428,13 @@ function tripTooThin(state: TourState, well: WellSpec): boolean {
   return pores.length > 0 && pull.mudPpg - swabPpg(pull) < Math.max(...pores);
 }
 
-/** How far through the trip the crew is, 0 to 1: against the whole job at their pace (crew.ts), not yet started on its first step. */
-function tripDone(state: TourState): number {
-  const work = state.crew.work;
-  if (work?.mode !== 'trip' || work.seconds <= 0) return 0;
-  return clamp(1 - state.modeSecondsLeft / work.seconds, 0, 1);
-}
-
 /** What the string is doing, for the weight indicator. */
 function stringMotion(state: TourState, rpm: number, inputs: Inputs): StringMotion {
   switch (state.mode) {
-    case 'connection': {
-      const total = rigOf(state).connectionMinutes * 60;
-      return connectionMotion(total > 0 ? 1 - state.modeSecondsLeft / total : 1);
-    }
+    case 'connection':
+      return connectionMotion(jobDone(state));
     case 'trip':
-      return tripDone(state) < 0.5 ? 'pickUp' : 'slackOff';
+      return jobDone(state) < 0.5 ? 'pickUp' : 'slackOff';
     case 'casing':
     case 'done':
     case 'lost':
@@ -1657,7 +1660,7 @@ function arrivals(state: TourState, well: WellSpec): void {
       say(state.radio, t, 'toolpush', 'radio.flowCheckStart', 'info', {}, drill.radio.connectionCallEverySeconds);
     } else {
       state.mode = 'connection';
-      state.modeSecondsLeft = rig.connectionMinutes * 60;
+      state.modeSecondsLeft = connectionSeconds(state);
       say(state.radio, t, 'floorhand', 'radio.connection', 'info', {}, drill.radio.connectionCallEverySeconds);
     }
     // Picking up in closing salt: overpull, and the floorhand says so.
@@ -1915,7 +1918,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
         // An automatic flow check runs on into the connection it came before.
         state.flowCheck.thenConnection = false;
         state.mode = 'connection';
-        state.modeSecondsLeft = rigOf(state).connectionMinutes * 60;
+        state.modeSecondsLeft = connectionSeconds(state);
       } else {
         state.mode = 'drilling';
       }
@@ -1963,6 +1966,9 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
   if ((state.mode === 'trip' || state.mode === 'casing') && live.kickInHoleBbl >= tripTuning.warnGainBbl) say(state.radio, t, 'mudLogger', 'radio.tripFill', 'warn', {}, tripTuning.warnEverySeconds);
   trackOpenKick(state);
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
+  // The floorhand sees the flowline: his call when the well gives back far
+  // more than the pumps put in, however late the pits are read.
+  if (state.pit.flowingHardSeconds >= a.flowingHardSeconds) say(state.radio, t, 'floorhand', 'radio.flowingHard', 'danger');
   const gas = shownGasUnits(state);
   if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
   if (state.bit.lifePct <= at.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
@@ -2099,6 +2105,29 @@ function readPit(state: TourState): void {
   }
 }
 
+/** The pit count starts again, `bbl` taken off it, and the gauge shows it at once. */
+function zeroPit(state: TourState, bbl: number): void {
+  state.pit.gainBbl -= bbl;
+  state.pit.shownBbl = Math.max(0, Math.round(state.pit.gainBbl));
+  state.pit.lowBbl = 0;
+  state.pit.lowAt = state.seconds;
+}
+
+/**
+ * Losses that have healed: the derrickhand zeroes the count where it stopped
+ * falling, or the next kick would have to fill the old loss before the pit
+ * gauge and the KICK lamp saw it. Anything gained since still counts.
+ */
+function zeroCuredLosses(state: TourState, gpm: number): void {
+  const { pit } = state;
+  const falling = pit.gainBbl < pit.lowBbl - drill.pit.steadyWithinBbl;
+  if (falling) pit.lowBbl = pit.gainBbl;
+  if (falling || state.mode !== 'drilling' || gpm <= 0) pit.lowAt = state.seconds;
+  if (-pit.lowBbl < drill.pit.rezeroLossBbl || state.seconds - pit.lowAt < drill.pit.rezeroMinutes * 60) return;
+  say(state.radio, state.seconds, 'derrickhand', 'radio.pitRezero', 'info', { bbl: Math.round(-pit.lowBbl) }, 0);
+  zeroPit(state, pit.lowBbl);
+}
+
 /** The gas readout without a detector: the mud hand reads it every callMinutes. */
 function readGas(state: TourState): void {
   if (hasKit(state.kit, 'gasDetector')) {
@@ -2124,9 +2153,27 @@ function openLayers(well: WellSpec): Layer[] {
   return well.layers.map(toPressureLayer);
 }
 
+/** How long a connection takes on this rig, before the crew's pace and the conditions. */
+function connectionSeconds(state: TourState): number {
+  return rigOf(state).connectionMinutes * 60;
+}
+
 /** A fresh shut-in record. */
 function newShutIn(atSeconds: number, sizeBbl: number, dpPsi: number): TourState['shutIn'] {
-  return { startedAt: atSeconds, sizeBbl, announced: false, settledSeconds: 0, lastDpPsi: dpPsi, stillSeconds: 0 };
+  return { startedAt: atSeconds, sizeBbl, announced: false, settledSeconds: 0, lastDpPsi: dpPsi, stillSeconds: 0, job: null };
+}
+
+/**
+ * The connection or bit trip a shut-in is about to stop, to finish after it
+ * (so a shut-in never skips one). An automatic flow check leads to its
+ * connection. A casing job goes back to its casing point instead, already
+ * paid for, and a leak-off test starts again by itself.
+ */
+function jobUnderWay(state: TourState): TourState['shutIn']['job'] {
+  const { mode } = state;
+  if (mode === 'connection' || mode === 'trip') return { mode, secondsLeft: state.modeSecondsLeft };
+  if (mode === 'flowCheck' && state.flowCheck.thenConnection) return { mode: 'connection', secondsLeft: connectionSeconds(state) };
+  return null;
 }
 
 /**
