@@ -67,6 +67,17 @@ export interface CareerHooks {
   onSponsor: (id: SponsorId, keep: boolean) => CompanyRefusal | 'none' | null;
 }
 
+/** Set once the player has read the career screen's first-time card. */
+const CAREER_HELP_KEY = 'flarestack.careerHelp.v1';
+
+function readHelp(): boolean {
+  try {
+    return localStorage.getItem(CAREER_HELP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** How long a "Tap again to pay" waits for the second tap, ms. */
 const CONFIRM_MS = 4000;
 
@@ -185,6 +196,26 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   // The Name and paint card (src/ui/rigLook.ts), over the career screen.
   const rigLookCard = createRigLookCard();
   const sheet = el('div', { class: 'overlay__card career__card' });
+  // The first time a player has a career: a short card on how the screen
+  // works (the tabs, the job board, crew pace, spring breakup), until they
+  // tap Got it. Kept for the player (localStorage), not the save, like the
+  // toolpush's tips: a second career doesn't need it again.
+  const helpOk = el('button', { class: 'choice career__help-ok', type: 'button' }, [t('career.help.ok')]);
+  const help = el('section', { class: 'career__help', 'aria-labelledby': 'career-help-title', hidden: true }, [
+    el('h3', { class: 'career__help-title', id: 'career-help-title' }, [t('career.help.title')]),
+    el('ul', { class: 'career__help-list' }, (['jobs', 'spend', 'pace', 'breakup'] as const).map((line) => el('li', {}, [t(`career.help.${line}`)]))),
+    helpOk,
+  ]);
+  let helpRead = readHelp();
+  helpOk.addEventListener('click', () => {
+    helpRead = true;
+    help.hidden = true;
+    try {
+      localStorage.setItem(CAREER_HELP_KEY, '1');
+    } catch {
+      // Storage blocked: the card just shows again next visit.
+    }
+  });
   // Between wells, one clear way on: straight to the Jobs tab (hidden there,
   // and mid-well, when the board is only a look).
   const nextJob = el('button', { class: 'big-button career__next', type: 'button' }, [t('career.nextJob')]);
@@ -214,7 +245,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     },
   );
   const body = el('div', { class: 'career__body' }, [
-    el('div', { class: 'career__head' }, [between, change, nextJob]),
+    el('div', { class: 'career__head' }, [help, between, change, nextJob]),
     tabs.list,
     el('div', { class: 'menu-panels career__panels' }, [...tabs.panels.values()]),
   ]);
@@ -622,6 +653,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         if (!intro.hidden && career !== null) sheet.scrollTop = 0;
         intro.hidden = career !== null;
         body.hidden = career === null;
+        help.hidden = career === null || helpRead;
         const f = formatter(session.settings.units);
         formatPrice = (b) => f.money(b.price);
         if (career) draw(careerView(career, f, last, fitUid), onWell);
