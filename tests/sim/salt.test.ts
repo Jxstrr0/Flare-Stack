@@ -241,7 +241,10 @@ describe('a tour in the heat', () => {
   });
 
   it('goes dark over the rating: the section gauge blanks, the DD stops calling, and a break is called a bottoms-up late', () => {
-    useSavedWell(LATERAL);
+    // A sandstone just under the bit, so there is a real drilling break to
+    // make (a break needs the rock to change, not just the rate).
+    const [shale, lime, ...rest] = LATERAL.layers;
+    useSavedWell({ ...LATERAL, layers: [shale!, { ...lime!, baseFt: 7252 }, { ...lime!, rock: 'sandstone', topFt: 7252 }, ...rest] });
     const t = createTour('lateral-test', 'heat-2');
     const ROTATE: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 };
     t.heat.bottomF = 400; // far over the rating: it won't cool back in this test
@@ -253,9 +256,8 @@ describe('a tour in the heat', () => {
     t.ropAvgFtHr = 60;
     t.heat.lateBreak = null;
     const calls = t.radio.calls.length;
-    // Force a break: the next drilling step at well over twice the average.
-    t.ropAvgFtHr = 51;
-    for (let i = 0; i < 5 && !t.heat.lateBreak; i++) step(t, ROTATE, 1);
+    // Drill into the sandstone: the rate jumps with the rock.
+    for (let i = 0; i < 3600 && !t.heat.lateBreak; i++) step(t, ROTATE, 1);
     expect(t.heat.lateBreak).not.toBeNull();
     expect(t.radio.calls.slice(calls).some((c) => c.key === 'radio.drillingBreak')).toBe(false);
     const at = t.heat.lateBreak!.atSeconds;

@@ -879,6 +879,16 @@ button {
   }
 }
 
+/* Acknowledged (tap the panel; src/game/alarmack.ts): a red lamp burns steady,
+   still red with its triangle, until the trouble clears. */
+.lamp[data-level='danger'][data-ack='true'] {
+  animation: none;
+}
+
+.lamps {
+  cursor: pointer;
+}
+
 /* Radio strip. */
 .radio-box {
   position: relative;

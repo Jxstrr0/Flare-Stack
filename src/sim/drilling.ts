@@ -46,6 +46,16 @@ export function ropFtPerHr(p: {
   );
 }
 
+/**
+ * How fast a rock drills for its own part (the rock, the bit type and the
+ * overbalance), ft/hr: the rate at the reference weight and rpm with a new
+ * bit in a clean hole. Comparing two of these leaves the driller out.
+ */
+export function formationRate(rock: RockType, bit: BitType, overbalancePsi: number, hard?: number): number {
+  const t = tuning.rop;
+  return ropFtPerHr({ rock, bit, wobKlb: t.refWobKlb, rpm: t.refRpm, bitLifePct: 100, overbalancePsi, holePct: 100, hard });
+}
+
 /** A clean hole drills at full speed; below 70% it slows down to 0.6 at 0%. */
 export function cleanFactor(holePct: number): number {
   const { cleanHoleAbovePct, dirtyHoleFactor } = tuning.rop;

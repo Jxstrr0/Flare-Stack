@@ -81,18 +81,45 @@ export function anyLampLit(state: TourState): boolean {
 }
 
 /**
+ * What the driller has acknowledged (src/game/alarmack.ts keeps it; the screen
+ * sends it in like a fader position). `lamps`: each acknowledged lamp at the
+ * level it was acknowledged at. `calls`: crew calls by string key, for the
+ * warnings the crew keeps repeating; `since` is the game second of the
+ * acknowledgement, `last` the latest repeat it covers.
+ */
+export interface Acked {
+  lamps: Partial<Record<LampId, LampLevel>>;
+  calls: Partial<Record<string, { since: number; last: number }>>;
+}
+
+/**
+ * Lamps that slow the clock even acknowledged: a kick and sour gas are never
+ * waved through at speed (Kelbo, 21 Dec 2026: the warnings he rides on purpose,
+ * like the shoe, shouldn't hold him back; these should).
+ */
+export const ALWAYS_SLOW: readonly LampId[] = ['kick', 'h2s'];
+
+/** True if this lit lamp is acknowledged at its present level. */
+export function lampAcked(acked: Acked | undefined, id: LampId, level: LampLevel): boolean {
+  return !!acked && (level === 'warn' || level === 'danger') && acked.lamps[id] === level;
+}
+
+/**
  * True if a lamp that slows the clock is lit: KICK, GAS, H2S, LOSS or SHOE
  * at any level, CREW for a freeze-up (the lines need seeing to), or DRAG at
- * red. HOLE, BIT, TEMP and COST never slow it, nor does CREW for a crew
+ * red, unless the driller has acknowledged it (KICK and H2S slow it
+ * anyway). HOLE, BIT, TEMP and COST never slow it, nor does CREW for a crew
  * member down or a lost-time stop (the clock runs through those).
  */
-export function slowsClock(state: TourState, withDrag = true): boolean {
+export function slowsClock(state: TourState, withDrag = true, acked?: Acked): boolean {
   const all = lamps(state);
-  const lit = (id: LampId): boolean => all[id] === 'warn' || all[id] === 'danger';
+  // An acknowledged lamp doesn't slow it, except KICK and H2S (ALWAYS_SLOW).
+  const lit = (id: LampId): boolean =>
+    (all[id] === 'warn' || all[id] === 'danger') && (ALWAYS_SLOW.includes(id) || !lampAcked(acked, id, all[id]));
   // DRAG red slows it too, except for stuck pipe: that's known, and the
   // driller is jarring or the crew fishing, not watching for it. A weather
   // wait leaves DRAG out too (withDrag false): the pipe can't be worked then.
-  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || freezeWarning(state) || (withDrag && all.drag === 'danger' && !state.stuck.pipe);
+  return lit('kick') || lit('gas') || lit('h2s') || lit('loss') || lit('shoe') || (freezeWarning(state) && lit('crew')) || (withDrag && all.drag === 'danger' && !state.stuck.pipe && lit('drag'));
 }
 
 /**

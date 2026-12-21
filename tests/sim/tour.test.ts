@@ -581,3 +581,32 @@ describe('the starting mud from the plan (Kelbo, 20 Dec 2026)', () => {
     expect(heavy.money.mud).toBeCloseTo(0.5 * 450 * 12, 6);
   });
 });
+
+describe("the crew's calls when drilling hard (Kelbo, 21 Dec 2026)", () => {
+  const callsOf = (s: TourState, key: string): number => s.radio.calls.filter((c) => c.key === key).length;
+
+  it("calls no drilling break for the driller's own push on the weight", () => {
+    const s = createTour('practice', 'hard');
+    // Light weight long enough to settle the average, then everything the rig has, in the same shale.
+    run(s, { ...GOOD, wobKlb: 15, rpm: 90 }, 900);
+    let jumped = false;
+    for (let i = 0; i < 300; i++) {
+      const avg = s.ropAvgFtHr;
+      step(s, { ...GOOD, wobKlb: 50, rpm: 200 }, 1);
+      if (s.mode === 'drilling' && s.live.ropFtHr > avg * 1.5) jumped = true;
+    }
+    // The rate jumped well past what used to call a break.
+    expect(jumped).toBe(true);
+    expect(callsOf(s, 'radio.drillingBreak')).toBe(0);
+  });
+
+  it('calls low flow only under the rate that cleans this hole', () => {
+    // The single's 7 7/8 in main hole round 4 1/2 in pipe cleans from about 205 gpm.
+    const cleanS = createTour('practice', 'flow-ok');
+    run(cleanS, { ...GOOD, gpm: 250 }, 600);
+    expect(callsOf(cleanS, 'radio.lowFlow')).toBe(0);
+    const slow = createTour('practice', 'flow-low');
+    run(slow, { ...GOOD, gpm: 150 }, 600);
+    expect(callsOf(slow, 'radio.lowFlow')).toBeGreaterThan(0);
+  });
+});

@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.29.0 (super-deep Ossara wells; after 1.2.28.0's weather and cab-shake sounds kept in step), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.30.0 (super-deep Ossara wells; after 1.2.29.0's alarm acknowledge and calmer calls), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -638,6 +638,14 @@ detents, precision drag and − / + buttons).
       instead of it rolling under the pause card; a torque spike jolts and
       buzzes once until the torque eases off, instead of on every wobble
       past the line (1.2.28.0)
+- [x] Acknowledge alarms (Kelbo: "an option to silence or acknowledge an
+      alarm"): tap the lamp panel (Z, right stick press). The horn stops, red
+      lamps stop flashing but stay lit, repeats of the warning come in
+      quietly, and acknowledged warnings stop slowing Fast and Skip, except
+      KICK and H2S (docs/SOUND.md). The drilling break now needs the rock to
+      change, not just the rate (pushing the brake called one every time),
+      and low flow is judged against the rate that cleans the hole the bit is
+      in, capped at 90% of the pumps (it was a flat 300 gpm) (1.2.29.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
@@ -653,7 +661,7 @@ Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch t
 - [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.25.0)
 - [x] Two more crews' voices: crews B and C say the same 117 crew lines in other voices. Sundog's own crew keeps the first voices; fleet crews (call-outs, sitting in) and newly hired crews speak as B or C, and a hand who replaces one who quit brings a new voice. Files on the studio's assets host (docs/VOICES.md) (1.2.25.0)
 
-## After 1.0: super-deep wells (1.2.29.0)
+## After 1.0: super-deep wells (1.2.30.0)
 
 Kelbo (21 Dec 2026): "do we have any super-deep wells yet? like in Kazakhstan". We didn't: the deepest was the legend Black Dune Deep at 20,000 ft. Helium wells come next; a northern region, geothermal and multilateral wells are parked.
 

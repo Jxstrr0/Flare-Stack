@@ -9,6 +9,29 @@ How the game's sound is put together. The crew's voices have their own page,
   with Web Audio. Every number is in `src/data/tuning/audio.json`.
 - **Four sliders** on the pause card: Alarms, Radio, Machinery and Music (milestone 11; music starts at 35%, docs/MUSIC.md).
 
+## Acknowledging alarms (21 Dec 2026)
+
+Kelbo asked for a driller's HMI style acknowledge. Tapping the lamp panel
+(Z on a keyboard, the right stick press on a gamepad, Enter with the panel
+focused) acknowledges every lit lamp and every warning the crew called in
+the last `fastCallSeconds` (`src/game/alarmack.ts`, one set per tour, not
+saved). After that:
+
+- the horn's and siren's reminders stop for those lamps and a red lamp
+  burns steady instead of flashing (portrait panel and the 3D cab's
+  annunciator); it stays red with its triangle until the trouble clears;
+- repeats of an acknowledged warning come in quietly: no radio click or
+  voice, the strip stays on the last call it showed, the log still lists it;
+- they stop slowing the clock and stop dropping Fast and Skip (the sim takes
+  the acknowledgements as an input: `src/sim/clock.ts` warningSign,
+  recentCrewCall, timeScale, skipEnds), except KICK and H2S
+  (`ALWAYS_SLOW` in `src/sim/alarms.ts`), and the pit, gas and flow signs of
+  a kick always count.
+
+A lamp getting worse (amber to red), or clearing and coming back, sounds
+again; so does any new lamp, any danger call, and a warning that stopped for
+more than 1.5 radio cooldowns and comes back.
+
 ## Recorded machinery (milestone 7)
 
 Five Freesound CC0 recordings in `public/packs/machinery/`, about 160 kB in

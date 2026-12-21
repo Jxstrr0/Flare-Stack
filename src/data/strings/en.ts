@@ -94,6 +94,8 @@ export const en = {
   'lamp.off': 'clear',
   'lamp.on': 'on',
   'lamp.state': '{lamp}: {level}',
+  'lamp.ackedState': '{lamp}, acknowledged',
+  'lamp.ackHint': 'Tap to acknowledge the alarms: the horn stops, the lamps stay lit until the trouble clears',
 
   // Gauges
   'gauge.pit': 'Pit',
@@ -218,11 +220,11 @@ export const en = {
   'keys.k.setBrake': 'Space: Set brake',
   'keys.k.faders': 'Q / A rotary, E / D pumps, R / F mud, T / G choke',
   'keys.k.buttons': 'C: Flow check. V: Casing. Hold X: Shut in. Hold B: Bit trip. H: Toolface',
-  'keys.k.views': '1, 2, 3: Rig, Hole, Kill. P or Esc: pause',
+  'keys.k.views': '1, 2, 3: Rig, Hole, Kill. Z: acknowledge alarms. P or Esc: pause',
   'keys.gamepad': 'Gamepad',
   'keys.g.brake': 'Left stick: brake handle (or the WOB fader). A: Set brake',
   'keys.g.faders': 'Bumpers rotary, triggers pumps, d-pad up and down mud, right and left choke',
-  'keys.g.buttons': 'X: Flow check. View: Casing. Hold B: Shut in. Hold Y: Bit trip. Left stick press: Toolface. Menu: pause',
+  'keys.g.buttons': 'X: Flow check. View: Casing. Hold B: Shut in. Hold Y: Bit trip. Left stick press: Toolface. Right stick press: acknowledge alarms. Menu: pause',
   'keys.g.look': 'Right stick: look around the doghouse (or drag the window, tap to lean in)',
   'brake.spoken': '{pct}% off, letting the block down at {rate}',
 
@@ -467,6 +469,8 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
+  'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',
   'news.gloves': 'Gloves mode (Settings, Display): bigger faders with − and + buttons.',
   'news.detents': 'Faders click into steps. Slide your finger off to the side while dragging for fine moves.',
   'news.superDeep': 'Super-deep wells in Ossara, down to 24,200 ft: over 400 °F at the bottom, sour gas, day-long trips and mud that gels in the heat.',
