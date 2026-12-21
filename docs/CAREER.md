@@ -73,7 +73,30 @@ reputation must meet the template's `needs`. Contracts are cut to what the
 rank may take (relief: daywork; driller and senior: daywork and footage). Past −$500k
 only the three shallowest templates on daywork are offered. The board is
 drawn from the career's seed and well count, so it is the same after a
-reload. `lockedTemplates` says what each closed well needs, for the career
+reload.
+
+The board moves on with the player (Kelbo, 21 Dec 2026; numbers in
+`career.json` `board`):
+
+- **No type three times running.** A type drilled on both of the last two
+  wells is left off, unless it's the only work the rig has. One drilled on
+  either of them comes up only when fresher types run short.
+- **Outgrown wells go.** A type needing a rig two or more styles smaller than
+  any Sundog owns (single wells for a triple) only fills a short board.
+- **One of its own.** Every board has a well of the kind the player's rig was
+  built for, when one is open.
+- **The loaned triple.** After seven wells handed over, a driller or higher
+  with no triple sees a Coldspring well on a triple lent by the operator
+  (`loanOffer`): daywork only, and it waits on the board until it's drilled.
+  Another comes three wells after the last, until Sundog has a triple of its
+  own; owning one is what opens footage pay, Fireweed's pads and Coldspring
+  wells back to back. The rig comes with its own kit, plus Sundog's kit that
+  travels. Losing the well costs the insurance excess (`economy.json`
+  `loanExcessShare` of the rig's price) in place of the usual repairs. In the
+  whole-career bot the careful driver now leaves Esker at well 8 and buys the
+  triple at about wells 28 to 35; rig prices are unchanged.
+
+`lockedTemplates` says what each closed well needs, for the career
 screen to show as a goal.
 
 Each offer shows its par hours and what each contract should make at par

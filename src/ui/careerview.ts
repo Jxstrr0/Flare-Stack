@@ -6,6 +6,7 @@
 import { lineFor, traitWorks, trustWord, type TrustWord } from '../game/hands';
 import { t, tDynamic } from '../data/strings';
 import careerTuning from '../data/tuning/career.json';
+import economy from '../data/tuning/economy.json';
 import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
@@ -60,7 +61,7 @@ export interface OfferCard {
   pay: string;
   /** What the forecast says to watch for (src/game/risks.ts). */
   risk: string;
-  /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after; null for a single well. */
+  /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after, or the terms of a loaned rig; null for a plain well. */
   pad: string | null;
   /** True when the rig the player sits in can drill it (a fleet's board holds wells for its other rigs too). */
   take: boolean;
@@ -620,7 +621,7 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     }),
     pay: payLine(well, offer.contracts, f),
     risk: riskLine(well),
-    pad: padLine(offer, f),
+    pad: offer.loan ? t('career.offer.loan', { rig: tDynamic(`career.rig.${offer.loan}`), excess: f.money(RIGS[offer.loan].price * economy.blowout.loanExcessShare) }) : padLine(offer, f),
   };
 }
 

@@ -29,7 +29,7 @@ import {
   jobBoard,
   legendBoard,
   newCareer,
-  offerIsBare,
+  kitForOffer,
   playerCanDrill,
   rigCost,
   rigsFor,
@@ -353,7 +353,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     if (offer.pad) career = takePad(career, offer);
     const well = wellForOffer(career, offer);
     const contract = isLegend ? 'turnkey' : fleetContract(offer, well.rig);
-    const kit = offerIsBare(offer) ? [] : career.upgrades;
+    const kit = kitForOffer(career, offer);
     const run = playWell(well, offer.wellSeed, 'careful', kit, contract, { stars: crewStarsFor(career), traits: workingTraits(career.hands) });
     const incidents = run.tour.crew.incidents;
     const change = finishWell(career, {

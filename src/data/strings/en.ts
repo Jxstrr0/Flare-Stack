@@ -479,6 +479,7 @@ export const en = {
   // Pause and settings
   'update.ready': 'New version ready.',
   'news.daily': 'The daily tour shows your time to beat, and days in a row earn new rig paint.',
+  'news.outOfEsker': 'The job board keeps changing its wells, and from your eighth well operators lend you a triple for Coldspring.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
   'news.startScreen': 'The start screen has a Help page, and the flare is lit beside the derrick.',
@@ -1260,6 +1261,7 @@ export const en = {
   'career.risk.salt': 'thick salt',
   'career.risk.hardRock': 'hard rock on the bit',
   'career.risk.gas': 'gas on the way down',
+  'career.offer.loan': 'On loan for this one well: {rig}, from an operator with a rig and no crew. Lose the well and Sundog owes {excess}, the insurance excess.',
   'career.offer.take': 'Take this well',
   'career.offer.pad': 'A pad of {wells} wells, one after another. Taking it takes them all. The rig walks {hours} hours between them, and the operator pays {bonus} for each well after the first.',
   'career.offer.padWell': 'Pad well {well} of {wells}',

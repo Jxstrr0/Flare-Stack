@@ -243,6 +243,8 @@ export interface WellSpec {
    * and nitrogen, which won't burn and which the gas detector can't see.
    */
   helium?: boolean;
+  /** The rig is lent by the operator for this well (the career's loaned triple): a lost well costs Sundog only the insurance excess. */
+  loan?: boolean;
   /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
   quietDrillingScale?: number;
   killCirculationMaxRealMinutes?: number;

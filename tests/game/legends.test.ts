@@ -9,7 +9,7 @@ import {
   legendBoard,
   legendsComplete,
   newCareer,
-  offerIsBare,
+  kitForOffer,
   seeFinale,
   wellForOffer,
   type Career,
@@ -59,10 +59,11 @@ describe('the Legend wells board', () => {
     expect(board.find((s) => s.templateId === 'legend-greybanks')!.needs).toEqual({ rig: 'semi' });
     expect(board.find((s) => s.templateId === 'legend-frostbank')!.needs).toEqual({ rig: 'arctic' });
     const oldNine = board.find((s) => s.templateId === 'legend-esker')!.offer!;
-    expect(offerIsBare(oldNine)).toBe(true);
+    const kitted = { ...manager(), upgrades: [{ id: 'pvt' as const, secondHand: false }] };
+    expect(kitForOffer(kitted, oldNine)).toEqual([]);
     expect(wellForOffer(manager(), oldNine).rig).toBe('single');
     const deep = board.find((s) => s.templateId === 'legend-ossara')!.offer!;
-    expect(offerIsBare(deep)).toBe(false);
+    expect(kitForOffer(kitted, deep)).toEqual(kitted.upgrades);
     expect(wellForOffer(manager(), deep).rig).toBe('heavy');
   });
 
