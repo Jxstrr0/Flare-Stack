@@ -3,5 +3,14 @@
   "deadZone": 0.18,
   "brakePerSecond": 0.5,
   "faderPerSecond": 0.4,
-  "lookDegPerSecond": 120
+  "lookDegPerSecond": 120,
+  "fader": {
+    "about": "Tactile faders (src/ui/fader.ts, Kelbo 21 Dec 2026). A drag clicks into whole steps. Slide the finger more than fineOffPx to the side of the track and the drag moves the fader fineScale as far. The − / + buttons repeat every repeatMs after being held repeatDelayMs. tickGapMs: the shortest gap between two detent ticks (buzz and click), so a fast drag doesn't buzz nonstop; tickBuzzMs is one tick's buzz.",
+    "fineOffPx": 24,
+    "fineScale": 0.25,
+    "repeatDelayMs": 400,
+    "repeatMs": 90,
+    "tickGapMs": 45,
+    "tickBuzzMs": 8
+  }
 }
