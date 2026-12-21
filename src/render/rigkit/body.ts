@@ -319,7 +319,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
           must = Math.min(must, most(0, 0.999, 1));
         } else {
           // One in the air only has to be in reach as it lands: they come down to it at an even pace.
-          want = Math.min(want, most(f.landsIn, 0.98, 0) + 0.6 * Math.max(0, f.landsIn - SOON_S));
+          want = Math.min(want, most(f.landsIn, 0.98, 0) + 0.6 * Math.max(0, f.landsIn - 2 * SOON_S));
         }
       }
       if (Number.isNaN(height.x)) height.snap(want);
