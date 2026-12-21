@@ -24,7 +24,8 @@ its mud in 0.1 ppg steps inside the rig's mud range (`PlanChoices.mudPpg`,
 null for the plan's own pick, `plannedMudPpg`); Auto puts the plan's pick
 back. The chart's mud line, kick tolerance and the section warnings
 (heavier than the weakest rock; lighter than the forecast pore) follow it.
-The first section's pick is the mud in the hole at spud (`startMudOf`); a
+The first stepper is the mud in the hole at spud (`startMudOf`), and its
+section's line says what to weight up to on the way down; a
 weight-up past the well's own starting mud is charged at spud like any
 other. Later picks are the plan: the driller weights up on the mud fader.
 Par drills and costs the picks; footage and turnkey are still priced on the

@@ -201,7 +201,9 @@ export function holeInFor(rig: RigSpec, casingSet: number, casingPoints: readonl
 /**
  * The open-hole sections for a set of casing points: surface shoe to the
  * first point, and so on to TD. The mud picks (PlanChoices.mudPpg) replace
- * the plan's own mud section by section.
+ * the plan's own mud section by section, except the first: that pick is the
+ * mud in the hole at spud (startMudOf), and the section still weights up to
+ * the plan's own mud if the pick is lighter.
  */
 export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudPicks?: readonly (number | null)[]): Section[] {
   const points = tidyCasingPoints(well, casingPoints);
@@ -215,7 +217,7 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
     const baseTvd = tvdOfMd(well, baseFt);
     const autoMudPpg = plannedMudPpg(well, shoeFt, baseTvd);
     const pick = picks[i];
-    const mudPpg = typeof pick === 'number' ? pick : autoMudPpg;
+    const mudPpg = typeof pick !== 'number' ? autoMudPpg : i === 0 ? Math.max(pick, autoMudPpg) : pick;
     const pores = layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
@@ -228,7 +230,8 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
       mudPpg,
       autoMudPpg,
       set: typeof pick === 'number',
-      underPore: pores.length > 0 && mudPpg < Math.max(...pores),
+      // A light start only has to hold the first rock that can flow; a later pick has to hold them all.
+      underPore: pores.length > 0 && (mudPpg < Math.max(...pores) || (i === 0 && typeof pick === 'number' && pick < pores[0]!)),
       shoeFracPpg,
       kickBbl,
       level,

@@ -31,6 +31,7 @@ import {
   parProfit,
   mudRange,
   sectionsOf,
+  startMudOf,
   tidyCasingPoints,
   type PlanChoices,
 } from '../sim/plan';
@@ -135,11 +136,16 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
     const from = f.full(f.depth, s.shoeFt);
     const to = f.full(f.depth, s.baseFt);
     const mud = f.full(f.density, s.mudPpg);
+    // The first stepper sets the mud in the hole at spud; its section's own mud is where it ends up.
+    const ppg = i === 0 ? startMudOf(well, choices) : s.mudPpg;
+    const weightUp = ppg < s.mudPpg - 1e-9;
     const kick = Number.isFinite(s.kickBbl)
       ? `${f.full(f.volume, s.kickBbl)}${s.level === 'ok' ? '' : `, ${tDynamic(`plan.section.${s.level}`)}`}`
       : t('plan.section.anyKick');
     return {
-      text: t('plan.section', { from, to, mud, kick }),
+      text: weightUp
+        ? t('plan.section.weightUp', { from, to, start: f.full(f.density, ppg), mud, kick })
+        : t('plan.section', { from, to, mud, kick }),
       level: Number.isFinite(s.kickBbl) ? s.level : 'ok',
       note:
         [
@@ -150,13 +156,13 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices): PlanSe
           .filter((x): x is string => x !== null)
           .join(' ') || null,
       mud: {
-        ppg: s.mudPpg,
-        text: mud,
+        ppg,
+        text: f.full(f.density, ppg),
         label: t(i === 0 ? 'plan.mudSet.startLabel' : 'plan.mudSet.label', { from, to }),
         set: s.set,
-        autoText: t('plan.mudSet.auto', { mud: f.full(f.density, s.autoMudPpg) }),
-        lighter: s.mudPpg > range.minPpg + 1e-9,
-        heavier: s.mudPpg < range.maxPpg - 1e-9,
+        autoText: t('plan.mudSet.auto', { mud: f.full(f.density, i === 0 ? well.startMudPpg : s.autoMudPpg) }),
+        lighter: ppg > range.minPpg + 1e-9,
+        heavier: ppg < range.maxPpg - 1e-9,
       },
     };
   });
@@ -231,13 +237,13 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
           lateral: f.full(f.depth, well.path.lateralFt),
           td: f.full(f.depth, well.tdFt),
           shoe: f.full(f.depth, well.shoeFt),
-          mud: f.full(f.density, well.startMudPpg),
+          mud: f.full(f.density, startMudOf(well, plan)),
         })
       : t(superDeep ? 'plan.factsDeep' : well.helium ? 'plan.factsHelium' : 'plan.facts', {
           td: f.full(f.depth, well.tdFt),
           ...(superDeep ? { temp: f.full(f.temperature, wellTempF(well, REGIONS[well.region] as RegionSpec, deepestTvd(well))) } : {}),
           shoe: f.full(f.depth, well.shoeFt),
-          mud: f.full(f.density, well.startMudPpg),
+          mud: f.full(f.density, startMudOf(well, plan)),
         }),
     shoe: t('plan.shoe', { depth: f.full(f.depth, well.shoeFt) }),
     presets: {
