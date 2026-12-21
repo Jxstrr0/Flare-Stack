@@ -21,7 +21,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import tuning from '../data/tuning/render.json';
 import { CREW, crewAt, type CrewMember, type Vec3 } from './blowout';
 import { angleTo, floorUnder, Gait, type GaitGoal, type Ground } from './gait';
-import { Glide, smooth, type FloorWork, type Holding } from './pose';
+import { Glide, smooth, type FloorWork, type Holding, type PipeCall } from './pose';
+import type { PipeScene } from './rigkit/pipework';
 import { slipsGrips, TONGS, tongPlace } from './rotary';
 
 const K = tuning.crew;
@@ -122,11 +123,11 @@ export interface Crew {
   holding(): Holding;
   /**
    * Rig v2 only (rigkit/kitCrew.ts): sends the derrickhand up to the monkey
-   * board (`aloft`) or back down. `share` is how far up its stand the top
-   * drive is (0 at the table, 1 at the top), so they take each stand off the
-   * elevators as it comes past the board.
+   * board (`aloft`) or back down. `rope` is where on a stand they have their
+   * rope, and how firmly (0 to 1), as they pull its top into the fingers or
+   * let it out to the elevators.
    */
-  board?(aloft: boolean, share: number): void;
+  board?(aloft: boolean, rope: PipeScene['rope']): void;
   /** Rig v2 only: the derrickhand's way off the rig while they're up the derrick or on the way (null when they aren't). */
   aloft?(): CrewMember | null;
   /** Longlight-coloured hard hats for a Supporter (looks only), or the everyday ones. */
@@ -215,6 +216,8 @@ interface Worker extends Hand {
   idleFor: number;
   /** Where their tong's spot was last frame (null away from it), to walk with it instead of after it. */
   last: GaitGoal | null;
+  /** Which of the slips' hand's two jobs their hands are on. */
+  on: 'slips' | 'pipe';
   /** What they watch when idle, and for how much longer. */
   watch: THREE.Vector3;
   watchFor: number;
@@ -251,6 +254,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
       restFor: Math.random() * 6,
       idleFor: Infinity,
       last: null,
+      on: 'slips',
       watch: new THREE.Vector3(0, 1, 0),
       watchFor: 1 + Math.random() * 3,
     };
@@ -258,6 +262,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
   let started = false;
   const across = new THREE.Vector3();
   const toward = new THREE.Vector3();
+  const up = new THREE.Vector3();
 
   /** Puts both hands on a tong's crossbar: palms on the back of it, fingers over the top. */
   function gripBar(h: Worker, at: GaitGoal, y: number): void {
@@ -287,6 +292,18 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
       h.restOn = Math.random() < 0.3 ? 0 : h.restOn > 0 ? -1 : 1;
     }
     h.rest = h.restGlide.step(busy ? 0 : h.restOn, dt);
+  }
+
+  /** Puts both hands round a pipe, from the near side of it, one over the other. */
+  function gripPipe(h: Worker, call: PipeCall, heading: number): void {
+    toward.set(Math.sin(heading), 0, Math.cos(heading));
+    across.set(toward.z, 0, -toward.x);
+    h.grips.forEach((g, i) => {
+      const side = i === 0 ? 1 : -1;
+      g.palm.copy(toward).multiplyScalar(0.6).addScaledVector(across, -0.8 * side);
+      g.fingers.copy(toward).multiplyScalar(0.8).addScaledVector(across, 0.6 * side);
+      g.at.fromArray(call.at).addScaledVector(up.fromArray(call.up), W.pipeHandsM * side).addScaledVector(g.palm, -W.pipeRadiusM);
+    });
   }
 
   function idleWatch(h: Worker, i: number, dt: number): void {
@@ -352,7 +369,8 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
     hands,
     holding() {
       const has = (h: Worker): boolean => h.hold > 0.97;
-      return { slips: hands.every((h) => h.member.job !== 'slips' || has(h)), tongs: hands.every((h) => h.member.job === 'slips' || has(h)) };
+      const at = (on: Worker['on']): boolean => hands.every((h) => h.member.job !== 'slips' || (h.on === on && has(h)));
+      return { slips: at('slips'), pipe: at('pipe'), tongs: hands.every((h) => h.member.job === 'slips' || has(h)) };
     },
     update(dt, work, blowout, still) {
       const escape = blowout ? crewAt(blowout.t, blowout.crew) : null;
@@ -377,20 +395,30 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
           h.run = null;
           gait.place(spot[0], spot[2], facing(spot[0], spot[2]));
         }
-        const call = job === 'slips' ? work.crew.slips : work.crew.tongs ? 'on' : 'off';
+        // The slips' hand walks the pipe's pin end too, when the crew moves pipe by hand.
+        const pipe = job === 'slips' && work.crew.slips !== 'on' ? work.crew.pipe : null;
+        const call = pipe ? (pipe.hold ? 'on' : 'by') : job === 'slips' ? work.crew.slips : work.crew.tongs ? 'on' : 'off';
+        // Hands go from one to the other only once they have let go.
+        const wants = pipe ? 'pipe' : 'slips';
+        if (h.hold < 0.03) h.on = wants;
         // The tong hands come to their tongs, too, when the slips' hand is called to the table.
         const wanted = call !== 'off' || (work.tongs && work.crew.slips !== 'off');
         h.idleFor = wanted ? 0 : h.idleFor + dt;
         const atWork = h.idleFor < W.leaveAfterS;
         const bar = job === 'slips' ? null : atTong(job, work.reach, work.torque);
         const [slipsX, slipsZ] = W.slipsAt as [number, number];
-        const goal: GaitGoal = !atWork ? { x: spot[0], z: spot[2], heading: facing(spot[0], spot[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });
+        const [pipeX, pipeZ] = W.pipeFrom as [number, number];
+        const goal: GaitGoal = pipe
+          ? { x: pipe.at[0] + pipeX, z: pipe.at[2] + pipeZ, heading: facing(pipeX, pipeZ) }
+          : !atWork ? { x: spot[0], z: spot[2], heading: facing(spot[0], spot[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });
         if (bar) gripBar(h, bar, TONGS[job as keyof typeof TONGS].y);
-        else gripSlips(h, work.slips);
+        else if (h.on === 'slips') gripSlips(h, work.slips);
+        else if (pipe) gripPipe(h, pipe, goal.heading);
         const near = Math.hypot(goal.x - gait.x, goal.z - gait.z) < W.reachM;
         // The slips out and set down, their hand signals the driller. They finish with a gesture before they take hold of anything.
+        if (pipe) h.owesSignal = false;
         const signalling = work.step === 'idle' && (h.owesSignal || (h.gestureOn[0] && h.gesture.is === 'signal'));
-        const holds = call === 'on' && !signalling && (near || h.hold > 0.5) && h.gesture.left + h.gesture.right < 0.004 ? 1 : 0;
+        const holds = call === 'on' && !signalling && (job !== 'slips' || h.on === wants) && (near || h.hold > 0.5) && h.gesture.left + h.gesture.right < 0.004 ? 1 : 0;
         if (still) {
           // Reduced motion: at their spots, hands at their sides, looking at the work.
           gait.place(goal.x, goal.z, goal.heading);
@@ -407,13 +435,13 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
           goal.vx = (goal.x - h.last.x) / dt;
           goal.vz = (goal.z - h.last.z) / dt;
         }
-        h.last = bar && atWork ? goal : null;
+        h.last = (bar && atWork) || pipe?.hold ? goal : null;
         // What it takes: a tong is pushed in, hauled back out and leaned on for
-        // the torque; the slips are lifted with the legs, the back held up.
+        // the torque; the slips are lifted with the legs, the back held up; a hanging pipe is walked.
         const drive = THREE.MathUtils.clamp(((goal.vx ?? 0) * Math.sin(goal.heading) + (goal.vz ?? 0) * Math.cos(goal.heading)) / W.driveMps, -1, 1);
         const lift = dt > 0 ? Math.min(1, (Math.abs(work.slips - h.lastSlips) / dt) * tuning.rotary.moveSeconds) : 0;
         h.lastSlips = work.slips;
-        const effort = holds ? (bar ? Math.max(Math.abs(drive), work.torque) : lift) : 0;
+        const effort = holds ? (bar ? Math.max(Math.abs(drive), work.torque) : pipe ? Math.abs(drive) : lift) : 0;
         goal.brace = bar ? holds : 0;
         gait.step(goal, dt);
         h.hold = h.holdGlide.step(holds, dt);
@@ -422,7 +450,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         // Hands empty, the slips hand leans out of the block's way as it comes down past them, and anyone winded stoops a little.
         const clear = bar || !atWork ? 0 : smooth((W.blockNearM - work.quillM) / W.blockNearM) * smooth(-blockMps.x / W.blockMps);
         const upright = h.tired * W.stoopRad - clear * W.clearRad;
-        h.lean = h.leanGlide.step(holds ? (bar ? drive * W.driveRad + work.torque * W.pushRad : -lift * W.driveRad * 0.6) : upright, dt) + h.give;
+        h.lean = h.leanGlide.step(holds ? (bar ? drive * W.driveRad + work.torque * W.pushRad : pipe ? drive * W.driveRad : -lift * W.driveRad * 0.6) : upright, dt) + h.give;
         // Hard work leaves them short of breath for a while, with a brow to wipe.
         h.tired = effort > 0.3 ? Math.min(1, h.tired + (effort * dt) / W.tiresS) : Math.max(0, h.tired - dt / W.restedS);
         if (effort > 0.3 && h.tired > 0.5) h.owesWipe = true;

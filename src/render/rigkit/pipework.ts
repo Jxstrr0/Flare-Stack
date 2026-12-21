@@ -16,6 +16,15 @@
 //     picks it up, and the racker's lower arm walks the pin end in from the
 //     V-door to the well.
 //
+// Without the upgrade the crew does it (`byHand`):
+//
+//   - On a trip the elevators carry the string. The stand is broken out with
+//     the tongs (or the iron roughneck), the hands walk its pin back to the
+//     setback while it hangs, and the derrickhand ropes its top into the
+//     fingers. Running in, and a connection from the setback, go the other way.
+//   - From the catwalk, a winch line pulls each joint up the V-door for the
+//     elevators, and a hand walks its pin in to the well.
+//
 // Each machine is a small script (a generator) that yields once a step, so a
 // job reads top to bottom and one machine can wait for another. A job that has
 // started always finishes: whatever the tour does meanwhile, pipe is never
@@ -30,7 +39,7 @@ import tuning from '../../data/tuning/handler.json';
 import render from '../../data/tuning/render.json';
 import type { FloorSound } from '../../audio/floorsounds';
 import type { HandlerSound } from '../../audio/handlersounds';
-import { Glide, smooth, type FloorStep, type FloorWork } from '../pose';
+import { approach, Glide, smooth, type FloorStep, type FloorWork, type Holding, type PipeCall } from '../pose';
 import { EAR_Y, LINK_M } from '../hoistmotion';
 import { JOINT_M, type PipeLength } from '../pipe';
 import { createRoughneckJob } from '../roughneckwork';
@@ -41,6 +50,8 @@ export type V3 = [number, number, number];
 const K = tuning.racker;
 const C = tuning.catwalk;
 const H = tuning.hoist;
+const M = tuning.byHand;
+const F = render.floorTools;
 const STICK = render.rig.stickUp;
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -245,6 +256,10 @@ export interface PipeScene {
   /** How far the elevators' links tilt, radians: + toward the V-door, 0 plumb; null while they are parked back out of the way. */
   linkTilt: number | null;
   sounds: HandlerSound[];
+  /** By hand: the stand's top the derrickhand has their rope on, and how firmly (0 to 1). */
+  rope: { at: V3; hold: number } | null;
+  /** By hand: the hook of the winch line that pulls joints up the V-door. */
+  winch: V3 | null;
 }
 
 export interface PipeWorkInput {
@@ -259,6 +274,8 @@ export interface PipeWorkInput {
   /** The pipe's speed while drilling, rpm. */
   rpm: number;
   roughneck: boolean;
+  /** What the crew had hold of last frame; null when nobody is called to the pipe (Fast and Skip): then nothing waits for hands. */
+  holding: Holding | null;
 }
 
 export interface PipeWorker {
@@ -271,6 +288,8 @@ type Script = Generator<void, void, void>;
 const STEP_S = 1 / 60;
 /** Links leaned back out of the way. */
 const BACK = -1;
+/** How far under the quill a pipe hanging in the elevators tops out, the links plumb. */
+const LINKS_M = LINK_M - EAR_Y - C.latchM;
 
 /** The elevators' middle for a quill height and a link tilt. */
 export function elevatorAt(quillM: number, tilt: number): V3 {
@@ -297,13 +316,14 @@ function jointTurns(work: 'make' | 'break'): number {
 }
 const JOINT_TURNS = { make: jointTurns('make'), break: jointTurns('break') };
 
-export function createPipeWork(style: KitStyle): PipeWorker {
+/** `byHand`: there is no pipe handler, so the crew does its work (see the top of this file). */
+export function createPipeWork(style: KitStyle, byHand = false): PipeWorker {
   const l = layoutOf(style);
   const drillsWithStands = l.joints > 1;
   const TOP = STICK + l.standM;
 
   let h = 0; // this step's seconds
-  let input: PipeWorkInput = { simQuillM: TOP, connection: false, drilling: true, job: null, rpm: 0, roughneck: false };
+  let input: PipeWorkInput = { simQuillM: TOP, connection: false, drilling: true, job: null, rpm: 0, roughneck: false, holding: null };
   let handlerSounds: HandlerSound[] = [];
   let floorSounds: FloorSound[] = [];
 
@@ -318,13 +338,27 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   let elevator = 0;
   /** The pipe in the well: its top is on the quill while `engaged`, else in the slips at `stringTop`. */
   let engaged = true;
+  /** How far under the quill the pipe it carries tops out: 0 screwed in, LINKS_M hanging in the elevators. */
+  let below = 0;
   let stringTop = TOP;
   let stringCasing = false;
   let stringSpin = 0;
   /** The pipe between the machines: made up to nothing yet. */
   let loose: PipeLength | null = null;
   let quillRpm = 0;
+  /** By hand: what the crew is called to. */
+  let slipsCall = false;
+  let tongsCall = false;
+  let pipeCall: PipeCall | null = null;
+  let reach = 0;
+  let torque = 0;
+  let rope: PipeScene['rope'] = null;
+  /** The winch line is wanted on the joint in the V-door, and how far over it has got from where it is tied back (0 to 1). */
+  let winchOn = false;
+  let winched = 0;
   let owed = false;
+  /** By hand: the stand whose top the derrickhand has. */
+  let leaning: PipeLength | null = null;
   const filled = l.slots.map((_, i) => i < (drillsWithStands ? K.stockStands : K.stockSingles));
   const latches: number[] = filled.map((f) => (f ? 1 : 0));
 
@@ -386,6 +420,12 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       each(m.at(t));
     }
   }
+  /** The top drive is screwed into the pipe, so they turn together; pipe in the elevators turns without it. */
+  const onTopDrive = (): boolean => engaged && below === 0;
+  /** Waits for the crew to have hold of something, but never for long. */
+  function* hands(has: (held: Holding) => boolean): Script {
+    for (let t = 0; input.holding && !has(input.holding) && t < F.waitS; t += h) yield;
+  }
   function* hoistTo(y: number, mps = H.mps): Script {
     const from = quill.x;
     yield* go(Math.abs(y - from), mps, H.rampS, (d) => {
@@ -398,8 +438,11 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function* setSlips(to: 0 | 1): Script {
     if (slips === to) return;
     const from: number = slips;
+    slipsCall = true;
+    if (byHand) yield* hands((held) => held.slips);
     floorSounds.push(to ? 'slipsSet' : 'slipsPull');
-    yield* over(H.slipsS, (t) => (slips = lerp(from, to, t)));
+    yield* over(byHand ? render.rotary.moveSeconds + 0.4 : H.slipsS, (t) => (slips = lerp(from, to, t)));
+    slipsCall = false;
   }
   /** Turns whatever is on the quill (or the loose pipe) at `rpm` for a while, picking up and slowing down. */
   function* turn(rpm: number, seconds: number, what: 'quill' | 'pipe' | 'both'): Script {
@@ -414,8 +457,30 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   }
   const rotaryTurn = (): void => void (stringSpin += (quillRpm / 60) * Math.PI * 2 * h);
 
-  /** The joint at the table: the iron roughneck comes in for it, or without one the top drive turns the stand itself. */
+  /** The hand tongs: they swing in, the spinner runs the pin in and the lead tong pulls it tight; breaking out, the pull comes first. */
+  function* tongs(way: 1 | -1, thread: (t: number) => void): Script {
+    tongsCall = true;
+    yield* hands((held) => held.tongs);
+    yield* over(F.swingS, (t) => (reach = t));
+    const pull = function* (): Script {
+      floorSounds.push('tongBreak');
+      yield* over(F.torqueS, (t) => (torque = way * t));
+      yield* over(F.letOffS, (t) => (torque = way * (1 - t)));
+    };
+    const spin = function* (): Script {
+      floorSounds.push('spinner');
+      yield* all(turn(way * F.spinRpm, F.spinS, onTopDrive() ? 'both' : 'pipe'), over(F.spinS, thread));
+    };
+    if (way > 0) yield* spin();
+    yield* pull();
+    if (way < 0) yield* spin();
+    yield* over(F.swingS, (t) => (reach = 1 - t));
+    tongsCall = false;
+  }
+
+  /** The joint at the table: the iron roughneck comes in for it, or without one the top drive turns the stand itself (by hand, the tongs). */
   function* tableJoint(making: boolean): Script {
+    const driven = onTopDrive();
     const way = making ? 1 : -1;
     step = 'makeUp';
     // The pin threads down into the box (or backs up out of it).
@@ -426,7 +491,8 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       if (engaged) quill.snap(q0 - way * H.threadM * t);
     };
     if (!input.roughneck) {
-      yield* all(turn(way * H.spinRpm, H.topDriveSpinS, engaged ? 'both' : 'pipe'), over(H.topDriveSpinS, thread));
+      if (byHand) yield* tongs(way, thread);
+      else yield* all(turn(way * H.spinRpm, H.topDriveSpinS, driven ? 'both' : 'pipe'), over(H.topDriveSpinS, thread));
       return;
     }
     let turned = 0;
@@ -436,7 +502,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       const turns = (roughneck.pose.rpm / 60) * h;
       turned += turns;
       loose!.spin += turns * Math.PI * 2;
-      if (engaged) quillRpm = roughneck.pose.rpm;
+      if (driven) quillRpm = roughneck.pose.rpm;
       thread(Math.min(1, Math.abs(turned) / JOINT_TURNS[joint]));
     }
     thread(1);
@@ -447,7 +513,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   /** The top drive lets go of the pipe under it and rises clear. */
   function* letGo(): Script {
     step = 'breakOut';
-    if (engaged && !loose) stringTop = quill.x;
+    if (engaged && !loose) stringTop = quill.x - below;
     engaged = false;
     const from = quill.x;
     yield* all(
@@ -567,11 +633,14 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     staged = true;
   }
 
+  let line: { d: number; lip: V3; dir: V3 } | null = null;
   /** The middle of a joint lying in the trough: where it crosses the lip, and up the pipe. */
-  const pipeLine = (d: number): { lip: V3; dir: V3 } => {
+  function pipeLine(d: number): { lip: V3; dir: V3 } {
+    if (line?.d === d) return line; // asked for twice a frame, and mostly at rest
     const { front, dir } = troughAt(l, d);
-    return { lip: along(front, [0, dir[2], -dir[1]], C.pipeOverM), dir };
-  };
+    line = { d, dir, lip: along(front, [0, dir[2], -dir[1]], byHand ? M.rampOverM - C.railM : C.pipeOverM) };
+    return line;
+  }
 
   // --- The catwalk ------------------------------------------------------------------
   function* troughTo(d: number): Script {
@@ -613,6 +682,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       kicker = Math.sin(t * Math.PI);
       rolling = t;
     });
+    winchOn = byHand;
     yield* troughTo(l.troughM);
     troughBusy = false;
   }
@@ -620,9 +690,9 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   // --- The jobs ------------------------------------------------------------------------
   /** The string hangs in the slips with its top at the table, the top drive screwed into it. */
   function* landString(): Script {
-    if (engaged && quill.x > STICK + 0.001) {
+    if (engaged && quill.x > STICK + below + 0.001) {
       yield* setSlips(0);
-      yield* hoistTo(STICK);
+      yield* hoistTo(STICK + below);
     }
     step = 'setSlips';
     yield* setSlips(1);
@@ -683,12 +753,185 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     step = 'pullSlips';
     yield* setSlips(0);
     // One comes forward from the baked rows behind, so there is always one to fetch while drilling.
-    if (input.job === null && filled.filter(Boolean).length < K.restockUnder) {
-      const i = filled.indexOf(false);
-      filled[i] = true;
-      latches[i] = 1;
-    }
+    restock();
   }
+  function restock(): void {
+    if (input.job !== null || filled.filter(Boolean).length >= K.restockUnder) return;
+    const i = filled.indexOf(false);
+    filled[i] = true;
+    latches[i] = 1;
+  }
+  // --- The same by hand ----------------------------------------------------------------
+  /** Calls the crew to take hold of the loose pipe at chest height, or as near its pin as hands go. */
+  function callPipe(): void {
+    if (loose) pipeCall = { at: along(loose.foot, loose.up, Math.max(M.pinM, M.gripM - loose.foot[1])), up: loose.up, hold: true };
+  }
+  /** Hangs the loose stand in the elevators with its pin at `foot` and the links tilted by `tilt`: that sets the block's height. */
+  function hang(foot: V3, tilt: number): void {
+    const at = hangAt(foot, tilt);
+    linkTilt = tilt;
+    quill.snap(at.quillM);
+    loose!.foot = foot;
+    loose!.up = at.up;
+  }
+  /** Where the quill is, and which way up a stand hangs, for its pin to be there. */
+  function hangAt(foot: V3, tilt: number): { quillM: number; up: V3 } {
+    const held = l.standM - C.latchM;
+    const z = elevatorAt(0, tilt)[2];
+    const dz = z - foot[2];
+    const y = foot[1] + Math.sqrt(held * held - foot[0] * foot[0] - dz * dz);
+    return { quillM: y - elevatorAt(0, tilt)[1], up: unit([-foot[0], y - foot[1], dz]) };
+  }
+  /** The pin's way between the well and slot `s`: straight back between the rails, then across. */
+  const handPath = (s: Slot): { length: number; at(d: number): [number, number] } => roundedPath([WELL, [0, K.laneZ], [s.foot[0], s.foot[2]]], K.cornerM);
+  /** The hands walk the pin of the hanging stand to slot `s` (or back to the well), the links leaning out over the setback. */
+  function* walkPin(s: Slot, out: boolean): Script {
+    const path = handPath(s);
+    callPipe();
+    yield* hands((held) => held.pipe);
+    yield* go(path.length, M.walkMps, M.rampS, (d) => {
+      const m = out ? d : path.length - d;
+      const [x, z] = path.at(m);
+      const t = smooth(m / path.length);
+      // Leaning out before the pin goes across, so the pipe passes behind the top drive's rails.
+      hang([x, lerp(STICK + H.threadM, s.foot[1], t) + H.liftM, z], M.giveTilt * smooth(m / -K.laneZ));
+      callPipe();
+    });
+  }
+  /** The derrickhand swings the top of a stand between the elevators (0) and its place in the fingers (1). */
+  function* swingTop(stand: PipeLength, from: V3, to: V3): Script {
+    const at = (): V3 => along(stand.foot, stand.up, l.standM - M.ropeM);
+    yield* over(M.ropeS, (t) => (rope = { at: at(), hold: t }));
+    yield* over(M.swingS, (t) => {
+      stand.up = unit(lerp3(from, to, t));
+      rope = { at: at(), hold: 1 };
+    });
+  }
+  function* dropRope(): Script {
+    const last = rope;
+    if (last) yield* over(M.ropeS, (t) => (rope = { at: last.at, hold: 1 - t }));
+    rope = null;
+  }
+  function* closeElevators(): Script {
+    step = 'latch';
+    floorSounds.push('elevatorLatch');
+    yield* over(H.latchS, (t) => (elevator = t));
+  }
+  /** The elevators open; whatever hung in them stands by itself. */
+  function* openElevators(): Script {
+    engaged = false;
+    below = 0;
+    yield* over(H.latchS, (t) => (elevator = 1 - t));
+  }
+  /** Sets the loose pipe's pin down in the box at the table. */
+  function* stab(): Script {
+    step = 'makeUp';
+    const from = quill.x;
+    yield* over(H.liftS, (t) => {
+      quill.snap(from - H.liftM * t);
+      loose!.foot = [0, STICK + H.threadM + H.liftM * (1 - t), 0];
+      if (pipeCall) callPipe();
+    });
+    loose!.up = UP;
+    pipeCall = null;
+  }
+  /** The elevators close under the box of the string standing in the slips. */
+  function* latchString(): Script {
+    if (engaged && below > 0) return;
+    if (engaged) {
+      yield* landString();
+      yield* letGo();
+    }
+    step = 'up';
+    if (linkTilt !== 0) {
+      const tilt = linkTilt;
+      yield* all(hoistTo(STICK + LINKS_M + H.overPickM), over(H.tiltS * 0.5, (t) => (linkTilt = lerp(tilt, 0, t))));
+    }
+    yield* hoistTo(STICK + LINKS_M);
+    yield* closeElevators();
+    engaged = true;
+    below = LINKS_M;
+  }
+  /** From hanging in the elevators to screwed into the top drive: they open, and the quill comes down on it. */
+  function* screwIn(top: number): Script {
+    if (below === 0) return;
+    stringTop = top;
+    yield* openElevators();
+    yield* all(takeHold(top), over(H.tiltS * 0.5, (t) => (linkTilt = BACK * t)));
+    engaged = true;
+  }
+  function* pullStandByHand(): Script {
+    yield* latchString();
+    step = 'pullSlips';
+    yield* setSlips(0);
+    step = 'up';
+    yield* hoistTo(TOP + below);
+    step = 'setSlips';
+    yield* setSlips(1);
+    loose = { foot: [0, STICK, 0], up: UP, joints: l.joints, casing: stringCasing, spin: stringSpin };
+    stringTop = STICK;
+    yield* tableJoint(false);
+    const slot = filled.indexOf(false);
+    const s = l.slots[slot]!;
+    const stand = loose;
+    const q0 = quill.x;
+    yield* over(H.liftS, (t) => {
+      quill.snap(q0 + H.liftM * t);
+      stand.foot = [0, STICK + H.threadM + H.liftM * t, 0];
+    });
+    yield* walkPin(s, true);
+    yield* over(H.liftS, (t) => {
+      hang([s.foot[0], s.foot[1] + H.liftM * (1 - t), s.foot[2]], M.giveTilt);
+      callPipe();
+    });
+    pipeCall = null;
+    // The derrickhand has it before the elevators open.
+    leaning = stand;
+    loose = null;
+    yield* all(
+      openElevators(),
+      swingTop(stand, stand.up, s.up),
+    );
+    leaning = null;
+    filled[slot] = true;
+    scripts.add(dropRope());
+    yield* latchString();
+  }
+  function* addStandByHand(): Script {
+    const slot = filled.lastIndexOf(true);
+    const s = l.slots[slot]!;
+    if (onTopDrive()) yield* letGo();
+    else if (engaged) {
+      stringTop = STICK;
+      yield* openElevators();
+    }
+    step = 'up';
+    // Up to where the elevators meet the stand's top, a little over it, leaning out for it.
+    const stand: PipeLength = { foot: [...s.foot], up: s.up, joints: l.joints, casing: false, spin: 0 };
+    const { quillM: pick, up: taken } = hangAt(s.foot, M.giveTilt);
+    const tilt = linkTilt;
+    yield* all(hoistTo(pick), over(H.tiltS, (t) => (linkTilt = lerp(tilt, M.giveTilt, t))));
+    filled[slot] = false;
+    leaning = stand;
+    yield* swingTop(stand, s.up, taken);
+    yield* closeElevators();
+    leaning = null;
+    loose = stand;
+    engaged = true;
+    below = LINKS_M;
+    scripts.add(dropRope());
+    yield* over(H.liftS, (t) => hang([s.foot[0], s.foot[1] + H.liftM * t, s.foot[2]], M.giveTilt));
+    yield* walkPin(s, false);
+    yield* stab();
+    stringTop = STICK;
+    yield* tableJoint(true);
+    join();
+    if (input.job === null) yield* screwIn(TOP);
+    step = 'pullSlips';
+    yield* setSlips(0);
+    restock();
+  }
+
   /** Adds a joint from the catwalk to the string in the slips. */
   function* addJoint(casing: boolean): Script {
     const line = pipeLine(l.troughM);
@@ -704,16 +947,16 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     const tiltFrom = linkTilt;
     yield* all(hoistTo(pickQ + H.overPickM), over(H.tiltS, (t) => (linkTilt = lerp(tiltFrom, H.pickTilt, t))));
     yield* until(() => !troughBusy && inTrough !== null);
+    winchOn = byHand;
     yield* push(out, C.pushS);
     yield* hoistTo(pickQ);
-    step = 'latch';
-    floorSounds.push('elevatorLatch');
-    yield* over(H.latchS, (t) => (elevator = t));
+    yield* closeElevators();
 
     // Up it goes: the pin end follows up the trough, then the racker's lower arm walks it in.
     step = 'up';
     loose = { foot: along(lip, line.dir, out - JOINT_M), up: line.dir, joints: 1, casing, spin: 0 };
     inTrough = null;
+    winchOn = false;
     const hangQ = STICK + H.threadM + H.liftM + held + LINK_M - EAR_Y;
     /** The links and the pipe's held point with the quill at `q`. */
     const links = (q: number): number => H.pickTilt * (1 - smooth((q - pickQ) / H.plumbM));
@@ -731,7 +974,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     while (quill.x !== lipQ) {
       yield;
       const s = pinAt(quill.x);
-      if (!sent && s > -K.tailFromM) {
+      if (!byHand && !sent && s > -K.tailFromM) {
         sent = true;
         rackerClear = false;
         tailing = true;
@@ -749,8 +992,12 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       const e = elevatorAt(quill.x, linkTilt);
       loose.up = unit([0, e[1] - loose.foot[1], e[2] - loose.foot[2]]);
       skate = s;
+      if (byHand) pipeCall = { at: [0, lip[1] + M.pinM, lip[2]], up: UP, hold: false }; // over to where it comes in
     }
-    yield* rackerScript(grip());
+    if (byHand) {
+      callPipe();
+      yield* hands((held) => held.pipe);
+    } else yield* rackerScript(grip());
     scripts.add(loadTrough(casing));
     // Then up and in together, the arm holding the pin end back so it never swings.
     const z = new Glide(loose.foot[2], K.tailMps, K.tailEase);
@@ -763,22 +1010,17 @@ export function createPipeWork(style: KitStyle): PipeWorker {
       const dz = z.x - e[2];
       loose.foot = [0, e[1] - Math.sqrt(held * held - dz * dz), z.x];
       loose.up = unit([0, e[1] - loose.foot[1], e[2] - loose.foot[2]]);
+      if (byHand) callPipe();
     }
     // Stab it, slide the elevators down off the box and screw in.
-    step = 'makeUp';
-    const q0 = quill.x;
-    yield* over(H.liftS, (s) => {
-      quill.snap(q0 - H.liftM * s);
-      loose!.foot = [0, STICK + H.threadM + H.liftM * (1 - s), 0];
-    });
-    loose.up = UP;
+    yield* stab();
     yield* over(H.latchS, (s) => (elevator = 1 - s));
     yield* all(takeHold(STICK + H.threadM + JOINT_M), over(H.tiltS, (s) => (linkTilt = BACK * s)));
     engaged = true;
     stringTop = STICK;
     yield* all(
       tableJoint(true),
-      rackerScript(
+      byHand ? all() : rackerScript(
         (function* () {
           yield* release();
           yield* over(K.tailReachS, (s) => (tail = 1 - s));
@@ -807,16 +1049,21 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     for (;;) {
       const job = input.job;
       const casing = job === 'casing';
+      // Out of a trip by hand: back onto the top drive.
+      if (below > 0 && job !== 'out' && job !== 'in') {
+        yield* landString();
+        yield* screwIn(STICK);
+      }
       if (casing !== stringCasing) {
         if (!troughBusy && inTrough?.casing !== casing && (casing || !drillsWithStands)) scripts.add(loadTrough(casing));
         yield* swapString(casing);
         continue;
       }
       if (job === 'out' && filled.includes(false)) {
-        yield* pullStand();
+        yield* byHand ? pullStandByHand() : pullStand();
       } else if (job === 'in' && (staged || filled.includes(true))) {
         yield* landString();
-        yield* addStand();
+        yield* byHand ? addStandByHand() : addStand();
         yield* landString();
       } else if (casing) {
         yield* landString();
@@ -826,14 +1073,14 @@ export function createPipeWork(style: KitStyle): PipeWorker {
         step = 'idle';
         yield* landString();
         owed = false;
-        if (drillsWithStands) yield* addStand();
+        if (drillsWithStands) yield* byHand ? addStandByHand() : addStand();
         else yield* addJoint(false);
       } else {
         // Drilling: the pipe follows the sim's down, or comes back up to it.
         step = 'pullSlips';
         yield* setSlips(0);
         step = 'idle';
-        if (drillsWithStands && !staged && !rackerBusy && filled.includes(true) && input.drilling) scripts.add(rackerScript(fetch()));
+        if (!byHand && drillsWithStands && !staged && !rackerBusy && filled.includes(true) && input.drilling) scripts.add(rackerScript(fetch()));
         quill.step(owed ? STICK : Math.max(STICK, input.simQuillM), h);
         quillRpm = lerp(quillRpm, input.rpm, 1 - Math.exp(-h * H.rpmEase));
         rotaryTurn();
@@ -851,6 +1098,10 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     quill.snap(Math.max(STICK, input.simQuillM));
     roughneck.park();
     joint = null;
+    if (leaning) filled[filled.indexOf(false)] = true;
+    leaning = pipeCall = rope = null;
+    slipsCall = tongsCall = winchOn = false;
+    reach = torque = below = winched = 0;
     slips = elevator = quillRpm = off = jaw = tail = kicker = 0;
     linkTilt = BACK;
     step = 'idle';
@@ -872,11 +1123,12 @@ export function createPipeWork(style: KitStyle): PipeWorker {
   function lengths(): PipeLength[] {
     const out: PipeLength[] = [];
     // The string: from its top down through the table, out of sight.
-    const top = engaged && !loose ? quill.x : stringTop;
+    const top = engaged && !loose ? quill.x - below : stringTop;
     const joints = Math.ceil((top + 1) / JOINT_M);
     out.push({ foot: [0, top - joints * JOINT_M, 0], up: UP, joints, casing: stringCasing, spin: stringSpin });
     if (carrying) out.push({ foot, up, joints: l.joints, casing: false, spin: carriedSpin });
     else if (loose) out.push(loose);
+    if (leaning) out.push(leaning);
     l.slots.forEach((s, i) => {
       if (filled[i]) out.push({ ...s, joints: l.joints, casing: false, spin: 0 });
     });
@@ -904,6 +1156,25 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     return { upper, lower: { at: low, up, off, jaw, casing: false } };
   }
 
+  /** What the crew is called to this frame. */
+  function called(): FloorWork['crew'] {
+    if (!byHand || !input.holding) return { slips: 'off', tongs: false, pipe: null };
+    const left = input.drilling && step === 'idle' ? quill.x - STICK : Infinity;
+    const W = render.crew.work;
+    const near = slipsCall || left < W.gripM;
+    return { slips: near ? 'on' : step !== 'idle' || left < W.readyM ? 'by' : 'off', tongs: tongsCall, pipe: pipeCall };
+  }
+  /** The winch line's hook: just under the box of the joint it pulls up the ramp, or tied back by a mast leg. */
+  function winchAt(): V3 | null {
+    if (!byHand) return null;
+    if (inTrough) {
+      const { lip, dir } = pipeLine(trough);
+      winchTo = along(lip, dir, inTrough.out - M.winchM);
+    }
+    return lerp3(M.winchPark as V3, winchTo, smooth(winched));
+  }
+  let winchTo: V3 = M.winchPark as V3;
+
   let wasConnection = false;
   let lastSim: number | null = null;
   return {
@@ -926,6 +1197,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           roughneck.step(h, joint);
           if (roughneck.sound) floorSounds.push('roughneck');
           main.next();
+          winched = approach(winched, winchOn ? 1 : 0, h / M.winchS);
           for (const s of [...scripts]) if (s.next().done) scripts.delete(s);
         }
       }
@@ -937,13 +1209,13 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           newJoint: loose !== null,
           rpm: quillRpm,
           slips,
-          reach: roughneck.pose.travel,
-          torque: roughneck.pose.torque,
+          reach: input.roughneck ? roughneck.pose.travel : reach,
+          torque: input.roughneck ? roughneck.pose.torque : torque,
           roughneck: roughneck.pose,
-          tongs: false,
+          tongs: byHand && !input.roughneck,
           elevator,
-          crew: { slips: 'off', tongs: false },
-          handsOff: true,
+          crew: called(),
+          handsOff: !byHand,
           quillM: quill.x,
           sounds: floorSounds,
         },
@@ -956,7 +1228,9 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           skate,
           kicker,
           linkTilt: linkTilt === BACK ? null : linkTilt,
-          sounds: handlerSounds,
+          sounds: byHand ? [] : handlerSounds,
+          rope,
+          winch: winchAt(),
         },
       };
     },

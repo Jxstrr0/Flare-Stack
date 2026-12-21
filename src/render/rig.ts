@@ -30,8 +30,8 @@ import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
-import { createHandler, inTheWay, type Handler } from './rigkit/handler';
-import { createPipeWork } from './rigkit/pipework';
+import { createHandler, createHandPipe, inTheWay, type Handler } from './rigkit/handler';
+import { createPipeWork, type PipeWorker } from './rigkit/pipework';
 import { kitSizes, kitStyle, rampRun, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, crewAt, routeOn, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
@@ -721,14 +721,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // --- Crew, weather and the blowout ----------------------------------------------
   const crew = useKit() ? createKitCrew(style) : createCrew();
   scene.add(crew.group);
-  // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
-  // Built when the rig first has one.
+  // All the pipe on rig v2, and the machines or the crew that move it
+  // (src/render/rigkit/handler.ts and pipework.ts): made on the first frame,
+  // and again if the rig buys the pipe handler.
   let handler: Handler | null = null;
-  const pipeWork = createPipeWork(style);
-  /** The rig has the handler: the baked steel in its way is left out. */
-  let handlerFitted = false;
+  let pipeWork: PipeWorker | null = null;
+  let handlerFitted: boolean | null = null;
+  /** The baked steel in the way of a stand between the well and the fingers is left out. */
   function clearTheWay(): void {
-    baked?.leaveOut?.('pipe-handler', handlerFitted ? inTheWay(style) : null);
+    if (useKit()) baked?.leaveOut?.('pipe', inTheWay(style));
   }
   const snow = createSnow(small);
   scene.add(snow.points);
@@ -1275,16 +1276,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const shownQuill = travel?.x ?? null;
     const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
     const hurry = speedUp > 1;
-    // The pipe handler does the whole job by itself, in its own order (pipework.ts).
-    if (pipeHandler !== handlerFitted) {
+    // The pipe handler or the crew does the whole job, in its real order (pipework.ts).
+    if (useKit() && pipeHandler !== handlerFitted) {
       handlerFitted = pipeHandler;
-      if (!handler) {
-        handler = own(createHandler(style, machines, small));
-        scene.add(handler.group);
-      }
-      clearTheWay();
+      handler?.group.removeFromParent();
+      handler?.dispose();
+      handler = (pipeHandler ? createHandler : createHandPipe)(style, machines, small);
+      pipeWork = createPipeWork(style, !pipeHandler);
+      scene.add(handler.group);
     }
-    const handled = pipeHandler
+    const handled = pipeWork
       ? pipeWork.step(
           {
             simQuillM: simPose.quillM,
@@ -1293,6 +1294,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
             job: state.mode === 'casing' ? 'casing' : state.mode === 'trip' ? (jobDone(state) < 0.5 ? 'out' : 'in') : null,
             rpm: simPose.rpm,
             roughneck,
+            // At Fast and Skip the crew stands back and the pipe moves by itself.
+            holding: hurry ? null : crew.holding(),
           },
           // A lost well stops the machines where they are.
           state.lost ? 0 : dt * Math.min(speedUp, tuning.rig.hurryMax),
@@ -1349,7 +1352,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         elevator: work.elevator,
         gripping: work.step === 'breakOut',
         // With the slips set and no new joint yet, only the stump stands in the table.
-        // The pipe handler draws the string itself.
+        // On rig v2 the string is drawn with the rest of the pipe (handler.ts).
         pipeTopM: handled ? 0 : pose.slips && !pose.newJoint ? R.stickUp : q,
       },
       dt,
@@ -1409,12 +1412,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
 
     // The crew works the connection, or clears the rig.
-    handler?.update(handled?.scene ?? null);
+    if (handled) handler?.update(handled.scene);
     for (const sound of handled?.scene.sounds ?? []) postHandlerSound(sound);
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.
-    const handTrip = tripping && !pipeHandler;
-    crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
+    const handTrip = state.mode === 'trip' && !pipeHandler;
+    crew.board?.(handTrip && !state.lost, handled?.scene.rope ?? null);
     crew.update(dt, realClock, work, lost ? { crew: lost.crew, t: sceneT } : null, still);
     castShadows(q, lost ? crewAt(sceneT, lost.crew).map((p) => p.off) : null);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
@@ -1638,6 +1641,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     },
     dispose() {
       disposed = true;
+      handler?.dispose();
       for (const o of owned) o.dispose();
       site?.dispose();
       sea?.dispose();

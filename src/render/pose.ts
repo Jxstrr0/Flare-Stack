@@ -208,10 +208,11 @@ const W = tuning.crew.work;
 
 export type FloorStep = 'idle' | 'setSlips' | 'breakOut' | 'up' | 'latch' | 'makeUp' | 'pullSlips';
 
-/** What has the hands on a tool: the slips, and both tongs. */
+/** What has the hands on it: the slips, both tongs, and a pipe the crew walks. */
 export interface Holding {
   slips: boolean;
   tongs: boolean;
+  pipe: boolean;
 }
 
 /** What the window knows this frame, before it moves the top drive. */
@@ -243,6 +244,13 @@ export interface FloorWorkInput {
 /** What the slips' hand is asked for: nothing, to stand by at the table, or to take hold. */
 export type SlipsCall = 'off' | 'by' | 'on';
 
+/** A pipe the crew walks: where on it their hands go, which way it runs up, and whether to take hold yet. */
+export interface PipeCall {
+  at: [number, number, number];
+  up: [number, number, number];
+  hold: boolean;
+}
+
 /** What the window draws and does this frame. */
 export interface FloorWork {
   step: FloorStep;
@@ -271,7 +279,7 @@ export interface FloorWork {
   /** The elevators: 0 tilted back clear of the pipe, 1 latched round the stand. */
   elevator: number;
   /** What the crew should be doing: their hand on the slips, and on the tongs. */
-  crew: { slips: SlipsCall; tongs: boolean };
+  crew: { slips: SlipsCall; tongs: boolean; pipe: PipeCall | null };
   /** The pipe handler works the pipe: everyone keeps clear of it. */
   handsOff: boolean;
   /** How high the top drive is over the floor, for the crew to watch, m. */
@@ -341,6 +349,7 @@ export function createFloorWork(): FloorWorker {
           crew: {
             slips: slipsOn ? 'on' : slipsBy ? 'by' : 'off',
             tongs: byHand && (reach.x > 0 || step === 'latch' || (step === 'makeUp' && part < 4) || (onTrip && step === 'setSlips')),
+            pipe: null,
           },
           handsOff: false,
           quillM: input.quillM,
@@ -357,7 +366,7 @@ export function createFloorWork(): FloorWorker {
         elevator = 0;
         slips.snap(input.connection || input.tripping ? 1 : 0);
         tripS = 0;
-        return { ...frame(null), crew: { slips: 'off', tongs: false } };
+        return { ...frame(null), crew: { slips: 'off', tongs: false, pipe: null } };
       }
       dt = Math.max(0, dt);
       t += dt;
