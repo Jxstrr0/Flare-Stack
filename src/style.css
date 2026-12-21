@@ -4337,6 +4337,57 @@ body {
   animation: flair-glow 1.6s 250ms ease-out backwards;
 }
 
+/* ...and throws up a few sparks, like embers off the flare (second flair
+   pass, Kelbo, 21 Dec 2026: "liven up the menus a bit"). Two layers of small
+   dots in white and the region's colour rise and fade once; at rest they are
+   invisible, so reduce motion (which cuts animations short) shows none. */
+.career__change[data-promoted='true'] {
+  position: relative;
+}
+
+.career__change[data-promoted='true']::before,
+.career__change[data-promoted='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 14px); /* rising off the strip's top edge */
+  height: 56px;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle, var(--accent) 0 2.5px, transparent 4px) 6% 90% / 14px 14px no-repeat,
+    radial-gradient(circle, var(--region) 0 3px, transparent 4.5px) 18% 60% / 14px 14px no-repeat,
+    radial-gradient(circle, var(--accent) 0 2px, transparent 3.5px) 31% 95% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--region) 0 2.5px, transparent 4px) 44% 70% / 14px 14px no-repeat,
+    radial-gradient(circle, var(--accent) 0 3px, transparent 4.5px) 57% 88% / 14px 14px no-repeat,
+    radial-gradient(circle, var(--region) 0 2px, transparent 3.5px) 69% 55% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--accent) 0 2.5px, transparent 4px) 82% 80% / 14px 14px no-repeat,
+    radial-gradient(circle, var(--region) 0 3px, transparent 4.5px) 94% 65% / 14px 14px no-repeat;
+  filter: drop-shadow(0 0 4px var(--glow-fill));
+  animation: flair-sparks 1.4s 350ms ease-out;
+}
+
+.career__change[data-promoted='true']::after {
+  background-position: 12% 75%, 25% 95%, 38% 55%, 50% 92%, 63% 65%, 76% 95%, 88% 50%, 2% 60%;
+  animation-delay: 650ms;
+  animation-duration: 1.6s;
+}
+
+@keyframes flair-sparks {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.2);
+  }
+}
+
 /* --- Menu flair: the look ("Mix A and C", Kelbo, 20 Dec 2026) -----------------
    Cards lit from above like the rest of Sodium night shift, a line icon on
    each menu row, and the tour's region colour as a thin bar down each row and
@@ -4679,3 +4730,48 @@ figcaption.overlay__subtitle {
 .title[data-art='wait'] .title__scene {
   opacity: 0;
 }
+
+/* --- Menu flair, second pass (Kelbo, 21 Dec 2026: "liven up the menus a bit") -
+   The plain list pages (New tour, Daily tour, Saves, Settings) pick up the
+   menu rows' look: each group's small label reads as a section tag with a tick
+   in the region's colour, the chosen option gets the region's bar down its
+   left edge and a little light (its tick stays, so colour is never the only
+   signal), and the options come in one after another as a page opens. The
+   rig behind the menus moves too (main.ts, BACKDROP_FPS). */
+.choices__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.choices__label::before {
+  content: '';
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--region);
+}
+
+.choice[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--region), 0 0 14px var(--glow-fill);
+}
+
+@keyframes flair-option-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.menu-page:not([hidden]) .choices > .choice {
+  animation: flair-option-in 260ms ease-out backwards;
+}
+
+.menu-page:not([hidden]) .choices > .choice:nth-child(3) { animation-delay: 40ms; }
+.menu-page:not([hidden]) .choices > .choice:nth-child(4) { animation-delay: 80ms; }
+.menu-page:not([hidden]) .choices > .choice:nth-child(5) { animation-delay: 120ms; }
+.menu-page:not([hidden]) .choices > .choice:nth-child(n + 6) { animation-delay: 160ms; }
