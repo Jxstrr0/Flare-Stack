@@ -3,7 +3,7 @@
 // a trip or a casing run, while still making the crew's tasks riskier.
 
 import { describe, expect, it } from 'vitest';
-import { timeScale } from '../../src/sim/clock';
+import { advance, timeScale } from '../../src/sim/clock';
 import { createTour } from '../../src/sim/tour';
 import time from '../../src/data/tuning/time.json';
 
@@ -28,5 +28,29 @@ describe('the Fast button on crew work', () => {
     expect(timeScale(s, 'normal')).toBe(time.crew.casing);
     expect(timeScale(s, 'fast')).toBe(time.fastCrewMax);
     expect(timeScale(s, 'fast')).toBeGreaterThan(timeScale(s, 'normal'));
+  });
+});
+
+describe('a job on a slowed clock', () => {
+  /** Real seconds a job takes at this many frames a second. */
+  const takes = (fps: number, mode: 'flowCheck' | 'connection'): number => {
+    const s = createTour('practice', 'frames');
+    s.mode = mode;
+    s.modeSecondsLeft = 240;
+    let frames = 0;
+    while (s.mode === mode && frames < 100 * fps) {
+      // A pit gain keeps a connection on the slow clock.
+      if (mode === 'connection') s.pit.shownBbl = 50;
+      expect(timeScale(s, 'normal')).toBe(15);
+      advance(s, { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: s.mud.targetPpg, chokeOpen: 0 }, 1 / fps, 'normal');
+      frames++;
+    }
+    return frames / fps;
+  };
+
+  it('takes the same real time on every phone\'s frame rate', () => {
+    for (const mode of ['flowCheck', 'connection'] as const) {
+      for (const fps of [30, 60, 120]) expect(takes(fps, mode), `${mode} at ${fps}`).toBeCloseTo(240 / time.jobSecondsPerRealSecond, 0);
+    }
   });
 });

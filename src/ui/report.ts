@@ -241,6 +241,7 @@ function hero(report: WellReport, f: Formatter): ReportView['hero'] {
 function moneyView(s: Settlement, f: Formatter): ReportView['money'] {
   const rows: [string, string][] = [[tDynamic(`report.fee.${s.contract}`), f.money(s.fee)]];
   if (s.bonus !== 0) rows.push([t('report.bonus'), f.money(s.bonus)]);
+  if (s.early !== 0) rows.push([t('report.early'), f.money(s.early)]);
   if (s.standby !== 0) rows.push([t('report.standby'), f.money(s.standby)]);
   if (s.term) rows.push([t(s.term.met ? 'report.term.met' : 'report.term.missed', { term: tDynamic(`career.twist.${s.term.id}.name`) }), f.money(s.term.dollars)]);
   rows.push([t('report.cost.rig'), f.money(-s.costs.rig)]);

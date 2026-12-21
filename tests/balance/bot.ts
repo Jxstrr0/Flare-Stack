@@ -249,9 +249,11 @@ export function playWell(
   contract?: ContractType,
   crew: { stars?: number; traits?: readonly CrewTrait[] } = {},
   mud?: MudSystem,
+  /** Changes to the driver's style, to test one habit at a time (weight and rotary, crew pace). */
+  habits: Partial<Style> = {},
 ): WellRun {
   useSavedWell(well);
-  const style = STYLES[driver];
+  const style = { ...STYLES[driver], ...habits };
   const choices = { ...defaultChoices(well), ...(mud ? { mud } : {}) };
   // The crew's stars and the named hands' working traits (the whole-career run passes them; 3 stars and none otherwise).
   const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit, crew.stars, crew.traits);
