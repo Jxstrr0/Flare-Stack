@@ -11,6 +11,7 @@ import { RIGS, chartDepthFt, layerAt } from '../sim/data';
 import { bitTvd, getWell, type TourState } from '../sim/tour';
 import { el, setAttr, setData, setText, svg } from './dom';
 import type { KillSheetView } from './view';
+import { createKillConsole } from './killconsole';
 import { createKillForm, type FormMarks } from './killform';
 
 export type CabWindowView = 'rig' | 'hole' | 'kill';
@@ -137,25 +138,16 @@ export function createCabWindow(
   const bottom = el('div', { class: 'cab__bottom' }, [left, tabs, right]);
 
   // Kill view: where the kill stands, the three numbers that matter while
-  // pumping, and the drillpipe schedule drawn against strokes. The window is
+  // pumping, and the kill console (src/ui/killconsole.ts). The window is
   // short on a small phone, so the whole view is a button that opens the
   // full sheet (every number the toolpush worked out) over the panel below.
   const killStatus = el('span', { class: 'kill__status' });
   const killSummary = el('span', { class: 'kill__summary' });
-  const scheduleLine = svg('polyline', { class: 'kill__schedule' });
-  const strokeMark = svg('line', { class: 'kill__strokes', y1: 0, y2: 60 });
-  // A zero-length line with a round cap: a dot that stays round although
-  // the chart stretches to fit.
-  const dpMark = svg('line', { class: 'kill__dp' });
-  const chart = svg('svg', { class: 'kill__chart', viewBox: '0 0 200 60', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [
-    scheduleLine,
-    strokeMark,
-    dpMark,
-  ]);
+  const killConsole = createKillConsole();
   const killView = el(
     'button',
     { class: 'cab__killview', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'kill-sheet' },
-    [killStatus, killSummary, chart],
+    [killStatus, killSummary, killConsole.readings, killConsole.plot],
   );
 
   const killNote = el('p', { class: 'kill-sheet__note' });
@@ -314,29 +306,7 @@ export function createCabWindow(
         if (killView.disabled && sheetOpen) showSheet(false);
         killNote.hidden = k.note === null;
         setText(killNote, k.note ?? '');
-        chart.style.display = k.chart ? '' : 'none';
-        if (k.chart) {
-          // y runs from 0 psi at the bottom to a little over ICP at the top.
-          const c = k.chart;
-          const top = Math.max(c.icp, c.dp ?? 0) * 1.15 || 1;
-          const x = (strokes: number): number => (Math.min(strokes, c.total) / Math.max(1, c.total)) * 200;
-          const y = (psi: number): number => 60 - (Math.max(0, psi) / top) * 60;
-          // Wait and weight (and the driller's second circulation): ICP down
-          // to FCP while kill mud goes to the bit, then FCP. The driller's
-          // first circulation holds ICP all the way round.
-          const bitPsi = c.flat ? c.icp : c.fcp;
-          setAttr(scheduleLine, 'points', `0,${y(c.icp).toFixed(1)} ${x(c.toBit).toFixed(1)},${y(bitPsi).toFixed(1)} 200,${y(bitPsi).toFixed(1)}`);
-          strokeMark.style.display = c.strokes === null ? 'none' : '';
-          dpMark.style.display = c.strokes === null || c.dp === null ? 'none' : '';
-          if (c.strokes !== null) {
-            setAttr(strokeMark, 'x1', x(c.strokes).toFixed(1));
-            setAttr(strokeMark, 'x2', x(c.strokes).toFixed(1));
-            if (c.dp !== null) {
-              for (const a of ['x1', 'x2']) setAttr(dpMark, a, x(c.strokes).toFixed(1));
-              for (const a of ['y1', 'y2']) setAttr(dpMark, a, y(c.dp).toFixed(1));
-            }
-          }
-        }
+        killConsole.update(k.chart);
         killForm.update(k.form);
         // Rebuild the rows only when they change.
         const key = k.rows.map((r) => r.join('=')).join('|');

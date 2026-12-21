@@ -7,7 +7,8 @@ import { layerAt } from '../../src/sim/data';
 import { slowRateGpm, takeSlowRate, type KickRecord } from '../../src/sim/kill';
 import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
-import { formatter } from '../../src/ui/format';
+import { axisTicks, formatter } from '../../src/ui/format';
+import { KillTrace } from '../../src/ui/killconsole';
 import { cabView, type CabView } from '../../src/ui/view';
 import { kickLine } from '../../src/ui/report';
 
@@ -94,8 +95,43 @@ describe('the Kill tab', () => {
     expect(v.killSheet.chart?.dp).toBe(s.live.sppPsi);
     // The driller's first circulation holds ICP all the way round.
     expect(v.killSheet.chart?.flat).toBe(true);
+    // The console: both gauges against what to hold, and the gas in the hole.
+    const chart = v.killSheet.chart!;
+    expect(chart.readings.dp).toMatch(/^Drillpipe \d+, hold \d+ psi$/);
+    expect(chart.readings.casing).toMatch(/^Casing \d+, max \d+ psi$/);
+    expect(chart.readings.gas).toMatch(/^Gas top [\d,]+ ft$/);
+    expect(chart.casing).toBe(s.live.casingPsi);
+    const [top, base] = chart.gas.at(-1)!;
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(base).toBeGreaterThan(top);
+    expect(chart.gas[0]![1]).toBeLessThanOrEqual(1);
     expect(v.killSheet.note).toBeNull();
     expect(v.helper).toMatch(/^Drillpipe .+ schedule .+ Strokes /);
+  });
+});
+
+describe('the kill traces', () => {
+  it('keep one circulation, a point every so many strokes, and start again on the next', () => {
+    const s = shutInOnAKick();
+    const chart = cabView(s, 'oilfield', STILL, 'spp').killSheet.chart!;
+    const trace = new KillTrace();
+    trace.record(chart); // the pumps off: nothing to draw yet
+    expect(trace.samples).toHaveLength(0);
+    for (let strokes = 0; strokes <= 1000; strokes++) trace.record({ ...chart, id: 'a', total: 1000, strokes, dp: 700, casing: 300 });
+    expect(trace.samples.length).toBeGreaterThan(100);
+    expect(trace.samples.length).toBeLessThan(200);
+    trace.record({ ...chart, id: 'b', total: 1000, strokes: 0, dp: 650, casing: 280 });
+    expect(trace.samples).toEqual([{ strokes: 0, dp: 650, casing: 280 }]);
+  });
+});
+
+describe('chart scales', () => {
+  it('puts round numbers in the player\u2019s units, no more than asked for', () => {
+    expect(axisTicks(0, 260, 1, 5).map((k) => k.text)).toEqual(['0', '100', '200']);
+    const metric = axisTicks(8, 14, 119.826, 6);
+    expect(metric.map((k) => k.text)).toEqual(['1,000', '1,200', '1,400', '1,600']);
+    expect(metric[0]!.at).toBeCloseTo(1000 / 119.826, 6);
+    expect(axisTicks(5, 5, 1, 4)).toEqual([]);
   });
 });
 

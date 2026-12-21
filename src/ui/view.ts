@@ -11,9 +11,11 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, killedAndDead, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { NO_MARGIN, bitTvd, budgetLeft, geometryOf, getWell, holePct, killedAndDead, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
+import { annulusLayout } from '../sim/column';
+import type { KillChart } from './killconsole';
 import { seaNowFt } from '../sim/seatour';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
@@ -127,17 +129,8 @@ export interface KillSheetView {
   summary: string | null;
   /** What to do next, in full, at the top of the open sheet (null when there's nothing to do). */
   note: string | null;
-  /** The drillpipe schedule, psi against strokes, and where the kill is on it (null before a kill sheet). */
-  chart: null | {
-    icp: number;
-    fcp: number;
-    toBit: number;
-    total: number;
-    strokes: number | null;
-    dp: number | null;
-    /** True for the driller's first circulation, which holds ICP all the way round. */
-    flat: boolean;
-  };
+  /** The kill console: the schedule, both gauges and the gas in the hole (null before a kill sheet). */
+  chart: KillChart | null;
   rows: [string, string][];
   /** The player's own working, from Senior driller (null when the toolpush fills the sheet in). */
   form: KillFormView | null;
@@ -607,19 +600,48 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
       strokes: num(kill.strokes),
       total: num(total),
     });
+  // The kick in the hole, from the bit up, neighbouring pieces joined.
+  const depthFt = Math.max(1, state.holeDepthFt);
+  const gas: [number, number][] = [];
+  for (const { slug, topFt, baseFt } of open ? annulusLayout(state.column, geometryOf(state)) : []) {
+    if (slug.fluid === 'mud' || baseFt <= topFt) continue;
+    const last = gas[gas.length - 1];
+    if (last && last[0] * depthFt - baseFt < 1) last[0] = topFt / depthFt;
+    else gas.push([topFt / depthFt, baseFt / depthFt]);
+  }
   const onSchedule = open && kill !== null && (kill.phase === 'circulating' || kill.phase === 'weightUp');
+  const pumping = onSchedule && live.gpm > 0;
   return {
     status,
-    summary: t('kill.summary', { icp: p(sheet.icpPsi), fcp: p(sheet.fcpPsi), mix }),
+    // While pumping, the readings under it carry the target instead.
+    summary: pumping ? null : t('kill.summary', { icp: p(sheet.icpPsi), fcp: p(sheet.fcpPsi), mix }),
     note,
     chart: {
+      id: `${sheet.atSeconds}:${kill?.circulation ?? 0}`,
       icp: sheet.icpPsi,
       fcp: sheet.fcpPsi,
       toBit: sheet.strokesToBit,
       total,
       strokes: onSchedule ? Math.min(kill.strokes, total) : null,
-      dp: onSchedule && live.gpm > 0 ? live.sppPsi : null,
+      dp: pumping ? live.sppPsi : null,
+      casing: live.casingPsi,
+      limit: live.maaspPsi,
+      band: wellTuning.kill.coachTolerancePsi,
       flat: onSchedule && kill.method === 'drillers' && kill.circulation === 1,
+      gas,
+      shoe: state.shoe.ft / depthFt,
+      readings: {
+        dp:
+          pumping && live.killTargetPsi !== null
+            ? t('kill.reading.dpTarget', { dp: f.pressure.value(live.sppPsi), target: p(live.killTargetPsi) })
+            : t('kill.reading.dp', { dp: p(live.gpm > 0 ? live.sppPsi : live.sidppPsi) }),
+        casing: t('kill.reading.casing', { casing: f.pressure.value(live.casingPsi), limit: p(live.maaspPsi) }),
+        gas: gas.length > 0 ? t('kill.reading.gas', { depth: f.full(f.depth, (gas[gas.length - 1] as [number, number])[0] * depthFt) }) : t('kill.reading.noGas'),
+      },
+      dpOff: pumping && live.killTargetPsi !== null && scheduleVerdict(live.sppPsi, live.killTargetPsi) !== 'kill.verdict.on',
+      casingHigh: live.casingPsi > live.maaspPsi,
+      scale: f.scale.pressure,
+      unit: f.pressure.unit,
     },
     rows,
     form: null,

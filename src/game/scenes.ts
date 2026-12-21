@@ -4,7 +4,7 @@
 //
 //   ?scene=killSheet   shut in on the kick, the kill sheet up, Kill tab open
 //   ?scene=seniorSheet the same, as a Senior driller who fills the sheet in
-//   ?scene=kill        circulating kill mud, a minute into the kill
+//   ?scene=kill        circulating kill mud, the gas on its way up the hole
 //   ?scene=dead        the kick killed, still shut in: Back to drilling on the button
 //   ?scene=done        the tour handed over, with the kick on the end card
 //   ?scene=blowout     drilling on through the kick: the well blows out a
@@ -258,7 +258,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   };
   const started = tour.seconds;
   if (id === 'kill') {
-    runUntil(tour, pumping, () => tour.seconds - started >= 60 * 30);
+    runUntil(tour, pumping, () => tour.seconds - started >= 60 * 12);
     return { tour, inputs: pumping() };
   }
   runUntil(tour, pumping, () => tour.kill?.phase === 'check');

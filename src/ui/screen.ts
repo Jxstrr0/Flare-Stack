@@ -1091,6 +1091,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
+      // The kill console up with a kick to kill: on a short phone it takes the gauges' room (style.css).
+      setData(root, 'killing', settings.view === 'kill' && tour.mode === 'shutIn' && tour.killSheet !== null ? 'true' : 'false');
 
       const plain = !!getWell(tour.wellId).guide;
       if (plain !== plainShown) {
