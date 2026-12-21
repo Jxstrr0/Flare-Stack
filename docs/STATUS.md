@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.15.0 (the radio's click and voice stay together; after 1.2.13.0's gauges on a tall phone), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.15.0 (the radio's click and voice stay together; after 1.2.14.0's livelier menus), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -541,7 +541,7 @@ has ?dev=1); "Hide dev mode" puts it away again (src/ui/dev.ts).
       new save version). The career title and every career well's report and
       share card say "Dev mode", and the Passport gets no stamp.
 
-## After 1.0: menu flair (done, 1.2.3.0 to 1.2.12.0)
+## After 1.0: menu flair (done, 1.2.3.0 to 1.2.14.0)
 
 Kelbo (20 Dec 2026): "add some flair and life into the menus and UI". He
 picked "Mix A and C" from three mockups: A's floodlit glass cards with icons
@@ -569,6 +569,12 @@ wells (docs/LOOK.md, "Menu flair").
       "See the rigs", which opens the Rigs tab (for breakup, the ice road, or
       an offshore rig with too little reputation for any offshore well)
       (1.2.12.0)
+- [x] Menus livened up, second pass (Kelbo, 21 Dec: "liven up the menus a
+      bit"): the rig behind the menus moves at 20 frames a second and holds
+      still while a card is touched or scrolled (same smoothness as the
+      frozen rig on a 4x slowed phone); embers on a promotion; option lists
+      with region-ticked labels, a lit chosen option and options coming in
+      one by one (1.2.14.0)
 - [x] Every gauge on one screen (Kelbo: "can we make better use of this
       space / have more gauges on one page?"; he picked C of three mockups):
       on a tall phone the gauge pages stack, the core four big and the rest
