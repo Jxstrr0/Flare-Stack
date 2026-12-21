@@ -646,6 +646,11 @@ detents, precision drag and − / + buttons).
       change, not just the rate (pushing the brake called one every time),
       and low flow is judged against the rate that cleans the hole the bit is
       in, capped at 90% of the pumps (it was a flat 300 gpm) (1.2.29.0)
+- [x] Ready for itch.io (Kelbo picked "everything" from the itch review, 21
+      Dec 2026): `npm run itch` makes the zip, cloud backup is Restore only
+      there (the storage is shared with every itch game), and the pause
+      card's Passport and Support Longlight links are hidden (docs/ITCH.md)
+      (1.2.30.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

@@ -16,6 +16,7 @@
 
 import { t, tDynamic } from '../data/strings';
 import { daysSinceLostTime, type Career } from './career';
+import { ON_ITCH } from './onItch';
 import { makeStamp, openPassport, passportSupported, saveStamp, type PassportStamp, type PassportStat } from '../passportStamp';
 
 export const PASSPORT_KEY = 'flarestack.passport';
@@ -40,6 +41,7 @@ let last = '';
 
 /** Keeps the stamp for the bridge page, writing only when it changed. */
 export function keepStamp(career: Career | null): void {
+  if (ON_ITCH) return; // no bridge page in the itch zip, and its storage is shared
   try {
     const stamp = careerStamp(career, __APP_VERSION__);
     if (!stamp) return;
@@ -51,7 +53,7 @@ export function keepStamp(career: Career | null): void {
 }
 
 /** Can this browser open the Passport? The button is hidden when not. */
-export const canOpenPassport = (): boolean => passportSupported();
+export const canOpenPassport = (): boolean => !ON_ITCH && passportSupported();
 
 /**
  * The pause card's button: build the stamp, keep it, then open the Passport
