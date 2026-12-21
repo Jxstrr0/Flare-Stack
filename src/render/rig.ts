@@ -43,6 +43,7 @@ import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createMudHose } from './gear/mudhose';
+import { createPumps } from './gear/pumps';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
 import { countryOf, createLandscape, type Landscape } from './landscape';
@@ -731,6 +732,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   mudFlow.group.visible = false;
   scene.add(mudFlow.group);
   owned.push(mudFlow);
+  // The mud pumps stroke at the driller's rate.
+  const mudPumps = createPumps(machines, style);
+  mudPumps.mesh.visible = false;
+  scene.add(mudPumps.mesh);
   // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
   const hoseOnDrive = tuning.rig.mudHoseAt as [number, number, number];
   const hoseEnd = new THREE.Vector3();
@@ -1050,7 +1055,9 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
     // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
     mudFlow.group.visible = useKit() && rigKind === 'baked';
+    mudPumps.mesh.visible = mudFlow.group.visible;
     if (mudFlow.group.visible) {
+      mudPumps.update(state.live.spm, dt, stillNow);
       mudFlow.update({
         flowOutBblMin: state.live.flowOutBblMin,
         returnsPct: state.live.returnsPct,

@@ -36,5 +36,19 @@
     "pulseM": 0.022,
     "kickM": 0.12,
     "fullPsi": 3000
+  },
+  "pumps": {
+    "about": "The mud pumps (gear/pumps.ts): triplexes on skids west of the tanks, as many as the rig has (kit.json mudPumps), each one's middle at one of z. Drawn along x: the fluid end from fluid[0] to fluid[1], the open cradle where the rods run, then the power end from power[0] to power[1]. deckUpM is the skid's deck over the pad. The crank throws half of strokeM, on a rodM long connecting rod, and turns once a stroke (tour.live.spm), eased over easeS real seconds as the pumps come on or off. The sheave on the side turns gearRatio times as fast. Nothing here moves with reduced motion.",
+    "z": [2.0, -4.5, -11.0],
+    "deckUpM": 0.5,
+    "fluid": [-23.3, -22.45],
+    "power": [-21.55, -18.5],
+    "boreZ": 0.52,
+    "boreUpM": 0.62,
+    "strokeM": 0.3,
+    "rodM": 0.95,
+    "gearRatio": 4.2,
+    "easeS": 1.4,
+    "replaces": [{ "box": [-23.7, -17.3, 0.19, 4.2, -13.1, 4.1], "paints": ["red", "steelDark", "chrome", "blue"] }]
   }
 }
