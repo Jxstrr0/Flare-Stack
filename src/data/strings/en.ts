@@ -468,6 +468,7 @@ export const en = {
   'news.weather': 'Weather: rain and sleet on the glass with wipers, fog, blowing snow and summer storms.',
   'news.shake': 'Cab shake: the doghouse rattles on a stall and thumps as the slips go in (Settings, Display).',
   'news.autoSlow': 'Auto-slow (Settings, Game): Fast drops to normal speed when the crew starts a job, if you want to watch.',
+  'news.digital': 'The Hole and Kill views now look like a control screen: dark glass, a grid and digital readings. Tap Rig to go back.',
   'update.reload': 'Reload',
   'update.later': 'Later',
   'pause.title': 'Paused',
