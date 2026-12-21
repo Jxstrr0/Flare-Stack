@@ -70,6 +70,7 @@
       "snow": 1,
       "grime": 0
     },
+    "hullDeck": {"colour": "#5d6a72", "kind": "baked", "texture": "floor", "tile": 1.6, "snow": 0.8, "grime": 0},
     "berm": {
       "colour": "#5b5342",
       "kind": "baked",

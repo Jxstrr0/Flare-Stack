@@ -83,16 +83,43 @@ doghouse (`src/render/cabin.ts`, tuning in `render.json` under `cabin`):
   through the roof window;
 - the annunciator along the top of the glass, its twelve lamps matching the
   lamp panel (amber and red flash);
-- the console under the sill with two screens, the brake handle on the left
-  armrest and the rotary joystick on the right, both moving with the
-  controls (the handle shows the WOB fader's setting when the fader is in
-  charge);
+- the console under the sill (next section);
 - the radio handset on the left post, lit for a few seconds when a call
   comes in.
 
 The steel darkens with the sky at night; the lamps and screens keep their
 glow. It is cheap: about ten draw calls, all code-built, no new files to
 download. The portrait window keeps its plain frame bars.
+
+### The console
+
+Look down (drag the window) and there's a working console
+(`src/render/console.ts`, sizes in `render.json` `cabin.desk`), rebuilt
+21 Dec 2026 (Kelbo: a major pass on the machinery's looks and motion). In
+portrait too: the frame stays plain and nothing shows at rest, but a drag
+turns the head to it. With text so big that the page scrolls, a drag on the
+portrait window scrolls the page instead.
+
+- **Left pod:** the brake lever in its slot, and the AUTO button. It's dark on
+  a rig without the autodriller, amber while the autodriller waits (a
+  connection, a trip) and green while it holds the weight, and then the lever
+  moves by itself: open further the faster the bit drills, with a small nudge
+  for each feed (`leverAt` in `cabin.ts`). Without one the lever is wherever
+  the brake handle or the WOB fader is.
+- **Right pod:** the rotary joystick leans with the rotary's speed; the knobs
+  turn with the pumps, mud and choke faders; the emergency stop is for looks.
+- **Two monitors** (`src/render/consolescreens.ts`) with the tour's own
+  numbers in the player's units (`consoleView` in `src/ui/view.ts`): the
+  weight, the weight asked for, the drilling rate and the weight's trace on
+  the left; rotary, torque, pumps and pump pressure on the right. They
+  repaint five times a second, and only while they're in view.
+
+Every solid part shares one material and one small picture painted in code:
+worn paint, vinyl, rubber and the engraved face plates. Its light is a
+"matcap", a picture of a lit ball with the front window mirrored in it, so
+paint, rubber and bare steel each shine their own way with no real lights.
+The machines outside use `src/render/machine.ts` instead: that one is lit by
+the sun and the floods, which don't reach in here.
 
 **Looking around** (`src/render/gaze.ts`): drag the window to turn your
 head (down to the levers and screens, up through the roof), tap it to lean
