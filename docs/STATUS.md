@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.22.0 (pictures on the career's rig, shop and crew cards; after 1.2.21.0's music fixes), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.24.0 (pictures on the career's rig, shop and crew cards; after 1.2.21.0's music fixes), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -600,7 +600,7 @@ wells (docs/LOOK.md, "Menu flair").
       the game's own 3D stage) and each Shop item (our own Blender models),
       and a portrait for each of the 13 named hands, each with a face of
       their own from Rocketbox people (MIT; Kelbo's pick). Lazy WebP, about
-      275 kB for all 31 (docs/LOOK.md, "Card pictures") (1.2.22.0)
+      275 kB for all 31 (docs/LOOK.md, "Card pictures") (1.2.24.0)
 ## After 1.0: weather, cab shake and QOL extras (from 1.2.15.0)
 
 Kelbo, 21 Dec 2026: "add the 3 environment parts, and 3 for QOL too", plus
