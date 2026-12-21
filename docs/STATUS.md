@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.29.0 (acknowledge alarms, and calmer drilling-break and low-flow calls; after 1.2.28.0's sound sync), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.33.0 (a kick you feel and a start screen with the lit flare and Help; after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -646,6 +646,30 @@ detents, precision drag and − / + buttons).
       change, not just the rate (pushing the brake called one every time),
       and low flow is judged against the rate that cleans the hole the bit is
       in, capped at 90% of the pumps (it was a flat 300 gpm) (1.2.29.0)
+- [x] Ready for itch.io (Kelbo picked "everything" from the itch review, 21
+      Dec 2026): `npm run itch` makes the zip, cloud backup is Restore only
+      there (the storage is shared with every itch game), and the pause
+      card's Passport and Support Longlight links are hidden (docs/ITCH.md)
+      (1.2.30.0)
+- [x] A first tour that teaches (itch review, 21 Dec 2026): on the guided
+      well only Shut in carries on past the first kick (tapping the card or
+      another control used to let the tour finish without ever shutting
+      in), SPP, ECD and WOB read Pump psi, Hole weight and Bit weight, and
+      the alarm row and the Kill tab stay hidden until the toolpush brings
+      them up (1.2.31.0)
+- [x] A kick you feel (itch review, 21 Dec 2026): as a kick grows
+      (`kickFeel`, the larger of the extra returns and the pit gain), a low
+      rumble rises under the flowline hiss, the cab rumbles, the pit gauge
+      shakes and the phone beats like a pulse, faster as it grows; shutting
+      in jolts the cab, pushes the view down as the BOP slams and gives the
+      phone one hard buzz. All of it stops once the well is shut in, and
+      the shake follows the Cab shake switch and reduced motion (1.2.33.0)
+- [x] Start screen (itch review, 21 Dec 2026): the flare burns beside the
+      derrick behind the title (`flareBurn` in title.json, looks only), the
+      shared row is Saves, Settings and Help (a new Help page: four steps
+      and the keys, also in the pause menu), the studio name shows once in
+      the foot instead of three times, and in landscape the derrick sits
+      clear of the tagline (1.2.33.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 
@@ -660,6 +684,26 @@ Kelbo (21 Dec 2026): the step from the drilling rate jump to the voiced "watch t
 
 - [x] Radio timing: a recorded call keys the radio when its voice is ready, so the click and the words are never apart (the first time a line is said it has to download, which used to leave the click hanging on its own). A line that can't load gets the voiceless click and beeps. A more urgent call fades the one on air and keys up 0.3 s later instead of jump-cutting it. The drilling break, pit gain, flowing and gas pools load as soon as sound starts (audio.json `voice.warm`) (1.2.25.0)
 - [x] Two more crews' voices: crews B and C say the same 117 crew lines in other voices. Sundog's own crew keeps the first voices; fleet crews (call-outs, sitting in) and newly hired crews speak as B or C, and a hand who replaces one who quit brings a new voice. Files on the studio's assets host (docs/VOICES.md) (1.2.25.0)
+
+## After 1.0: super-deep wells (1.2.30.0)
+
+Kelbo (21 Dec 2026): "do we have any super-deep wells yet? like in Kazakhstan". We didn't: the deepest was the legend Black Dune Deep at 20,000 ft. Helium wells come next; a northern region, geothermal and multilateral wells are parked.
+
+- [x] Four super-deep Ossara wells, 21,500 to 24,200 ft (6,550 to 7,380 m), reputation 85, on the heavy rig: 330 to over 400 °F at TD, a liner over a 15.4 ppg ramp, sour gas in hard dolomite at the bottom, trips of about a day each way (`docs/rules/OSSARA.md`, section 11)
+- [x] Pumping harder cools the bottom of the hole more (past 800 gpm), at the price of a higher ECD
+- [x] Water-based mud left standing in a hole over 330 °F gels like Frostbank's cold mud: break circulation easy or use oil-based mud (save version 26)
+- [x] The job board and plan screen say "Super-deep"; the plan says how hot the bottom is
+- [x] Balance run: `docs/BALANCE-SUPERDEEP.md` (the careful bot breaks circulation easy after a long stop)
+
+## After 1.0: helium wells (1.2.32.0)
+
+Kelbo (21 Dec 2026): "yeah do helium too", after the super-deep wells, in an existing region.
+
+- [x] Three Esker helium wells, 5,600 to 6,600 ft, reputation 30, 40 and 50, on the double, each with a helium and nitrogen sand at the bottom (`docs/rules/ESKER.md`, section 8)
+- [x] The gas detector can't see helium: no kick gas, no creeping background, so the pits and a flow check on a break are the warning; the toolpush's briefing says so
+- [x] Helium doesn't burn: no flare, and a blowout sprays and vents with no fire; rig repairs are 15% of the rig's price instead of 25% (still a loss)
+- [x] The job board and plan screen say "Helium"; the well checker wants a gas zone and nothing sour. No save change
+- [x] Balance bot probe: careful 12 of 12 handed over, greedy lost 1, beginner lost 2 (all on `esker-11`)
 
 ## Next milestones (plan v2)
 
@@ -709,3 +753,25 @@ cab, after everything that changed since it was built:
       it (`flarestack.careerHelp.v1`, kept for the player, not the save)
       (1.2.27.0)
 
+
+## Calmer crew on the rig floor (1.2.30.0)
+
+Kelbo, 21 Dec 2026: make the crew's movement look much better, with less
+movement overall, especially once the iron roughneck and pipe handler are
+bought ("much less need for dudes flying across the floor").
+
+- [x] Hands walk only the way they face: they turn on the spot first (the
+      people step round), pick up speed and slow down onto their spot
+      instead of starting and stopping dead or sliding sideways, and the
+      walk clip keeps step with the crew's own eased speed
+- [x] Fewer trips across the floor: the floorhands step up to the table as
+      the stand is nearly drilled down (there before the slips go in), stay
+      at the tong handles for the rest of a connection or trip once the
+      tongs come in, and wait a few seconds before walking back. Over the
+      same connection and trip they walk about 40% less
+- [x] They work (the bent-over clip) only while the slips go in or come out
+      and while on the tongs; otherwise they stand by and look about
+- [x] With the iron roughneck the floorhand on its side stays back clear of
+      its head and the other works the slips; with the pipe handler nobody
+      works the table, and nobody steps up for the next connection either
+- [x] The derrickhand eases in and out of the walk and the climb too

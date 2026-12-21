@@ -8,14 +8,14 @@
 import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
-import { REGIONS, RIGS, type BitType, type WellSpec } from '../sim/data';
+import { REGIONS, RIGS, deepestTvd, isSuperDeep, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
 import careerTuning from '../data/tuning/career.json';
 import { daysSinceLostTime, healBack, type Career } from '../game/career';
 import { lineFor } from '../game/hands';
 import seaTuning from '../data/tuning/sea.json';
 import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
 import { hasRiserMargin, mudlineFt } from '../sim/offshore';
-import { seaNowFt, seaOutlook } from '../sim/seatour';
+import { seaNowFt, seaOutlook, wellTempF } from '../sim/seatour';
 import arcticTuning from '../data/tuning/arctic.json';
 import { deadlineDay, forecastSeason, monthDay } from '../sim/arctic';
 import { forecastDaysLeft } from '../sim/arctictour';
@@ -218,10 +218,12 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
       break;
   }
   const profit = parProfit(well, plan);
+  const superDeep = isSuperDeep(well);
 
   return {
     // A legend well says so up front (docs/rules/LEGENDS.md).
-    well: t(well.legend ? 'plan.wellLegend' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
+    // A super-deep or helium well too (OSSARA.md section 11, ESKER.md section 8).
+    well: t(well.legend ? 'plan.wellLegend' : superDeep ? 'plan.wellDeep' : well.helium ? 'plan.wellHelium' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: well.path
       ? t('plan.factsHorizontal', {
           kop: f.full(f.depth, well.path.kopFt),
@@ -230,8 +232,9 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
           shoe: f.full(f.depth, well.shoeFt),
           mud: f.full(f.density, well.startMudPpg),
         })
-      : t('plan.facts', {
+      : t(superDeep ? 'plan.factsDeep' : well.helium ? 'plan.factsHelium' : 'plan.facts', {
           td: f.full(f.depth, well.tdFt),
+          ...(superDeep ? { temp: f.full(f.temperature, wellTempF(well, REGIONS[well.region] as RegionSpec, deepestTvd(well))) } : {}),
           shoe: f.full(f.depth, well.shoeFt),
           mud: f.full(f.density, well.startMudPpg),
         }),

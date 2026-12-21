@@ -126,7 +126,9 @@ const SCENES = [
   { name: 'cab, gloves mode', gloves: true, scrolls: true, open: async () => {} },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
-  { name: 'cab, kill tab', open: async (page) => page.click('.tab >> nth=2') },
+  // The guided tour hides the Kill tab until the kill sheet, so this one
+  // opens a later well (scenes carry no guide).
+  { name: 'cab, kill tab', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=2') },
   // A fresh profile starts on the guided first tour; the toolpush stops the
   // clock at the first connection, a few seconds in.
   { name: 'guide card', open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }) },

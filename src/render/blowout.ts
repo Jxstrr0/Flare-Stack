@@ -23,6 +23,8 @@ export interface CrewMember {
   slipsAt?: Vec3;
   /** Where they work the hand tongs (at the handles). */
   workAt?: Vec3;
+  /** The iron roughneck travels in on their side: where the rig has one, they stay at their own spot. */
+  clearOfRoughneck?: boolean;
   /** Seconds after the alarm before they move (looking, shouting, dropping tools). */
   reactS: number;
   /** The way off the rig, from where they stand. */
@@ -35,6 +37,7 @@ export const CREW: CrewMember[] = tuning.crew.members.map((m) => ({
   at: m.at as Vec3,
   ...('slipsAt' in m ? { slipsAt: m.slipsAt as Vec3 } : {}),
   ...('workAt' in m ? { workAt: m.workAt as Vec3 } : {}),
+  ...('clearOfRoughneck' in m ? { clearOfRoughneck: m.clearOfRoughneck } : {}),
   reactS: m.reactS,
   route: m.route as Vec3[],
 }));
@@ -87,15 +90,17 @@ export interface BlowoutTimes {
   cardAt: number;
 }
 
-export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW): BlowoutTimes {
+export function blowoutTimes(reason: LostReason, crew: CrewMember[] = CREW, burns = true): BlowoutTimes {
   const allOff = allOffAt(crew);
   if (reason === 'underground') {
     // The well breaks down below the shoe: the crew still clears the rig,
     // but nothing comes out at the surface and nothing burns.
     return { sprayAt: null, allOff, fireAt: null, cardAt: allOff + B.cardAfterS };
   }
+  // A helium well (docs/rules/ESKER.md, section 8) sprays and the crew
+  // clears, but nothing burns; the card comes when the fire would have.
   const fireAt = allOff + B.fireAfterAllOffS;
-  return { sprayAt: B.sprayAtS, allOff, fireAt, cardAt: fireAt + B.cardAfterS };
+  return { sprayAt: B.sprayAtS, allOff, fireAt: burns ? fireAt : null, cardAt: fireAt + B.cardAfterS };
 }
 
 export interface CrewPose {
@@ -138,8 +143,8 @@ export interface BlowoutLook {
 }
 
 /** How much spray, fire and smoke show `t` seconds after the alarm. */
-export function blowoutLook(reason: LostReason, t: number, crew: CrewMember[] = CREW): BlowoutLook {
-  const times = blowoutTimes(reason, crew);
+export function blowoutLook(reason: LostReason, t: number, crew: CrewMember[] = CREW, burns = true): BlowoutLook {
+  const times = blowoutTimes(reason, crew, burns);
   const ramp = (start: number | null, over: number): number =>
     start === null ? 0 : Math.min(1, Math.max(0, (t - start) / over));
   const spray = ramp(times.sprayAt, B.sprayRiseS);

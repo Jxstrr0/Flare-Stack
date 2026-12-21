@@ -122,7 +122,7 @@ import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sStat
 import { fishSeconds, jarChance, newStuck, rollSticking, sidetrackSeconds, type StuckState } from './stuck';
 import stuckTuning from '../data/tuning/stuck.json';
 import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
-import { mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
+import { hotGelScale, mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
 import heatTuning from '../data/tuning/heat.json';
 import upgrades from '../data/upgrades.json';
 import {
@@ -217,7 +217,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 25; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin)
+export const TOUR_STATE_VERSION = 26; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel)
 
 /** What the rig is doing. */
 export type Mode =
@@ -692,6 +692,8 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   // A sour well: the toolpush says where the H2S zone is and to treat early.
   const sourFt = firstSourFt(well);
   if (sourFt !== null) say(state.radio, 0, 'toolpush', 'radio.h2sBriefing', 'info', { depthFt: Math.round(sourFt / 100) * 100 }, 0);
+  // A helium well: the gas detector won't see it coming (ESKER.md, section 8).
+  if (well.helium) say(state.radio, 0, 'toolpush', 'radio.heliumBriefing', 'info', {}, 0);
   return state;
 }
 
@@ -796,7 +798,9 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
       : 0;
   // Frostbank: chilled mud is thicker, and cold-gelled mud pushes on the
   // hole on the first strokes after the pumps were off (FROSTBANK.md, sections 4 and 6).
-  const gel = updateGel(state, { gpm, maxGpm: rig.gpm[1], pumpedBbl, stringBbl: stringCapacityBbl(geo), depthFt: depth, airF, dt });
+  // A super-deep well's hot mud gels the same way (OSSARA.md, section 11).
+  const hotScale = hotGelScale(wellTempF(well, region, tvd), oilMud(state));
+  const gel = updateGel(state, { gpm, maxGpm: rig.gpm[1], pumpedBbl, stringBbl: stringCapacityBbl(geo), depthFt: depth, airF, hotScale, dt });
   const friction = annularLossPsi(averagePpg(col.annulus), gpm, depth) * chillFriction(state) + surge + gel;
   // On the semi, shut in and pumping, the kill comes up the choke line: its
   // friction is on everything below the seabed (rules page, section 6).
@@ -824,7 +828,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   }
   updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
   state.surfacePsi = surfacePsi;
-  const outBbl = takeReturns(state, out, pumpedBbl, region);
+  const outBbl = takeReturns(state, well, out, pumpedBbl, region);
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
@@ -966,7 +970,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   updateStuck(state, well, hole, gpm, dt, streams.stuck);
 
   // 10. Gas at the shakers.
-  updateGas(state, streams, bitMarginPpg(state), dt);
+  updateGas(state, well, streams, bitMarginPpg(state), dt);
 
   // 11. The pit gauge and gas readout: live with the kit, else the crew's readings.
   state.stats.maxGainBbl = Math.max(state.stats.maxGainBbl, state.pit.gainBbl);
@@ -1380,6 +1384,11 @@ function handBackChair(state: TourState): void {
   say(state.radio, state.seconds, 'toolpush', 'radio.chairBack', 'info', { rig: state.chair?.uid ?? 0 }, 0);
 }
 
+/** Whether the well's gas burns: everywhere but a helium well (ESKER.md, section 8), whose blowout and flare don't light. */
+export function burnsGas(state: TourState): boolean {
+  return getWell(state.wellId).helium !== true;
+}
+
 export function getWell(id: string): WellSpec {
   const well = wellById(id);
   if (!well) throw new Error(`Unknown well ${id}`);
@@ -1414,15 +1423,19 @@ function mudDollarsPerBbl(state: TourState): number {
  * (the gain is what came out less what was pumped), gas leaves through the
  * shakers or the flare and shows as gas units. Returns the bbl that came out.
  */
-function takeReturns(state: TourState, out: Slug[], pumpedBbl: number, region: RegionSpec): number {
+function takeReturns(state: TourState, well: WellSpec, out: Slug[], pumpedBbl: number, region: RegionSpec): number {
   const g = drill.gas;
   let total = 0;
   let liquid = 0;
   for (const slug of out) {
     total += slug.bbl;
     if (slug.fluid === 'gas') {
-      state.pit.ventedBbl += slug.bbl;
-      state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+      // Helium and nitrogen don't burn at the flare or show on the gas
+      // detector (ESKER.md, section 8).
+      if (!well.helium) {
+        state.pit.ventedBbl += slug.bbl;
+        state.gas.arrivedUnits += (slug.pv / g.kickGasRefPsi) * g.unitsPerKickBbl;
+      }
     } else {
       liquid += slug.bbl;
       if (slug.fluid === 'oil') state.gas.arrivedUnits += slug.bbl * g.unitsPerOilBbl;
@@ -1701,10 +1714,11 @@ function bitMarginPpg(state: TourState): number {
   return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
-function updateGas(state: TourState, streams: RngStreams, bitMargin: number, dt: number): void {
+function updateGas(state: TourState, well: WellSpec, streams: RngStreams, bitMargin: number, dt: number): void {
   const g = drill.gas;
-  // Background creeps up while the overbalance at the bit is thin.
-  const thin = 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
+  // Background creeps up while the overbalance at the bit is thin; a helium
+  // well's gas doesn't show on the detector, so nothing creeps (ESKER.md, section 8).
+  const thin = well.helium ? 0 : 1 - clamp(bitMargin / g.creepMarginPpg, 0, 1);
   state.gas.creepUnits += (g.creepUnits * thin - state.gas.creepUnits) * Math.min(1, dt / (g.creepMinutes * 60));
   if (state.seconds >= state.gas.nextWanderAt) {
     state.gas.backgroundUnits = clamp(

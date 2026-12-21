@@ -40,20 +40,6 @@ describe('pipe handler in 3D', () => {
     }
   });
 
-  it('keeps the crew clear only while fitted and moving pipe', () => {
-    const h = createHandler();
-    h.update({ fitted: false, mode: 'connection' }, pose(true), 0.1, 0, false);
-    expect(h.handsOff()).toBe(false);
-    expect(h.group.visible).toBe(false);
-    h.update({ fitted: true, mode: 'connection' }, pose(true), 0.1, 0, false);
-    expect(h.handsOff()).toBe(true);
-    h.update({ fitted: true, mode: 'trip' }, pose(true), 0.1, 0, false);
-    expect(h.handsOff()).toBe(true);
-    h.update({ fitted: true, mode: 'drilling' }, pose(false), 0.1, 0, false);
-    expect(h.handsOff()).toBe(false);
-    h.dispose();
-  });
-
   it('meets each stand at the top of the derrick on a trip', () => {
     // The trip pose (src/render/pose.ts) has the slips set at the bottom at
     // the start of each cycle and the stand at the top halfway through.

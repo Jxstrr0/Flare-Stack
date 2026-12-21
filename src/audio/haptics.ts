@@ -10,6 +10,7 @@
 import tuning from '../data/tuning/haptics.json';
 import type { TourState } from '../sim/tour';
 import { cuesBetween, snapshot, type Cue, type SoundSnapshot } from './cues';
+import { kickFeel } from './floorsounds';
 
 type Buzzing = keyof typeof tuning.patterns;
 
@@ -43,14 +44,29 @@ export function createHaptics(): Haptics {
   let lastBuzz = -Infinity;
   /** When the last alarm pattern finishes buzzing. */
   let busyUntil = -Infinity;
+  let lastBeat = -Infinity;
+  /** The kick's pulse: faster as the kick grows (kickBeat in haptics.json). */
+  function beat(state: TourState, nowMs: number): void {
+    const b = tuning.kickBeat;
+    const feel = kickFeel(state);
+    if (feel < b.from) return;
+    const every = b.slowMs + (b.fastMs - b.slowMs) * Math.min(1, (feel - b.from) / (1 - b.from));
+    if (nowMs - lastBeat < every || nowMs < busyUntil) return;
+    lastBeat = nowMs;
+    try {
+      navigator.vibrate(b.pattern);
+    } catch {
+      // Not allowed yet (no tap so far): no buzz.
+    }
+  }
   return {
     update(state, on, still, nowMs) {
       const next = snapshot(state);
       const cues = prev ? cuesBetween(prev, next) : [];
       prev = next;
-      if (!on || still || !canBuzz() || nowMs - lastBuzz < tuning.gapMs) return;
-      const pattern = buzzFor(cues);
-      if (!pattern) return;
+      if (!on || still || !canBuzz()) return;
+      const pattern = nowMs - lastBuzz < tuning.gapMs ? null : buzzFor(cues);
+      if (!pattern) return beat(state, nowMs);
       lastBuzz = nowMs;
       busyUntil = nowMs + pattern.reduce((a, b) => a + b, 0);
       try {

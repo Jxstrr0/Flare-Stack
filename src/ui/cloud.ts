@@ -104,7 +104,7 @@ export function createCloudControls(
 
   const root = el('div', { class: 'choices savecode', role: 'group', 'aria-label': t('cloud.title') }, [
     el('span', { class: 'choices__label' }, [t('cloud.title')]),
-    el('p', { class: 'overlay__fine' }, [t('cloud.note')]),
+    el('p', { class: 'overlay__fine' }, [t(cloud.restoreOnly ? 'cloud.noteItch' : 'cloud.note')]),
     status,
     onButton,
     offButton,
@@ -116,6 +116,9 @@ export function createCloudControls(
     restore,
     findStatus,
   ]);
+
+  // The itch.io copy restores only: no switch, no stored code, nothing sent.
+  if (cloud.restoreOnly) onButton.hidden = offButton.hidden = true;
 
   const sync = (): void => {
     const s = cloud.state;

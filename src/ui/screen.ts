@@ -79,6 +79,7 @@ import { createSlotControls } from './slots';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
+import { kickFeel } from '../audio/floorsounds';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
 import { createMenuPages, menuItem } from './menu';
@@ -111,7 +112,7 @@ export interface ScreenHooks {
   /** A finger moved a fader across a step (src/ui/fader.ts): tick the phone and click. */
   onDetent?: () => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
-  onGuideDone: () => void;
+  onGuideDone: (by?: Action | 'card') => void;
   /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
   onAck: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
@@ -197,7 +198,7 @@ export interface Screen {
   /** Back to the pause card's menu page (the start screen is coming up). */
   closePages(): void;
   /** Opens a page of the pause card from the start screen; its Back calls `back`. */
-  openPage(id: 'settings' | 'saves', back: () => void): void;
+  openPage(id: 'settings' | 'saves' | 'help', back: () => void): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -383,8 +384,13 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     guideText,
     el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
   ]);
-  guideBox.addEventListener('click', () => hooks.onGuideDone());
+  guideBox.addEventListener('click', () => hooks.onGuideDone('card'));
+  const guideHint = guideBox.querySelector('.visually-hidden') as HTMLElement;
   let guideShown: string | null = null;
+  // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
+  // and WOB read as words until the player has met them once.
+  let plainShown: boolean | null = null;
+  let kickShown = -1;
 
   // --- Gauges ------------------------------------------------------------------
   const ranges: Record<GaugeId, [number, number, number?]> = {
@@ -559,7 +565,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   };
   const press = (action: Action): void => {
     const session = getSession();
-    hooks.onGuideDone(); // using a control answers the guide card
+    hooks.onGuideDone(action); // using a control answers the guide card
     if (act(session.tour, action) && action === 'shutIn') {
       // Shutting in: the crew picks up, stops the rotary and the pumps as the
       // BOP closes. The faders follow, so pumping again is a choice.
@@ -701,6 +707,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
+  const helpItem = menuItem(t('menu.help'), () => menu.show('help'), 'help');
+  // The Help page: how a tour goes in four steps, then the keys.
+  const helpPage = [
+    el('p', { class: 'overlay__note' }, [t('help.intro')]),
+    el('ol', { class: 'help-steps' }, (['help.step1', 'help.step2', 'help.step3', 'help.step4'] as const).map((k) => el('li', {}, [t(k)]))),
+    el('p', { class: 'overlay__fine' }, [t('help.more')]),
+    keysHelp,
+  ];
   const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
   // The About tab's version line: seven taps on it open dev mode (src/ui/dev.ts).
@@ -731,6 +745,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
+          helpItem.button,
           mainMenuItem.button,
         ]),
       ],
@@ -751,6 +766,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily] : [],
+        help: helpPage,
       },
       tabs: {
         game: [
@@ -770,7 +786,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             ...autoSlowChoices.map((c) => c.button),
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.autoSlowNote')]),
-          keysHelp,
         ],
         sound: [sound.root],
         display: [graphics.root],
@@ -1060,14 +1075,44 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
       setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
 
+      const plain = !!getWell(tour.wellId).guide;
+      if (plain !== plainShown) {
+        plainShown = plain;
+        for (const id of ['spp', 'ecd'] as const) {
+          const label = gauges.get(id)?.root.querySelector('.gauge__label');
+          if (label) setText(label as HTMLElement, plain ? tDynamic(`gauge.plain.${id}`) : t(`gauge.${id}`));
+        }
+        const wob = faders.get('wob')?.root.querySelector('.fader__label');
+        if (wob) setText(wob as HTMLElement, plain ? t('fader.plain.wob') : t('fader.wob'));
+      }
+
+      // The first tour starts bare: the alarm row waits for the first kick and
+      // the Kill tab for the kill sheet, so the toolpush brings each one up.
+      const seen = session.guide?.seen;
+      cab.tabs.kill.hidden = !!seen && !seen.includes('killSheet');
+      const lampsLater = !!seen && !seen.includes('gain');
+
+      // A growing kick shakes the pit gauge (the Cab shake switch; reduced
+      // motion stops the animation in style.css).
+      const kick = settings.shake && !paused ? Math.round(kickFeel(tour) * 10) / 10 : 0;
+      if (kick !== kickShown) {
+        kickShown = kick;
+        const pit = (gauges.get('pit') as Gauge).root;
+        pit.style.setProperty('--kick', String(kick));
+        setData(pit, 'kick', kick >= 0.2 ? 'on' : 'off');
+      }
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
       const guideKey = showing && `${showing}:${settings.units}`;
+      lampRow.hidden = showing !== null || lampsLater;
       if (guideKey !== guideShown) {
         guideShown = guideKey;
         guideBox.hidden = showing === null;
+        // The kick card waits for Shut in: tapping it does nothing.
+        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : t('guide.carryOn')}`);
+        setData(guideBox, 'wait', showing === 'gain' ? 'true' : 'false');
         radioBox.hidden = showing !== null;
-        lampRow.hidden = showing !== null;
+
         for (const target of Object.values(guideTargets)) delete target.dataset.guide;
         if (showing) {
           const f = formatter(settings.units);

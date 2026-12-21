@@ -186,9 +186,26 @@ export function pluggedOpening(open: number, plugPct: number): number {
  *   gelPsiPer1000Ft × MD / 1000 × min(1, off / gelFullMinutes) × (1 + max(0, 32 − air) / gelColdPerF)
  */
 export function gelPsi(depthFt: number, offMinutes: number, airF: number): number {
-  const set = Math.min(1, Math.max(0, offMinutes) / tuning.gelFullMinutes);
   const cold = 1 + Math.max(0, 32 - airF) / tuning.gelColdPerF;
-  return ((tuning.gelPsiPer1000Ft * depthFt) / 1000) * set * cold;
+  return gelBasePsi(depthFt, offMinutes) * cold;
+}
+
+/**
+ * The gel before the cold makes it worse, psi on bottom:
+ *   gelPsiPer1000Ft × MD / 1000 × min(1, off / gelFullMinutes)
+ * A super-deep well's hot mud scales this instead (heat.ts hotGelScale).
+ */
+export function gelBasePsi(depthFt: number, offMinutes: number): number {
+  const set = Math.min(1, Math.max(0, offMinutes) / tuning.gelFullMinutes);
+  return ((tuning.gelPsiPer1000Ft * depthFt) / 1000) * set;
+}
+
+/** Gelled mud breaking as the pumps start: its full push, mud pumped since, still a slow start, when the pumps started. */
+export interface GelBreak {
+  fullPsi: number;
+  pumpedBbl: number;
+  slow: boolean;
+  startedAt: number;
 }
 
 /**

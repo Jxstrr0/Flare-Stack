@@ -11,7 +11,7 @@
 //     while the rig trips.
 //
 // With the handler fitted, nobody handles pipe on the floor: the crew stays
-// at its spots during connections (handsOff), which is why the upgrade cuts
+// at its spots through connections and trips (src/render/rig.ts), which is why the upgrade cuts
 // incidents (Kelbo, 19 Dec 2026).
 //
 // Sizes come from the rig kit (src/data/rig/kit.json), so the machines sit
@@ -40,8 +40,6 @@ export interface HandlerState {
 
 export interface Handler {
   group: THREE.Group;
-  /** True while the handler moves the pipe, so the floorhands keep clear. */
-  handsOff(): boolean;
   /**
    * Moves the machines. `realSeconds` is the rig's running real-time clock,
    * the same one the trip pose uses (src/render/pose.ts), so the racker
@@ -176,7 +174,6 @@ export function createHandler(style: KitStyle = 'single'): Handler {
   let lift = 0; // 0 stowed, 1 up at the V-door
   let rack = 0; // racker cycle, 0..1
   let racking = false; // the racker was running last frame
-  let busy = false;
 
   function placeTrough(t: number): void {
     const { frontZ, frontY, tilt } = troughAt(ease(t), style);
@@ -203,17 +200,14 @@ export function createHandler(style: KitStyle = 'single'): Handler {
 
   return {
     group,
-    handsOff: () => group.visible && busy,
     update(state, pose, dt, realSeconds, still) {
       group.visible = state.fitted;
       if (!state.fitted) {
-        busy = false;
         racking = false;
         return;
       }
       const connecting = state.mode === 'connection';
       const tripping = state.mode === 'trip' || state.mode === 'casing';
-      busy = connecting || tripping;
       // Up for a connection until the joint hangs in the derrick, then down.
       const wantUp = connecting && pose.slips && !pose.newJoint;
       const step = still ? 1 : dt / tuning.liftSeconds;

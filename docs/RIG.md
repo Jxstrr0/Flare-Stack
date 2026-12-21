@@ -79,8 +79,8 @@ These are built in code, not baked, because they change while you watch.
   reach `main.ts` through the stage's `onJolt`, which rattles the panels
   (`synth.ts` `rattle`) and buzzes the phone (`haptics.json` `jolts`).
 - **Crew** (`src/render/crew.ts`): two floorhands and the motorhand, simple
-  figures in coveralls and hard hats. The floorhands step in to the rotary
-  table for each connection.
+  figures in coveralls and hard hats. The floorhands step up to the rotary
+  table for each connection and stay there through a trip.
 - **Supporter crew kit** (Kelbo, 18 Dec 2026; looks only): when the phone
   knows the player is a Longlight Supporter, the crew's hard hats turn
   Longlight lilac (the motorhand's purple), and a purple pennant with an
@@ -131,11 +131,28 @@ runs ahead:
    pedestal instead, with its own sound.
 5. The slips come out and the top drive follows the sim back down.
 
-The floorhands move with the work (`workSpot` in `src/render/crew.ts`): at
-the table for the slips (`slipsAt` in render.json `crew`), standing by there
-while the top drive climbs or the roughneck works, and out at the tong
-handles (`workAt`) while the hand tongs swing in. With the pipe handler
-working they stay clear, as before. No one is ever hurt on screen.
+The floorhands move with the work (`workSpot` in `src/render/crew.ts`), in
+as few moves as the job needs (Kelbo, 21 Dec 2026: calmer, no one flying
+across the floor):
+
+- They step up to the table as the stand is nearly drilled down
+  (`crew.move.readyM`), so they're there before the slips go in, and work
+  the slips (`slipsAt`) each time they go in or come out (`workS`).
+- With hand tongs they go to the handles (`workAt`) for the make-up and stay
+  there for the rest of that connection or trip, rather than stepping back
+  and forth with each stand.
+- Once the floor is quiet they wait `leaveAfterS` before walking back, so
+  back-to-back stands don't send them to and fro.
+- A hand only walks the way they face: they turn on the spot first (the
+  people step round), pick up speed and slow down onto the spot
+  (`walkMps`, `accelMps2`, `turnRadS`, `faceFirstDeg`), with the walk clip
+  in step with the ground. No sliding sideways, no stopping dead.
+- The machines mean fewer people at the table. With the iron roughneck the
+  floorhand on its side (`clearOfRoughneck`) stays back at their own spot,
+  clear of its head, and the other works the slips. With the pipe handler
+  nobody works the table at all.
+
+No one is ever hurt on screen.
 
 While the crew works, the window holds the top drive and keeps the slips
 set and the new stand hanging, even though the sim is already drilling. On
@@ -311,8 +328,8 @@ shows two machines on rig v2, built in code in
   setback, one stand per trip-pose cycle (`pose.cycleS`, from
   `tripCycleSeconds` in `src/render/pose.ts`).
 
-While the handler works, the floorhands stay at their spots instead of
-working the table (`handsOff()`), which is the point of the upgrade: fewer
+Where the handler is fitted, the floorhands stay at their spots instead of
+working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
 

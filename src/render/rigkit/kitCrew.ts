@@ -23,8 +23,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import tuning from '../../data/tuning/render.json';
 import packs from '../../data/rig/kit-packs.json';
-import { CREW, crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
-import { createCrew, turnToward, workSpot, type Crew } from '../crew';
+import { crewAt, pathLength, type CrewMember, type Vec3 } from '../blowout';
+import { createCrew, turnToward, walkSpeed, type Crew } from '../crew';
+import { approach } from '../pose';
 import { kitSizes, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
@@ -45,7 +46,8 @@ interface Person {
   hats: THREE.MeshLambertMaterial[];
   /** How fast each clip carried the body along as recorded, m/s (stripDrift): the walk and run play faster or slower to match. */
   recorded: Partial<Record<Move, number>>;
-  last: THREE.Vector3;
+  /** Where the figure was last frame (null until the first), for how fast they walk. */
+  last: THREE.Vector3 | null;
   /** Seconds until the next look about, when idle. */
   lookIn: number;
 }
@@ -96,11 +98,26 @@ export function packUrl(): string {
   return `${packs.base}${packs.crew}/`;
 }
 
-/** Which move a hand should play, from how far it went this frame. */
-export function moveFor(speed: number, working: boolean): Move {
+/** Below this speed a walking hand has stopped (m/s); they start walking above twice it, so the clip doesn't flicker at the ends of a walk. */
+const STOP_BELOW = 0.06;
+/** Turning on the spot faster than this (radians a second), a standing hand steps round instead of swivelling on their heels. */
+const STEP_ROUND = 1.2;
+
+/**
+ * Which move a hand should play: from how fast they go (`walking`: they
+ * were walking last frame), whether they're working, and how fast they turn
+ * on the spot (stepping round plays the walk, slowly).
+ */
+export function moveFor(speed: number, working: boolean, walking = false, turning = 0): Move {
   if (speed > RUN_ABOVE) return 'run';
-  if (speed > 0.15) return 'walk';
+  if (speed > (walking ? STOP_BELOW : STOP_BELOW * 2)) return 'walk';
+  if (Math.abs(turning) > STEP_ROUND) return 'walk';
   return working ? 'work' : 'idle';
+}
+
+/** The walk clip's speed while stepping round on the spot (a turn of `turning` radians a second). */
+function stepRoundRate(turning: number): number {
+  return Math.min(1, 0.35 + Math.abs(turning) * 0.12);
 }
 
 // --- The derrickhand ---------------------------------------------------------
@@ -197,6 +214,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
   let up = false;
   let topShare = 0;
   let s = 0;
+  let derrickSpeed = 0;
   let racking = 0;
 
   const paintHats = (): void => {
@@ -260,7 +278,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
           recorded[clip.name as Move] = stripDrift(clip);
           actions[clip.name as Move] = mixer.clipAction(clip);
         }
-        return { root: gltf.scene, mixer, actions, playing: null, hats, recorded, last: new THREE.Vector3(), lookIn: 6 + Math.random() * 10 } as Person;
+        return { root: gltf.scene, mixer, actions, playing: null, hats, recorded, last: null, lookIn: 6 + Math.random() * 10 } as Person;
       }),
     );
     if (disposed) return;
@@ -275,7 +293,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       const mixer = new THREE.AnimationMixer(root);
       const actions: Person['actions'] = {};
       for (const [name, action] of Object.entries(model.actions)) actions[name as Move] = mixer.clipAction(action.getClip());
-      derrick = { root, mixer, actions, playing: null, hats: [], recorded: model.recorded, last: new THREE.Vector3(), lookIn: 0 };
+      derrick = { root, mixer, actions, playing: null, hats: [], recorded: model.recorded, last: null, lookIn: 0 };
       group.add(root);
     }
     paintHats();
@@ -330,9 +348,11 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       const target = up ? total : 0;
       if (still) s = target;
       else {
+        // Picking up and slowing down at the ends, like the floor crew (crew.ts walkSpeed).
         const { seg } = onPath(path.points, s);
-        const speed = seg === path.ladder ? D.climbMPerS : D.walkMPerS;
-        s += Math.sign(target - s) * Math.min(Math.abs(target - s), speed * dt);
+        const top = seg === path.ladder ? D.climbMPerS : D.walkMPerS;
+        derrickSpeed = walkSpeed(derrickSpeed, Math.abs(target - s), 0, top, K.move.accelMps2, dt);
+        s = approach(s, target, derrickSpeed * dt);
       }
       p.root.visible = s > 0;
       if (s <= 0) return;
@@ -358,7 +378,7 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       p.root.position.copy(spot);
       move = onBoard ? 'work' : 'walk';
       // On the ladder the steps slow to the climb, one rung at a time, instead of a brisk walk.
-      rate = onBoard ? 1 : clipRate('walk', seg === path.ladder ? D.climbMPerS : D.walkMPerS, p.recorded.walk);
+      rate = onBoard ? 1 : clipRate('walk', derrickSpeed, p.recorded.walk);
     }
     play(p, move, rate);
     if (!still) p.mixer.update(dt);
@@ -371,17 +391,20 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
       boxes.update(dt, clock, work, blowout, still, speedUp);
       if (!people.length) return;
       const roots = boxes.group.children;
+      const hands = boxes.states();
       people.forEach((p, i) => {
         const box = roots[i];
         if (!box) return;
         p.root.visible = box.visible;
-        const speed = dt > 0 ? p.last.distanceTo(box.position) / dt : 0;
-        p.last.copy(box.position);
+        // The crew's own eased walking speed; in a blowout, how far they ran this frame.
+        const ran = dt > 0 && p.last ? p.last.distanceTo(box.position) / dt : 0;
+        (p.last ??= new THREE.Vector3()).copy(box.position);
         p.root.position.copy(box.position);
         p.root.rotation.y = box.rotation.y; // the box turns smoothly (crew.ts)
-        const member = CREW[i];
-        const atTable = !!member && workSpot(member, work) !== null;
-        let move = blowout ? (speed > 0.15 ? 'run' : 'idle') : moveFor(speed, atTable);
+        const hand = hands[i];
+        const speed = blowout ? ran : (hand?.speed ?? 0);
+        const turning = hand?.turning ?? 0;
+        let move = blowout ? (speed > 0.15 ? 'run' : 'idle') : moveFor(speed, !!hand?.working, p.playing === 'walk', turning);
         // Idle hands look about now and then.
         if (move === 'idle') {
           p.lookIn -= dt;
@@ -391,7 +414,9 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
             p.lookIn = 8 + Math.random() * 14;
           }
         }
-        play(p, move, clipRate(move, speed, p.recorded[move]));
+        // Stepping round on the spot (crew.ts only reports a turn while the hand stands).
+        const rate = move === 'walk' && turning ? stepRoundRate(turning) : clipRate(move, speed, p.recorded[move]);
+        play(p, move, rate);
         // Paused (or reduced motion): hold the pose.
         if (!still) p.mixer.update(dt);
       });

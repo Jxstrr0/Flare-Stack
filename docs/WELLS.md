@@ -46,6 +46,9 @@ Plan v2's well content pipeline: wells are data, checked like code.
 | esker-06 | Gullwing | double | 6,500 | deep oil: shallow water, hard rock, casing above deep gas |
 | esker-07 | Copperline | double | 6,600 | two casing strings, a transition zone, winter only |
 | esker-08 | Red Coulee | single | 3,000 | two shallow water sands under a shallow shoe, winter |
+| esker-09 | Copperline | double | 5,600 | helium: no gas reading, no flare, watch the pits (reputation 30) |
+| esker-10 | Gullwing | double | 6,400 | helium under an oil sand (reputation 40) |
+| esker-11 | Copperline | double | 6,600 | helium in the heaviest sand, a transition flagged above it (reputation 50) |
 
 ## The Coldspring Foothills templates
 
@@ -116,6 +119,16 @@ Some run hotter or cooler than the region (`tempGradientPer100Ft`). Rules:
 | ossara-06 | 18,500 | 5,000 to 8,000 | 1.2 | 14.4 ppg sand, transition flagged | 70 | the narrow window |
 | ossara-07 | 18,900 | 6,500 to 9,500 | 1.25 | 15.5 ppg gas dolomite | 72 | deep and warm, two gas zones |
 | ossara-08 | 19,400 | 7,000 to 10,500 | 1.4 | 14.4 ppg sand, transition flagged | 75 | the deepest and hottest: the high-temperature MWD |
+| ossara-09 | 21,500 | 7,000 to 10,500 | 1.3 | 15.8 ppg sour gas dolomite, under a liner | 85 | super-deep, gently: long trips, a liner, sour gas at the bottom |
+| ossara-10 | 22,500 | 7,200 to 11,000 | 1.4 | 15.8 ppg sour dolomite, transition flagged above | 85 | hot enough that water-based mud gels on a trip |
+| ossara-11 | 23,500 | 7,000 to 11,500 | 1.45 | 15.8 ppg sour dolomite | 85 | pump harder to cool, and watch the ECD |
+| ossara-12 | 24,200 | 7,400 to 11,600 | 1.5 | 15.8 ppg sourest dolomite | 85 | the deepest well Sundog drills, over 400 °F |
+
+The last four are **super-deep** (TD 21,000 ft or deeper, `wells.json`
+`superDeepFt`; `docs/rules/OSSARA.md`, section 11): two casing strings below
+the surface shoe (under the salt, then a liner over the 15.4 ppg ramp), and
+they vary their depth only ±1.2% so the deepest seed stays inside the heavy
+rig's 25,000 ft.
 
 ## The Relief driller's lesson wells
 

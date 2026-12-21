@@ -20,6 +20,8 @@ const PATHS = {
   // A gear: settings.
   settings:
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+  // A question mark in a ring: help.
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5',
   // The derrick: back to the main menu (the start screen's rig).
   rig: 'M9 21 12 3l3 18M10 15h4M10.8 10h2.4M7 21h10M12 3v-1',
 } as const;

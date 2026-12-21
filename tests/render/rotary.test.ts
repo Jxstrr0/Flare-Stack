@@ -53,14 +53,38 @@ describe('the tools face away from the pipe', () => {
 
 describe('the floorhands', () => {
   it('work the slips at the table, the tongs at the handles, and stay put otherwise', async () => {
-    const { workSpot } = await import('../../src/render/crew');
+    const { workSpot, NO_JOB } = await import('../../src/render/crew');
     const { CREW } = await import('../../src/render/blowout');
     const hand = CREW.find((m) => m.id === 'floorhand1')!;
+    const other = CREW.find((m) => m.id === 'floorhand2')!;
     const motorhand = CREW.find((m) => m.id === 'motorhand')!;
-    expect(workSpot(hand, 'none')).toBeNull();
-    expect(workSpot(hand, 'slips')).toBe(hand.slipsAt);
-    expect(workSpot(hand, 'tongs')).toBe(hand.workAt);
-    expect(workSpot(motorhand, 'tongs')).toBeNull();
+    const slips = { ...NO_JOB, table: true, slips: true };
+    const tongs = { ...slips, tongs: true };
+    expect(workSpot(hand, NO_JOB)).toBeNull();
+    expect(workSpot(hand, slips)).toBe(hand.slipsAt);
+    expect(workSpot(hand, tongs)).toBe(hand.workAt);
+    expect(workSpot(motorhand, tongs)).toBeNull();
+    // Once on the tongs for this job, they stay at the handles.
+    expect(workSpot(hand, slips, true)).toBe(hand.workAt);
+    // The iron roughneck: the hand on its side stays clear, the other works the slips.
+    const machine = { ...slips, roughneck: true };
+    expect(workSpot(hand, machine)).toBeNull();
+    expect(workSpot(other, machine)).toBe(other.slipsAt);
+    expect(workSpot(other, { ...machine, tongs: true }, true)).toBe(other.slipsAt);
+  });
+
+  it('keep the hand on the roughneck side clear of its head as it swings in', async () => {
+    const { CREW } = await import('../../src/render/blowout');
+    const [rx, rz] = tuning.floorTools.roughneckPark as [number, number];
+    const ux = rx / Math.hypot(rx, rz);
+    const uz = rz / Math.hypot(rx, rz);
+    // Near the head's way in: on the park's side of the well, and within
+    // 0.9 m of its line of travel (half the head, a hand's width and room).
+    const inTheWay = (x: number, z: number): boolean => x * ux + z * uz > 0 && Math.abs(x * uz - z * ux) < 0.9;
+    for (const m of CREW.filter((c) => c.slipsAt)) {
+      const near = inTheWay(m.slipsAt![0], m.slipsAt![2]);
+      expect(!!m.clearOfRoughneck).toBe(near);
+    }
   });
 
   it('stand at the tong handles clear of the tongs as they swing in', () => {

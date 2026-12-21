@@ -9,6 +9,7 @@ import cleanHoleWell from '../data/wells/cleanHole.json';
 import bitTripWell from '../data/wells/bitTrip.json';
 import lossesWell from '../data/wells/losses.json';
 import rockJson from '../data/tuning/rock.json';
+import wellsTuning from '../data/tuning/wells.json';
 import type { Layer } from './well';
 import type { ContractType } from './plan';
 import { plannedTvdAt, type PathPlan } from './path';
@@ -237,6 +238,11 @@ export interface WellSpec {
   transitionChance?: number;
   /** A legend well (docs/rules/LEGENDS.md): hand-made, a fixed forecast, turnkey at the legend fee, never on the regular job board. */
   legend?: boolean;
+  /**
+   * A helium well (docs/rules/ESKER.md, section 8): its gas layers hold helium
+   * and nitrogen, which won't burn and which the gas detector can't see.
+   */
+  helium?: boolean;
   /** This well's own quiet drilling clock and kill circulation cap, if not the region's (a legend well, docs/rules/LEGENDS.md). */
   quietDrillingScale?: number;
   killCirculationMaxRealMinutes?: number;
@@ -348,6 +354,11 @@ export function tvdOfMd(well: WellSpec, md: number): number {
 /** The deepest planned TVD of a well: TD's TVD (TD itself on a vertical well). */
 export function deepestTvd(well: WellSpec): number {
   return tvdOfMd(well, well.tdFt);
+}
+
+/** A super-deep well (docs/rules/OSSARA.md, section 11): TD at wells.json superDeepFt TVD or deeper. */
+export function isSuperDeep(well: WellSpec): boolean {
+  return deepestTvd(well) >= wellsTuning.superDeepFt;
 }
 
 /**

@@ -109,6 +109,7 @@ import { registerServiceWorker } from './pwa/register';
 import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
 import { createCloudControls, type CloudControls } from './ui/cloud';
 import { createStudioControls } from './ui/studio';
+import { ON_ITCH } from './game/onItch';
 import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
@@ -293,6 +294,7 @@ async function boot(): Promise<void> {
     },
     busy: () => !paused,
     changed: () => cloudControls?.sync(),
+    restoreOnly: ON_ITCH,
   });
 
   const sound = createSound();
@@ -392,8 +394,10 @@ async function boot(): Promise<void> {
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, performance.now());
     },
-    onGuideDone(): void {
+    onGuideDone(by?: string): void {
       if (!session.guide?.showing) return;
+      // The first kick: only Shut in carries on, so nobody drills through it.
+      if (session.guide.showing === 'gain' && by !== 'shutIn') return;
       session.guide.showing = null;
       saveSession(session);
     },
@@ -819,6 +823,10 @@ async function boot(): Promise<void> {
     onSettings() {
       hideTitle();
       screen.openPage('settings', showTitle);
+    },
+    onHelp() {
+      hideTitle();
+      screen.openPage('help', showTitle);
     },
     onCredits() {
       hideTitle();
@@ -1257,7 +1265,7 @@ async function boot(): Promise<void> {
         // a little when buzz is on (never in a test scene).
         onJolt(jolt) {
           if (!session.settings.shake) return;
-          if (jolt !== 'slips') sound.rattle(jolt);
+          if (jolt === 'stall' || jolt === 'torque') sound.rattle(jolt);
           if (session.settings.haptics && !session.scene) haptics.tick(hapticsTuning.jolts[jolt], performance.now());
         },
       });

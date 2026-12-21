@@ -11,13 +11,13 @@ export interface LegendRuns {
   normal: WellRun[];
 }
 
-const median = (xs: number[]): number => {
+export const median = (xs: number[]): number => {
   if (xs.length === 0) return 0;
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
 };
-const money = (x: number): string => `${x < 0 ? '-' : ''}$${Math.round(Math.abs(x) / 1000).toLocaleString('en-CA')}k`;
+export const money = (x: number): string => `${x < 0 ? '-' : ''}$${Math.round(Math.abs(x) / 1000).toLocaleString('en-CA')}k`;
 const handed = (runs: WellRun[]): number => runs.filter((r) => r.outcome === 'handedOver').length;
 
 export function legendsReport(legends: LegendRuns[], seeds: number, feeScale: number): string {
