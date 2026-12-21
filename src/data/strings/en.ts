@@ -590,6 +590,8 @@ export const en = {
   'cloud.status.done': 'On. Backed up {when}.',
   'cloud.status.offline': 'On, but there\u2019s no signal. It backs up when there is.',
   'cloud.status.failed': 'On, but the last backup didn\u2019t go through. It tries again in a minute.',
+  'cloud.noteItch': 'Every game on itch.io shares one storage area, so this copy keeps no cloud code. You can still bring tours back here from a cloud code made on the game\u2019s own site.',
+  'cloud.status.restoreOnly': 'Restore only on itch.io.',
   'cloud.status.big': 'Too big for the cloud. Save a backup file instead.',
   'cloud.when.now': 'just now',
   'cloud.when.min': '{n} min ago',

@@ -155,6 +155,12 @@ export interface CloudOptions {
   busy: () => boolean;
   /** Told after every change of state, so an open pause card can redraw. */
   changed?: () => void;
+  /**
+   * The itch.io copy: every itch game shares one storage area, so the cloud
+   * key is never read or written, nothing is ever sent, and a typed code is
+   * used once to restore (docs/ITCH.md).
+   */
+  restoreOnly?: boolean;
 }
 
 /** One phone's cloud backup: the switch, the cloud code, and sending the copy. */
@@ -168,7 +174,7 @@ export class Cloud {
   error: '' | 'offline' | 'failed' | 'big' = '';
 
   constructor(private readonly o: CloudOptions) {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !o.restoreOnly) {
       window.addEventListener('pagehide', () => {
         if (this.dirty) void this.send(true);
       });
@@ -181,7 +187,13 @@ export class Cloud {
     }
   }
 
+  /** True in the itch.io copy: restore from the cloud only. */
+  get restoreOnly(): boolean {
+    return this.o.restoreOnly === true;
+  }
+
   get state(): CloudState {
+    if (this.o.restoreOnly) return { code: null, on: false, last: 0, fp: '' };
     if (!this.s) {
       let raw: string | null;
       try {
@@ -195,6 +207,7 @@ export class Cloud {
   }
 
   private store(): void {
+    if (this.o.restoreOnly) return;
     try {
       localStorage.setItem(CLOUD_KEY, JSON.stringify(this.state));
     } catch {
@@ -218,6 +231,7 @@ export class Cloud {
   }
 
   setOn(on: boolean): void {
+    if (this.o.restoreOnly) return;
     this.state.on = on;
     this.error = '';
     this.store();
@@ -230,6 +244,7 @@ export class Cloud {
 
   /** "Back up now": send even an unchanged copy. */
   now(): void {
+    if (this.o.restoreOnly) return;
     this.force = true;
     this.dirty = true;
     void this.send(false);
@@ -318,7 +333,7 @@ export class Cloud {
   /** After a cloud copy has been checked and restored: this phone backs up to that code from now on. */
   adopt(text: string, savedAt: number, copy: string): void {
     const code = cleanCloudCode(text);
-    if (!code) return;
+    if (!code || this.o.restoreOnly) return;
     // The slots on this phone are now the copy in the cloud: nothing to send until they change.
     this.s = { code, on: true, last: savedAt, fp: fingerprint(copy) };
     this.dirty = false;
@@ -329,6 +344,7 @@ export class Cloud {
 
   /** The line under the heading: off, on, backed up when, or what went wrong. */
   status(now: number): string {
+    if (this.o.restoreOnly) return t('cloud.status.restoreOnly');
     const c = this.state;
     if (!c.on) return t(c.code ? 'cloud.status.offWithCode' : 'cloud.status.off');
     if (this.error === 'offline') return t('cloud.status.offline');
