@@ -308,7 +308,7 @@ It drops fast in the curve and flattens along the lateral; the kill sheet
 has a row at the start, the KOP and the landing (where they are above the
 bit) and the bit, and the pressure target runs straight between rows.
 
-**The directional driller** (`directionalDriller` in `tour.ts`, sums in
+**The directional driller** (`directionalDriller` in `pathtour.ts`, sums in
 `path.ts`, numbers under `dd` in `path.json`) speaks on the radio as "DD"
 from the kickoff point:
 
@@ -528,6 +528,12 @@ and back, so a tour can be saved mid-way and carry on exactly (Kelbo: a tour
 resumes where it stopped, no rewinding). `step(state, inputs, dt)` moves it
 forward up to one game second; `act(state, button)` presses a button;
 `state.live` holds the readings the screen shows.
+
+`tour.ts` keeps the state, `step`, `act` and the drilling itself. Four parts
+of a tour live next to it: `pathtour.ts` (directional wells and the DD's
+calls), `killtour.ts` (kick records, the kill sheet, the kill and its
+coaching), `crewcalls.ts` (the crew's routine warnings) and `jobs.ts` (the
+timed jobs: connections, flow checks, trips, casing, the leak-off test).
 
 Each step, in order:
 

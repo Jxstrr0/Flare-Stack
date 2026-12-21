@@ -20,7 +20,8 @@ import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
 import { fishing } from './stuck';
-import { getWell, killOnSchedule, shownGasUnits, step, type Inputs, type TourState } from './tour';
+import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
+import { killOnSchedule } from './killtour';
 
 /**
  * The speed button: played time, Fast (x4), or Skip, which runs quiet

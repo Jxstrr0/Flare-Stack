@@ -18,9 +18,12 @@
 // measures what the new shoe really holds. Once a shut-in settles, the
 // kill sheet is filled in and the kill is coached (kill.ts).
 //
+// Parts of the tour live in their own files next to this one: pathtour.ts
+// (directional wells), killtour.ts (kicks and kills), crewcalls.ts (the
+// crew's warnings) and jobs.ts (connections, trips, casing).
+//
 // Pure: no DOM, no clock, no Math.random.
 
-import alarmTuning from '../data/tuning/alarms.json';
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import reportTuning from '../data/tuning/report.json';
@@ -69,7 +72,7 @@ import {
   type Geometry,
   type Slug,
 } from './column';
-import { chokeLineFrictionPsi, killRateShare, mudlineFt, riserAnnulusBblPerFt } from './offshore';
+import { chokeLineFrictionPsi, mudlineFt, riserAnnulusBblPerFt } from './offshore';
 import {
   chillFriction,
   chokeWithPlug,
@@ -84,7 +87,6 @@ import {
   updateGround,
   type ArcticTour,
 } from './arctictour';
-import { thawCementFactor } from './arctic';
 import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
 import {
   annularVelocityFtMin,
@@ -99,11 +101,11 @@ import {
   type HoleGeometry,
 } from './drilling';
 import { lamps } from './alarms';
-import { callThresholds, influxScale, killCoaching } from './assists';
+import { influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
-import { bounceFactor, casingRunFactor, hasKit, kitUpkeepPerDay, livePit, mpdHoldPsi, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
-import { callFactor, connectionFactor, feelBitFactor, keenConnectionFactor, sharpReadFactor, steadyCallFactor, wageDollarsPerDay } from './crewskill';
+import { bounceFactor, hasKit, kitUpkeepPerDay, livePit, mpdHoldPsi, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
+import { connectionFactor, keenConnectionFactor, sharpReadFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
   crewTroubles,
@@ -128,27 +130,16 @@ import { firstSourFt, h2sStopped, newH2s, startTreating, updateH2s, type H2sStat
 import { fishSeconds, jarChance, newStuck, rollSticking, sidetrackSeconds, type StuckState } from './stuck';
 import tripTuning from '../data/tuning/trip.json';
 import stuckTuning from '../data/tuning/stuck.json';
-import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutCementFactor, washoutFlowFactor, type SaltState } from './salt';
+import { newSalt, saltDragPct, tightOnConnection, updateSalt, washoutFlowFactor, type SaltState } from './salt';
 import { hotGelScale, mwdLimitF, newHeat, stepBottomF, updateCrewHeat, updateMwd, type HeatState } from './heat';
 import heatTuning from '../data/tuning/heat.json';
 import upgrades from '../data/upgrades.json';
 import {
-  advanceKill,
-  checkSheet,
-  kickGrade,
-  makeKillSheet,
   scheduleTargetPsi,
-  slowRateDue,
-  slowRateGpm,
-  startKill,
   takeSlowRate,
-  SHEET_LINES,
   type Kill,
-  type KillEvent,
   type KillSheet,
   type KickRecord,
-  type SheetEntries,
-  type SheetMarks,
   type SlowRate,
 } from './kill';
 import { bitFor, defaultChoices, holeInFor, makePlan, rigHourDollars, startMudOf, type TourPlan } from './plan';
@@ -163,7 +154,6 @@ import {
   freeWeightKlb,
   tubeLbPerFt,
   hookLoadKlb,
-  overloaded,
   overloadWearPct,
   pickedUp,
   stretchKlbPerFt,
@@ -172,17 +162,13 @@ import {
 } from './hookload';
 import { drawEerie, updateEerie, type Eerie } from './eerie';
 import { createStreams, loadStreams, saveStreams, type Rng, type RngStreams, type RngStreamsState } from './rng';
-import { casingMayStart, craneLift, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
+import { casingMayStart, drillingOnHold, heaveNowFt, mudAboard, newSeaTour, type SeaTour, updateSea, wellTempF } from './seatour';
 import { swabPpg, tripSwingPsi, type PullConditions } from './trip';
 import { heaveWearFactor, surgeAmplitudePsi, surgeAt, wobSwingKlb } from './sea';
 import {
   bitLayerTvd,
   bitRpm,
   createPath,
-  curveSlideFt,
-  lateralCall,
-  sensorOffsetFt,
-  landingMdFt,
   drillPath,
   frictionKlb,
   mdAtTvd,
@@ -194,12 +180,10 @@ import {
   setSliding,
   stringLoads,
   torqueKftLb,
-  tvdAt,
   wobLossKlb,
   type PathState,
   type Profile,
   type Toolface,
-  type Zone,
 } from './path';
 import { drawTruth, trueLayerAt, withShoe, type TrueLayer, type Truth } from './truth';
 import {
@@ -217,6 +201,10 @@ import {
   type Layer,
   type OpenHoleReading,
 } from './well';
+import { countLateral, crewSliding, directionalDriller, slideDue, slideProgress } from './pathtour';
+import { gaugesDead, openKick, runKill } from './killtour';
+import { crewCalls } from './crewcalls';
+import { breakShoe, casingJobHours, newBit, startCasingJob, tickMode } from './jobs';
 
 /**
  * A margin reading when there's nothing to measure against (no open
@@ -1456,7 +1444,7 @@ function pumpingOut(state: TourState): boolean {
 }
 
 /** The toolpush's word before the pipe moves: too thin to pull at this pace and what would help, or pumping it out after a kill. */
-function pullCall(state: TourState, well: WellSpec): void {
+export function pullCall(state: TourState, well: WellSpec): void {
   if (pumpingOut(state)) say(state.radio, state.seconds, 'toolpush', 'radio.tripPumpOut', 'info', {}, 0);
   else if (tripTooThin(state, well)) say(state.radio, state.seconds, 'toolpush', 'radio.tripThin', 'warn', {}, 0);
 }
@@ -1785,7 +1773,7 @@ function updateHole(state: TourState, well: WellSpec, gpm: number, rpm: number, 
  * vertical, more in a steep hole. Washed-out salt is wider, so the mud
  * slows there (AV x (1 - washoutPct / 200)): the same as asking more of it.
  */
-function cleaningVelocity(state: TourState): number {
+export function cleaningVelocity(state: TourState): number {
   const base = state.path ? minAnnularVelocity(state.path.incDeg) : drill.hole.minAnnularVelocityFtMin;
   return (base / washoutFlowFactor(state.salt)) * thawCleaningFactor(state, getWell(state.wellId));
 }
@@ -1843,11 +1831,11 @@ function updateSaltAndHeat(
  * it even in shale, which can't kick but does give up gas.
  */
 /** How far the mud in the drillpipe sits over the true pore pressure at the bit, ppg. */
-function stringMarginPpg(state: TourState): number {
+export function stringMarginPpg(state: TourState): number {
   return averagePpg(state.column.string) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
-function bitMarginPpg(state: TourState): number {
+export function bitMarginPpg(state: TourState): number {
   return averagePpg(state.column.annulus) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
 }
 
@@ -1935,152 +1923,6 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
   say(state.radio, t, 'toolpush', key, 'danger', { depthFt: Math.round(state.holeDepthFt) }, 0);
 }
 
-function tickMode(state: TourState, well: WellSpec, streams: RngStreams, jobSeconds: number): void {
-  const t = state.seconds;
-  // Flow with the pumps off (the step that starts an automatic check still
-  // has the pumps' returns in it).
-  if (state.mode === 'flowCheck' && state.live.gpm <= 0 && state.live.flowOutBblMin > drill.flowCheck.flowingBblPerMin) {
-    state.flowCheck.sawFlow = true;
-  }
-  if (state.modeSecondsLeft <= 0) return;
-  // Stuck on a connection or a trip: nothing moves until the string is free.
-  if (state.stuck.pipe && (state.mode === 'connection' || state.mode === 'trip')) return;
-  state.modeSecondsLeft -= Math.min(state.modeSecondsLeft, jobSeconds);
-  if (state.modeSecondsLeft > 0) return;
-
-  switch (state.mode) {
-    case 'connection': {
-      state.mode = 'drilling';
-      // The crew takes a fresh slow pump rate when the last one is stale.
-      const stringPpg = stringPpgOf(state.column);
-      if (slowRateDue(state.scr, stringPpg, state.holeDepthFt)) {
-        state.scr = takeSlowRate(stringPpg, state.holeDepthFt);
-        say(state.radio, t, 'derrickhand', 'radio.scr', 'info', { psi: Math.round(state.scr.psi), spm: wellTuning.kill.scrSpm }, 0);
-      }
-      // A thin overbalance shows up as a gas spike a bottoms-up later.
-      const g = drill.gas;
-      const margin = Math.min(state.live.staticMarginPpg, bitMarginPpg(state));
-      if (margin < g.connectionGasMarginPpg) {
-        const thin = 1 - clamp(margin / g.connectionGasMarginPpg, 0, 1);
-        const units = g.connectionMin + (g.connectionMax - g.connectionMin) * thin * streams.gas.range(0.7, 1);
-        state.gas.parcels.push({ units, outAtBbl: state.circulatedBbl + annulusBbl(state.holeDepthFt, holeNow(state)) });
-      }
-      break;
-    }
-    case 'flowCheck':
-      say(state.radio, t, 'toolpush', state.flowCheck.sawFlow ? 'radio.flowCheckFlowing' : 'radio.flowCheckStatic', state.flowCheck.sawFlow ? 'danger' : 'info', {}, 0);
-      if (state.flowCheck.thenConnection) {
-        // An automatic flow check runs on into the connection it came before.
-        state.flowCheck.thenConnection = false;
-        state.mode = 'connection';
-        state.modeSecondsLeft = connectionSeconds(state);
-      } else {
-        state.mode = 'drilling';
-      }
-      break;
-    case 'trip':
-      state.mode = restingMode(state, well);
-      newBit(state, state.bit.type);
-      say(state.radio, t, 'toolpush', 'radio.tripDone', 'info', {}, 0);
-      break;
-    case 'casing':
-      setShoe(state, well, streams);
-      state.mode = 'drilling';
-      say(state.radio, t, 'toolpush', 'radio.casingDone', 'info', { depthFt: state.shoe.ft, newFt: casingTuning.newHoleFt }, 0);
-      break;
-    case 'leakOff': {
-      const shoe = state.shoe;
-      shoe.testedPpg = shoe.strengthPpg;
-      state.mode = 'drilling';
-      const maasp = Math.round(shoeMaaspPsi(shoe, stringPpgOf(state.column)));
-      const params = { ppg: round1(shoe.strengthPpg), maasp };
-      if (shoe.poorCement) say(state.radio, t, 'toolpush', 'radio.leakOffPoor', 'warn', { ...params, forecast: round1(shoe.forecastPpg) }, 0);
-      else say(state.radio, t, 'toolpush', 'radio.leakOff', 'info', params, 0);
-      break;
-    }
-    default:
-      break;
-  }
-}
-
-/** The crew's warnings, each with a cooldown so the radio doesn't nag. */
-function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): void {
-  const t = state.seconds;
-  const live = state.live;
-  const shown = state.pit.shownBbl;
-  const a = drill.calls;
-  const at = callThresholds(state.assists);
-  // A better crew calls the warning signs sooner (docs/rules/OSSARA.md, section 7).
-  // Gord's steady crew calls them a little sooner again, and Shay feels a worn bit coming (docs/rules/CREW.md).
-  const sooner = callFactor(state.crew.stars) * steadyCallFactor(state.crew.traits);
-  at.pitGainBbl *= sooner;
-  at.gasUnits *= sooner;
-  at.bitPct *= feelBitFactor(state.crew.traits);
-  if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
-  // On a trip the hand on the trip tank counts what the hole takes back, kit or no kit.
-  if ((state.mode === 'trip' || state.mode === 'casing') && live.kickInHoleBbl >= tripTuning.warnGainBbl) say(state.radio, t, 'mudLogger', 'radio.tripFill', 'warn', {}, tripTuning.warnEverySeconds);
-  trackOpenKick(state);
-  if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
-  // The floorhand sees the flowline: his call when the well gives back far
-  // more than the pumps put in, however late the pits are read.
-  if (state.pit.flowingHardSeconds >= a.flowingHardSeconds) say(state.radio, t, 'floorhand', 'radio.flowingHard', 'danger');
-  const gas = shownGasUnits(state);
-  if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
-  if (state.bit.lifePct <= at.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
-  if (live.bitBouncing) say(state.radio, t, 'floorhand', 'radio.bitBounce', 'warn');
-  const topWob = rigOf(state).wobKlb[1];
-  if (state.mode === 'drilling' && overloaded(live.wobKlb, topWob)) say(state.radio, t, 'floorhand', 'radio.overload', 'warn', { klb: Math.round(live.wobKlb), maxKlb: topWob });
-  // The toolpush only knows the forecast (and the shoe test), so the warning comes from that.
-  const toldFracMargin = live.windowFracPpg === null ? NO_MARGIN : live.windowFracPpg - live.ecdPpg;
-  if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
-  if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
-  if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
-  // Too slow to clean this hole: the rate that lifts cuttings here (the same
-  // test that builds the cuttings bed), but never more than the pumps can
-  // nearly give, so a big surface hole the pumps can't clean doesn't nag.
-  // It was a flat 300 gpm, which called in small hole that was cleaning fine
-  // (Kelbo, 21 Dec 2026: "absolutely spammed").
-  const cleanGpm = Math.min(cleaningVelocity(state) / annularVelocityFtMin(1, holeNow(state)), rigOf(state).gpm[1] * a.lowFlowShareOfMaxPumps);
-  if (live.gpm > 0 && live.gpm < cleanGpm && state.mode === 'drilling' && live.wobKlb > 0) say(state.radio, t, 'toolpush', 'radio.lowFlow', 'warn');
-  // A kill sheet once the pressures settle: for pressure on the gauges, or
-  // for kick fluid in the hole that barely shows on them (drilling.json).
-  const kickToCirculate = live.kickInHoleBbl >= drill.shutIn.kickInHoleBbl;
-  if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && (live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi || kickToCirculate)) {
-    state.shutIn.announced = true;
-    fillKillSheet(state, state.shutIn.sizeBbl);
-    // Shut in after all: this record takes the place of the one for leaving it open.
-    if (openIgnoredKick(state)) state.kicks.pop();
-    state.kicks.push({
-      shutInAt: state.shutIn.startedAt,
-      sizeBbl: state.shutIn.sizeBbl,
-      sidppPsi: live.sidppPsi,
-      sicpPsi: live.sicpPsi,
-      maxCasingPsi: live.casingPsi,
-      maaspPsi: live.maaspPsi,
-      method: null,
-      deadAt: null,
-      openedAt: null,
-      openedLive: false,
-    });
-    if (sheetYours) say(state.radio, t, 'toolpush', 'radio.killSheetYours', 'warn', {}, 0);
-    else say(state.radio, t, 'toolpush', 'radio.shutInRead', 'warn', { sidpp: Math.round(live.sidppPsi), sicp: Math.round(live.sicpPsi), kmw: state.killSheet?.mixPpg ?? round1(live.killMudPpg + 0.05) }, 0);
-    // On the semi: the choke line's friction, and the casing to hold as the pumps come up.
-    const sheet = state.killSheet as KillSheet | null;
-    if (sheet?.clfPsi !== undefined && !sheetYours) {
-      const params = { clf: Math.round(sheet.clfPsi), start: Math.round(sheet.startCasingPsi ?? 0), spm: sheet.scrSpm };
-      say(state.radio, t, 'toolpush', sheet.scrSpm < wellTuning.kill.scrSpm ? 'radio.clfSlow' : 'radio.clfRead', 'warn', params, 0);
-    }
-  }
-  const wellDead = gaugesDead(state) && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
-  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && wellDead) {
-    say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
-    const kick = openKick(state);
-    if (kick && kick.deadAt === null) kick.deadAt = t;
-    if (state.kill) state.kill.phase = 'dead';
-  }
-  coachKill(state, wellDead, chokeOpen > 0);
-}
-
 /**
  * Formation water reaching the surface mixes into the active pits and
  * lightens them (rules page, section 3):
@@ -2131,7 +1973,7 @@ function washOut(state: TourState, well: WellSpec, region: RegionSpec, open: rea
 }
 
 /** The kill coach's timing, tightened by the Kill coach assist. */
-function coachTuning(state: TourState): { coachEverySeconds: number; coachTolerancePsi: number } {
+export function coachTuning(state: TourState): { coachEverySeconds: number; coachTolerancePsi: number } {
   const c = killCoaching(state.assists);
   return { coachEverySeconds: c.everySeconds, coachTolerancePsi: c.tolerancePsi };
 }
@@ -2208,7 +2050,7 @@ function openLayers(well: WellSpec): Layer[] {
 }
 
 /** How long a connection takes on this rig, before the crew's pace and the conditions. */
-function connectionSeconds(state: TourState): number {
+export function connectionSeconds(state: TourState): number {
   return rigOf(state).connectionMinutes * 60;
 }
 
@@ -2230,278 +2072,6 @@ function jobUnderWay(state: TourState): TourState['shutIn']['job'] {
   return null;
 }
 
-/**
- * The driller hands their kill sheet to the toolpush to check (Senior
- * driller and up). The toolpush says whether it checks out; the marks say
- * which lines are off. Null when there's no kill sheet for this shut-in.
- * Nothing in the tour changes but the radio: the sim always kills on the
- * toolpush's own working, and a sheet that checks out matches it.
- */
-export function checkKillSheet(state: TourState, entries: SheetEntries): SheetMarks | null {
-  const sheet = state.killSheet;
-  if (state.mode !== 'shutIn' || !sheet || sheet.atSeconds < state.shutIn.startedAt) return null;
-  const marks = checkSheet(sheet, entries);
-  const right = SHEET_LINES.every((line) => marks[line]);
-  say(state.radio, state.seconds, 'toolpush', right ? 'radio.killSheetRight' : 'radio.killSheetWrong', 'info', {}, 0);
-  return marks;
-}
-
-/** Both gauges read (next to) nothing. On its own that doesn't mean the well is dead: see gaugesDead. */
-function gaugesNearZero(state: TourState): boolean {
-  const near = drill.shutIn.deadWithinPsi;
-  return state.live.sidppPsi <= near && state.live.casingPsi <= near;
-}
-
-/**
- * Both gauges read nothing and the mud is holding the well. An open choke
- * with the pumps off bleeds both gauges to zero while the well flows out
- * through it, so the open rock mustn't be pushing in by more than the
- * gauges could hide either (the first tour called that "Well's dead" with
- * the kick untreated; play audit, 21 Dec 2026).
- */
-function gaugesDead(state: TourState): boolean {
-  const { poreMarginPpg, tvdFt } = state.live;
-  const pushingInPsi = -poreMarginPpg * wellTuning.psiPerFtPerPpg * tvdFt;
-  return gaugesNearZero(state) && pushingInPsi <= drill.shutIn.deadWithinPsi;
-}
-
-/**
- * True once a kick has been killed and the well is still shut in, dead:
- * nothing is left to do but open up and drill on (the screen's Back to
- * drilling). A shut-in that found no kick doesn't count.
- */
-export function killedAndDead(state: TourState): boolean {
-  return state.mode === 'shutIn' && !!openKick(state)?.deadAt && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl && gaugesDead(state);
-}
-
-/** The kick record for the present shut-in, if the shut-in found a kick. */
-function openKick(state: TourState): KickRecord | undefined {
-  const last = state.kicks[state.kicks.length - 1];
-  return last && !last.ignored && last.shutInAt === state.shutIn.startedAt && last.openedAt === null ? last : undefined;
-}
-
-/** The kick being left open right now, if there is one (trackOpenKick). */
-function openIgnoredKick(state: TourState): KickRecord | undefined {
-  const last = state.kicks[state.kicks.length - 1];
-  return last?.ignored && last.openedAt === null ? last : undefined;
-}
-
-/**
- * A kick nobody shuts in goes on the record too (Kelbo, 21 Dec 2026). It
- * starts when the pit gauge the driller sees reaches the red KICK lamp with
- * something new in the hole since the well was last opened up, keeps the
- * biggest gain, and closes when the gain is back under the amber lamp, so a
- * later kick is its own.
- */
-function trackOpenKick(state: TourState): void {
-  if (state.mode === 'shutIn') return;
-  const lamp = alarmTuning.kick;
-  const shown = state.pit.shownBbl;
-  const open = openIgnoredKick(state);
-  if (open) {
-    open.sizeBbl = Math.max(open.sizeBbl, state.pit.gainBbl);
-    if (shown < lamp.warnGainBbl) open.openedAt = state.seconds;
-    return;
-  }
-  if (shown < lamp.dangerGainBbl || state.pit.influxBbl - state.pit.kickBaseBbl < drill.shutIn.kickInHoleBbl) return;
-  state.kicks.push({
-    shutInAt: state.seconds,
-    sizeBbl: Math.max(shown, state.pit.gainBbl),
-    sidppPsi: 0,
-    sicpPsi: 0,
-    maxCasingPsi: 0,
-    maaspPsi: state.live.maaspPsi,
-    method: null,
-    deadAt: null,
-    openedAt: null,
-    openedLive: false,
-    ignored: true,
-  });
-  say(state.radio, state.seconds, 'toolpush', 'radio.kickOpen', 'danger', {}, 0);
-}
-
-/** The toolpush fills in the kill sheet from the settled shut-in pressures. */
-function fillKillSheet(state: TourState, sizeBbl: number): void {
-  const geo = geometryOf(state);
-  // On the semi with the BOP shut, the choke line's friction at the slow rate.
-  const line = state.riser?.isolated ? geo.riser ?? null : null;
-  const mudPpg = stringPpgOf(state.column);
-  const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt) : 0;
-  // A tight zone a hair over the mud builds pressure so slowly that the
-  // drillpipe still reads nothing. With the mud already on a mixing step the
-  // sheet asked for the same mud again, and the well flowed as soon as it was
-  // opened (balance run, 21 Dec 2026: 90 small kicks in a row at one casing point).
-  const { sidppPsi, staticMarginPpg, annulusPpg } = state.live;
-  const hidden = sidppPsi <= drill.shutIn.deadWithinPsi && staticMarginPpg < NO_MARGIN;
-  state.killSheet = makeKillSheet({
-    ...(hidden ? { floorPpg: annulusPpg - staticMarginPpg } : {}),
-    ...(line ? { clfPsi, rateShare: killRateShare(state.live.sicpPsi, clfPsi) } : {}),
-    atSeconds: state.seconds,
-    depthFt: state.holeDepthFt,
-    sidppPsi: state.live.sidppPsi,
-    sicpPsi: state.live.sicpPsi,
-    gainBbl: sizeBbl,
-    mudPpg: stringPpgOf(state.column),
-    scr: state.scr,
-    stringBbl: geo.stringBblPerFt * geo.depthFt,
-    annulusBbl: annulusCapacityBbl(geo),
-    shoeFt: state.shoe.ft,
-    shoePpg: state.shoe.testedPpg ?? state.shoe.forecastPpg,
-    ...(state.path ? { tvdFt: state.path.tvdFt, bends: bendsOf(state) } : {}),
-  });
-}
-
-/** Where a directional well's hole bends, for the kill schedule: the KOP and the end of the curve, as drilled. */
-function bendsOf(state: TourState): { md: number; tvd: number }[] {
-  const plan = getWell(state.wellId).path;
-  const profile = profileNow(state);
-  if (!plan || !profile) return [];
-  const md = [plan.kopFt, landingMdFt(plan)].filter((m) => m < state.holeDepthFt);
-  return md.map((m) => ({ md: m, tvd: tvdAt(profile, m) }));
-}
-
-/**
- * Shut in with the pumps on: start a kill once there's a kill sheet for
- * this shut-in (the mud in the pits says which method), then count the
- * strokes and say when each stage comes round.
- */
-function runKill(state: TourState, pumpedBbl: number): void {
-  const sheet = state.killSheet;
-  if (pumpedBbl <= 0 || !sheet || sheet.atSeconds < state.shutIn.startedAt) return;
-  const t = state.seconds;
-  const toBit = Math.round(sheet.strokesToBit);
-  const round = Math.round(sheet.strokesToBit + sheet.strokesBitToSurface);
-  if (!state.kill) {
-    state.kill = startKill(sheet, state.mud.ppg, t);
-    const kick = openKick(state);
-    if (kick) kick.method = state.kill.method;
-    if (state.kill.method === 'waitWeight') {
-      say(state.radio, t, 'toolpush', 'radio.killStartWW', 'info', { icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi), strokes: toBit }, 0);
-    } else {
-      say(state.radio, t, 'toolpush', 'radio.killStartDrillers', 'info', { icp: Math.round(sheet.icpPsi), strokes: round }, 0);
-    }
-  }
-  const events = advanceKill(state.kill, sheet, pumpedBbl, state.mud.ppg);
-  const params: Record<KillEvent, Record<string, number>> = {
-    killMudAtBit: { fcp: Math.round(sheet.fcpPsi) },
-    kickOut: { kmw: sheet.mixPpg },
-    secondCirculation: { kmw: sheet.mixPpg, icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi) },
-    killMudAtSurface: {},
-  };
-  // Kill mud round wants the pumps stopped: coachKill repeats that one if they aren't.
-  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
-}
-
-/** The toolpush's calls for a kill gone off its schedule. */
-const DRIFT_CALLS = ['radio.killRate', 'radio.killHigh', 'radio.killLow'];
-
-/**
- * The toolpush on the kill: the pump rate, then the drillpipe gauge against
- * the schedule. After kill mud is round and the gauges settle with pressure
- * still on, a new kill sheet goes up.
- */
-function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): void {
-  const kill = state.kill;
-  const sheet = state.killSheet;
-  const k = { ...wellTuning.kill, ...coachTuning(state) };
-  const live = state.live;
-  const t = state.seconds;
-  // Waiting on kill mud with gas in the hole: both gauges climb as it
-  // migrates, and the shoe takes the strain. Bleed to hold the drillpipe.
-  if (state.mode === 'shutIn' && sheet && sheet.atSeconds >= state.shutIn.startedAt && live.gpm <= 0 && kill?.phase !== 'check') {
-    if (live.sidppPsi > sheet.sidppPsi + k.bleedAbovePsi) {
-      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachRepeatSeconds);
-    }
-  }
-  // The choke open with the pumps off: both gauges fall to zero, but only
-  // because the well is flowing out through the choke and more is coming in.
-  // He lets the moment before the pumps come on go by: it takes more kick to say so.
-  const more = state.pit.gainBbl - state.shutIn.sizeBbl > drill.shutIn.kickInHoleBbl;
-  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && chokeOpen && more && gaugesNearZero(state) && !gaugesDead(state)) {
-    say(state.radio, t, 'toolpush', 'radio.chokeFlowing', 'warn', {}, k.coachRepeatSeconds);
-    return;
-  }
-  if (state.mode !== 'shutIn' || !kill || !sheet) return;
-  if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {
-    // Kill mud all round and the drillpipe heavy enough, yet both gauges
-    // read: the choke was shut on the pumps' friction pressure. That's
-    // trapped, not the formation: bleed it off, and it stays off.
-    if (stringMarginPpg(state) >= -k.trappedMarginPpg && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl) {
-      say(state.radio, t, 'toolpush', 'radio.trapped', 'warn', { psi: Math.round(live.sidppPsi) }, k.coachEverySeconds);
-      return;
-    }
-    fillKillSheet(state, 0);
-    state.kill = null;
-    const next = state.killSheet as KillSheet | null;
-    say(state.radio, t, 'toolpush', 'radio.killNotDead', 'warn', {
-      sidpp: Math.round(live.sidppPsi),
-      sicp: Math.round(live.sicpPsi),
-      kmw: next ? next.mixPpg : sheet.mixPpg,
-    }, 0);
-    return;
-  }
-  // Still pumping with kill mud round: say it again now and then.
-  if (kill.phase === 'check' && live.gpm > 0) {
-    say(state.radio, t, 'toolpush', 'radio.killMudAtSurface', 'warn', {}, k.coachRepeatSeconds);
-    return;
-  }
-  if (live.gpm <= 0 || live.killTargetPsi === null) return;
-  // Bringing the pumps up: the choke should hold the casing where it was.
-  if (t - kill.startedAt < k.coachGraceSeconds) {
-    // On the semi the casing is held at SICP less the choke line's friction.
-    const hold = sheet.startCasingPsi ?? sheet.sicpPsi;
-    if (live.casingPsi > hold + k.coachTolerancePsi) {
-      say(state.radio, t, 'toolpush', 'radio.killStartHigh', 'warn', { sicp: Math.round(hold) }, k.coachEverySeconds);
-    }
-    return;
-  }
-  // One call for each drift: back on schedule clears it (coachedAt 0), and
-  // a drift of another kind is a new one.
-  const last = state.radio.calls.filter((c) => DRIFT_CALLS.includes(c.key)).at(-1)?.key;
-  const callDrift = (key: string, params: Record<string, number>): void => {
-    if (key === last && kill.coachedAt > 0 && t - kill.coachedAt < k.coachRepeatSeconds) return;
-    if (say(state.radio, t, 'toolpush', key, 'warn', params, k.coachEverySeconds)) kill.coachedAt = t;
-  };
-  if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
-    // The fader reads gpm, so the call gives both (to the fader's 10 gpm).
-    const gpm = Math.round((sheet.scrSpm * wellTuning.geometry.pumpBblPerStroke * 42) / 10) * 10;
-    callDrift('radio.killRate', { spm: sheet.scrSpm, gpm });
-    return;
-  }
-  const off = live.sppPsi - live.killTargetPsi;
-  if (Math.abs(off) <= k.coachTolerancePsi) {
-    if (Math.abs(off) <= k.coachTolerancePsi * k.coachBackShare) kill.coachedAt = 0;
-    return;
-  }
-  callDrift(off > 0 ? 'radio.killHigh' : 'radio.killLow', { psi: Math.round(live.sppPsi), target: Math.round(live.killTargetPsi) });
-}
-
-/**
- * True while a kill is being pumped the way it should be: the pumps near the
- * kill rate, the drillpipe on its schedule and the casing under the shoe's
- * limit. The clock may run Fast then (clock.ts); any drift hands it back.
- */
-export function killOnSchedule(state: TourState): boolean {
-  const { kill, killSheet: sheet, live } = state;
-  const k = wellTuning.kill;
-  return (
-    state.mode === 'shutIn' &&
-    !!kill &&
-    !!sheet &&
-    (kill.phase === 'circulating' || kill.phase === 'weightUp') &&
-    live.killTargetPsi !== null &&
-    state.seconds - kill.startedAt >= k.coachGraceSeconds &&
-    Math.abs(live.spm - sheet.scrSpm) <= sheet.scrSpm * k.coachRateShare &&
-    Math.abs(live.sppPsi - live.killTargetPsi) <= k.coachTolerancePsi &&
-    live.casingPsi < live.maaspPsi
-  );
-}
-
-/** How the tour's kicks were handled, for the report. */
-export function kickReport(state: TourState): { kick: KickRecord; grade: ReturnType<typeof kickGrade> }[] {
-  return state.kicks.map((kick) => ({ kick, grade: kickGrade(kick) }));
-}
-
 /** The true layers with the shoe's own strength in the first ft below it. */
 function shoeLayers(state: TourState): TrueLayer[] {
   const shoe = state.shoe;
@@ -2513,12 +2083,12 @@ function shoeLayers(state: TourState): TrueLayer[] {
 }
 
 /** The mud weight in the string (what MAASP and kill mud are worked from), ppg. */
-function stringPpgOf(col: Column): number {
+export function stringPpgOf(col: Column): number {
   return averagePpg(col.string);
 }
 
 /** The next planned casing point, ft (Infinity once they're all set). */
-function nextCasingFt(state: TourState, _well?: WellSpec): number {
+export function nextCasingFt(state: TourState, _well?: WellSpec): number {
   return state.plan.casingPoints[state.casing.next] ?? Infinity;
 }
 
@@ -2528,7 +2098,7 @@ function leakOffFt(state: TourState): number {
 }
 
 /** What the rig goes back to after a shut-in or a trip: TD, a casing point, or drilling. */
-function restingMode(state: TourState, well: WellSpec): Mode {
+export function restingMode(state: TourState, well: WellSpec): Mode {
   if (state.holeDepthFt >= well.tdFt - 1e-6) return 'td';
   if (state.holeDepthFt >= nextCasingFt(state, well) - 1e-6) return 'casingPoint';
   return 'drilling';
@@ -2540,55 +2110,6 @@ function restingMode(state: TourState, well: WellSpec): Mode {
  * cement job. The open shale above is behind pipe now, so the hole starts
  * clean.
  */
-/** A new bit on the string, paid for. */
-function newBit(state: TourState, type: BitType): void {
-  state.bit = { type, lifePct: 100, ftDrilled: 0, count: state.bit.count + 1 };
-  state.money.bits += drill.bit.price[type];
-}
-
-function setShoe(state: TourState, well: WellSpec, streams: RngStreams): void {
-  const c = casingTuning;
-  const ft = nextCasingFt(state, well);
-  // Cement over washed-out salt fills a wider, ragged hole: a poor job is likelier.
-  // Frostbank: cement across thawed permafrost is likelier poor too (FROSTBANK.md, section 4).
-  const acrossThaw = state.arctic && well.permafrostBaseFt !== undefined && state.shoe.ft < well.permafrostBaseFt && ft >= well.permafrostBaseFt;
-  const thaw = acrossThaw ? thawCementFactor(state.arctic?.thawPct ?? 0) : 1;
-  const poor = streams.rock.next() < c.poorCementChance * washoutCementFactor(state.salt) * thaw;
-  const [minPpg, maxPpg] = c.poorCementPpg as [number, number];
-  const weaker = poor ? streams.rock.range(minPpg, maxPpg) : 0;
-  state.shoe = {
-    ft,
-    strengthPpg: trueLayerAt(state.truth.layers, ft).fracPpg - weaker,
-    testedPpg: null,
-    forecastPpg: layerAt(well, ft).fracPpg,
-    poorCement: poor,
-    broken: false,
-  };
-  const rig = RIGS[well.rig];
-  const holeBefore = holeInFor(rig, state.casing.next, state.plan.casingPoints);
-  state.casing = { next: state.casing.next + 1, paid: false };
-  // The string was out of the hole anyway: a new bit goes back in, the plan's pick for this section.
-  newBit(state, bitFor(state.plan, state.casing.next));
-  state.hole = { cuttingsPct: 0, swellPct: 0 };
-  // Into a smaller hole (the triple, after its intermediate casing): the
-  // casing job circulated the hole, so it starts again full of the pit mud.
-  if (holeInFor(rig, state.casing.next, state.plan.casingPoints) !== holeBefore) {
-    state.column = createColumn(geometryNow(state, rig), state.mud.ppg);
-  }
-}
-
-/** Mud forced into the rock under the shoe: it breaks down, holds less from now on, and the crew knows it. */
-function breakShoe(state: TourState, stringPpg: number): void {
-  const shoe = state.shoe;
-  shoe.broken = true;
-  shoe.strengthPpg -= casingTuning.brokenDropPpg;
-  shoe.testedPpg = shoe.strengthPpg;
-  say(state.radio, state.seconds, 'toolpush', 'radio.shoeBroken', 'danger', {
-    ppg: round1(shoe.strengthPpg),
-    maasp: Math.round(shoeMaaspPsi(shoe, stringPpg)),
-  }, 0);
-}
-
 /**
  * The forecast mud window for the open hole: what the player was told. The
  * pore side is the highest forecast pore pressure of the open sands; the
@@ -2637,7 +2158,7 @@ export function holeNow(state: TourState): HoleGeometry {
 }
 
 /** The hole's shape for the tour now: the bit's depth and the size of hole it is in. */
-function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
+export function geometryNow(state: TourState, rig: RigSpec = RIGS[getWell(state.wellId).rig]): Geometry {
   return geometry(rig, state.holeDepthFt, holeInFor(rig, state.casing.next, state.plan.casingPoints), profileNow(state), riserShape(state, getWell(state.wellId), rig));
 }
 
@@ -2660,7 +2181,7 @@ function riserOffHole(state: TourState, well: WellSpec, how: 'isolate' | 'reconn
 // these gives what the sim did before: TVD = MD, no friction, no stall.
 
 /** The hole's path for the pressure and weight sums (null on a vertical well). */
-function profileNow(state: TourState): Profile | null {
+export function profileNow(state: TourState): Profile | null {
   return profileOf(state.path, state.holeDepthFt);
 }
 
@@ -2715,164 +2236,6 @@ function updateStall(state: TourState, torque: number, wantsRotary: boolean, rig
   } else if (state.stalled && torque <= pathTuning.friction.unstallShare * limit) {
     state.stalled = false;
   }
-}
-
-/** What the section gauge shows on a directional well (docs/rules/FIREWEED.md, section 3). */
-export interface SectionReading {
-  /** The MWD is over its temperature rating and reads nothing: the gauge goes blank. */
-  dark: boolean;
-  incDeg: number;
-  /** The gamma's height above the zone's centre line, ft (- below it); it reads gammaLagFt behind the bit. */
-  aboveCentreFt: number;
-  /** Half the zone's thickness, ft: past it the gamma reads out of zone. */
-  halfFt: number;
-  toolface: Toolface;
-  call: PathState['call'];
-  landed: boolean;
-  kopFt: number;
-}
-
-/** The section gauge's readings, or null on a vertical well. */
-export function sectionReading(state: TourState): SectionReading | null {
-  const path = state.path;
-  const well = getWell(state.wellId);
-  const zone = targetZone(well);
-  if (!path || !well.path || !zone) return null;
-  return {
-    dark: state.heat.mwdDark,
-    incDeg: path.incDeg,
-    aboveCentreFt: -sensorOffsetFt(path, zone),
-    halfFt: (zone.baseFt - zone.topFt) / 2,
-    toolface: path.toolface,
-    call: path.call,
-    landed: path.landed === true,
-    kopFt: well.path.kopFt,
-  };
-}
-
-/** True while a slide the DD called is still to do, with the bit on bottom to do it. */
-export function slideDue(state: TourState): boolean {
-  return state.mode === 'drilling' && (state.path?.call?.leftFt ?? 0) > 0;
-}
-
-/** True while the crew has the rotary for the called slide (the Slide button, or the assist). */
-export function crewSliding(state: TourState): boolean {
-  return slideDue(state) && (state.assists.ddSlides || state.path?.call?.crew === true);
-}
-
-/** The well's target zone (the layer marked `target`), or null on a well without one. */
-function targetZone(well: WellSpec): Zone | null {
-  const layer = well.layers.find((l) => l.target);
-  return layer ? { topFt: layer.topFt, baseFt: layer.baseFt } : null;
-}
-
-/**
- * The slide under way against the DD's call: feet on the called toolface
- * count off the call; feet on the wrong toolface, or slid with no slide
- * called, get a word from him (docs/rules/FIREWEED.md, section 3).
- */
-function slideProgress(state: TourState, ft: number): void {
-  const path = state.path;
-  if (!path?.slide) return;
-  const dd = pathTuning.dd;
-  const call = path.call;
-  const slidSoFar = path.slide.ft + ft;
-  if (call && call.leftFt > 0) {
-    if (path.toolface === call.toolface) {
-      // The crew hands the rotary back by itself, so there's nothing to tell the driller.
-      const byCrew = crewSliding(state);
-      call.leftFt = Math.max(0, call.leftFt - ft);
-      if (call.leftFt === 0 && !byCrew) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
-    } else if (slidSoFar > dd.wrongSideFt) {
-      const key = call.toolface === 'high' ? 'radio.ddWantHigh' : 'radio.ddWantLow';
-      say(state.radio, state.seconds, 'directional', key, 'warn', {}, dd.nagQuietSeconds);
-    }
-  } else if (slidSoFar > dd.overSlideFt) {
-    say(state.radio, state.seconds, 'directional', 'radio.ddStopSlide', 'warn', {}, dd.nagQuietSeconds);
-  }
-}
-
-/**
- * The directional driller (docs/rules/FIREWEED.md, section 3): from the
- * kickoff point he calls the slide for each stand of the curve, calls the
- * landing, then calls corrections in the lateral from the gamma, and says
- * when the bit is out of the zone or the slide is hanging up.
- */
-function directionalDriller(state: TourState, well: WellSpec, now: { sliding: boolean; setKlb: number; bitKlb: number }): void {
-  const path = state.path;
-  const plan = well.path;
-  const zone = targetZone(well);
-  if (!path || !plan || !zone || state.mode !== 'drilling') return;
-  const dd = pathTuning.dd;
-  const md = state.holeDepthFt;
-  const hanging = now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
-  if (hanging) say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
-  // A called slide that hangs up (the drag holds the weight off the bit) for
-  // giveUpSeconds of sliding: he calls it off. He calls it off sooner if the
-  // pipe has sat dead still as long as the toolpush's sticking call
-  // (well.json sticking.stillMinutes): a hung slide is how strings stick,
-  // and with "DD slides for you" on the driller can't turn the pipe himself.
-  const pending = path.call;
-  if (pending && pending.leftFt > 0 && !hanging) pending.progressAt = state.seconds;
-  const sittingStill = state.stillSeconds >= wellTuning.sticking.stillMinutes * 60;
-  if (pending && pending.leftFt > 0 && hanging && (sittingStill || state.seconds - (pending.progressAt ?? pending.atSeconds) > dd.giveUpSeconds)) {
-    pending.leftFt = 0;
-    pending.untilMd = md + dd.settleFt;
-    say(state.radio, state.seconds, 'directional', 'radio.ddGiveUp', 'warn', {}, 0);
-  }
-  if (md < plan.kopFt) return;
-  // The MWD is dark (too hot): no surveys and no gamma, so nothing new to call until it's back.
-  if (state.heat.mwdDark) return;
-  const at = state.seconds;
-  if (!path.landed && path.incDeg >= dd.landMinDeg) {
-    path.landed = true;
-    path.call = null;
-    const inZone = layerAt(well, bitLayerTvd(path, md)).target === true;
-    say(state.radio, at, 'directional', inZone ? 'radio.ddLanded' : 'radio.ddLandedOut', inZone ? 'info' : 'warn', { inc: Math.round(path.incDeg) }, 0);
-    return;
-  }
-  const call = path.call;
-  if (!path.landed) {
-    // The curve: one call a stand, the slide for the rest of it.
-    if (call && md < call.untilMd) return;
-    // At the end of a stand the call waits for the connection.
-    const standLeft = Math.round(state.nextConnectionFt - md);
-    if (standLeft < 1) return;
-    const ft = curveSlideFt(path, plan, zone, standLeft);
-    const leftFt = Math.min(ft, state.nextConnectionFt - md); // a whole stand is done at the connection
-    path.call = { kind: ft > 0 ? 'slide' : 'rotate', ft, leftFt, toolface: 'high', atSeconds: at, untilMd: state.nextConnectionFt };
-    // Still rotating from the last stand: nothing for the driller to change.
-    if (ft <= 0 && call?.kind === 'rotate') return;
-    const key = ft <= 0 ? 'radio.ddCurveRotate' : ft >= standLeft ? 'radio.ddCurveAll' : 'radio.ddCurve';
-    say(state.radio, at, 'directional', key, 'info', { slideFt: ft }, 0);
-    return;
-  }
-  // The lateral: corrections from the gamma, and a word when it reads out of zone.
-  const off = sensorOffsetFt(path, zone);
-  const half = (zone.baseFt - zone.topFt) / 2;
-  if (Math.abs(off) > half) {
-    say(state.radio, at, 'directional', off > 0 ? 'radio.ddOutBelow' : 'radio.ddOutAbove', 'warn', {}, dd.outQuietSeconds);
-  }
-  if (call && (call.leftFt > 0 || md < call.untilMd)) return;
-  const fix = lateralCall(path, zone);
-  if (!fix) return;
-  path.call = { kind: 'slide', ft: fix.ft, leftFt: fix.ft, toolface: fix.toolface, atSeconds: at, untilMd: md + fix.ft + dd.settleFt };
-  say(state.radio, at, 'directional', fix.toolface === 'high' ? 'radio.ddHigh' : 'radio.ddLow', 'info', { slideFt: fix.ft }, 0);
-}
-
-/** The share of the lateral drilled inside the target zone, % (null with no lateral drilled). */
-export function inZonePct(state: TourState): number | null {
-  const path = state.path;
-  if (!path || path.lateralFt <= 0) return null;
-  return (100 * path.inZoneFt) / path.lateralFt;
-}
-
-/** Lateral footage, and how much of it is inside the target zone (Fireweed's in-zone %). */
-function countLateral(state: TourState, well: WellSpec, ft: number): void {
-  const path = state.path;
-  if (!path || path.incDeg < pathTuning.lateralFromDeg) return;
-  path.lateralFt += ft;
-  if (layerAt(well, bitLayerTvd(path, state.holeDepthFt)).target) path.inZoneFt += ft;
 }
 
 function layerIndexAt(well: WellSpec, depthFt: number): number {
@@ -2939,7 +2302,7 @@ function emptyLive(well: WellSpec, shoe: Shoe, startMud: number): Live {
  * MAASP at the casing shoe (plan v2): from the leak-off test's result, or
  * the forecast fracture pressure at the shoe until the test has been run.
  */
-function shoeMaaspPsi(shoe: Shoe, mudPpg: number): number {
+export function shoeMaaspPsi(shoe: Shoe, mudPpg: number): number {
   return maaspPsi(shoe.testedPpg ?? shoe.forecastPpg, mudPpg, shoe.ft);
 }
 
@@ -2947,37 +2310,11 @@ function margin(x: number): number {
   return Number.isFinite(x) ? x : NO_MARGIN;
 }
 
-function round1(x: number): number {
+export function round1(x: number): number {
   return Math.round(x * 10) / 10;
 }
 
-function round2(x: number): number {
+export function round2(x: number): number {
   return Math.round(x * 100) / 100;
 }
 
-/** A casing job's hours: the pipe handler speeds the trips and the run; the cement sets in its own time. */
-function casingJobHours(state: TourState): number {
-  const c = casingTuning;
-  return (state.holeDepthFt / 1000) * (drill.bit.tripHoursPer1000Ft * tripFactor(state.kit) + c.runHoursPer1000Ft * casingRunFactor(state.kit)) + c.cementHours;
-}
-
-/**
- * Starts the casing job at a casing point: paid once (even if a shut-in
- * interrupts it and it starts again), then the bit trips out, the casing is
- * run and cemented, and the bit trips back in. Offshore the casing comes
- * aboard by crane first.
- */
-function startCasingJob(state: TourState, well: WellSpec, region: RegionSpec, streams: RngStreams): void {
-  const c = casingTuning;
-  const ft = state.holeDepthFt;
-  if (!state.casing.paid) {
-    state.money.casing += ft * c.dollarsPerFt + c.cementJobDollars;
-    state.casing.paid = true;
-  }
-  craneLift(state, well, region, streams.incident);
-  const hours = casingJobHours(state);
-  state.mode = 'casing';
-  state.modeSecondsLeft = hours * 3600;
-  pullCall(state, well);
-  say(state.radio, state.seconds, 'toolpush', 'radio.casingStart', 'info', { hours: round1(hours) }, 0);
-}
