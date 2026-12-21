@@ -7,7 +7,9 @@
 // The drawing is a small SVG bundled into the page, so it shows at once, even
 // offline and on the Flat graphics setting. The live 3D rig then fades in over
 // it (`sceneHost`), drawn by the cab window's stage from a camera shot
-// (src/render/titleShot.ts), wherever the phone can draw 3D.
+// (src/render/titleShot.ts), wherever the phone can draw 3D. While that
+// downloads, a new player sees a small still picture of the same view
+// (`showStill`), so the rig is there from the start.
 //
 // Like every screen, it only reads the session (through the view main.ts
 // hands it) and calls back; it never changes the game itself.
@@ -18,6 +20,8 @@ import { el, setText } from './dom';
 import { icon, type IconName } from './icons';
 import { mapleLeaf } from './screen';
 import sceneSvg from './titleScene.svg?raw';
+import stillTall from './title/still-tall.webp';
+import stillWide from './title/still-wide.webp';
 
 export interface TitleHooks {
   onContinue(): void;
@@ -76,6 +80,11 @@ export interface TitleScreen {
   root: HTMLElement;
   /** Where the live 3D rig's canvas goes, between the drawing and the menu. */
   sceneHost: HTMLElement;
+  /**
+   * Puts up the still picture of the live view (scripts/title-still.mjs draws
+   * it) for the 3D rig to fade in over. Answers whether it loaded.
+   */
+  showStill(): Promise<boolean>;
   show(view: TitleView): void;
   hide(): void;
   readonly shown: boolean;
@@ -179,6 +188,19 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   return {
     root,
     sceneHost,
+    showStill() {
+      // Tall for a phone, wide for a computer or a phone on its side, as titleShot frames them.
+      const img = el('img', { class: 'title__still', alt: '' });
+      img.src = window.matchMedia('(min-aspect-ratio: 1/1)').matches ? stillWide : stillTall;
+      sceneHost.before(img);
+      return img.decode().then(
+        () => true,
+        () => {
+          img.remove();
+          return false;
+        },
+      );
+    },
     get shown() {
       return shown;
     },
