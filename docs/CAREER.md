@@ -96,8 +96,7 @@ The board moves on with the player (Kelbo, 21 Dec 2026; numbers in
   whole-career bot the careful driver now leaves Esker at well 8 and buys the
   triple at about wells 28 to 35; rig prices are unchanged.
 
-`lockedTemplates` says what each closed well needs, for the career
-screen to show as a goal.
+`lockedTemplates` says what each closed well needs, for the career map.
 
 Each offer shows its par hours and what each contract should make at par
 (the plan screen's own estimate, on the well's default plan), then one line
@@ -226,7 +225,16 @@ mud hand reads the gas as often, until Sundog buys the kit.
   free play, and the career begins with its first well off the board.
 - Shows Sundog's money (amber on the bank line, red past it), reputation,
   how far the next promotion is, the safety record, what the last well did
-  (a promotion stands out), the job board and what is still to come.
+  (a promotion stands out), the career map and the job board.
+- **The career map** (Overview tab, `src/ui/careermap.ts`; Kelbo, 21 Dec 2026)
+  took the place of the "Still to come" list. A sketch of Tallgrass and the
+  fields past it, with a pin for each of the six regions in the order they
+  open, and the finale. Tapping one says what the region throws at you, the
+  rig and reputation it needs, how many of its well types are open, the wells
+  handed over there and its legend. It opens on the next goal: the first
+  region not open yet, then the first legend not done. The road is solid as
+  far as the regions run open. It only shows the way; wells and legends are
+  still taken on the Jobs tab.
 - **Take this well** runs `takeOffer` and opens the plan screen. Part-way
   through a career well the board is for the next one (no Take buttons), and
   the pause card has no Hold to start again: no rewinding.

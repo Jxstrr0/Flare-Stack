@@ -20,6 +20,7 @@ import { defaultRigName, type RigLook } from '../game/rigLook';
 import { countTo } from './motion';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
+import { createCareerMap } from './careermap';
 import { createTabs } from './menu';
 
 /** The career screen's sections. */
@@ -145,8 +146,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const crewNote = el('p', { class: 'overlay__fine', hidden: true });
   const crewStatus = el('p', { class: 'career__status', role: 'status' });
   const crewList = el('ul', { class: 'career__board', hidden: true });
-  const lockedTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.locked.title')]);
-  const locked = el('ul', { class: 'overlay__kicks' });
+  const mapTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.map')]);
+  const map = createCareerMap();
   // The shop: each buy takes two taps, so a stray tap never spends money.
   const shopTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.shop')]);
   const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
@@ -231,7 +232,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     'career',
     t('career.tabs'),
     [
-      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, lockedTitle, locked] },
+      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, mapTitle, map.root] },
       { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
       { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
       { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
@@ -621,9 +622,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
-    lockedTitle.hidden = view.locked.length === 0;
-    locked.hidden = view.locked.length === 0;
-    locked.replaceChildren(...view.locked.map((line) => el('li', {}, [line])));
+    map.draw(view.map);
   }
 
   const screen: CareerScreen = {

@@ -15,7 +15,6 @@ import {
   jobBoard,
   legendBoard,
   kitPrice,
-  lockedTemplates,
   pastBankLine,
   playerCanDrill,
   promotionProgress,
@@ -47,6 +46,7 @@ import { wellName } from '../game/wellname';
 import { lookOf, rigName, type RigLook } from '../game/rigLook';
 import { defaultChoices, makePlan, parProfit, type ContractType } from '../sim/plan';
 import { risksOf } from '../game/risks';
+import { careerMap, type CareerMapView } from './careermap';
 import { num, type Formatter } from './format';
 import { safetyLine } from './planview';
 
@@ -123,8 +123,8 @@ export interface CareerView {
   offers: OfferCard[];
   /** Said when the board is empty. */
   empty: string | null;
-  /** The wells still out of reach, grouped by what opens them. */
-  locked: string[];
+  /** The career map: the six regions, what each needs, and the finale (careermap.ts). */
+  map: CareerMapView;
   /** The Crew card, from Toolpush: Sundog's crew and the crews for hire. */
   crew: { line: string; note: string; hires: HireCard[] } | null;
   /** Sundog's named hands (docs/rules/CREW.md): each one's trust as a word, trait and line, and who has moved on. */
@@ -252,7 +252,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     promoted: change?.promotedTo != null,
     offers,
     empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
-    locked: lockedLines(career),
+    map: careerMap(career),
     crew: crewCard(career, f, target),
     hands: handsCard(career),
     pad: career.pad
@@ -751,23 +751,4 @@ function changeLine(change: CareerChange, f: Formatter): string {
   // Bev at dispatch says who has moved on (docs/rules/CREW.md, section 3).
   for (const q of change.quit ?? []) parts.push(t('hand.quit', { name: tDynamic(`hand.${q.name}`), replacement: tDynamic(`hand.${q.replacedBy}`) }));
   return parts.join(' ');
-}
-
-/** "1 more well opens at reputation 24." Grouped, so a long list reads as a few goals. */
-function lockedLines(career: Career): string[] {
-  const groups = new Map<string, number>();
-  for (const l of lockedTemplates(career)) {
-    const key =
-      l.needs.rig && l.needs.reputation !== undefined
-        ? t('career.locked.both', { rig: tDynamic(`career.rig.${l.needs.rig}`), n: num(l.needs.reputation) })
-        : l.needs.rig
-          ? t('career.locked.rig', { rig: tDynamic(`career.rig.${l.needs.rig}`) })
-          : l.needs.reputation !== undefined
-            ? t('career.locked.reputation', { n: num(l.needs.reputation) })
-            : t('career.locked.bankLine');
-    groups.set(key, (groups.get(key) ?? 0) + 1);
-  }
-  return [...groups].map(([needs, count]) =>
-    t(count === 1 ? 'career.locked.one' : 'career.locked.many', { count: num(count), needs }),
-  );
 }
