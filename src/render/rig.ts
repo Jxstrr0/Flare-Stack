@@ -42,6 +42,7 @@ import { createNightFx } from './night';
 import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
+import { createMudHose } from './gear/mudhose';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
 import { countryOf, createLandscape, type Landscape } from './landscape';
@@ -730,6 +731,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   mudFlow.group.visible = false;
   scene.add(mudFlow.group);
   owned.push(mudFlow);
+  // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
+  const hoseOnDrive = tuning.rig.mudHoseAt as [number, number, number];
+  const hoseEnd = new THREE.Vector3();
+  let hoseWind = 0;
+  const mudHose = createMudHose(machines, style, hoseEnd.set(hoseOnDrive[0], R.stickUp + hoseOnDrive[1], hoseOnDrive[2]));
+  scene.add(mudHose.mesh);
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
   const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
   scene.add(exhaust.group);
@@ -1020,6 +1027,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6);
     if (look.floods) lit.add(floodLight);
     const wind = windOver(w.cloud, Math.max(w.snowfall, w.blow, w.storm));
+    hoseWind = Math.min(1, Math.hypot(wind.x, wind.z) / 14);
     const sodium = night.update({
       seconds: state.seconds,
       floods: look.floods,
@@ -1224,6 +1232,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const q = pose.quillM;
     hoist.position.y = q;
+    mudHose.mesh.visible = useKit() && rigKind === 'baked';
+    if (mudHose.mesh.visible) mudHose.update({ end: hoseEnd.set(hoseOnDrive[0], q + hoseOnDrive[1], hoseOnDrive[2]), spm: state.live.spm, psi: state.live.sppPsi, wind: hoseWind, dt, still: stillNow });
     const blockTop = q + R.topDriveLength + R.blockLength + 0.45;
     for (const line of lines) {
       line.position.y = blockTop;

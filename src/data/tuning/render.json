@@ -123,6 +123,7 @@
     "mastTopHalf": 0.9,
     "mastPanel": 3.2,
     "stickUp": 0.9,
+    "mudHoseAt": [0.66, 2.35, 0.3],
     "topDriveLength": 2.4,
     "blockLength": 1.6,
     "topDriveMps": 1.5,
