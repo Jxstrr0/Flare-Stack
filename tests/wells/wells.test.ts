@@ -21,8 +21,8 @@ describe('the well checker', () => {
     for (const w of Object.values(WELLS)) expect(checkWell(w)).toEqual([]);
   });
 
-  it('passes all eight Esker templates over 50 seeds each', () => {
-    expect(esker).toHaveLength(8);
+  it('passes all eleven Esker templates (three of them helium) over 50 seeds each', () => {
+    expect(esker).toHaveLength(11);
     for (const t of esker) expect(checkTemplate(t)).toEqual([]);
   });
 

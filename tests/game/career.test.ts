@@ -230,9 +230,9 @@ describe('the job board', () => {
     expect(lockedTemplates(c).find((l) => l.templateId === 'esker-06')?.needs).toEqual({ rig: 'double', reputation: 36 });
   });
 
-  it('offers a driller footage too, and the double opens the deep wells', () => {
+  it('offers a driller footage too, and the double opens the deep and helium wells', () => {
     const c: Career = { ...newCareer('d'), rank: 'driller', reputation: 50, rig: 'double', rigSpent: RIGS.double.price };
-    expect(openTemplates(c)).toHaveLength(8);
+    expect(openTemplates(c)).toHaveLength(11);
     for (const o of jobBoard(c)) expect(o.contracts).toEqual(['daywork', 'footage']);
   });
 

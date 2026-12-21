@@ -222,8 +222,8 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
 
   return {
     // A legend well says so up front (docs/rules/LEGENDS.md).
-    // A super-deep well too (docs/rules/OSSARA.md, section 11).
-    well: t(well.legend ? 'plan.wellLegend' : superDeep ? 'plan.wellDeep' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
+    // A super-deep or helium well too (OSSARA.md section 11, ESKER.md section 8).
+    well: t(well.legend ? 'plan.wellLegend' : superDeep ? 'plan.wellDeep' : well.helium ? 'plan.wellHelium' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: well.path
       ? t('plan.factsHorizontal', {
           kop: f.full(f.depth, well.path.kopFt),
@@ -232,7 +232,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
           shoe: f.full(f.depth, well.shoeFt),
           mud: f.full(f.density, well.startMudPpg),
         })
-      : t(superDeep ? 'plan.factsDeep' : 'plan.facts', {
+      : t(superDeep ? 'plan.factsDeep' : well.helium ? 'plan.factsHelium' : 'plan.facts', {
           td: f.full(f.depth, well.tdFt),
           ...(superDeep ? { temp: f.full(f.temperature, wellTempF(well, REGIONS[well.region] as RegionSpec, deepestTvd(well))) } : {}),
           shoe: f.full(f.depth, well.shoeFt),

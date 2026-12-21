@@ -46,6 +46,9 @@ Plan v2's well content pipeline: wells are data, checked like code.
 | esker-06 | Gullwing | double | 6,500 | deep oil: shallow water, hard rock, casing above deep gas |
 | esker-07 | Copperline | double | 6,600 | two casing strings, a transition zone, winter only |
 | esker-08 | Red Coulee | single | 3,000 | two shallow water sands under a shallow shoe, winter |
+| esker-09 | Copperline | double | 5,600 | helium: no gas reading, no flare, watch the pits (reputation 30) |
+| esker-10 | Gullwing | double | 6,400 | helium under an oil sand (reputation 40) |
+| esker-11 | Copperline | double | 6,600 | helium in the heaviest sand, a transition flagged above it (reputation 50) |
 
 ## The Coldspring Foothills templates
 

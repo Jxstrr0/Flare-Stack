@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.30.0 (super-deep Ossara wells; after 1.2.29.0's alarm acknowledge and calmer calls), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.32.0 (helium wells in Esker; after 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -681,6 +681,16 @@ Kelbo (21 Dec 2026): "do we have any super-deep wells yet? like in Kazakhstan". 
 - [x] Water-based mud left standing in a hole over 330 °F gels like Frostbank's cold mud: break circulation easy or use oil-based mud (save version 26)
 - [x] The job board and plan screen say "Super-deep"; the plan says how hot the bottom is
 - [x] Balance run: `docs/BALANCE-SUPERDEEP.md` (the careful bot breaks circulation easy after a long stop)
+
+## After 1.0: helium wells (1.2.32.0)
+
+Kelbo (21 Dec 2026): "yeah do helium too", after the super-deep wells, in an existing region.
+
+- [x] Three Esker helium wells, 5,600 to 6,600 ft, reputation 30, 40 and 50, on the double, each with a helium and nitrogen sand at the bottom (`docs/rules/ESKER.md`, section 8)
+- [x] The gas detector can't see helium: no kick gas, no creeping background, so the pits and a flow check on a break are the warning; the toolpush's briefing says so
+- [x] Helium doesn't burn: no flare, and a blowout sprays and vents with no fire; rig repairs are 15% of the rig's price instead of 25% (still a loss)
+- [x] The job board and plan screen say "Helium"; the well checker wants a gas zone and nothing sour. No save change
+- [x] Balance bot probe: careful 12 of 12 handed over, greedy lost 1, beginner lost 2 (all on `esker-11`)
 
 ## Next milestones (plan v2)
 

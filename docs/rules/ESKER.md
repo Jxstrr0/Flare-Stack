@@ -190,3 +190,36 @@ building it:
 - Trip stands roll as the trip goes (out and back in, a stand at a time);
   casing rolls a joint every 40 ft; a weight-up rolls when the mud fader
   asks for 0.1 ppg or more over the pits.
+
+## 8. Helium wells
+
+Real helium in Tallgrass's kind of country comes from deep sands just over
+the basement rock, mixed mostly with nitrogen. It won't burn, and a gas
+detector made for methane doesn't read it. Three Esker wells drill for it
+(`esker-09` to `esker-11`, 5,600 to 6,600 ft, reputation 30, 40 and 50, on
+the double), each with its helium sand at the bottom of the hole and an
+intermediate string set above it. A well file marks one with `"helium": true`.
+
+- **No gas reading.** Kick gas from a helium sand adds nothing to the gas
+  detector, and the background never creeps up as the overbalance thins.
+  The pits, the flow-out and the drilling break are the warnings; a flow
+  check on a break is the habit the wells teach. Oil from an oil sand above
+  still shows as usual.
+- **No flare, no fire.** Gas let out through the choke or past the stack
+  doesn't light, and a blowout sprays and vents: the crew clears the rig as
+  always, and the card follows when a fire would have started.
+- **Cheaper repairs.** With nothing burned, a blowout costs the rig
+  `economy.json` `blowout.ventRepairShare` (15%) of its price instead of
+  `repairShare` (25%), still enough that a lost helium well loses money. The well is still lost and the reputation hit is the same.
+- **The well checker** wants a permeable gas layer in a helium well and no
+  sour layer.
+- The toolpush's briefing says so, and the job board and plan screen label
+  the well "Helium".
+- **Balance bot probe** (21 Dec 2026, 4 seeds each): the careful driver
+  handed over all 12 with one kick, caught on the pits at 28 bbl; the greedy
+  driver lost 1 in 12; the beginner lost 2 in 12, both on `esker-11`.
+  Medians 11 to 13 real minutes careful. A lost helium well costs about
+  $30,000 against about $90,000 for a burning one on the double.
+- No save change: `helium` is a field on the well, which the save already
+  carries whole.
+
