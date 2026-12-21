@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import tuning from '../data/tuning/lease.json';
 import render from '../data/tuning/render.json';
+import { merge, plate } from './machine';
 import type { AddShadow } from './shadows';
 import safety from '../data/tuning/safety.json';
 
@@ -72,50 +73,82 @@ export function crewTime(hourOfDay: number): CrewTime {
 
 // ------------------------------------------------------------ the trucks' shape
 
-/** A pickup, nose toward +z, standing on y 0: boxes with their colours baked into the vertices (white takes the paint). */
-function pickupGeometry(): THREE.BufferGeometry {
+/**
+ * A lease pickup, nose toward +z, standing on y 0: a crew cab with its colours
+ * baked into the vertices (white takes the paint), round wheels, a headache
+ * rack and the whip flag lease trucks carry so a loader sees them coming.
+ * `small` draws it lighter (the Lite tier).
+ */
+function pickupGeometry(small: boolean): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const box = (w: number, h: number, l: number, x: number, y: number, z: number, hexText: string): void => {
-    const g = new THREE.BoxGeometry(w, h, l).toNonIndexed();
+  const add = (shape: THREE.BufferGeometry, x: number, y: number, z: number, hexText: string): void => {
+    const g = shape.index ? shape.toNonIndexed() : shape;
+    if (g !== shape) shape.dispose();
     g.translate(x, y, z);
     g.deleteAttribute('uv');
+    g.computeVertexNormals();
     const c = new THREE.Color(hexText);
     // Shading baked into the colours (the trucks take the scene's light as a
-    // whole, like the rig's paint): tops brightest, the sides a little darker.
-    const normals = g.getAttribute('normal');
+    // whole, like the rig's paint): tops brightest, the sides a little darker,
+    // and road dust up the lower panels.
+    const [at, normals] = [g.getAttribute('position'), g.getAttribute('normal')];
+    const dust = new THREE.Color('#8d8676');
+    const here = new THREE.Color();
     const colours: number[] = [];
     for (let i = 0; i < normals.count; i++) {
-      const shade = normals.getY(i) > 0.5 ? 1 : normals.getY(i) < -0.5 ? 0.35 : Math.abs(normals.getX(i)) > 0.5 ? 0.72 : 0.84;
-      colours.push(c.r * shade, c.g * shade, c.b * shade);
+      const up = normals.getY(i);
+      const side = Math.abs(normals.getX(i)) > 0.5 ? 0.72 : 0.84;
+      const shade = up > 0 ? side + (1 - side) * up : side + (0.35 - side) * -up;
+      here.copy(c).lerp(dust, 0.55 * Math.min(1, Math.max(0, (0.95 - at.getY(i)) / 0.5)) * (hexText === '#ffffff' ? 1 : 0.25));
+      colours.push(here.r * shade, here.g * shade, here.b * shade);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    // Only the white parts take the truck's own paint.
+    g.setAttribute('aPaint', new THREE.Float32BufferAttribute(new Float32Array(normals.count).fill(hexText === '#ffffff' ? 1 : 0), 1));
     parts.push(g);
   };
-  box(1.95, 0.45, 5.5, 0, 0.62, 0, '#ffffff'); // body sides, the bed's floor on top
-  box(1.95, 0.35, 1.2, 0, 1.02, 2.15, '#ffffff'); // hood
-  box(1.95, 0.35, 1.9, 0, 1.02, 0.6, '#ffffff'); // cab doors
-  box(1.85, 0.5, 1.8, 0, 1.44, 0.6, '#1c2630'); // glass
-  box(1.92, 0.1, 1.9, 0, 1.74, 0.6, '#ffffff'); // roof
-  for (const x of [-0.925, 0.925]) box(0.1, 0.4, 2.6, x, 1.05, -1.4, '#ffffff'); // bed walls
-  box(1.95, 0.4, 0.1, 0, 1.05, -2.7, '#ffffff'); // tailgate
-  box(2.0, 0.25, 0.2, 0, 0.6, 2.78, '#8a8d90'); // front bumper
-  box(2.0, 0.22, 0.2, 0, 0.6, -2.78, '#8a8d90'); // back bumper
-  for (const x of [-0.88, 0.88]) for (const z of [-1.75, 1.7]) box(0.32, 0.76, 0.76, x, 0.38, z, '#17191b');
-  // Merge by hand (positions, normals, colours), so the trucks are one geometry.
-  const attrs = ['position', 'normal', 'color'] as const;
-  const out = new THREE.BufferGeometry();
-  for (const a of attrs) {
-    const arrays = parts.map((p) => p.getAttribute(a).array as Float32Array);
-    const all = new Float32Array(arrays.reduce((s, x) => s + x.length, 0));
-    let o = 0;
-    for (const arr of arrays) {
-      all.set(arr, o);
-      o += arr.length;
-    }
-    out.setAttribute(a, new THREE.BufferAttribute(all, 3));
+  const box = (w: number, h: number, l: number, x: number, y: number, z: number, hexText: string): void => add(new THREE.BoxGeometry(w, h, l), x, y, z, hexText);
+  /** A side view, [z, y] points, cut `wide` across the truck. */
+  const across = (side: readonly (readonly [number, number])[], wide: number, hexText: string): void =>
+    add(plate(side, wide).rotateY(-Math.PI / 2), 0, 0, 0, hexText);
+  const [front, back] = [1.75, -1.7];
+  /** A wheel arch round z, from the front of it to the back, along the body's lower edge. */
+  const arch = (z: number): [number, number][] => [[z + 0.5, 0.45], [z + 0.36, 0.78], [z, 0.92], [z - 0.36, 0.78], [z - 0.5, 0.45]];
+  // The body: hood, doors and bed sides in one line, arches cut out of it.
+  across([[-2.75, 0.45], ...[...arch(back)].reverse(), ...[...arch(front)].reverse(), [2.7, 0.45], [2.78, 0.95], [2.6, 1.14], [1.45, 1.22], [-0.45, 1.2], [-2.75, 1.2]], 1.95, '#ffffff');
+  // The cab's glass, raked at both ends, its roof and its pillars.
+  across([[1.42, 1.2], [0.72, 1.74], [-0.35, 1.74], [-0.6, 1.2]], 1.72, '#1c2630');
+  across([[0.8, 1.72], [0.62, 1.8], [-0.3, 1.8], [-0.42, 1.72]], 1.76, '#ffffff');
+  box(1.76, 0.55, 0.09, 0, 1.46, 0.22, '#ffffff');
+  // The bed's floor is dark (a liner), with a toolbox and the headache rack behind the cab.
+  box(1.6, 0.02, 2.0, 0, 1.21, -1.68, '#26282a');
+  box(1.7, 0.3, 0.45, 0, 1.36, -0.92, '#9aa0a5');
+  if (!small) {
+    box(1.7, 0.06, 0.06, 0, 1.82, -0.66, '#202224');
+    for (const x of [-0.8, 0.8]) box(0.06, 0.62, 0.06, x, 1.5, -0.66, '#202224');
   }
-  for (const p of parts) p.dispose();
-  return out;
+  // Bumpers, grille, lamps and mirrors.
+  box(2.0, 0.24, 0.2, 0, 0.58, 2.8, '#6d7174');
+  box(2.0, 0.2, 0.2, 0, 0.58, -2.82, '#8a8d90');
+  box(1.2, 0.26, 0.04, 0, 0.88, 2.76, '#17191b');
+  for (const x of [-0.8, 0.8]) {
+    box(0.32, 0.2, 0.05, x, 0.9, 2.75, '#e9eef0');
+    box(0.16, 0.3, 0.05, x * 1.12, 1.0, -2.76, '#8a1713');
+    if (!small) box(0.24, 0.2, 0.08, x * 1.38, 1.36, 1.02, '#17191b');
+  }
+  // The whip, a flag on top.
+  box(0.025, 1.7, 0.025, -0.85, 2.05, -2.6, '#d8d8d2');
+  box(0.02, 0.24, 0.34, -0.85, 2.78, -2.78, '#ff5a14');
+  const sides = small ? 8 : 16;
+  for (const x of [-0.84, 0.84])
+    for (const z of [front, back]) {
+      add(new THREE.CylinderGeometry(0.4, 0.4, 0.28, sides).rotateZ(Math.PI / 2), x, 0.4, z, '#17191b');
+      // Only the rim's outside shows.
+      add(new THREE.CircleGeometry(0.23, small ? 6 : 12).rotateY((Math.sign(x) * Math.PI) / 2), x + Math.sign(x) * 0.145, 0.4, z, '#9ea2a6');
+    }
+  // One shape, so the trucks are one draw call.
+  for (const g of parts) for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aPaint'].includes(name)) g.deleteAttribute(name);
+  return merge(parts);
 }
 
 // ------------------------------------------------------------ glows
@@ -227,7 +260,7 @@ interface Drive {
 }
 
 /** The lease lights and crew trucks for a rig whose floor stands `floorHeight` m over a pad `padHalf` m wide each way. */
-export function createLease(floorHeight: number, padHalf: number): Lease {
+export function createLease(floorHeight: number, padHalf: number, small = false): Lease {
   const ground = -floorHeight;
   const group = new THREE.Group();
   group.name = 'lease';
@@ -296,10 +329,15 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
   owned.push(poolGeometry, poolMaterial);
 
   // --- The trucks: one instanced mesh, painted per truck.
-  const truckGeometry = pickupGeometry();
+  const truckGeometry = pickupGeometry(small);
   // Lit by the scene's light as a whole (update's `lit`), like the rig's paint: the
   // floods light them at night, which three's own lights here would not.
   const truckMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+  truckMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'attribute float aPaint;\nvoid main() {')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb = color.rgb * mix( vec3( 1.0 ), instanceColor.rgb, aPaint );');
+  };
   const trucks = new THREE.InstancedMesh(truckGeometry, truckMaterial, truckCount);
   trucks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.paints.slice(0, truckCount).forEach((p, i) => trucks.setColorAt(i, new THREE.Color(p)));
@@ -341,7 +379,7 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
+  const lean = new THREE.Euler(0, 0, 0, 'YXZ');
   const one = new THREE.Vector3(1, 1, 1);
   const zero = new THREE.Vector3(0, 0, 0);
   const p = new THREE.Vector3();
@@ -352,9 +390,9 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
   const lampAt = new THREE.Vector3();
 
   /** Places truck i at `at` facing `yaw` (0 = +z), or hides it. */
-  function place(i: number, at: THREE.Vector3 | null, yaw = 0): void {
+  function place(i: number, at: THREE.Vector3 | null, yaw = 0, nod = 0): void {
     if (!at) m.compose(zero, q.identity(), zero);
-    else m.compose(at, q.setFromAxisAngle(up, yaw), one);
+    else m.compose(at, q.setFromEuler(lean.set(nod, yaw, 0)), one);
     trucks.setMatrixAt(i, m);
   }
   /** Sets glow k's colour and size (black hides it). */
@@ -374,6 +412,8 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
     },
     setTrucks(yes) {
       trucksOn = yes;
+      // Offshore they aren't drawn at all, rather than drawn at no size.
+      trucks.visible = yes;
     },
     update(input) {
       clock += input.dt;
@@ -441,7 +481,10 @@ export function createLease(floorHeight: number, padHalf: number): Lease {
             const u = d.kind === 'in' ? 1 - (1 - k) * (1 - k) : k * k;
             d.curve.getPointAt(Math.min(1, u), p);
             d.curve.getTangentAt(Math.min(1, u), tangent);
-            place(i, p, Math.atan2(tangent.x, tangent.z));
+            // Braking in, or squatting as it pulls away: u bends by 2 over the drive.
+            const sinceStart = k * T.driveS * (d.kind === 'out' ? 0.8 : 1);
+            const pull = ((d.kind === 'in' ? -2 : 2) * d.curve.getLength()) / T.driveS ** 2;
+            place(i, p, Math.atan2(tangent.x, tangent.z), -pull * T.nod * Math.min(1, sinceStart, (1 - f) * T.driveS));
             moving = true;
           }
         }
