@@ -346,15 +346,18 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const bottom = chartDepthFt(w);
     const marks: HTMLElement[] = [];
     grid.replaceChildren();
-    for (const tick of axisTicks(span[0], span[1], f.scale.density, 4)) {
+    const ticks = axisTicks(span[0], span[1], f.scale.density, 6);
+    // Metric weights run to four figures, too wide to number every line in large text.
+    const every = ticks.some((t) => t.text.length > 4) ? 2 : 1;
+    ticks.forEach((tick, i) => {
       const x = xOf(tick.at);
       grid.append(svg('line', { class: 'plan__grid', x1: x, x2: x, y1: 0, y2: bottom }));
       // The casing handle can sit over the right-hand end.
-      if (x > W * 0.78) continue;
+      if (x > W * 0.78 || i % every !== 0) return;
       const mark = el('span', { class: 'plan__tick plan__tick--mud' }, [tick.text]);
       mark.style.left = `${((x / W) * 100).toFixed(2)}%`;
       marks.push(mark);
-    }
+    });
     marks.push(el('span', { class: 'plan__tick plan__tick--unit' }, [f.density.unit]));
     axisTicks(bottom * 0.04, bottom * 0.94, f.scale.depth, 4).forEach((d) => {
       if (!clearOfLabels(w, d.at)) return;
