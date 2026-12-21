@@ -701,10 +701,10 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
   if (well.helium) say(state.radio, 0, 'toolpush', 'radio.heliumBriefing', 'info', {}, 0);
   // The job's special term, said once at the start.
   const twist = well.twist;
-  if (twist?.id === 'rush') say(state.radio, 0, 'toolpush', 'radio.twist.rush', 'info', { hours: twist.hours ?? 0 }, 0);
-  if (twist?.id === 'tight') say(state.radio, 0, 'mudLogger', 'radio.twist.tight', 'info', {}, 0);
-  if (twist?.id === 'lostMud') say(state.radio, 0, 'toolpush', 'radio.twist.lostMud', 'info', { depthFt: twist.depthFt ?? 0 }, 0);
-  if (twist?.id === 'quiet') say(state.radio, 0, 'toolpush', 'radio.twist.quiet', 'info', {}, 0);
+  if (twist) {
+    const { id, hours = 0, depthFt = 0 } = twist;
+    say(state.radio, 0, id === 'tight' ? 'mudLogger' : 'toolpush', `radio.twist.${id}`, 'info', { hours, depthFt }, 0);
+  }
   return state;
 }
 

@@ -10,7 +10,7 @@
 import legendTuning from '../data/tuning/legends.json';
 import careerTuning from '../data/tuning/career.json';
 import { t, tDynamic } from '../data/strings';
-import { jobBoard, legendsComplete, lockedTemplates, openTemplates, RANKS, reputationOf, type Career, type RankId } from '../game/career';
+import { isOfType, jobBoard, legendsComplete, lockedTemplates, openTemplates, RANKS, reputationOf, type Career, type RankId } from '../game/career';
 import { rigCanDrill, ownedRigs, rigRank } from '../game/fleet';
 import type { RigId } from '../sim/data';
 import { TEMPLATES, templateById } from '../sim/templates';
@@ -64,7 +64,7 @@ export function careerMap(career: Career): CareerMapView {
     const reputation = Math.min(...types.map((x) => x.needs.reputation));
     const hasRig = types.some((x) => ownedRigs(career).some((r) => rigCanDrill(r, x)));
     const state: PinState = legendDone ? 'done' : open > 0 ? 'open' : isLent ? 'lent' : 'closed';
-    const drilled = career.log.filter((w) => w.outcome === 'handedOver' && types.some((x) => w.wellId.startsWith(`${x.id}~`))).length;
+    const drilled = career.log.filter((w) => w.outcome === 'handedOver' && types.some((x) => isOfType(w.wellId, x))).length;
     // The next well type here: the one asking for the least reputation.
     const next = lockedTemplates(career, region)
       .filter((l) => l.needs.reputation !== undefined && l.needs.rig === undefined)

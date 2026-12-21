@@ -141,9 +141,10 @@ function simRadioKeys(): string[] {
     const text = readFileSync(join(dir, f), 'utf8');
     for (const m of text.matchAll(/'(radio\.[A-Za-z.]+)'/g)) keys.add(m[1]!);
   }
-  // Built from a value: `radio.lost.${reason}` `radio.nearMiss.${what}` and `radio.eerie.${id}.${line}`.
+  // Built from a value: `radio.lost.${reason}` `radio.nearMiss.${what}`,
+  // `radio.eerie.${id}.${line}` and `radio.twist.${id}`.
   for (const k of Object.keys(strings)) {
-    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.') || k.startsWith('radio.eerie.')) keys.add(k);
+    if (k.startsWith('radio.lost.') || k.startsWith('radio.nearMiss.') || k.startsWith('radio.eerie.') || k.startsWith('radio.twist.')) keys.add(k);
   }
   for (const k of ['radio.label', 'radio.log', 'radio.quiet']) keys.delete(k); // screen labels, not calls
   return [...keys].sort();

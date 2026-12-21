@@ -654,6 +654,11 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
     });
 }
 
+/** True when a logged well was drawn from this template (its id is the template's, a tilde and the seed). */
+export function isOfType(wellId: string, t: WellTemplate): boolean {
+  return wellId.startsWith(`${t.id}~`);
+}
+
 /**
  * How stale a template is on the board, 0 freshest (docs/CAREER.md, the job
  * board): 1 for a type drilled on one of the last two wells, 2 for a type
@@ -662,7 +667,7 @@ export function lockedTemplates(career: Career, region?: string): LockedTemplate
  */
 function staleness(career: Career, t: WellTemplate): 0 | 1 | 2 | 3 {
   const last = career.log.filter((w) => !w.offScreen && !w.chair).slice(-2);
-  const times = last.filter((w) => w.wellId.startsWith(`${t.id}~`)).length;
+  const times = last.filter((w) => isOfType(w.wellId, t)).length;
   if (times === 2) return 3;
   if (outgrown(career, t)) return 2;
   return times === 1 ? 1 : 0;
@@ -747,11 +752,11 @@ function loanOffer(career: Career, board: number): Offer | null {
   if (career.wellsDrilled < loan.firstAfterWells || rankOf(career) === 'relief' || pastBankLine(career)) return null;
   const list = TEMPLATES[loan.region] ?? [];
   if (list.some((t) => canDrill(career, t))) return null;
-  const last = career.log.map((w) => list.some((t) => w.wellId.startsWith(`${t.id}~`))).lastIndexOf(true);
+  const last = career.log.map((w) => list.some((t) => isOfType(w.wellId, t))).lastIndexOf(true);
   if (last >= 0 && career.log.length - last < loan.everyWells) return null;
   const open = list.filter((t) => reputationOf(career) >= t.needs.reputation && workable(career, t));
   // A type not lent last time, if there is one.
-  const fresh = open.filter((t) => !career.log[last]?.wellId.startsWith(`${t.id}~`));
+  const fresh = open.filter((t) => !isOfType(career.log[last]?.wellId ?? '', t));
   const from = fresh.length > 0 ? fresh : open;
   if (from.length === 0) return null;
   const seed = `${career.seed}-${board}-loan`;
