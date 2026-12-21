@@ -61,7 +61,7 @@ import { createGauge, type Gauge } from './gauge';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
+import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, RATE_BAR, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -432,7 +432,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     mud: [8, 18],
     returns: [80, 120, 100],
     temp: [0, 300],
-    rate: [0, 400],
+    rate: [0, RATE_BAR],
     drag: [0, 50],
     hole: [0, 100],
     bit: [0, 100],
@@ -900,6 +900,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const tipTargets: Record<TipTarget, HTMLElement> = {
     pumps: (faders.get('pumps') as Fader).root,
     wob: (faders.get('wob') as Fader).root,
+    rotary: (faders.get('rotary') as Fader).root,
     bitTrip: actions.bitTrip,
   };
   let tipShown: string | null = null;
@@ -1154,6 +1155,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
       setText(depthValue, view.depth);
       setText(rateValue, view.rate);
+      // A line under the rate fills to this rock's best, and goes amber once the bit chatters past it.
+      setData(rateBox, 'chatter', view.chatter ? 'true' : 'false');
+      rateBox.style.setProperty('--share', view.rateShare.toFixed(2));
       setText(budgetValue, view.budget);
       setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
 
@@ -1304,7 +1308,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         const kept = before?.[id];
         const g = kept ?? view.gauges[id];
         const gauge = gauges.get(id) as Gauge;
-        gauge.show(g.value, g.text, g.unit, g.level, kept ? t('gauge.held', { reading: g.spoken }) : g.spoken);
+        gauge.show(g.bar ?? g.value, g.text, g.unit, g.level, kept ? t('gauge.held', { reading: g.spoken }) : g.spoken);
         gauge.setHeld(kept !== undefined);
         gauge.setSelected(settings.gauge === id);
         readings[id] = g.value;

@@ -12,6 +12,15 @@
     "dirtyHoleFactor": 0.6,
     "minGpmToDrill": 200
   },
+  "edge": {
+    "about": "The sweet spot for weight and rotary (Kelbo, 21 Dec 2026; src/sim/drilling.ts bitEdge). Each rock has its own best weight and rpm (rock.json edgeWob, edgeRpm). As both faders come up from bandFrom of their edges the bit cuts better, up to bonus more right at the edge. Past an edge the extra weight or speed is wasted, the bit chatters, the rate drops by ratePerOver of itself for each whole edge over (never under minRate), and the bit wears wearPerOver times faster again. A driller sees it on the Rate gauge, hears it and feels the cab shake once it chatters by callOver.",
+    "bandFrom": 0.7,
+    "bonus": 0.3,
+    "ratePerOver": 0.7,
+    "minRate": 0.4,
+    "wearPerOver": 2,
+    "callOver": 0.04
+  },
   "bit": {
     "about": "Bit bounce: a PDC in dolomite above bounceRpm with less than bounceWobKlb loses an extra bouncePctPer10Ft of life every 10 ft. Hard rock (a layer's `hard` factor, Coldspring's deep dolomite: docs/rules/COLDSPRING.md, section 4) drills that many times slower and wears a PDC that many times faster; a tricone's rolling cones feel only hardTriconeWearShare of the extra wear (1.5 hard: a PDC wears 1.5 times as fast, a tricone 1.25 times).",
     "bounceRock": "dolomite",

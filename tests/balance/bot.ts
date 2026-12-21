@@ -28,7 +28,7 @@ import { freezeWarning, linesFrozen, type CrewTrait, type Pace } from '../../src
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
 import { TEACH_OFF_SECONDS, chillUseful, glycolOffered } from '../../src/sim/arctictour';
 import { disconnected, disconnectOffered } from '../../src/sim/riser';
-import { useSavedWell, type WellSpec } from '../../src/sim/data';
+import { ROCKS, useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
 import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem } from '../../src/sim/plan';
@@ -47,6 +47,8 @@ interface Style {
   pace: Pace;
   wobKlb: number;
   rpm: number;
+  /** Never past the rock's sweet spot: eases weight and rotary back to its edges (drilling.ts bitEdge). */
+  feelsEdge: boolean;
   /** Mud: the plan's section mud, plus this much (negative is light). */
   mudOverPlanPpg: number;
   /** Never touches the mud fader except to kill. */
@@ -77,10 +79,10 @@ interface Style {
 }
 
 const STYLES: Record<Driver, Style> = {
-  careful: { heedsCalls: true, speed: 'normal', pace: 'careful', wobKlb: 35, rpm: 170, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
-  greedy: { heedsCalls: false, speed: 'fast', pace: 'push', wobKlb: 45, rpm: 190, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 8, cleanBeforeTrip: false },
-  beginner: { heedsCalls: false, speed: 'normal', pace: 'steady', wobKlb: 30, rpm: 150, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 2, cleanBeforeTrip: false },
-  killer: { heedsCalls: true, speed: 'normal', pace: 'steady', wobKlb: 35, rpm: 170, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
+  careful: { heedsCalls: true, speed: 'normal', pace: 'careful', wobKlb: 35, rpm: 170, feelsEdge: true, mudOverPlanPpg: 0, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
+  greedy: { heedsCalls: false, speed: 'fast', pace: 'push', wobKlb: 45, rpm: 190, feelsEdge: false, mudOverPlanPpg: -0.2, fixedMud: false, shutInBbl: 12, shutInOnLamp: false, reactSeconds: 3, flowChecks: false, steamEarly: false, bitTripPct: 5, chokeGain: 0.0001, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 8, cleanBeforeTrip: false },
+  beginner: { heedsCalls: false, speed: 'normal', pace: 'steady', wobKlb: 30, rpm: 150, feelsEdge: false, mudOverPlanPpg: 0, fixedMud: true, shutInBbl: 8, shutInOnLamp: false, reactSeconds: 15, flowChecks: false, steamEarly: false, bitTripPct: 10, chokeGain: 0.0002, treatH2s: 'atStop', killMarginPsi: 0, tripMarginPpg: 0, jarHits: 2, cleanBeforeTrip: false },
+  killer: { heedsCalls: true, speed: 'normal', pace: 'steady', wobKlb: 35, rpm: 170, feelsEdge: true, mudOverPlanPpg: -0.4, fixedMud: false, shutInBbl: 3, shutInOnLamp: true, reactSeconds: 1, flowChecks: true, steamEarly: true, bitTripPct: 20, chokeGain: 0.0001, treatH2s: 'early', killMarginPsi: 50, tripMarginPpg: 0.1, jarHits: 4, cleanBeforeTrip: true },
 };
 
 /** What one well came to, for the report. */
@@ -355,11 +357,12 @@ export function playWell(
 
     const mud = mudFor(tour, well, style, killMud);
     const losing = tour.live.lossBblMin > 0;
+    const edge = style.feelsEdge ? ROCKS[tour.live.rock] : { edgeWob: 1, edgeRpm: 1 };
     const inputs: Inputs = {
       // A bigger rig's weight fader reaches further; the driver works the
       // triple at the same share of its range as the double.
-      wobKlb: cleaningSince !== null ? 0 : Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1]),
-      rpm: Math.min(style.rpm, rig.rpm[1]),
+      wobKlb: cleaningSince !== null ? 0 : Math.min(style.wobKlb * Math.max(1, rig.wobKlb[1] / 60), rig.wobKlb[1] * edge.edgeWob),
+      rpm: Math.min(style.rpm, rig.rpm[1] * edge.edgeRpm),
       // Gelled mud (Frostbank's cold, a super-deep well's heat): a careful
       // hand brings the pumps up easy after a long stop, as the toolpush says.
       gpm: breakEasy(tour, style) ? Math.floor(arcticTuning.slowStartShare * rig.gpm[1]) : Math.min(losing && driver !== 'greedy' ? 600 : 850, rig.gpm[1]),

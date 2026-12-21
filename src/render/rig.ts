@@ -23,7 +23,7 @@ import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDe
 import { createCabShake, createFloorWork, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
 import { postHandlerSound } from '../audio/handlersounds';
-import { kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
+import { chatterFeel, kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
@@ -1270,6 +1270,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         slipsSet: slipsSeated === false && work.slips === 1,
         kick: kickFeel(state),
         blowout: blow ? Math.max((state.lost?.reason === 'underground' ? 1 : blow.spray) * tuning.shake.sprayShare, blow.fire) : 0,
+        chatter: chatterFeel(state),
         shutIn: modeShown !== null && state.mode === 'shutIn' && modeShown !== 'shutIn',
       },
       dt,
