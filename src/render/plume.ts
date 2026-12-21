@@ -46,6 +46,12 @@ export interface PlumeLook {
   colour: string;
 }
 
+/** What a sooty puff turns into: its colour, hex, and how many times as solid it is. */
+export interface Soot {
+  colour: string;
+  opacity: number;
+}
+
 export interface PlumeFrame {
   /** The clock, real seconds (stands still with reduced motion). */
   time: number;
@@ -59,6 +65,13 @@ export interface PlumeFrame {
   glow?: THREE.Color;
   /** Moves every source by this much (the flare's smoke leaves the flame's tip, which grows). */
   origin?: { x: number; y: number; z: number };
+  /**
+   * What each source gives out now, in their order: how thick (0 to 1) and how
+   * sooty (0 to 1). A puff keeps what its source gave it as it left the stack,
+   * so a burst of black smoke climbs away as one. Leave it out for a plume
+   * that is the same from every source.
+   */
+  sources?: readonly { out: number; soot: number }[];
 }
 
 export interface Plume {
@@ -72,6 +85,7 @@ export interface Plume {
 const VERTEX = /* glsl */ `
   attribute vec3 aSource;
   attribute float aSeed;
+  attribute vec2 aGives;
   uniform float uTime;
   uniform float uLife;
   uniform float uRise;
@@ -84,13 +98,14 @@ const VERTEX = /* glsl */ `
   varying float vAge;
   varying float vSeed;
   varying float vNear;
+  varying vec2 vGives;
   // Cheap repeatable randoms from the puff's seed.
   float hash(float n) { return fract(sin(n) * 43758.5453); }
   void main() {
     float age = fract(uTime / uLife + aSeed);
     float t = age * uLife;
-    // Rises fast out of the stack and slows as it cools (an easing out).
-    float rise = uRise * uLife * (1.0 - pow(1.0 - age, 2.0)) * 0.5;
+    // Rises fast out of the stack and slows as it cools (an easing out); a hard-working engine blows harder.
+    float rise = uRise * (0.55 + 0.45 * aGives.x) * uLife * (1.0 - pow(1.0 - age, 2.0)) * 0.5;
     // Drifts downwind more and more as it rises out of the lee of the rig.
     vec2 drift = uWind * t * (0.35 + 0.65 * age);
     vec2 wander = (vec2(hash(aSeed * 91.7), hash(aSeed * 53.3)) - 0.5) * 2.0 * uSpread * age;
@@ -109,6 +124,7 @@ const VERTEX = /* glsl */ `
     vUv = position.xy + 0.5;
     vAge = age;
     vSeed = aSeed;
+    vGives = aGives;
   }
 `;
 
@@ -118,10 +134,12 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uColour;
   uniform vec3 uGlow;
   uniform float uOpacity;
+  uniform vec4 uSoot;
   varying vec2 vUv;
   varying float vAge;
   varying float vSeed;
   varying float vNear;
+  varying vec2 vGives;
   void main() {
     vec2 p = vUv - 0.5;
     float a = atan(p.y, p.x);
@@ -129,8 +147,8 @@ const FRAGMENT = /* glsl */ `
     float d = length(p) * 2.0 - lump;
     float body = 1.0 - smoothstep(0.35, 1.0, d);
     float life = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));
-    float alpha = body * life * vNear * uOpacity;
-    vec3 c = uColour + uGlow * (1.0 - smoothstep(0.0, 0.35, vAge));
+    float alpha = body * life * vNear * min(1.0, uOpacity * vGives.x * mix(1.0, uSoot.w, vGives.y));
+    vec3 c = mix(uColour, uSoot.rgb, vGives.y) + uGlow * (1.0 - smoothstep(0.0, 0.35, vAge));
     gl_FragColor = vec4(c, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -147,7 +165,7 @@ function seeded(seed: number): () => number {
 }
 
 /** A plume of puffs rising from each of `sources`. */
-export function createPlume(sources: readonly { x: number; y: number; z: number }[], look: PlumeLook, seed = 1): Plume {
+export function createPlume(sources: readonly { x: number; y: number; z: number }[], look: PlumeLook, seed = 1, soot: Soot = { colour: look.colour, opacity: 1 }): Plume {
   const quad = new THREE.PlaneGeometry(1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = quad.index;
@@ -169,10 +187,16 @@ export function createPlume(sources: readonly { x: number; y: number; z: number 
   }
   geometry.setAttribute('aSource', new THREE.InstancedBufferAttribute(source, 3));
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+  const gives = new THREE.InstancedBufferAttribute(new Float32Array(n * 2).map((_, k) => (k % 2 ? 0 : 1)), 2);
+  geometry.setAttribute('aGives', gives);
+  /** Each puff's age when last drawn, as a share of its life: it has just left the stack when this drops. */
+  const ages = new Float32Array(n).fill(2);
   geometry.instanceCount = n;
   quad.dispose();
 
   const day = new THREE.Color(look.colour);
+  const black = new THREE.Color(soot.colour);
+  const sootNow = new THREE.Color();
   const uniforms = {
     uTime: { value: 0 },
     uLife: { value: look.lifeS },
@@ -185,6 +209,7 @@ export function createPlume(sources: readonly { x: number; y: number; z: number 
     uColour: { value: day.clone() },
     uGlow: { value: new THREE.Color(0, 0, 0) },
     uOpacity: { value: look.opacity },
+    uSoot: { value: new THREE.Vector4(0, 0, 0, soot.opacity) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -215,6 +240,19 @@ export function createPlume(sources: readonly { x: number; y: number; z: number 
       strength = dt > 0 ? approach(strength, f.strength, dt / lease.plume.easeS) : f.strength;
       mesh.visible = strength > 0.01;
       if (!mesh.visible) return;
+      if (f.sources) {
+        for (let k = 0; k < n; k++) {
+          const age = (f.time / look.lifeS + seeds[k]!) % 1;
+          if (age < ages[k]!) {
+            const from = f.sources[Math.floor(k / look.puffs)]!;
+            gives.setXY(k, from.out, from.soot);
+            gives.needsUpdate = true;
+          }
+          ages[k] = age;
+        }
+        sootNow.copy(black).multiply(f.lit);
+        uniforms.uSoot.value.set(sootNow.r, sootNow.g, sootNow.b, soot.opacity);
+      }
       uniforms.uTime.value = f.time;
       uniforms.uWind.value.set(f.wind.x, f.wind.z);
       if (f.origin) uniforms.uOrigin.value.set(f.origin.x, f.origin.y, f.origin.z);

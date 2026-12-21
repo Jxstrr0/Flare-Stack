@@ -45,6 +45,7 @@ import { createNightFx } from './night';
 import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
+import { createEngines, powerKw } from './engines';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
 import { countryOf, createLandscape, type Landscape } from './landscape';
@@ -727,8 +728,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const mudFlow = createMudFlow(R.floorHeight);
   scene.add(mudFlow.mesh);
   owned.push(mudFlow);
+  // The gen sets carrying what the rig draws (src/render/engines.ts), on rig v2's baked houses.
+  const genSets = (kitSizes(style) as { genSets?: number }).genSets ?? 2;
+  const engines = createEngines(machines, R.floorHeight, genSets, small);
+  engines.group.visible = false;
+  scene.add(engines.group);
+  owned.push(engines);
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
-  const exhaust = createExhaust(R.floorHeight, (kitSizes(style) as { genSets?: number }).genSets ?? 2, useKit());
+  const exhaust = createExhaust(R.floorHeight, genSets, useKit());
   scene.add(exhaust.group);
   owned.push(exhaust);
   // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
@@ -1049,12 +1056,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       lease.resize(pixelHeight, camera.fov);
       lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
     }
+    engines.group.visible = lease.group.visible;
+    if (engines.group.visible) engines.update({ kw: state.lost ? 0 : powerKw(state.live, travel?.v ?? 0), lit, floods: floodNow.copy(nightTint).multiplyScalar(look.floods ? sodium.floodLevel : 0), time: flickerClock, dt, still: stillNow });
     exhaust.group.visible = !useKit() || rigKind === 'baked';
     if (exhaust.group.visible) {
       exhaust.update({
         airTempF: state.live.airTempF,
-        gpm: state.live.gpm,
-        hoisting: state.mode === 'trip' || state.mode === 'casing' || state.mode === 'connection',
+        engines: engines.state.sets,
         flowOutBblMin: state.live.flowOutBblMin,
         dark: 1 - skyLight,
         wind,
