@@ -241,6 +241,22 @@ The weight can't pass what the string weighs in mud. Past the rig's top
 weight on bit the bit founders (it drills no faster) and wears 0.1% a foot
 per 10 klb over, and the floorhand calls it.
 
+**The sweet spot** (Kelbo, 21 Dec 2026; `bitEdge` in `drilling.ts`, numbers in
+`drilling.json` edge). Each rock has its own best weight and best rotary,
+`edgeWob` and `edgeRpm` in `rock.json`, as shares of the rig's top: soft rock
+wants the bit light and fast, hard rock heavy and slow. From 70% of both edges
+the bit cuts better and better, up to 30% more right on them. Past either one
+the extra is wasted, the bit chatters, the rate falls (70% of itself for a
+whole edge over, never under 40%) and the bit wears faster (an autodriller
+takes half of that out). `edgeNow(state)` tells the screens: the Rate gauge's
+bar fills to this rock's best and goes amber past it, the bit rattles in the
+machinery sound, the cab shakes, and two toolpush tips (`pastWeight`,
+`pastRotary`) say which fader to ease. Riding the edge drills about as fast as
+full faders used to; full faders now do about as well as a careful driver.
+Sliding has no spot, and the brake works on the plain rate, so weight past an
+edge doesn't run away from a steady handle. Par's expert stays at 95% of each
+edge or 40 klb and 180 rpm, whichever is less, which moved par by under 3%.
+
 **The fader** (portrait, and anyone who switches it on) sets the weight
 straight, as before. A connection, flow check, shut-in or trip leaves the bit
 5 ft off bottom with no weight on it.

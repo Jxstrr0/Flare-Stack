@@ -189,6 +189,8 @@ describe("the toolpush tips", () => {
       "lowFlow",
       "dirtyHole",
       "bitBounce",
+      "pastWeight",
+      "pastRotary",
       "bitWorn",
       "losses",
     ]) {

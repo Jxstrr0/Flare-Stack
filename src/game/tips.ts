@@ -15,23 +15,25 @@
 // (localStorage flarestack.tips.v1), not the save, because what a player has
 // learned carries over to a new career.
 
-import { annularVelocityFtMin } from '../sim/drilling';
+import { annularVelocityFtMin, pastEdge } from '../sim/drilling';
 import type { Lesson } from '../sim/data';
-import { dragPct, getWell, holeNow, type TourState } from '../sim/tour';
+import { dragPct, edgeNow, getWell, holeNow, type TourState } from '../sim/tour';
 import alarms from '../data/tuning/alarms.json';
 import drilling from '../data/tuning/drilling.json';
 import tuning from '../data/tuning/tutorial.json';
 
-export const TIPS = ['lowFlow', 'dirtyHole', 'bitBounce', 'bitWorn', 'losses'] as const;
+export const TIPS = ['lowFlow', 'dirtyHole', 'bitBounce', 'pastWeight', 'pastRotary', 'bitWorn', 'losses'] as const;
 export type TipId = (typeof TIPS)[number];
 
 /** The control a tip rings, as the screen knows it. */
-export type TipTarget = 'pumps' | 'wob' | 'bitTrip';
+export type TipTarget = 'pumps' | 'wob' | 'rotary' | 'bitTrip';
 
 export const TIP_TARGET: Record<TipId, TipTarget> = {
   lowFlow: 'pumps',
   dirtyHole: 'wob',
   bitBounce: 'wob',
+  pastWeight: 'wob',
+  pastRotary: 'rotary',
   bitWorn: 'bitTrip',
   losses: 'pumps',
 };
@@ -91,6 +93,11 @@ function sign(id: TipId, tour: TourState): boolean {
       return (drillingNow(tour) || tour.mode === 'connection') && dragPct(tour) >= alarms.drag.warnPct;
     case 'bitBounce':
       return drillingNow(tour) && live.bitBouncing;
+    // Chattering past the rock's sweet spot: the tip is for the fader further past its edge.
+    case 'pastWeight':
+      return pastEdge(edgeNow(tour)) === 'wob';
+    case 'pastRotary':
+      return pastEdge(edgeNow(tour)) === 'rpm';
     case 'bitWorn':
       // Open until the trip brings a new bit (the trip itself is the answer).
       return tour.bit.lifePct <= drilling.calls.bitPct;
@@ -110,6 +117,10 @@ function answering(open: Open, tour: TourState): boolean {
       return drillingNow(tour) && live.wobKlb === 0 && live.rpm > 0 && live.gpm >= cleaningGpm(tour);
     case 'bitBounce':
       return drillingNow(tour) && !live.bitBouncing;
+    case 'pastWeight':
+    case 'pastRotary':
+      // Eased back while still drilling, not just stopped for a connection.
+      return edgeNow(tour) !== null && pastEdge(edgeNow(tour)) === null;
     case 'bitWorn':
       return tour.mode === 'trip';
     case 'losses':

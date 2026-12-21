@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { brakeInCharge, handleToMatch, inputsFrom, loadSettings, newTour } from '../../src/game/session';
 import { feedFtPerSec } from '../../src/sim/hookload';
-import { step } from '../../src/sim/tour';
+import { edgeNow, step } from '../../src/sim/tour';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,7 +57,8 @@ describe('the handle taking over', () => {
     const rop = session.tour.live.ropFtHr;
     expect(rop).toBeGreaterThan(0);
     handleToMatch(session);
-    expect(feedFtPerSec(session.brake ?? 0) * 3600).toBeCloseTo(rop, 6);
+    // The handle is set on the rock's plain rate; the sweet spot's share comes on top.
+    expect(feedFtPerSec(session.brake ?? 0) * 3600 * edgeNow(session.tour)!.rate).toBeCloseTo(rop, 6);
 
     // Handed to the brake at that setting, the weight stays close to the fader's.
     const wob = session.tour.live.wobKlb;
