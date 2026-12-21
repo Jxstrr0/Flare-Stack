@@ -334,7 +334,7 @@
       "at": [[1.3, -1.2, 0.24], [-1.5, 1.6, 0.27]]
     },
     "posture": {
-      "about": "How the crew people hold themselves (src/render/rigkit/body.ts), on the Rocketbox skeleton. toeThickM: sole under the ball of the foot. Work lower than uprightAboveM over their feet bends the back, fully (bendRad) once it is bendOverM lower still, and the knees give up to crouchM. easyKneesM: how far short of locked the knees stay. torsoM: hips to shoulders. armUse: how much of the arm's length they like to work at. shiftM: how far the hips may move over the feet to suit, back when the work is nearer the shoulders than elbowRoomM. swayM and hipDrop: the hips going over the standing foot with each step; restSwayM: over the leg they rest on. effortCrouchM: how much more the knees give when the work is hard. hipHalfM: hip joints from the middle. heelMaxRad: the most a heel lifts; toesUpRad: toes up as the heel lands. The head turns lookSideRad, lookUpRad and lookDownRad at most, and not at all to something further round than lookBehindRad. elbowOut: elbows out from the sides. palmM, palmThickM: the middle of the palm from the wrist. fingersRad: how far each finger joint closes.",
+      "about": "How the crew people hold themselves (src/render/rigkit/body.ts), on the Rocketbox skeleton. toeThickM: sole under the ball of the foot. Work lower than uprightAboveM over their feet bends the back, fully (bendRad) once it is bendOverM lower still, and the knees give up to crouchM. easyKneesM: how far short of locked the knees stay. torsoM: hips to shoulders. armUse: how much of the arm's length they like to work at. shiftM: how far the hips may move over the feet to suit, back when the work is nearer the shoulders than elbowRoomM. swayM and hipDrop: the hips going over the standing foot with each step; restSwayM: over the leg they rest on. effortCrouchM: how much more the knees give when the work is hard. hipHalfM: hip joints from the middle. heelMaxRad: the most a heel lifts; toesUpRad: toes up as the heel lands. The head turns lookSideRad, lookUpRad and lookDownRad at most, and not at all to something further round than lookBehindRad. elbowOut: elbows out from the sides. palmM, palmThickM: the middle of the palm from the wrist. fingersRad: how far each finger joint closes. They breathe breathsPerS times a second, windedPerS more out of breath, the back moving breathRad and windedRad more.",
       "toeThickM": 0.003,
       "uprightAboveM": 1.0,
       "bendOverM": 0.6,
@@ -360,10 +360,14 @@
       "elbowOut": 0.35,
       "palmM": 0.085,
       "palmThickM": 0.03,
-      "fingersRad": 0.8
+      "fingersRad": 0.8,
+      "breathsPerS": 0.24,
+      "windedPerS": 0.4,
+      "breathRad": 0.006,
+      "windedRad": 0.03
     },
     "work": {
-      "about": "How the floor crew work (src/render/crew.ts; Kelbo, 21 Dec 2026: fewer, calmer moves, and it has to look right). A tong hand stands behindBarM out past their tong's crossbar, both hands on it handsApartM either side, and goes with it as it swings. The slips hand works from slipsAt (x, z), beside the table on its housing. The slips hand steps up when the stand is readyM from drilled down, and takes hold of the slips when it is gripM away. Once the work is done they wait leaveAfterS before going back to their spot (the next connection may be close). They reach for a tool within reachM of where they work it, taking about holdS. pushRad: how far they lean into the tongs for torque; driveRad: how far they lean to push a tong in, or back to haul it out, at driveMps or faster. Standing about, they change legs every restS seconds (from, to). A hand with nothing to do looks somewhere new every lookS seconds (from, to).",
+      "about": "How the floor crew work (src/render/crew.ts; Kelbo, 21 Dec 2026: fewer, calmer moves, and it has to look right). A tong hand stands behindBarM out past their tong's crossbar, both hands on it handsApartM either side, and goes with it as it swings. The slips hand works from slipsAt (x, z), beside the table on its housing. The slips hand steps up when the stand is readyM from drilled down, and takes hold of the slips when it is gripM away. Once the work is done they wait leaveAfterS before going back to their spot (the next connection may be close). They reach for a tool within reachM of where they work it, taking about holdS. pushRad: how far they lean into the tongs for torque; driveRad: how far they lean to push a tong in, or back to haul it out, at driveMps or faster. giveRad, giveEase, giveDamping: the swing through their back as the tong bites or lets go, a spring that dies away. Hard work winds them in tiresS seconds, and they stoop stoopRad until they have their breath back, up to restedS later. The slips hand leans clearRad back out of the way as the block comes down past them (from blockNearM up), and anyone free watches it moving faster than blockMps under blockWatchM. Standing about, they change legs every restS seconds (from, to). A hand with nothing to do looks somewhere new every lookS seconds (from, to).",
       "behindBarM": 0.42,
       "handsApartM": 0.17,
       "slipsAt": [0.94, 0],
@@ -375,8 +379,30 @@
       "pushRad": 0.28,
       "driveRad": 0.26,
       "driveMps": 0.6,
+      "giveRad": 0.03,
+      "giveEase": 9,
+      "giveDamping": 0.35,
+      "tiresS": 3,
+      "restedS": 22,
+      "stoopRad": 0.09,
+      "clearRad": 0.12,
+      "blockNearM": 3.5,
+      "blockWatchM": 14,
+      "blockMps": 0.4,
       "restS": [4, 11],
       "lookS": [2.5, 7]
+    },
+    "gestures": {
+      "about": "What a free hand does between jobs (src/render/crew.ts says when, rigkit/body.ts draws it). signal: the slips hand's hoisting sign to the driller once the slips are out, a hand up, going round; brow: a wipe of the forehead after hard work; hips: one or both hands on their hips, one of the crew at a time, every everyS seconds for hipsS (from, to). Hands go up and down at up to perS of the way a second, eased by ease. Each: at, the middle of the palm from the middle of the hips, or from the top of the neck if onHead (out to that hand's side, up, ahead), m; the way the fingers, the palm and the elbow point the same way; curl, how closed the hand is; round, how far it swings out on its way there; and once there it moves by sweep to and fro, or round a circle of circleM, perS times a second.",
+      "everyS": [7, 24],
+      "hipsS": [5, 11],
+      "signalS": 2.6,
+      "browS": 1.9,
+      "perS": 1.6,
+      "ease": 9,
+      "hips": { "at": [0.19, 0.06, 0.05], "onHead": false, "fingers": [-0.25, -0.35, 0.9], "palm": [-1, 0, 0], "elbow": [1, 0, -0.35], "curl": 0.5, "round": [0.06, 0, 0], "sweep": [0, 0, 0], "circleM": 0, "perS": 0 },
+      "brow": { "at": [0.01, 0.065, 0.18], "onHead": true, "fingers": [-1, 0.15, 0], "palm": [0, 0, 1], "elbow": [0.8, -0.35, 0.5], "curl": 0.4, "round": [0.06, 0, 0.16], "sweep": [0.05, 0, 0], "circleM": 0, "perS": 0.7 },
+      "signal": { "at": [0.3, 0.92, 0.12], "onHead": false, "fingers": [0, 1, 0], "palm": [0.7, 0, 0.7], "elbow": [0.9, -0.4, 0.1], "curl": 0.7, "round": [0.05, 0, 0.08], "sweep": [0, 0, 0], "circleM": 0.045, "perS": 1.1 }
     },
     "members": [
       {"id": "floorhand1", "job": "leadTong", "at": [-2.2, 0, 1.65], "reactS": 0.5, "route": [[-2.3, 0, 0.6], [-1.6, 0, -0.9], [-0.45, 0, -1.7], [-0.3, 0, -4.6], [0, -0.2, -5.2], [0, -3.1, -16], [0, -3.1, -29]]},

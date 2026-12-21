@@ -17,11 +17,12 @@
 
 import * as THREE from 'three';
 import tuning from '../../data/tuning/render.json';
-import type { BodyPose, Runner } from '../crew';
+import { newGrip, type BodyPose, type Grip, type Runner } from '../crew';
 import { angleTo, floorUnder, type Foot } from '../gait';
 import { Glide, smooth } from '../pose';
 
 const P = tuning.crew.posture;
+const G = tuning.crew.gestures;
 
 export interface Body {
   /** Standing, stepping, climbing and working: from their gait and their hands. */
@@ -170,6 +171,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   const shifted = new Glide(0, 0.35, 9);
   const lookYaw = new Glide(0, 2.4, 6);
   const lookPitch = new Glide(0, 2, 6);
+  let breath = Math.random() * 6;
   /** How far each heel was up as it left the ground, radians. */
   const heelAtLift = [0, 0];
 
@@ -186,6 +188,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   const basis = new THREE.Matrix4();
   const q1 = new THREE.Quaternion();
   const q2 = new THREE.Quaternion();
+  const hipsMid = new THREE.Vector3();
   const end = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
   const gripQ = new THREE.Quaternion();
@@ -252,6 +255,23 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
     return -toesUp * (1 - smooth(f.since / 0.16));
   }
 
+  /** A direction given from the body's own side (left and right mirrored by `s`), up and ahead, in the world. */
+  function inBody(out: THREE.Vector3, [x, y, z]: number[], s: number, h: number): THREE.Vector3 {
+    return out.set(x! * s * Math.cos(h) + z! * Math.sin(h), y!, z! * Math.cos(h) - x! * s * Math.sin(h));
+  }
+  /** Where a free hand goes for a gesture, `t` seconds into it: a place from the middle of the hips (or the head), moved to and fro by `sweep` or round by `circleM`, `perS` times a second. */
+  const own: Grip = newGrip();
+  function place(g: (typeof G)['hips'], s: number, t: number, h: number): Grip {
+    const turn = 2 * Math.PI * g.perS * t;
+    const to = [0, 1, 2].map((k) => g.at[k]! + g.sweep[k]! * Math.sin(turn));
+    to[0]! += g.circleM * Math.cos(turn);
+    to[2]! += g.circleM * Math.sin(turn);
+    inBody(own.at, to, s, h).add(g.onHead ? placeOf(v1, head) : hipsMid);
+    inBody(own.fingers, g.fingers, s, h).normalize();
+    inBody(own.palm, g.palm, s, h).addScaledVector(own.fingers, -own.palm.dot(own.fingers)).normalize();
+    return own;
+  }
+
   return {
     pose(p, dt) {
       const { gait, grips, hold } = p;
@@ -277,7 +297,11 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
       const workY = v1.y - floor;
       const workAhead = (v1.x - gait.x) * sin + (v1.z - gait.z) * cos;
       const low = smooth((P.uprightAboveM - workY) / P.bendOverM);
-      const bend = (P.bendRad * low) * hold + p.lean;
+      // Out of breath, the back and shoulders rise and fall further and faster.
+      const tired = p.tired ?? 0;
+      breath += dt * (P.breathsPerS + P.windedPerS * tired) * 2 * Math.PI;
+      const breathe = Math.sin(breath) * (P.breathRad + P.windedRad * tired);
+      const bend = (P.bendRad * low) * hold + p.lean - breathe;
       const stand = hipY - P.easyKneesM;
       // The knees give until the arms are at an easy stretch to the work from
       // where they stand; what's left over, the hips move over the feet.
@@ -334,6 +358,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
       q1.setFromAxisAngle(Z, bend * 0.25);
       for (const s of spine) s.quaternion.multiply(q1);
       root.updateMatrixWorld(true);
+      placeOf(hipsMid, pelvis);
 
       // --- The legs --------------------------------------------------------------
       gait.feet.forEach((f, i) => {
@@ -391,37 +416,47 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
       for (const b of [neck, head]) b.quaternion.multiply(q1).multiply(q2);
 
       // --- The arms ------------------------------------------------------------------
-      if (hold > 0.001) {
-        refresh(neck); // the shoulders hang from it
-        for (const i of [0, 1] as const) {
-          const l = arms[i];
-          const g = grips[i];
-          const s = i === 0 ? 1 : -1;
-          for (const b of [l.upper.parent!, l.upper, l.lower, l.end]) refresh(b);
-          // The hand's own turn on the grip: x along the fingers, y out of the palm.
-          facing(gripQ, g.fingers, hinge.crossVectors(g.fingers, g.palm).normalize());
-          turnOf(handQ, l.end).slerp(gripQ, hold);
-          // The elbow's side: as it hangs, turning to out and down as they take hold.
-          placeOf(shoulder, l.upper);
-          placeOf(end, l.end);
-          dir.subVectors(end, shoulder).normalize();
-          pole.subVectors(placeOf(joint, l.lower), shoulder);
-          pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      refresh(neck); // the shoulders hang from it
+      refresh(head);
+      for (const i of [0, 1] as const) {
+        const l = arms[i];
+        const s = i === 0 ? 1 : -1;
+        const shoulders = l.upper.parent!;
+        // On a tool, or free and doing something of their own (never both).
+        const free = (i === 0 ? p.gesture?.left : p.gesture?.right) ?? 0;
+        const doing = free > 0.001 ? G[p.gesture!.is] : null;
+        const w = doing ? free : hold;
+        if (w <= 0.001) continue;
+        const g = doing ? place(doing, s, p.gesture!.t, h) : grips[i];
+        for (const b of [shoulders, l.upper, l.lower, l.end]) refresh(b);
+        // The hand's own turn on the grip: x along the fingers, y out of the palm.
+        facing(gripQ, g.fingers, hinge.crossVectors(g.fingers, g.palm).normalize());
+        turnOf(handQ, l.end).slerp(gripQ, w);
+        // The elbow's side: as it hangs, turning to out and down as they take hold.
+        placeOf(shoulder, l.upper);
+        placeOf(end, l.end);
+        dir.subVectors(end, shoulder).normalize();
+        pole.subVectors(placeOf(joint, l.lower), shoulder);
+        pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+        if (doing) inBody(side, doing.elbow, s, h);
+        else {
           const out = (P.elbowOut + low * 0.4) * (1 - (p.snug ?? 0));
-          side.set(cos * s * out - sin * 0.35, -0.75 * (1 - low * 0.6), -sin * s * out - cos * 0.35).normalize();
-          pole.lerp(side, hold);
-          // The wrist, back from the middle of the palm.
-          target.copy(g.at).addScaledVector(g.fingers, -P.palmM).addScaledVector(g.palm, -P.palmThickM);
-          reach(l, end.lerp(target, hold), pole);
-          // Half of the hand's turn is in the forearm, as in a real one.
-          turnOf(q2, l.lower).invert().multiply(handQ);
-          const twist = 2 * Math.atan2(q2.x, q2.w);
-          l.lower.quaternion.multiply(q1.setFromAxisAngle(X, angleTo(0, twist) * 0.5 * hold));
-          refresh(l.lower);
-          turnTo(l.end, handQ);
-          q1.setFromAxisAngle(Z, P.fingersRad * smooth((hold - 0.6) / 0.4));
-          for (const b of fingers[i]!) b.quaternion.multiply(q1);
+          side.set(cos * s * out - sin * 0.35, -0.75 * (1 - low * 0.6), -sin * s * out - cos * 0.35);
         }
+        pole.lerp(side.normalize(), w);
+        // The wrist, back from the middle of the palm. A free hand goes round in front of them, not through them.
+        target.copy(g.at).addScaledVector(g.fingers, -P.palmM).addScaledVector(g.palm, -P.palmThickM);
+        end.lerp(target, w);
+        if (doing) end.addScaledVector(inBody(side, doing.round, s, h), 4 * w * (1 - w));
+        reach(l, end, pole);
+        // Half of the hand's turn is in the forearm, as in a real one.
+        turnOf(q2, l.lower).invert().multiply(handQ);
+        const twist = 2 * Math.atan2(q2.x, q2.w);
+        l.lower.quaternion.multiply(q1.setFromAxisAngle(X, angleTo(0, twist) * 0.5 * w));
+        refresh(l.lower);
+        turnTo(l.end, handQ);
+        q1.setFromAxisAngle(Z, P.fingersRad * smooth((w - 0.6) / 0.4) * (doing?.curl ?? 1));
+        for (const b of fingers[i]!) b.quaternion.multiply(q1);
       }
       settle(dt);
     },
