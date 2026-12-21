@@ -34,6 +34,11 @@ export function dayOfYear(month: number, day: number): number {
   return n;
 }
 
+/** The date `days` after a month and day, over the month's end and the new year. */
+export function dateAfter(start: { month: number; day: number }, days: number): { month: number; day: number } {
+  return monthDay(((dayOfYear(start.month, start.day) + days - 1) % 365) + 1);
+}
+
 /** A day of the year back into a month and day. */
 export function monthDay(doy: number): { month: number; day: number } {
   let left = Math.max(1, Math.round(doy));

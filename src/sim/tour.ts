@@ -94,6 +94,7 @@ import {
   ropFtPerHr,
   type HoleGeometry,
 } from './drilling';
+import { lamps } from './alarms';
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
@@ -709,7 +710,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const region = regionOf(well);
   updateWeather(state, well, region, streams.weather);
   // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
-  if (updateSea(state, well, region, streams.sea, dt)) startCasingJob(state, well, region, streams);
+  if (updateSea(state, well, region, streams.sea, dt) && !casingRefused(state)) startCasingJob(state, well, region, streams);
   // The semi's riser: gas past the stack, the storm call, the disconnect.
   if (updateRiser(state, well, region, streams.incident, dt) === 'disconnectNow' && state.mode !== 'shutIn') act(state, 'shutIn');
 
@@ -867,7 +868,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     // when it gets there; with the pumps off it rides up as its own slug.
     const total = byFluid.gas + byFluid.oil + byFluid.water;
     if (gpm > 0 && byFluid.water > 0 && total > 0) {
-      state.water.parcels.push({ bbl: (influxBbl * byFluid.water) / total, outAtBbl: state.circulatedBbl + annulusBbl(depth, holeNow(state)) });
+      // Water that comes up within waterParcelBbl of pumping of the last lot joins it,
+      // so a long flow doesn't fill the save with an entry for every second.
+      const water = (influxBbl * byFluid.water) / total;
+      const outAtBbl = state.circulatedBbl + annulusBbl(depth, holeNow(state));
+      const last = state.water.parcels[state.water.parcels.length - 1];
+      if (last && outAtBbl - last.outAtBbl < drill.mud.waterParcelBbl) last.bbl += water;
+      else state.water.parcels.push({ bbl: water, outAtBbl });
     }
     washOut(state, well, region, hole.layers, kickScale * minutes);
   }
@@ -1228,6 +1235,7 @@ export function act(state: TourState, action: Action): boolean {
       return true;
 
     case 'runCasing': {
+      if ((state.mode === 'td' || state.mode === 'casingPoint') && casingRefused(state)) return false;
       if (state.mode === 'td') {
         // A call-out drilled through the sand without a kick: back to its crew.
         if (state.chair) {
@@ -1250,6 +1258,18 @@ export function act(state: TourState, action: Action): boolean {
       return true;
     }
   }
+}
+
+/**
+ * No casing, and no handover, while the well flows: more coming out than the
+ * pumps put in (at TD or a casing point they are off), or KICK lit. The
+ * toolpush says to shut in first. Returns true if the job is refused.
+ */
+function casingRefused(state: TourState): boolean {
+  const { flowOutBblMin, gpm } = state.live;
+  const flowing = flowOutBblMin - gpm / 42 > drill.flowCheck.flowingBblPerMin || lamps(state).kick !== 'off';
+  if (flowing) say(state.radio, state.seconds, 'toolpush', 'radio.casingFlowing', 'danger', {}, 0);
+  return flowing;
 }
 
 /** What the tour has cost so far, dollars. */

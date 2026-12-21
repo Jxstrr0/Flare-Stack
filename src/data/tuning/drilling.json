@@ -51,7 +51,8 @@
     "dragPerSwellPct": 0.5
   },
   "mud": {
-    "about": "The hopper mixes the pit toward the mud fader's weight at about mixPpgPer10Min per pump, whether or not the pumps are running; the hole only sees the new weight as it is pumped round. Drilled solids push the pit weight up driftPpgPer1000Ft (plan v2: 0.08, or 0.03 with better shakers). Weighting up costs weightUpDollarsPerPpgBbl.",
+    "about": "The hopper mixes the pit toward the mud fader's weight at about mixPpgPer10Min per pump, whether or not the pumps are running; the hole only sees the new weight as it is pumped round. Drilled solids push the pit weight up driftPpgPer1000Ft (plan v2: 0.08, or 0.03 with better shakers). Weighting up costs weightUpDollarsPerPpgBbl. Formation water on its way up is tracked in lots of about waterParcelBbl of pumping.",
+    "waterParcelBbl": 5,
     "mixPpgPer10Min": 0.1,
     "driftPpgPer1000Ft": 0.08,
     "dollarsPerBbl": 45,
