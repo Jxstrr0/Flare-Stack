@@ -1002,27 +1002,45 @@ export function tradeIn(career: Career): number {
   return Math.round(career.rigSpent * careerTuning.tradeInShare);
 }
 
-/** What moving to another rig costs after the trade-in, dollars. */
+/**
+ * What moving to another rig costs after the trade-in, dollars. Below zero
+ * when the old rig is worth more than the new one: Sundog is paid the rest.
+ */
 export function rigCost(career: Career, rig: RigId): number {
-  return Math.max(0, RIGS[rig].price - tradeIn(career));
+  return RIGS[rig].price - tradeIn(career);
+}
+
+/**
+ * True when Sundog can move to another rig now: money on hand for one that
+ * costs something, and at any balance for a trade down that costs nothing.
+ * That trade is the way out for a career in debt on a rig with no work.
+ */
+export function canPayForRig(career: Career, rig: RigId): boolean {
+  const cost = rigCost(career, rig);
+  return cost <= 0 || career.money >= cost;
+}
+
+/** True when a trade down that costs nothing (canPayForRig) is open to this rank. */
+export function canTradeDown(career: Career): boolean {
+  return rigsFor(rankOf(career)).some((rig) => rig !== career.rig && rigCost(career, rig) <= 0);
 }
 
 /**
  * Moves Sundog to another rig: the old one goes as a trade-in with its rig
- * kit; kit that travels comes along.
+ * kit; kit that travels comes along. A trade down pays out what the trade-in
+ * is worth past the new rig's price.
  */
 export function buyRig(career: Career, rig: RigId): Career | ShopRefusal {
   if (rig === career.rig) return 'sameRig';
   if (!rigsFor(rankOf(career)).includes(rig)) return 'rank';
-  const cost = rigCost(career, rig);
-  if (career.money < cost) return 'money';
+  if (!canPayForRig(career, rig)) return 'money';
   // Kit that travels comes along; kit built into the new rig (the triple's
   // autodriller) comes with it, new.
   const built = (RIGS[rig].comesWith ?? []) as UpgradeId[];
   const kept = career.upgrades.filter((u) => KIT_DATA[u.id].kind === 'travels' && !built.includes(u.id));
   return {
     ...career,
-    money: career.money - cost,
+    money: career.money - rigCost(career, rig),
     rig,
     rigSpent: RIGS[rig].price,
     upgrades: [...kept, ...built.map((id) => ({ id, secondHand: false }))],

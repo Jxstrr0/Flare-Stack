@@ -19,6 +19,8 @@ import {
   playerCanDrill,
   promotionProgress,
   RANKS,
+  canPayForRig,
+  canTradeDown,
   rigCost,
   rankOf,
   rigsFor,
@@ -244,7 +246,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
-    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : 'career.board.empty') : null,
+    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : canTradeDown(career) ? 'career.board.emptyTrade' : 'career.board.empty') : null,
     locked: lockedLines(career),
     crew: crewCard(career, f, target),
     hands: handsCard(career),
@@ -559,14 +561,14 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
     return {
       rig,
       title: tDynamic(`report.rig.${rig}`),
-      facts: t('career.rig.facts', {
+      facts: t(cost < 0 ? 'career.rig.factsBack' : 'career.rig.facts', {
         price: f.money(RIGS[rig].price),
         tradeIn: f.money(tradeIn(career)),
         current: tDynamic(`career.rig.${career.rig}`),
-        cost: f.money(cost),
+        cost: f.money(Math.abs(cost)),
       }),
       buy: allowed
-        ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: career.money >= cost }
+        ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: canPayForRig(career, rig) }
         : null,
       addToFleet: fleetButton(career, rig, f),
       note: [

@@ -110,7 +110,9 @@ two taps on the career screen) costs `quitReputation` (5).
   in for half of what was spent on it (its price plus its rig kit); kit
   marked "rig" goes with it, kit that travels comes along. The triple and
   the heavy rig come with their own autodriller, new (`comesWith` in
-  `rigs.json`).
+  `rigs.json`). A trade down pays Sundog what is left of the trade-in, and
+  goes through at any balance: it is the way out for a career in debt on an
+  offshore or Arctic rig with no well on the board (`canTradeDown`).
 - Some kit fits only the big rigs (`rigs` in `upgrades.json`): the shop
   doesn't offer it on a smaller one, and `buyKit` refuses it (`'rig'`).
 
