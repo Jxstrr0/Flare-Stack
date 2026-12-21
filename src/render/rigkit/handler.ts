@@ -326,8 +326,8 @@ function buildCatwalk(p: Parts, l: Layout, small: boolean): Catwalk {
     p.add(trough, box(0.06, 0.26, L, cut), paint, { at: [x * 0.4, 0.05, -L / 2] });
     p.add(trough, box(0.1, 0.035, L, 0), paint, { at: [x * 0.4, 0.19, -L / 2], worn: 0.5 });
     // The vee's plates, worn bright down the middle where pipe slides.
-    p.add(trough, box(0.38, 0.02, L - 0.1, 0), 'steel', { at: [x * 0.2, 0.09, -L / 2], turn: [0, 0, x * 0.32] });
-    p.add(trough, box(0.075, 0.022, L - 0.1, 0), 'bright', { at: [x * 0.04, 0.035, -L / 2], turn: [0, 0, x * 0.32], worn: 1 });
+    p.add(trough, box(0.38, 0.02, L - 0.1, 0), 'steel', { at: [x * 0.2, 0.06, -L / 2], turn: [0, 0, x * 0.32] });
+    p.add(trough, box(0.075, 0.022, L - 0.1, 0), 'bright', { at: [x * 0.04, 0.008, -L / 2], turn: [0, 0, x * 0.32], worn: 1 });
     // Wheels on the rails, front and back.
     for (const z of [-0.6, -L + 0.4]) p.add(trough, rod(0.1, 0.07, small ? 8 : 12), 'steelDark', { at: [x * 0.36, -0.07, z], turn: [0, 0, Math.PI / 2], worn: 0.5 });
   }
@@ -339,9 +339,9 @@ function buildCatwalk(p: Parts, l: Layout, small: boolean): Catwalk {
   for (const x of [-1, 1]) p.add(trough, box(0.065, 0.12, 0.34, 0), 'yellow', { at: [x * 0.403, 0.05, -0.2], worn: 0.4 });
 
   const skate = p.bone();
-  p.add(skate, box(0.34, 0.2, 0.42, cut), 'blue', { at: [0, 0.16, -0.24], worn: 0.2 });
-  p.add(skate, box(0.2, 0.2, 0.04, 0), 'bright', { at: [0, 0.13, -0.02], worn: 1 });
-  p.add(skate, rod(0.035, 0.5, 6), 'grease', { at: [0, 0.05, -0.3], turn: [0, 0, Math.PI / 2] });
+  p.add(skate, box(0.34, 0.2, 0.42, cut), 'blue', { at: [0, 0.23, -0.24], worn: 0.2 });
+  p.add(skate, box(0.2, 0.2, 0.04, 0), 'bright', { at: [0, 0.2, -0.02], worn: 1 });
+  p.add(skate, rod(0.035, 0.5, 6), 'grease', { at: [0, 0.13, -0.3], turn: [0, 0, Math.PI / 2] });
 
   // The arms that lift a joint off the rack and roll it in.
   const kicker = p.bone();

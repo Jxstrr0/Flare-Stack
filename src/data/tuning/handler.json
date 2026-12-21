@@ -70,7 +70,7 @@
     "rollS": 1.6,
     "pushS": 3,
     "waitOutM": 0.7,
-    "pipeOverM": 0.1,
+    "pipeOverM": 0.13,
     "latchM": 0.36
   },
   "sound": {

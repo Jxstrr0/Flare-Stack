@@ -51,7 +51,7 @@ function jointGeometry(sides: number): THREE.BufferGeometry {
     place(turned([[PIPE_R, -J + T + 0.05], [PIPE_R, -T - 0.07]], sides), 'pipe', { worn: 0.15 }),
     // The pin end.
     place(turned([[0.05, -J], [TOOL_JOINT_R, -J + 0.012], [TOOL_JOINT_R, -J + T - 0.02], [PIPE_R, -J + T + 0.05]], sides), 'bright', { worn: 0.5 }),
-    place(new THREE.PlaneGeometry(0.035, 2.4), 'white', { at: [0, -J + 1.9, PIPE_R + 0.002], worn: 0.6 }),
+    place(new THREE.PlaneGeometry(0.035, 0.9), 'white', { at: [0, -J + 1.6, PIPE_R + 0.002], worn: 0.6 }),
   ]);
 }
 

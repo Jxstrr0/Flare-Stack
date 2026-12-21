@@ -49,6 +49,7 @@ import { createLease } from './lease';
 import { countryOf, createLandscape, type Landscape } from './landscape';
 import { createShadows } from './shadows';
 import { createShakerCam } from './shakercam';
+import handlerTuning from '../data/tuning/handler.json';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
@@ -1354,6 +1355,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       if (!off?.[i]) shadows.stand(x, y, z, S.handRadius, S.handHighM);
     });
     tools.shadows(shadows.add);
+    const [colX, colZ] = handlerTuning.racker.column as [number, number];
+    if (handlerFitted) shadows.add(colX, 0, colZ, 0.3, 0.3, 0.3, 0, S.contactDark);
     const T = S.topDrive;
     shadows.add(0, 0, 0, T.half, T.half, T.radius, 0, T.dark * Math.max(0, 1 - quillM / T.fromM));
     if (lease.group.visible) lease.shadows(shadows.add, sunThrough);

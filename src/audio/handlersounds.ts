@@ -1,7 +1,7 @@
 // The pipe handler's recorded sounds (DOG-SFX-HND-0001 to 0006, ElevenLabs
-// sound effects, 19 Dec 2026; credits in CREDITS.md). The 3D handler
-// (src/render/rigkit/handler.ts) knows when its machines start to move, so
-// it posts a sound here at that moment; src/audio/synth.ts takes what has
+// sound effects, 19 Dec 2026; credits in CREDITS.md). The handler's
+// order of work (src/render/rigkit/pipework.ts) knows when its machines start
+// to move, so rig.ts posts a sound here at that moment; src/audio/synth.ts takes what has
 // been posted once a frame and plays it on the machinery bus.
 //
 // A small queue rather than a cue from the sim, because the machines' timing
