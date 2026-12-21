@@ -46,6 +46,7 @@ import { createMudFlow } from './mudflow';
 import { createEngines, powerKw } from './engines';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
+import { createLoader } from './loader';
 import { countryOf, createLandscape, type Landscape } from './landscape';
 import { createShadows } from './shadows';
 import { createShakerCam } from './shakercam';
@@ -668,6 +669,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
   // What every machine the game builds is made of (machine.ts): one worn-paint material.
   const machines = own(createMachineKit(small));
+  // The same for the ones out on the lease, which take the floods' light another way (lease.json yard).
+  const yard = own(createMachineKit(small));
 
   // --- Moving parts: top drive, block, drilling line, drawworks, pipe ----
   // One mesh and one draw call (hoist.ts), with the drawworks and the lines.
@@ -726,16 +729,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   owned.push(mudFlow);
   // The gen sets carrying what the rig draws (src/render/engines.ts), on rig v2's baked houses.
   const genSets = (kitSizes(style) as { genSets?: number }).genSets ?? 2;
-  const engines = createEngines(machines, R.floorHeight, genSets, small);
+  const engines = createEngines(yard, R.floorHeight, genSets, small);
   engines.group.visible = false;
   scene.add(engines.group);
   owned.push(engines);
+  // The loader shuttling mud sacks across the lease (src/render/loader.ts), rig v2's land rigs only.
+  const loader = createLoader(yard, R.floorHeight, small);
+  loader.group.visible = false;
+  scene.add(loader.group);
+  owned.push(loader);
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
   const exhaust = createExhaust(R.floorHeight, genSets, useKit());
   scene.add(exhaust.group);
   owned.push(exhaust);
   // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
-  const lease = createLease(R.floorHeight, kitSizes(style).padHalf);
+  const lease = createLease(R.floorHeight, kitSizes(style).padHalf, small);
   lease.group.visible = false;
   scene.add(lease.group);
   owned.push(lease);
@@ -760,8 +768,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // on a bigger floor the rail is further out.
   painter.board.position.z += R.floorHalf - R0.floorHalf;
   scene.add(painter.board);
-  painter.adoptColour(machines.colours.yellow, 'mast');
-  painter.adoptColour(machines.colours.blue, 'machinery');
+  for (const kit of [machines, yard]) {
+    painter.adoptColour(kit.colours.yellow, 'mast');
+    painter.adoptColour(kit.colours.blue, 'machinery');
+  }
   painter.adopt(scene);
   // The rig's wear (render.json wear): grime and rust from the wells since
   // it was bought or last had kit fitted, on rig v2's bake.
@@ -771,6 +781,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     wear = (look?.wells ?? 0) / tuning.wear.fullAfterWells;
     baked?.setWear?.(wear);
     machines.setWear(wear);
+    yard.setWear(wear);
   });
   owned.push(painter, { dispose: () => void stopLook() });
 
@@ -1053,7 +1064,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
     }
     engines.group.visible = lease.group.visible;
-    if (engines.group.visible) engines.update({ kw: state.lost ? 0 : powerKw(state.live, travel?.v ?? 0), lit, floods: floodNow.copy(nightTint).multiplyScalar(look.floods ? sodium.floodLevel : 0), time: flickerClock, dt, still: stillNow });
+    if (engines.group.visible) engines.update({ kw: state.lost ? 0 : powerKw(state.live, travel?.v ?? 0), lit, time: flickerClock, dt, still: stillNow });
+    loader.group.visible = lease.group.visible && (siteKind === 'land' || siteKind === 'arctic');
+    // In a blowout the operator has run for it: the loader stands where it was.
+    if (loader.group.visible) loader.update({ dt: stillNow || state.lost ? 0 : dt, time: flickerClock, dark: 1 - skyLight, pixels: pixelHeight / (2 * Math.tan((camera.fov * DEG) / 2)) });
     exhaust.group.visible = !useKit() || rigKind === 'baked';
     if (exhaust.group.visible) {
       exhaust.update({
@@ -1097,13 +1111,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     if (look.floods) lit.add(floodNow.copy(floodLight).multiplyScalar(sodium.floodLevel));
     painter.setLight(lit);
     // The machines mirror the sky and the pad, and glint in the sun (machine.ts).
-    machines.setLight({
+    const machineLight = {
       sky: skyUniforms.uHorizon.value,
       ground: skyUniforms.uGround.value,
       sunDir,
       sun: machineSun.copy(sun.color).multiplyScalar(Math.min(1, look.sun * 0.5)),
       snow: siteKind === 'jackup' || siteKind === 'semi' ? w.cover * 0.5 : w.cover,
-    });
+    };
+    machines.setLight(machineLight);
+    yard.setLight(machineLight);
+    yard.material.color.setScalar(1);
+    if (look.floods) yard.material.color.add(floodNow.copy(nightTint).multiplyScalar(sodium.floodLevel * leaseTuning.yard.floodGain));
     // Snow falling, and blown off the ground on a windy day (driven hard along the wind).
     const flakes = Math.max(w.snowfall, w.blow * 0.9);
     snow.points.visible = flakes > 0.01;
@@ -1329,6 +1347,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const T = S.topDrive;
     shadows.add(0, 0, 0, T.half, T.half, T.radius, 0, T.dark * Math.max(0, 1 - quillM / T.fromM));
     if (lease.group.visible) lease.shadows(shadows.add, sunThrough);
+    if (loader.group.visible) loader.shadows(shadows.add, sunThrough);
     shadows.end();
   }
 

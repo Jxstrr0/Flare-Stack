@@ -134,8 +134,6 @@ export interface EnginesInput {
   kw: number;
   /** What lights a surface out in the air this frame. */
   lit: THREE.Color;
-  /** The floods' light on the lease now, colour times level (black by day). */
-  floods: THREE.Color;
   /** Real seconds (stands still with reduced motion). */
   time: number;
   /** Real seconds since the last drawn frame. */
@@ -224,11 +222,12 @@ export function createEngines(kit: MachineKit, floorHeight: number, count: numbe
   const caps = new THREE.InstancedMesh(cap.geometry, kit.material, count * 2);
 
   const all = [houses, fans, discs, caps];
-  const painted = [houses, fans, caps];
+  // Round the lot of them, stacks and all, so a view that looks away (the
+  // shaker camera's) doesn't draw them.
+  const around = new THREE.Box3().setFromPoints(at).expandByVector(new THREE.Vector3(3, 6.5, 5)).getBoundingSphere(new THREE.Sphere());
   for (const m of all) {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // Spread along the pad: three would cull them by the first one's place.
-    m.frustumCulled = false;
+    m.boundingSphere = around;
     group.add(m);
   }
 
@@ -237,22 +236,13 @@ export function createEngines(kit: MachineKit, floorHeight: number, count: numbe
   const turn = new THREE.Matrix4();
   const where = new THREE.Vector3();
   const colour = new THREE.Color('#c9cdd0');
-  const flooded = new THREE.Color();
-  const gain = new THREE.Color();
 
   return {
     group,
     state: plant,
-    update({ kw, lit, floods, time, dt, still }) {
+    update({ kw, lit, time, dt, still }) {
       plant.step(kw, dt, still);
       discMaterial.uniforms.uColour!.value.copy(colour).multiply(lit).multiplyScalar(0.55);
-      // The bake's night light reaches the engine houses; three's floods, aimed
-      // at the rig floor, don't: the parts take it as a stronger colour.
-      flooded.setScalar(1).add(gain.copy(floods).multiplyScalar(G.floodGain));
-      for (const m of painted) {
-        for (let k = 0; k < m.count; k++) m.setColorAt(k, flooded);
-        m.instanceColor!.needsUpdate = true;
-      }
       at.forEach((base, i) => {
         const s = plant.sets[i]!;
         const shake = still ? 0 : G.shakeM * s.turning * (0.25 + 0.75 * s.load);

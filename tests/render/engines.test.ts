@@ -73,7 +73,7 @@ describe('the engines’ parts', () => {
   it('stay four draw calls and light on Lite', () => {
     const kit = createMachineKit(true);
     const engines = createEngines(kit, 9, 4, true);
-    engines.update({ kw: 1500, lit: new THREE.Color(1, 1, 1), floods: new THREE.Color(0, 0, 0), time: 1, dt: 1 / 30, still: false });
+    engines.update({ kw: 1500, lit: new THREE.Color(1, 1, 1), time: 1, dt: 1 / 30, still: false });
     const meshes = engines.group.children as THREE.InstancedMesh[];
     expect(meshes.length).toBe(4);
     const triangles = meshes.reduce((sum, m) => sum + ((m.geometry.index ?? m.geometry.getAttribute('position')).count / 3) * m.count, 0);
