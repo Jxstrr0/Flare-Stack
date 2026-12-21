@@ -224,10 +224,20 @@
     "flood": "#ffd9a8"
   },
   "crew": {
-    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours. With Fast or Skip on, the floor work hurries, and so do the hands between their spots, up to hurryMax times a walk (still a walk: a run on a rig floor is only for the blowout), so they keep up with the work instead of turning round halfway.",
+    "about": "The floor crew in the 3D window: where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where the floorhands work during a connection (slipsAt: at the table, setting and pulling the slips and standing by; workAt: at the tong handles while the hand tongs make the joint up, clear of their swing) and their way off the rig if the well blows out (to the V-door and down the catwalk, or down the stairs at the front right). reactS is how long they take to move after the alarm. clearOfRoughneck: the iron roughneck travels in on this hand's side, so where the rig has one they stay back at their own spot and the other floorhand works the slips. Coverall and hard hat colours are in crew.colours. With Fast or Skip on, the floor work hurries, and so do the hands between their spots, up to hurryMax times a walk (still a walk: a run on a rig floor is only for the blowout), so they keep up with the work instead of turning round halfway.",
     "hurryMax": 1.5,
+    "move": {
+      "about": "How the floor crew walk between spots (src/render/crew.ts; Kelbo, 21 Dec 2026: fewer, calmer moves, no sliding). walkMps is a walk; they speed up and slow down at accelMps2 instead of starting and stopping dead, and only walk the way they face: a hand facing more than faceFirstDeg away turns on the spot first, turning at turnRadS. They step up to the table when the stand is readyM from drilled down, so they are there before the slips go in, and stay at the table through a trip; once the work is done they wait leaveAfterS before walking back (the next connection may be close). workS is how long a hand works the slips each time they go in or come out.",
+      "walkMps": 1.3,
+      "accelMps2": 1.8,
+      "turnRadS": 4,
+      "faceFirstDeg": 70,
+      "readyM": 0.8,
+      "leaveAfterS": 4,
+      "workS": 1.6
+    },
     "members": [
-      {"id": "floorhand1", "at": [-1.4, 0, 0.9], "slipsAt": [-0.75, 0, 0.45], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
+      {"id": "floorhand1", "clearOfRoughneck": true, "at": [-1.4, 0, 0.9], "slipsAt": [-0.75, 0, 0.45], "workAt": [-1.55, 0, 0.85], "reactS": 0.5, "route": [[-0.4, 0, -4.6], [0, -0.2, -5.2], [0, -3.2, -16], [-3, -4.2, -22]]},
       {"id": "floorhand2", "at": [1.2, 0, -0.9], "slipsAt": [0.75, 0, 0.45], "workAt": [1.55, 0, 0.85], "reactS": 0.8, "route": [[2.4, 0, 3.0], [3.2, 0, 4.4], [4.6, 0, 4.4], [5.6, -0.15, 4.4], [5.6, -4.2, 0.2], [10, -4.2, -6]]},
       {"id": "motorhand", "at": [-3.2, 0, -2.5], "reactS": 1.1, "route": [[-1, 0, -4.4], [0, -0.2, -5.2], [0, -3.2, -16], [4, -4.2, -22]]}
     ],

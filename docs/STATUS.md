@@ -709,3 +709,25 @@ cab, after everything that changed since it was built:
       it (`flarestack.careerHelp.v1`, kept for the player, not the save)
       (1.2.27.0)
 
+
+## Calmer crew on the rig floor (1.2.30.0)
+
+Kelbo, 21 Dec 2026: make the crew's movement look much better, with less
+movement overall, especially once the iron roughneck and pipe handler are
+bought ("much less need for dudes flying across the floor").
+
+- [x] Hands walk only the way they face: they turn on the spot first (the
+      people step round), pick up speed and slow down onto their spot
+      instead of starting and stopping dead or sliding sideways, and the
+      walk clip keeps step with the crew's own eased speed
+- [x] Fewer trips across the floor: the floorhands step up to the table as
+      the stand is nearly drilled down (there before the slips go in), stay
+      at the tong handles for the rest of a connection or trip once the
+      tongs come in, and wait a few seconds before walking back. Over the
+      same connection and trip they walk about 40% less
+- [x] They work (the bent-over clip) only while the slips go in or come out
+      and while on the tongs; otherwise they stand by and look about
+- [x] With the iron roughneck the floorhand on its side stays back clear of
+      its head and the other works the slips; with the pipe handler nobody
+      works the table, and nobody steps up for the next connection either
+- [x] The derrickhand eases in and out of the walk and the climb too
