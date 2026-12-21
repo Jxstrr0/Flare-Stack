@@ -36,6 +36,8 @@ export interface SceneAmbient {
   blow?: number;
   /** 0 to 1: a thunderstorm's strength. */
   storm?: number;
+  /** A lost well as the window shows it (render blowout.ts blowoutLook), 0 to 1 each. Left out: none. */
+  blowout?: { spray: number; fire: number };
 }
 
 /** A thunderclap the scene asked for: `delayS` after now, `strength` 0 to 1. */

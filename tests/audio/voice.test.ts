@@ -68,6 +68,8 @@ const NOT_VOICED = [
   'radio.weatherWaitDrill',
   'radio.weatherClearDrill',
   'radio.weatherClear',
+  // A refused casing job (21 Dec 2026): text until a voice batch is quoted.
+  'radio.casingFlowing',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',

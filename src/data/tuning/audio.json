@@ -52,15 +52,18 @@
     "minGapSeconds": 0.25
   },
   "voice": {
-    "about": "Recorded crew lines (src/data/voice/esker.json) heard through the radio: the voice starts just after the click, through the narrow band a handheld passes (lowHz to highHz) with a little drive, over a faint bed of static, and ends with a short burst of static as the mic is let go. The radio click is played when the voice is ready, so a line still loading never leaves a click hanging on its own (a line that can't load gets the voiceless click and beeps instead). One voice at a time: a more urgent call fades the one on air and keys up cutGapSeconds later, anything else waits its turn, and a line still waiting after staleSeconds is dropped (the strip already shows it; a warning still beeps). The pools for the radio keys in warm load as soon as sound starts, so the first drilling break or pit gain of a session has no download wait. The radio slider sets the level.",
+    "about": "Recorded crew lines (src/data/voice/esker.json) heard through the radio: the voice starts just after the click, through the narrow band a handheld passes (lowHz to highHz) with a little drive, over a faint bed of static, and ends with a short burst of static as the mic is let go. The radio click is played when the voice is ready, so a line still loading never leaves a click hanging on its own (a line that can't load gets the voiceless click and beeps instead). One voice at a time: a more urgent call fades the one on air and keys up cutGapSeconds later, anything else waits its turn, and a line still waiting after staleSeconds is dropped (the strip already shows it; a warning still beeps). The pools for the radio keys in warm load as soon as sound starts, so the first drilling break or pit gain of a session has no download wait. The radio slider sets the level. Each line is trimmed (src/data/voice/levels.json, up to maxTrimDb either way) so its talking parts leave the clip at targetDb. A routine (info) line already said in the last infoRestSeconds is only a click; the strip still shows it.",
     "lowHz": 320,
     "highHz": 3200,
     "drive": 2.2,
+    "targetDb": -12,
+    "maxTrimDb": 14,
     "level": 0.9,
     "delaySeconds": 0.08,
     "staticLevel": 0.035,
     "tailSeconds": 0.1,
     "tailLevel": 0.18,
+    "infoRestSeconds": 300,
     "staleSeconds": 4,
     "cutGapSeconds": 0.3,
     "warm": ["radio.drillingBreak", "radio.pitGain", "radio.flowCheckFlowing", "radio.gas"],
@@ -93,17 +96,20 @@
     "chokeLevel": 0.18,
     "smoothSeconds": 0.3,
     "recorded": {
-      "about": "Recorded machinery (milestone 7, packs/machinery/, Freesound CC0) takes over from the synth layers above once it has loaded; the synth plays until then, or for good if the files can't load. Each loop file is loopSeconds of sound with loopPadSeconds of the same loop's sound before and after it, so it loops cleanly whatever delay the phone's mp3 decoder adds. Rates are playback speed (1 = as recorded). The diesel speeds up with the load; the pump recording chuffs pumpChuffHz times a second, so it is sped up or slowed to the sim's pump strokes; the rotary follows rpm. Gains match each recording's loudness (A-weighted) to the synth layer it replaces, so the mix sounds as before; tune by ear.",
+      "about": "Recorded machinery (milestone 7, packs/machinery/, Freesound CC0) takes over from the synth layers above once it has loaded; the synth plays until then, or for good if the files can't load. Each loop file is loopSeconds of sound with loopPadSeconds of the same loop's sound before and after it, so it loops cleanly whatever delay the phone's mp3 decoder adds. Rates are playback speed (1 = as recorded). The diesel speeds up with the load; the pump recording chuffs pumpChuffHz times a second, so it is sped up or slowed to the sim's pump strokes; the rotary follows rpm. Gains match each recording's loudness (A-weighted) to the synth layer it replaces, so the mix sounds as before; tune by ear. The diesel is nearly all below 200 Hz, which a phone speaker cannot play, so engineMidsDb lifts it around midsHz, and the pump is up from 0.1 (audit fix L11, 21 Dec 2026).",
       "pack": "packs/machinery/",
       "loopPadSeconds": 0.1,
       "loopSeconds": { "engine": 6, "pump": 3.952125, "rotary": 6 },
       "engineRateIdle": 0.9,
       "engineRateFull": 1.15,
       "engineGain": 2.4,
+      "midsHz": 700,
+      "midsQ": 0.6,
+      "engineMidsDb": 12,
       "pumpChuffHz": 7.59,
       "pumpRateMin": 0.45,
       "pumpRateMax": 1.4,
-      "pumpGain": 0.1,
+      "pumpGain": 0.2,
       "rotaryRateSlow": 0.7,
       "rotaryRateFast": 1.15,
       "rotaryGain": 1.5,
@@ -111,6 +117,22 @@
       "clankLevel": 0.3,
       "clankDelaySeconds": 1.1
     }
+  },
+  "blowout": {
+    "about": "The blowout (src/audio/blowoutsound.ts, audit fix L1, 21 Dec 2026): gas roaring out of the hole, then the fire, all from filtered noise on the machinery bus. Levels are over 1 on purpose: they come out about 10 dB louder than drilling, and the master limiter holds the peaks. Each part's level times the spray or fire the 3D window shows (0 to 1). roar: lowHz is its weight, jetHz the jet (mid-range, so a phone speaker carries it), screamHz the gas at the lip; surge is how far each swells. fire: a slower low roar with crackles. ground: an underground blowout, where nothing comes out at the surface: only the ground rumbles, rising over groundRiseS. With no 3D window (Flat, or the report up) it plays at unseenShare for unseenHoldS, then dies away over unseenFadeS.",
+    "smoothS": 0.25,
+    "unseenShare": 0.5,
+    "unseenHoldS": 3,
+    "unseenFadeS": 6,
+    "groundRiseS": 2,
+    "roar": { "level": 4.5, "lowHz": 170, "lowLevel": 1.1, "jetHz": 620, "jetQ": 0.5, "jetLevel": 0.75, "screamHz": 2900, "screamQ": 1.4, "screamLevel": 0.22, "surge": 0.25 },
+    "fire": { "level": 3, "lowHz": 110, "lowLevel": 1.8, "bodyHz": 380, "bodyLevel": 0.6, "surge": 0.35, "crackleLevel": 0.5, "crackleLoopS": 3.7, "cracklesPerS": 14, "crackleDecayS": 0.006 },
+    "ground": { "level": 3, "lowHz": 90, "lowLevel": 1.8, "midHz": 330, "midLevel": 0.35 }
+  },
+  "variation": {
+    "about": "Every one-off recording (slips, tongs, spinner, clank, pipe handler) plays at a slightly different pitch (up to this share either way) and level (up to levelDb either way) each time (src/audio/ambience.ts playShot, audit fix L13).",
+    "pitch": 0.05,
+    "levelDb": 1.5
   },
   "incident": {
     "about": "Plan v2.1: when someone gets hurt (a recordable or a lost-time incident), the machinery drops away and the radio waits a beat before the toolpush calls it. No cries or injury sounds, ever.",

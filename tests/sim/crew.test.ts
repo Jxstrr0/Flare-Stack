@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { lamps, slowsClock } from '../../src/sim/alarms';
 import { timeScale } from '../../src/sim/clock';
 import { airTempF, crewHour, crewWork, nextCrewChange, rollTask } from '../../src/sim/crew';
-import { advance } from '../../src/sim/clock';
+import { advance, wallClock } from '../../src/sim/clock';
 import { forgetSavedWells, REGIONS, useSavedWell, WELLS, type WellSpec } from '../../src/sim/data';
 import { Rng } from '../../src/sim/rng';
 import type { CrewTask } from '../../src/sim/incidents';
@@ -49,6 +49,18 @@ describe('the weather', () => {
     const first = s.weather.day;
     run(s, GOOD, 19 * 3600);
     expect(s.weather.day).toBe(first + 1);
+  });
+
+  it('turns the month on the wall clock and in the air (it once read 35 January)', () => {
+    const well: WellSpec = { ...(WELLS.practice as WellSpec), id: 'practice-late', start: { month: 1, day: 23, minute: 360 } };
+    useSavedWell(well);
+    const s = createTour(well.id, 'w');
+    s.weather.offsetF = 0;
+    const january = airTempF(s, well, REGIONS.esker!);
+    s.seconds = 12 * 86400;
+    expect(wallClock(s)).toEqual({ month: 2, day: 4, hour: 6, minute: 0 });
+    const means = REGIONS.esker!.climate!.monthMeanF;
+    expect(airTempF(s, well, REGIONS.esker!) - january).toBeCloseTo((means[1] ?? 0) - (means[0] ?? 0), 6);
   });
 });
 
