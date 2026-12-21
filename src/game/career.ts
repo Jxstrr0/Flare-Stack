@@ -71,6 +71,8 @@ export interface CareerWell {
   assisted: boolean;
   /** Career day the well finished. */
   day: number;
+  /** Kicks killed cleanly on it, for the hands to talk about (left out when none, and on older wells). */
+  kicksKilled?: number;
   /** Which well of a pad it was ("2 of 3"), if it was a pad well. */
   pad?: { well: number; wells: number };
   /** Drilled off screen by a fleet rig (save version 19): which rig. */
@@ -442,6 +444,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
         lostTime: result.lostTime,
         assisted: result.assisted,
         day: finished,
+        ...(result.kicksKilledCleanly > 0 ? { kicksKilled: result.kicksKilledCleanly } : {}),
         ...(career.pad ? { pad: { well: padWell, wells: career.pad.wells } } : {}),
       },
     ],

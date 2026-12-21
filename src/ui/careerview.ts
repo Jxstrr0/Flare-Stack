@@ -626,7 +626,6 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
 
 /** The Hands card: Sundog's four named hands, in role order, and who has moved on. */
 function handsCard(career: Career): CareerView['hands'] {
-  const n = career.log.length;
   const list = career.hands.crew.map((h): HandCard => {
     const word = trustWord(h.trust);
     const trait = h.trait === null ? t('hand.trait.none') : traitWorks(h) ? tDynamic(`hand.trait.${h.trait}`) : t('hand.trait.idle', { trait: tDynamic(`hand.trait.${h.trait}`) });
@@ -636,7 +635,7 @@ function handsCard(career: Career): CareerView['hands'] {
       trust: tDynamic(`hand.word.${word}`),
       word,
       trait,
-      line: t('hand.said', { line: tDynamic(lineFor(h, n)) }),
+      line: t('hand.said', { line: tDynamic(lineFor(h, career.log)) }),
     };
   });
   const gone = career.hands.movedOn;

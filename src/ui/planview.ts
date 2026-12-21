@@ -286,11 +286,10 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units): Pl
 export function handHello(career: Career | null): string | null {
   if (!career) return null;
   const crew = career.hands.crew;
-  const n = career.log.length;
-  // Each hand in turn, well by well, and each one's lines in turn.
-  const hand = crew[n % crew.length];
+  // Each hand in turn, well by well.
+  const hand = crew[career.log.length % crew.length];
   if (!hand) return null;
-  const line = tDynamic(lineFor(hand, Math.floor(n / crew.length)));
+  const line = tDynamic(lineFor(hand, career.log));
   return t('plan.hello', { name: tDynamic(`hand.${hand.name}`), role: tDynamic(`speaker.${hand.role}`).toLowerCase(), line });
 }
 

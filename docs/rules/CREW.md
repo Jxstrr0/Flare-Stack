@@ -48,10 +48,12 @@ kick killed cleanly on each (19 Dec 2026: at +4 a clean well, +3 a kick
 and 70 for Trusts, every hand trusted the driller by career day 40, which
 left nothing to earn).
 
-The hands say what they think, in text on the radio strip at the start of
-each well (no new voice lines: Kelbo's modest-voice rule). For example,
-"Mitch: Four clean ones running. Let's not jinx it." or "Noor: After last
-time, I'm watching the gas like a hawk."
+The hands say what they think, in text only (no new voice lines: Kelbo's
+modest-voice rule): one of them on the plan screen, in turn, and all four on
+the Crew tab. Each role has its own lines, picked by how the player's last
+well went, the worst thing first: lost, someone hurt, a legend handed over, a
+kick killed cleanly, money lost, or a clean well, where trust picks the tone
+(`lastWellFor` and `lineFor` in `src/game/hands.ts`; Kelbo, 21 Dec 2026).
 
 A **Crew card** on the career screen shows each hand's name, trait, trust as
 a word (Wary, Steady, Trusts you) and their last line. Trust is never only
