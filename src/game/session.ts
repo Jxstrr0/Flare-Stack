@@ -176,10 +176,12 @@ function startingFaders(tour: TourState): FaderPositions {
   const well = getWell(tour.wellId);
   const rig = rigOf(tour);
   // A lesson well may start a fader where the lesson needs it (tuning/tutorial.json).
-  const lesson = lessonFaders(well.tutorial?.lesson);
+  // The guided first tour starts with nothing running: the toolpush has the
+  // player bring up the pumps, the rotary and the weight one at a time (guide.ts).
+  const lesson = well.guide ? { wobKlb: 0, rpm: 0, gpm: 0 } : lessonFaders(well.tutorial?.lesson);
   return {
     wob: toPosition(lesson.wobKlb ?? 35, rig.wobKlb),
-    rotary: toPosition(170, rig.rpm),
+    rotary: toPosition(lesson.rpm ?? 170, rig.rpm),
     pumps: toPosition(lesson.gpm ?? 850, rig.gpm),
     mud: toPosition(tour.mud.targetPpg, rig.mudPpg),
     choke: 0,

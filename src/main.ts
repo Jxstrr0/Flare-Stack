@@ -112,7 +112,7 @@ import { createStudioControls } from './ui/studio';
 import { ON_ITCH } from './game/onItch';
 import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
-import { dueGuide, showGuide } from './game/guide';
+import { clearDone, dueGuide, guideStops, guideWaits, showGuide } from './game/guide';
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { acknowledge, ackFor, syncAck } from './game/alarmack';
 import { createExplainers } from './game/explainers';
@@ -397,7 +397,8 @@ async function boot(): Promise<void> {
     onGuideDone(by?: string): void {
       if (!session.guide?.showing) return;
       // The first kick: only Shut in carries on, so nobody drills through it.
-      if (session.guide.showing === 'gain' && by !== 'shutIn') return;
+      // A hands-on step waits for the fader itself (clearDone, in the frame).
+      if (guideWaits(session.guide.showing) && !(session.guide.showing === 'gain' && by === 'shutIn')) return;
       session.guide.showing = null;
       saveSession(session);
     },
@@ -1078,7 +1079,7 @@ async function boot(): Promise<void> {
     const scene: MusicScene = careerOpen || title.shown ? 'menu' : session.planning || reportUp ? 'region' : 'cab';
     const inCab = scene === 'cab';
     // In the cab the calm only counts while the clock runs.
-    const clockStill = paused || !!session.guide?.showing || incidentOpen;
+    const clockStill = paused || guideStops(session.guide) || incidentOpen;
     const quiet = !inCab || wellIsQuiet({ lamps: lamps(tour), mode: tour.mode, stopWork: stoppedWork(tour), lost: tour.mode === 'lost', killing: tour.kill !== null });
     return { scene, regionId: wellById(tour.wellId)?.region ?? null, quiet, dt: inCab && clockStill ? 0 : dt, stinger };
   }
@@ -1142,9 +1143,9 @@ async function boot(): Promise<void> {
     last = now;
     followLook();
     readPad(dt);
-    // The guide card stops the clock while it shows.
+    // The guide card stops the clock while it shows, except a hands-on step.
     // The clock stands still on the plan screen too, until spud.
-    if (!paused && !session.planning && !session.guide?.showing && !incidentOpen && !careerOpen) {
+    if (!paused && !session.planning && !guideStops(session.guide) && !incidentOpen && !careerOpen) {
       if (session.settings.speed !== 'skip') skipFrom = null;
       else skipFrom ??= skipMark(session.tour);
       const modeBefore = session.tour.mode;
@@ -1183,7 +1184,9 @@ async function boot(): Promise<void> {
       // Skip hands the clock back at the first sign of anything (clock.ts
       // skipEnds), and for an incident card.
       if (skipFrom && (incidentOpen || skipEnds(session.tour, skipFrom, ackFor(session.tour)))) session.settings.speed = 'normal';
-      const moment = session.guide && dueGuide(session.tour, session.guide, brakeInCharge(session));
+      const chokeOpen = inputsFrom(session).chokeOpen;
+      if (session.guide) clearDone(session.tour, session.guide, chokeOpen, brakeInCharge(session));
+      const moment = session.guide && dueGuide(session.tour, session.guide, chokeOpen, brakeInCharge(session));
       if (session.guide && moment) {
         if (session.settings.speed === 'skip') session.settings.speed = 'normal';
         showGuide(session.guide, moment);

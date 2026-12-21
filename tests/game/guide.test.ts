@@ -7,7 +7,7 @@ import { slowRateGpm } from '../../src/sim/kill';
 import { act, createTour, getWell, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth } from '../../src/sim/truth';
 import { cabView } from '../../src/ui/view';
-import { createGuide, dueGuide, GUIDE_ORDER, showGuide, type GuideId, type GuideState } from '../../src/game/guide';
+import { clearDone, createGuide, dueGuide, GUIDE_ORDER, guideStops, guideWaits, showGuide, type GuideId, type GuideState } from '../../src/game/guide';
 
 const DRILL: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 };
 const STILL: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
@@ -16,7 +16,8 @@ const STILL: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
 function runUntilGuide(s: TourState, g: GuideState, inputs: () => Inputs, maxRealS: number): GuideId | null {
   for (let real = 0; real < maxRealS; real += 0.1) {
     advance(s, inputs(), 0.1, 'normal');
-    const id = dueGuide(s, g);
+    clearDone(s, g, inputs().chokeOpen);
+    const id = dueGuide(s, g, inputs().chokeOpen);
     if (id) {
       showGuide(g, id);
       return id;
@@ -37,13 +38,31 @@ describe('the guided well', () => {
 });
 
 describe('the guided first tour, played by the book', () => {
-  it('stops at the first connection, the drilling break, the gain, the kill sheet, the dead well and TD', { timeout: 60_000 }, () => {
+  it('teaches the faders, then stops at each moment of the kick and the kill, once and in order', { timeout: 60_000 }, () => {
     const s = createTour('first', 'guide');
     const g = createGuide(s)!;
     const seen: GuideId[] = [];
     const carryOn = (): void => {
       g.showing = null;
     };
+
+    // 0. Nothing running: pumps, rotary and weight, one card at a time. The
+    // clock runs, and each card waits until its fader is up.
+    const faders = { ...STILL };
+    const bringUp = (id: GuideId, change: Partial<Inputs>): void => {
+      seen.push(runUntilGuide(s, g, () => faders, 10)!);
+      expect(g.showing).toBe(id);
+      expect(guideStops(g)).toBe(false);
+      expect(guideWaits(id)).toBe(true);
+      Object.assign(faders, change);
+    };
+    bringUp('pumps', { gpm: 850 });
+    bringUp('rotary', { rpm: 170 });
+    bringUp('weight', { wobKlb: 35 });
+    seen.push(runUntilGuide(s, g, () => faders, 30)!);
+    expect(g.showing).toBe('rate');
+    expect(guideStops(g)).toBe(true);
+    carryOn();
 
     // 1. First connection, a few seconds in.
     seen.push(runUntilGuide(s, g, () => DRILL, 30)!);
@@ -72,7 +91,7 @@ describe('the guided first tour, played by the book', () => {
 
     // Wait and weight: weight up, then pump kill mud with a driller who
     // moves the choke to hold the schedule.
-    let choke = 0.45;
+    let choke = 0.5;
     const mix = sheet.mixPpg;
     for (let i = 0; i < 20_000 && s.mud.ppg < mix - 0.001; i++) {
       const bleed = s.live.sidppPsi > sheet.sidppPsi + 50 ? 0.03 : 0;
@@ -83,6 +102,17 @@ describe('the guided first tour, played by the book', () => {
       if (target !== null) choke = Math.min(1, Math.max(0, choke + 0.0001 * (s.live.sppPsi - target)));
       return { ...STILL, gpm: slowRateGpm(), mudTargetPpg: mix, chokeOpen: choke };
     };
+    // The kill's steps: choke first, then the pumps, then hold the line, then 4×.
+    const killStep = (id: GuideId, inputs: () => Inputs): void => {
+      seen.push(runUntilGuide(s, g, inputs, 60)!);
+      expect(g.showing).toBe(id);
+    };
+    killStep('killChoke', () => ({ ...STILL, mudTargetPpg: mix }));
+    killStep('killPumps', () => ({ ...STILL, mudTargetPpg: mix, chokeOpen: choke }));
+    killStep('killHold', pumping);
+    carryOn();
+    killStep('killFast', pumping);
+    carryOn();
     for (let i = 0; i < 40_000 && s.kill?.phase !== 'check'; i++) advance(s, pumping(), 0.1, 'normal');
     expect(s.kill?.phase).toBe('check');
 
@@ -139,7 +169,7 @@ describe('the weight-up moment (driller\u2019s method)', () => {
     for (let i = 0; i < 6000 && s.holeDepthFt < 1812; i++) advance(s, DRILL, 0.1, 'normal');
     act(s, 'shutIn');
     for (let i = 0; i < 6000 && !s.killSheet; i++) advance(s, STILL, 0.1, 'normal');
-    showGuide(g, 'killSheet');
+    showGuide(g, 'killFast');
     g.showing = null;
     // Pumps on with the light mud still in the pits: the driller's method.
     let choke = 0.45;
@@ -164,15 +194,27 @@ describe('the weight-up moment (driller\u2019s method)', () => {
 });
 
 describe('the brake moment (landscape cab, milestone 9)', () => {
-  it('shows once, the first time the brake holds the weight while drilling', () => {
+  it('takes the weight step\u2019s place, once the pumps and rotary are up', () => {
     const s = createTour('first', 'guide-brake');
     const g = createGuide(s) as GuideState;
-    expect(dueGuide(s, g)).toBeNull(); // the fader holds the weight: nothing to say
-    expect(dueGuide(s, g, true)).toBe('brake');
+    for (let i = 0; i < 100; i++) advance(s, { ...DRILL, wobKlb: 0 }, 0.1, 'normal');
+    expect(dueGuide(s, g)).toBe('weight'); // the fader holds the weight
+    expect(dueGuide(s, g, 0, true)).toBe('brake');
     showGuide(g, 'brake');
     expect(g.seen).toEqual(['brake']); // it marks no other moment seen
     g.showing = null;
-    expect(dueGuide(s, g, true)).toBeNull();
+    expect(dueGuide(s, g, 0, true)).toBeNull();
+  });
+
+  it('asks for the pumps first, and swaps cards when the phone turns to the cab', () => {
+    const s = createTour('first', 'guide-brake-turn');
+    const g = createGuide(s) as GuideState;
+    expect(dueGuide(s, g, 0, true)).toBe('pumps');
+    for (let i = 0; i < 100; i++) advance(s, { ...DRILL, wobKlb: 0 }, 0.1, 'normal');
+    showGuide(g, 'weight');
+    expect(clearDone(s, g, 0)).toBe(false);
+    expect(clearDone(s, g, 0, true)).toBe(true);
+    expect(dueGuide(s, g, 0, true)).toBe('brake');
   });
 
   it('still comes after the other moments, for a player who turns the phone later', () => {
@@ -180,6 +222,6 @@ describe('the brake moment (landscape cab, milestone 9)', () => {
     const g = createGuide(s) as GuideState;
     showGuide(g, 'connection');
     g.showing = null;
-    expect(dueGuide(s, g, true)).toBe('brake');
+    expect(dueGuide(s, g, 0, true)).toBe('brake');
   });
 });

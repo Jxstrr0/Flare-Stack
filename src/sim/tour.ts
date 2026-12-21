@@ -286,7 +286,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish' | 'divert' | 'disconnect' | 'chill' | 'glycol';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'slide' | 'jar' | 'fish' | 'divert' | 'disconnect' | 'chill' | 'glycol';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -721,12 +721,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   let gpm = clamp(inputs.gpm, rig.gpm[0], rig.gpm[1]);
   if (state.path && inputs.toolface) state.path.toolface = inputs.toolface;
   if (inputs.pace && PACES.includes(inputs.pace)) state.crew.pace = inputs.pace;
-  // "DD slides for you": the crew takes the slide the DD called (the rotary
-  // to zero, the toolface he wants) and hands the rotary back after it.
-  const ddCall = state.path?.call;
-  if (state.assists.ddSlides && state.path && ddCall && ddCall.leftFt > 0 && state.mode === 'drilling') {
+  // The crew takes the slide the DD called (the rotary to zero, the toolface
+  // he wants) and hands the rotary back after it: the Slide button for one
+  // slide, or the "DD slides for you" assist for all of them.
+  if (state.path?.call && crewSliding(state)) {
     rpm = 0;
-    state.path.toolface = ddCall.toolface;
+    state.path.toolface = state.path.call.toolface;
   }
   const shut = state.mode === 'shutIn';
   if (shut) {
@@ -1111,6 +1111,12 @@ export function act(state: TourState, action: Action): boolean {
       // The Toolface switch on a directional well: high side builds, low side drops.
       if (!state.path) return false;
       state.path.toolface = state.path.toolface === 'high' ? 'low' : 'high';
+      return true;
+
+    case 'slide':
+      // The Slide button: the crew takes the called slide; a second tap takes the rotary back.
+      if (!slideDue(state) || !state.path?.call) return false;
+      state.path.call.crew = !state.path.call.crew;
       return true;
 
     case 'flowCheck':
@@ -2510,6 +2516,16 @@ export function sectionReading(state: TourState): SectionReading | null {
   };
 }
 
+/** True while a slide the DD called is still to do, with the bit on bottom to do it. */
+export function slideDue(state: TourState): boolean {
+  return state.mode === 'drilling' && (state.path?.call?.leftFt ?? 0) > 0;
+}
+
+/** True while the crew has the rotary for the called slide (the Slide button, or the assist). */
+export function crewSliding(state: TourState): boolean {
+  return slideDue(state) && (state.assists.ddSlides || state.path?.call?.crew === true);
+}
+
 /** The well's target zone (the layer marked `target`), or null on a well without one. */
 function targetZone(well: WellSpec): Zone | null {
   const layer = well.layers.find((l) => l.target);
@@ -2529,8 +2545,10 @@ function slideProgress(state: TourState, ft: number): void {
   const slidSoFar = path.slide.ft + ft;
   if (call && call.leftFt > 0) {
     if (path.toolface === call.toolface) {
+      // The crew hands the rotary back by itself, so there's nothing to tell the driller.
+      const byCrew = crewSliding(state);
       call.leftFt = Math.max(0, call.leftFt - ft);
-      if (call.leftFt === 0) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
+      if (call.leftFt === 0 && !byCrew) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
     } else if (slidSoFar > dd.wrongSideFt) {
       const key = call.toolface === 'high' ? 'radio.ddWantHigh' : 'radio.ddWantLow';
       say(state.radio, state.seconds, 'directional', key, 'warn', {}, dd.nagQuietSeconds);
@@ -2589,6 +2607,8 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
     const ft = curveSlideFt(path, plan, zone, standLeft);
     const leftFt = Math.min(ft, state.nextConnectionFt - md); // a whole stand is done at the connection
     path.call = { kind: ft > 0 ? 'slide' : 'rotate', ft, leftFt, toolface: 'high', atSeconds: at, untilMd: state.nextConnectionFt };
+    // Still rotating from the last stand: nothing for the driller to change.
+    if (ft <= 0 && call?.kind === 'rotate') return;
     const key = ft <= 0 ? 'radio.ddCurveRotate' : ft >= standLeft ? 'radio.ddCurveAll' : 'radio.ddCurve';
     say(state.radio, at, 'directional', key, 'info', { slideFt: ft }, 0);
     return;

@@ -24,9 +24,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('fader inputs', () => {
   it("start at Kick's usual drilling settings, rounded to sensible steps", () => {
+    const usual = inputsFrom(newTour({ ...loadSettings(), well: 'practice' }));
+    expect(usual).toMatchObject({ wobKlb: 35, rpm: 170, gpm: 850, chokeOpen: 0 });
+    // A new player starts on the guided first tour, with its 9.5 ppg mud and
+    // nothing running: the toolpush teaches the faders one at a time.
     const session = newTour();
-    // A new player starts on the guided first tour, with its 9.5 ppg mud.
-    expect(inputsFrom(session)).toEqual({ wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0, pace: 'steady' });
+    expect(inputsFrom(session)).toEqual({ wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 9.5, chokeOpen: 0, pace: 'steady' });
     session.faders.pumps = 0.5004;
     session.faders.rotary = 1.2; // past the top: clamped
     const inputs = inputsFrom(session);

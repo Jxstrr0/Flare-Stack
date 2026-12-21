@@ -74,8 +74,8 @@ describe('the Kill tab', () => {
     const at = cabView(s, 'oilfield', { ...STILL, chokeOpen: 0.5, gpm: 130 }, 'spp');
     expect(at.actions.flowCheck.enabled).toBe(false);
     expect(v.killSheet.note).toContain('driller\u2019s method');
-    expect(v.killSheet.summary).toMatch(/^ICP .+ psi · FCP .+ psi · mix .+ ppg$/);
-    expect(v.killSheet.rows.map(([k]) => k)).toContain('ICP');
+    expect(v.killSheet.summary).toMatch(/^Drillpipe .+ psi down to .+ psi · mix .+ ppg$/);
+    expect(v.killSheet.rows.map(([k]) => k)).toContain('Drillpipe at the start (ICP)');
     const chart = v.killSheet.chart!;
     expect(chart.icp).toBe(sheet.icpPsi);
     expect(chart.fcp).toBe(sheet.fcpPsi);

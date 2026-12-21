@@ -217,7 +217,7 @@ export function saveTipMemory(storage: Pick<Storage, 'setItem'> | null, memory: 
 }
 
 /** Where the faders start on a lesson well, in real units, if the lesson sets any. */
-export function lessonFaders(lesson: Lesson | undefined): { gpm?: number; wobKlb?: number } {
+export function lessonFaders(lesson: Lesson | undefined): { gpm?: number; rpm?: number; wobKlb?: number } {
   if (!lesson) return {};
   return (tuning.startFaders as Partial<Record<Lesson, { gpm?: number; wobKlb?: number }>>)[lesson] ?? {};
 }

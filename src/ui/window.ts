@@ -33,6 +33,8 @@ export interface CabWindow {
   sheet: HTMLElement;
   /** The view tabs, so the guided tour can point at one. */
   tabs: Record<CabWindowView, HTMLElement>;
+  /** The kill console's drillpipe, casing and gas readings, for the same. */
+  killReadings: HTMLElement;
   /** The corner slots for the pause button and the speed switch. */
   corners: { left: HTMLElement; right: HTMLElement };
   update(state: TourState, view: CabWindowView, labels: CabWindowLabels): void;
@@ -283,6 +285,7 @@ export function createCabWindow(
     root,
     sheet,
     tabs: { rig: tabRig, hole: tabHole, kill: tabKill },
+    killReadings: killConsole.readings,
     corners: { left, right },
     update(state, view, labels) {
       setText(clockChip, labels.clock);
@@ -378,6 +381,9 @@ export function createCabWindow(
       // Near the right edge the frac label goes on the line's left, so it isn't cut off.
       setData(fracLabel, 'side', xOf(layer.fracPpg) > W * 0.8 ? 'left' : 'right');
       for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
+      // The pressure label sits above its line too, but clear of the chips'
+      // sides it may stay beside them (a shallow bit in big text runs into them).
+      if (!ecdLabel.hidden && (overlapping(ecdLabel, modeChip) || overlapping(ecdLabel, clockChip))) ecdLabel.hidden = true;
       // The bit's label gives way to the pressure label where they meet (big
       // text in a narrow window): the depth readout already says where the bit is.
       if (!bitLabel.hidden && !ecdLabel.hidden && overlapping(bitLabel, ecdLabel)) bitLabel.hidden = true;

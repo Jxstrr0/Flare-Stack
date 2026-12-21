@@ -11,7 +11,7 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, bitTvd, budgetLeft, geometryOf, getWell, holePct, killedAndDead, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { NO_MARGIN, bitTvd, budgetLeft, geometryOf, getWell, holePct, killedAndDead, crewSliding, slideDue, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
 import { annulusLayout } from '../sim/column';
@@ -505,6 +505,7 @@ function helperLine(
       const call = s?.call;
       if (!s || !call) return t('help.dd.none', { kop: f.full(f.depth, s?.kopFt ?? 0) });
       if (call.kind === 'slide' && call.leftFt > 0) {
+        if (crewSliding(state)) return t('help.dd.sliding', { left: f.full(f.depth, call.leftFt) });
         return t(call.toolface === 'high' ? 'help.dd.slideHigh' : 'help.dd.slideLow', { left: f.full(f.depth, call.leftFt) });
       }
       return t('help.dd.rotate');
@@ -693,7 +694,10 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
   const choke = t('fader.pctOpen', { pct: num(s.chokeOpen * 100) });
   return {
     wob: { readout: f.weight.value(s.wobKlb), spoken: weight, disabled: false },
-    rotary: { readout: num(s.rpm), spoken: rpm, disabled: false },
+    // The crew has the rotary through a slide; the fader keeps its place for after.
+    rotary: crewSliding(state)
+      ? { readout: t('fader.sliding'), spoken: t('fader.sliding'), disabled: true }
+      : { readout: num(s.rpm), spoken: rpm, disabled: false },
     pumps: { readout: f.flow.value(s.gpm), spoken: flow, disabled: false },
     mud: { readout: f.density.value(s.mudTargetPpg), spoken: mud, disabled: false },
     choke: shut
@@ -746,13 +750,15 @@ export function steamDue(state: TourState): boolean {
 
 /**
  * What the casing button does now: steam frozen lines first, then treat the
- * mud for H2S when the lamp is lit with no scavenger in it, else run casing.
+ * mud for H2S when the lamp is lit with no scavenger in it, else take the
+ * slide the directional driller called, else run casing.
  */
-export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'chill' | 'runCasing' {
+export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'chill' | 'slide' | 'runCasing' {
   if (steamDue(state)) return 'steamLines';
   if (treatDue(state)) return 'treatMud';
   if (state.stuck.pipe) return 'jar';
   if (chillDue(state)) return 'chill';
+  if (slideDue(state) && !state.assists.ddSlides) return 'slide';
   return 'runCasing';
 }
 
@@ -886,6 +892,11 @@ function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillSte
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
     casing: casingAction(state) === 'chill'
       ? { label: t(state.arctic?.chill ? 'action.chillOff' : 'action.chill'), enabled: true, hold: false }
+      : casingAction(state) === 'slide'
+      ? // The DD wants a slide: lit until the crew has it, then a way out of it.
+        crewSliding(state)
+        ? { label: t('action.slideStop'), enabled: true, hold: false }
+        : { label: t('action.slide'), enabled: true, hold: false, lit: true }
       : casingAction(state) !== 'runCasing'
       ? { label: t(casingAction(state) === 'steamLines' ? 'action.steamLines' : 'action.treatMud'), enabled: m !== 'done' && m !== 'lost', hold: false }
       : state.sea?.waitingFor

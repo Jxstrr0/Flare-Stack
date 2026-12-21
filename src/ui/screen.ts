@@ -50,7 +50,7 @@ import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, type GuideTarget } from '../game/guide';
+import { GUIDE_TARGET, guideWaits, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { tipView } from './tips';
@@ -386,7 +386,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     guideText,
     el('span', { class: 'visually-hidden' }, [` ${t('guide.carryOn')}`]),
   ]);
-  guideBox.addEventListener('click', () => hooks.onGuideDone('card'));
+  guideBox.addEventListener('click', () => {
+    // The kill sheet card asks for the Kill tab, so a tap on it opens the tab too.
+    if (getSession().guide?.showing === 'killSheet') cab.tabs.kill.click();
+    hooks.onGuideDone('card');
+  });
   const guideHint = guideBox.querySelector('.visually-hidden') as HTMLElement;
   let guideShown: string | null = null;
   // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
@@ -864,6 +868,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   /** The element the guide card points at. */
   const guideTargets: Record<GuideTarget, HTMLElement> = {
+    pumps: (faders.get('pumps') as Fader).root,
+    rotary: (faders.get('rotary') as Fader).root,
+    wob: (faders.get('wob') as Fader).root,
+    rate: rateBox,
+    choke: (faders.get('choke') as Fader).root,
+    killRate: actions.flowCheck,
+    killChart: cab.killReadings,
+    speed: speedSwitch,
     pit: (gauges.get('pit') as Gauge).root,
     flowCheck: actions.flowCheck,
     shutIn: actions.shutIn,
@@ -1139,9 +1151,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (guideKey !== guideShown) {
         guideShown = guideKey;
         guideBox.hidden = showing === null;
-        // The kick card waits for Shut in: tapping it does nothing.
-        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : t('guide.carryOn')}`);
-        setData(guideBox, 'wait', showing === 'gain' ? 'true' : 'false');
+        // The kick card waits for Shut in, and a hands-on step for its control: tapping them does nothing.
+        const waits = showing !== null && guideWaits(showing);
+        setText(guideHint, ` ${showing === 'gain' ? t('guide.holdShutIn') : waits ? t('guide.doIt') : t('guide.carryOn')}`);
+        setData(guideBox, 'wait', waits ? 'true' : 'false');
         radioBox.hidden = showing !== null;
 
         for (const target of Object.values(guideTargets)) delete target.dataset.guide;
@@ -1151,6 +1164,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             guideText,
             tDynamic(`guide.${showing}`, {
               joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
+              // The hands-on steps at the start: what to bring each fader up to.
+              gpm: f.full(f.flow, guideTuning.gpm),
+              rpm: guideTuning.rpm,
               // The kill rate, as the pumps fader shows it (to the nearest 10 gpm).
               rate: f.full(f.flow, Math.round(slowRateGpm() / 10) * 10),
               wob: f.full(f.weight, guideTuning.brakeWobKlb),

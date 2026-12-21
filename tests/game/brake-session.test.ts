@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The guided first well: it starts drilling at once, with no plan screen. */
 function practice() {
-  return newTour({ ...loadSettings(), well: 'first' });
+  return newTour({ ...loadSettings(), well: 'practice' });
 }
 
 describe('who holds the weight', () => {

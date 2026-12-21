@@ -948,7 +948,7 @@ button {
   transition: opacity 0.4s;
 }
 
-.speed[data-dim='true']:not(:has(:focus-visible)) {
+.speed[data-dim='true']:not(:has(:focus-visible)):not([data-guide='on']) {
   opacity: 0.45;
 }
 

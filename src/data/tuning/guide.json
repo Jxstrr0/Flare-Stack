@@ -1,5 +1,10 @@
 {
-  "about": "The guided first tour (src/game/guide.ts). gainBbl: the pit gain, as the gauge shows it, at which the toolpush calls the kick and points at Shut in. brakeWobKlb: the weight on bit the toolpush asks for when the brake handle first takes over in the landscape cab (Kick's usual 35 klb, the portrait fader's start).",
-  "gainBbl": 1,
-  "brakeWobKlb": 35
+  "about": "The guided first tour (src/game/guide.ts). gpm, rpm and brakeWobKlb: what the toolpush asks for on the pumps, the rotary and the bit weight as the player brings each up from zero (Kick's usual settings, which every other well starts at; brakeWobKlb is also what the brake handle's card asks for in the landscape cab). chokeOpen: how far open the choke goes before the kill's pumps start. nearShare: the share of each that counts as done, so nobody has to hit it exactly. rateAfterFt: feet drilled before the toolpush explains the Rate readout. gainBbl: the pit gain, as the gauge shows it, at which the toolpush calls the kick and points at Shut in.",
+  "gpm": 850,
+  "rpm": 170,
+  "brakeWobKlb": 35,
+  "chokeOpen": 0.5,
+  "nearShare": 0.9,
+  "rateAfterFt": 10,
+  "gainBbl": 1
 }
