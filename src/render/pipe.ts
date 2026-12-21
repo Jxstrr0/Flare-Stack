@@ -40,13 +40,19 @@ export interface Pipes {
 function jointGeometry(sides: number): THREE.BufferGeometry {
   const J = JOINT_M;
   const T = TOOL_JOINT_M;
+  // Phones get plain square ends: there are dozens of joints, and few are close.
+  const fine = sides > 6;
   return merge([
     // The box end: its shoulder, the threads' dark mouth, the hard band and the taper to the pipe.
-    place(turned([[PIPE_R, -T - 0.07], [TOOL_JOINT_R, -T], [TOOL_JOINT_R, -0.012], [0.068, 0], [0.036, 0]], sides), 'bright', { worn: 0.5 }),
-    place(turned([[0.036, 0], [0.03, -0.05]], sides), 'dark'),
+    ...(fine
+      ? [
+          place(turned([[PIPE_R, -T - 0.07], [TOOL_JOINT_R, -T], [TOOL_JOINT_R, -0.012], [0.068, 0], [0.036, 0]], sides), 'bright', { worn: 0.5 }),
+          place(turned([[0.036, 0], [0.03, -0.05]], sides), 'dark'),
+        ]
+      : [place(turned([[PIPE_R, -T - 0.07], [TOOL_JOINT_R, -T], [TOOL_JOINT_R, 0], [0, 0]], sides), 'bright', { worn: 0.5 })]),
     place(turned([[PIPE_R, -J + T + 0.05], [PIPE_R, -T - 0.07]], sides), 'pipe', { worn: 0.15 }),
     // The pin end.
-    place(turned([[0.05, -J], [TOOL_JOINT_R, -J + 0.012], [TOOL_JOINT_R, -J + T - 0.02], [PIPE_R, -J + T + 0.05]], sides), 'bright', { worn: 0.5 }),
+    place(turned([...(fine ? ([[0.05, -J], [TOOL_JOINT_R, -J + 0.012]] as const) : ([[TOOL_JOINT_R, -J]] as const)), [TOOL_JOINT_R, -J + T - 0.02], [PIPE_R, -J + T + 0.05]], sides), 'bright', { worn: 0.5 }),
     place(new THREE.PlaneGeometry(0.035, 0.9), 'white', { at: [0, -J + 1.6, PIPE_R + 0.002], worn: 0.6 }),
   ]).translate(0, J, 0);
 }

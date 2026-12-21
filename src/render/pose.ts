@@ -121,17 +121,6 @@ export function tripCycleSeconds(standFt: number): number {
 }
 
 /**
- * Moves the top drive shown on screen towards where the sim puts it, never
- * faster than `maxMps`. The game clock runs 60 to 240 times real time, so a
- * routine connection is over in under a second; drawn as is, the top drive
- * would leap up the mast. The view catches up at a believable speed instead.
- */
-export function followQuill(shownM: number, wantM: number, dt: number, maxMps: number = r.topDriveMps): number {
-  const step = Math.max(0, dt) * maxMps;
-  return shownM + Math.max(-step, Math.min(step, wantM - shownM));
-}
-
-/**
  * The pose the 3D window draws while its top drive (`shownM`) catches up
  * with the sim's: still rising to the top, it isn't turning yet. The slips
  * and the new joint go by the floor crew's work (createFloorWork below).

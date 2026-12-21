@@ -143,7 +143,7 @@ describe.each(STYLES)('pipe on the %s', (style) => {
     for (const job of ['out', 'casing', null] as Job[]) {
       run(style, job, 130, (s, _, _t, step) => {
         seen.add(step);
-        if (![s.quillM, s.linkTilt, ...s.upper.at, ...s.lower.at, ...s.pipe.flatMap((p) => p.foot)].every(Number.isFinite)) seen.add('lost its place');
+        if (![s.quillM, s.linkTilt ?? 0, ...s.upper.at, ...s.lower.at, ...s.pipe.flatMap((p) => p.foot)].every(Number.isFinite)) seen.add('lost its place');
       }, dt);
     }
     expect(seen).not.toContain('lost its place');

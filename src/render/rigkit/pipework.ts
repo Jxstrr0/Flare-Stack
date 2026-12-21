@@ -31,6 +31,7 @@ import render from '../../data/tuning/render.json';
 import type { FloorSound } from '../../audio/floorsounds';
 import type { HandlerSound } from '../../audio/handlersounds';
 import { Glide, smooth, type FloorStep, type FloorWork } from '../pose';
+import { EAR_Y, LINK_M } from '../hoistmotion';
 import { JOINT_M, type PipeLength } from '../pipe';
 import { kitSizes, mastHalfAt, rampRun, type KitStyle } from './style';
 
@@ -241,8 +242,8 @@ export interface PipeScene {
   skate: number;
   /** The kicker arms that roll a joint off the rack into the trough: 0 down, 1 up. */
   kicker: number;
-  /** How far the elevators' links tilt, radians: + toward the V-door, 0 plumb, - back out of the way. */
-  linkTilt: number;
+  /** How far the elevators' links tilt, radians: + toward the V-door, 0 plumb; null while they are parked back out of the way. */
+  linkTilt: number | null;
   sounds: HandlerSound[];
 }
 
@@ -268,14 +269,12 @@ export interface PipeWorker {
 type Script = Generator<void, void, void>;
 /** The longest step a script is worked out in: a slow frame is several. */
 const STEP_S = 1 / 60;
-/** Links leaned back out of the way, and out to the V-door for a joint. */
+/** Links leaned back out of the way. */
 const BACK = -1;
-const LINK_M = 1.5;
-const EAR_M = 0.5;
 
 /** The elevators' middle for a quill height and a link tilt. */
 export function elevatorAt(quillM: number, tilt: number): V3 {
-  return [0, quillM + EAR_M - LINK_M * Math.cos(tilt), -LINK_M * Math.sin(tilt)];
+  return [0, quillM + EAR_Y - LINK_M * Math.cos(tilt), -LINK_M * Math.sin(tilt)];
 }
 
 /** Where along the trough's line (0 the lip, - back down it) the pin end is when the pipe is held at `held`, `reach` metres above the pin. */
@@ -691,7 +690,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     const pickZ = -LINK_M * Math.sin(H.pickTilt);
     const out = (pickZ - lip[2]) / line.dir[2] + C.latchM;
     const pickY = lip[1] + (out - C.latchM) * line.dir[1];
-    const pickQ = pickY - EAR_M + LINK_M * Math.cos(H.pickTilt);
+    const pickQ = pickY - EAR_Y + LINK_M * Math.cos(H.pickTilt);
     const held = JOINT_M - C.latchM;
     yield* letGo();
     step = 'up';
@@ -708,7 +707,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
     step = 'up';
     loose = { foot: along(lip, line.dir, out - JOINT_M), up: line.dir, joints: 1, casing, spin: 0 };
     inTrough = null;
-    const hangQ = STICK + H.threadM + H.liftM + held + LINK_M - EAR_M;
+    const hangQ = STICK + H.threadM + H.liftM + held + LINK_M - EAR_Y;
     /** The links and the pipe's held point with the quill at `q`. */
     const links = (q: number): number => H.pickTilt * (1 - smooth((q - pickQ) / H.plumbM));
     /** Where the pin end is on the trough then, m past the lip (- is still on it). */
@@ -942,7 +941,7 @@ export function createPipeWork(style: KitStyle): PipeWorker {
           trough,
           skate,
           kicker,
-          linkTilt,
+          linkTilt: linkTilt === BACK ? null : linkTilt,
           sounds: handlerSounds,
         },
       };

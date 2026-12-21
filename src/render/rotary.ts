@@ -10,7 +10,7 @@
 // The rig kit's bake has the table's housing under it (land.py, `floor`).
 //
 // The floor tools live here too (createFloorTools, at the end): the hand
-// tongs, the iron roughneck and the elevators the crew works at the table.
+// tongs and the iron roughneck the crew works at the table.
 //
 // Numbers are in render.json `rotary` and `floorTools`. The pure part
 // (slipsPlace) is tested.
@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
 import type { AddShadow } from './shadows';
-import { ease, type FloorWork } from './pose';
+import { type FloorWork } from './pose';
 
 const T = tuning.rotary;
 
@@ -161,17 +161,14 @@ export function createRotary(colours: { steel: string; toolJoint: string; derric
 // Built by the game so they can move: the hand tongs (a lead tong and a
 // backup tong, each hung on its line up the mast and parked either side of
 // the rotary table), the iron roughneck (only on rigs that have bought it,
-// parked on its pedestal at the side of the floor), and the elevators
-// hanging under the top drive on their two links. What they do each frame
-// comes from the floor work in pose.ts; this only draws it.
+// parked on its pedestal at the side of the floor). The elevators hang from
+// the top drive (hoist.ts). What they do each frame comes from the floor work in pose.ts; this only draws it.
 
 const TOOLS = tuning.floorTools;
 
 export interface FloorTools {
   /** The tongs and the roughneck, on the rig floor (well centre at 0, 0, 0). */
   readonly group: THREE.Group;
-  /** The links and elevators: add to the top drive's group, under the quill. */
-  readonly elevators: THREE.Group;
   /** Each frame: what the crew is doing, and whether this rig has the iron roughneck. */
   update(work: FloorWork, roughneck: boolean): void;
   /** Adds their shadows on the floor (shadows.ts). */
@@ -204,12 +201,6 @@ export function tongPlace(id: keyof typeof TONGS, reach: number, torque: number)
   // Making a joint up turns it clockwise seen from above.
   return { x: side * px * (1 - reach), z: pz * (1 - reach), angle: armAngle(side * px, pz) - (turns ? TOOLS.tongTurnRad * torque : 0) };
 }
-
-/** How far back the links lean while drilling, radians (their foot swings toward the doghouse). */
-const LINK_LEAN = 1.0;
-/** Link length, m, and where they hang from under the top drive. */
-const LINK_M = 1.5;
-const EAR_Y = 0.5;
 
 export function createFloorTools(
   colours: { steel: string; toolJoint: string; drawworks: string; machine: string },
@@ -290,28 +281,8 @@ export function createFloorTools(
   const rnHome = new THREE.Vector3(rnX, 0, rnZ).multiplyScalar(0.7);
   const rnHeadY = (TOOLS.tongLeadY + TOOLS.tongBackupY) / 2;
 
-  // --- The elevators under the top drive
-  const elevators = new THREE.Group();
-  elevators.name = 'elevators';
-  elevators.position.y = EAR_Y;
-  const linkGeometry = own(new THREE.CylinderGeometry(0.035, 0.035, LINK_M, 6));
-  for (const x of [-0.42, 0.42]) {
-    const link = new THREE.Mesh(linkGeometry, steel);
-    link.position.set(x, -LINK_M / 2, 0);
-    elevators.add(link);
-  }
-  const ring = new THREE.Mesh(own(new THREE.TorusGeometry(0.16, 0.06, 6, 16)), steel);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = -LINK_M;
-  const ears = box(0.94, 0.1, 0.14, steel);
-  ears.position.y = -LINK_M + 0.05;
-  const latch = box(0.14, 0.12, 0.12, jaws);
-  latch.position.set(0, -LINK_M, 0.2);
-  elevators.add(ring, ears, latch);
-
   return {
     group,
-    elevators,
     update(work, hasRoughneck) {
       // The hand tongs come in only when they do the work; where the rig
       // has the roughneck they stay parked on their lines.
@@ -337,10 +308,6 @@ export function createFloorTools(
         rnArm.rotation.y = armAngle(toX - rnX, toZ - rnZ);
         rnArm.scale.x = Math.max(0.05, Math.hypot(toX - rnX, toZ - rnZ));
       }
-      // The links lean back clear of the pipe while drilling and hang
-      // straight with the elevators latched round the stand.
-      elevators.rotation.x = -LINK_LEAN * (1 - ease(work.elevator));
-      latch.position.z = 0.2 - 0.1 * work.elevator;
     },
     shadows(add) {
       const dark = tuning.shadows.contactDark;
