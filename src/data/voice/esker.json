@@ -509,6 +509,9 @@
       "DOG-PUSH-0002",
       "DOG-PUSH-0003"
     ],
+    "radio.briefingGuided": [
+      "DOG-PUSH-0003"
+    ],
     "radio.transitionFlag": [
       "DOG-PUSH-0004"
     ],
