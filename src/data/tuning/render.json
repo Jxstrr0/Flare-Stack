@@ -411,7 +411,7 @@
     ],
     "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"},
     "derrickhand": {
-      "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand from the elevators into the fingers, and comes down when the trip ends. They walk on from offAt (x, and z past the foot of the V-door ramp; on the catwalk) up the V-door ramp (slower by rampSlows for each metre up or down per metre along), climb the ladder on the V-door leg (ladder: where they stand on it, x, z from that leg's foot, reachM from its rungs, rungM apart, knees bent kneesM, inside a safety cage cageM deep; they face it toward -x; tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. rackStepM is the step toward the fingers with each stand. In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
+      "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand from the elevators into the fingers, and comes down when the trip ends. They walk on from offAt (x, and z past the foot of the V-door ramp; on the catwalk) up the V-door ramp (slower by rampSlows for each metre up or down per metre along), climb the ladder on the V-door leg (ladder: where they stand on it, x, z from that leg's foot, reachM from its rungs, rungM apart, knees bent kneesM, hands never higher than handsTopM over the board, where it ends, inside a safety cage cageM deep; they face it toward -x; tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. rackStepM is the step toward the fingers with each stand. In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
       "offAt": [0, -5.8],
       "ladder": [-0.14, 0.2],
       "walkMPerS": 1.1,
@@ -421,6 +421,7 @@
       "reachM": 0.41,
       "cageM": 0.72,
       "kneesM": 0.27,
+      "handsTopM": 1.12,
       "standOut": 0.5,
       "rackStepM": 0.12,
       "reactS": 0.6,

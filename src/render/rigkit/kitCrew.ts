@@ -301,8 +301,10 @@ function createDerrickhand(path: DerrickPath): {
       f.floor = mix(g.floor, c - D.kneesM);
       f.yaw = g.yaw + angleTo(g.yaw, h) * k;
     });
-    // Opposite hand and foot go up together.
-    grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [rungs[1] + 5 * D.rungM, rungs[0] + 5 * D.rungM]);
+    // Opposite hand and foot go up together, as far as the ladder's top: its rails end handsTopM over the board.
+    const top = path.boardY + D.handsTopM;
+    const hand = (y: number): number => (y + 5 * D.rungM + top - Math.hypot(y + 5 * D.rungM - top, 0.1)) / 2;
+    grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [hand(rungs[1]), hand(rungs[0])]);
     stance.cycle = gait.cycle;
     pose.gait = stance;
     pose.hold = pose.snug = k;

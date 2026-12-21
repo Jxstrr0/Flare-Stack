@@ -320,10 +320,12 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
       if (h.owesSignal) {
         h.owesSignal = false;
         start('signal', true, false, G.signalS);
+      } else if (hands.some((o) => o.gestureOn[0] || o.gestureOn[1])) {
+        // One at a time.
       } else if (h.owesWipe && h.idleFor > W.leaveAfterS) {
         h.owesWipe = false;
         start('brow', false, true, G.browS);
-      } else if (h.gestureIn < 0 && !hands.some((o) => o.gestureOn[0] || o.gestureOn[1])) {
+      } else if (h.gestureIn < 0 && !h.owesWipe) {
         const one = Math.random();
         start('hips', one < 0.75, one > 0.25, between(G.hipsS));
       }
@@ -423,9 +425,10 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         h.lean = h.leanGlide.step(holds ? (bar ? drive * W.driveRad + work.torque * W.pushRad : -lift * W.driveRad * 0.6) : upright, dt) + h.give;
         // Hard work leaves them short of breath for a while, with a brow to wipe.
         h.tired = effort > 0.3 ? Math.min(1, h.tired + (effort * dt) / W.tiresS) : Math.max(0, h.tired - dt / W.restedS);
-        if (h.tired > 0.5) h.owesWipe = true;
+        if (effort > 0.3 && h.tired > 0.5) h.owesWipe = true;
         if (!bar && call === 'on' && work.step === 'pullSlips') h.owesSignal = !work.handsOff;
-        gesture(h, gait.speed < 0.1 && (!wanted || signalling), dt);
+        const standing = gait.speed < 0.1 && Math.hypot(goal.x - gait.x, goal.z - gait.z) < 0.05;
+        gesture(h, standing && (!wanted || signalling), dt);
         shiftWeight(h, holds > 0 || gait.speed > 0.1, dt);
         idleWatch(h, i, dt);
         const block = work.quillM + 1;
