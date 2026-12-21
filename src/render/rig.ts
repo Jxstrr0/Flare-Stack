@@ -43,6 +43,7 @@ import { createNightFx } from './night';
 import { farLight } from '../sim/eerie';
 import { windOver } from './plume';
 import { createMudFlow } from './mudflow';
+import { createClosing } from './gear/closing';
 import { createMudHose } from './gear/mudhose';
 import { createPits } from './gear/pits';
 import { createPumps } from './gear/pumps';
@@ -761,6 +762,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const pits = own(createPits(machines, R.floorHeight));
   pits.group.visible = false;
   scene.add(pits.group);
+  // The closing unit and the choke manifold beside the rig.
+  const closing = createClosing(machines);
+  closing.mesh.position.y = -R.floorHeight;
+  closing.mesh.visible = false;
+  scene.add(closing.mesh);
+  /** The driller's choke, 0 shut to 1 open (the cab's knob). */
+  let chokeOpen = 0;
   // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
   const hoseOnDrive = tuning.rig.mudHoseAt as [number, number, number];
   const hoseEnd = new THREE.Vector3();
@@ -1080,7 +1088,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
     // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
     mudFlow.group.visible = useKit() && rigKind === 'baked';
-    mudPumps.mesh.visible = pits.group.visible = mudFlow.group.visible;
+    mudPumps.mesh.visible = pits.group.visible = closing.mesh.visible = mudFlow.group.visible;
     mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud);
     if (mudFlow.group.visible) {
       mudPumps.update(state.live.spm, dt, stillNow);
@@ -1318,6 +1326,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       dt,
       still,
     });
+    if (closing.mesh.visible) {
+      const shut = state.mode === 'shutIn';
+      closing.update({ rams: wellControl.closed, annular: wellControl.annular, choke: shut ? chokeOpen : 0, flowBblMin: shut ? state.live.flowOutBblMin : 0, casingPsi: state.live.casingPsi, dt, still });
+    }
 
     // The crew works the connection, or clears the rig.
     // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
@@ -1480,6 +1492,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       return was;
     },
     setCabin(input) {
+      if (input) chokeOpen = input.knobs[2];
       // A shot stands outside the doghouse: no inside, no window frame (or its frost).
       const seated = shot === null && wide === null;
       // Under the portrait window the console is out of sight until the head turns down to it: nothing drawn at rest.

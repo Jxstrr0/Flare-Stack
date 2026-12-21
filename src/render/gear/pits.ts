@@ -2,12 +2,16 @@
 // level. It creeps up on a gain and drops on losses (the first sign of a
 // kick), foams with gas and swirls round the agitators' paddles.
 //
+// The mud-gas separator stands beside the shaker's tank and is part of the
+// same mesh: gas and mud from the choke go in, the gas leaves up its vent and
+// the mud's level bobs in its sight glass, higher the more gas there is.
+//
 // The level is drawn much bigger than life: 10 bbl in a tank this size is a
 // few centimetres, too little to see from the walkway.
 
 import * as THREE from 'three';
 import tuning from '../../data/tuning/gear.json';
-import { box, rod, turned, type MachineKit } from '../machine';
+import { box, rod, tube, turned, type MachineKit } from '../machine';
 import { GearBuilder, bar, pipeRun, type Look } from './kit';
 
 const T = tuning.pits;
@@ -133,16 +137,21 @@ export function createPits(kit: MachineKit, floorHeight: number): Pits {
   }
 
   // --- The agitators: a beam over the pit, a motor and gearbox, a shaft with paddles down in the mud.
+  const motor = (px: number, pz: number): void => {
+    b.add(turned([[0, 0], [0.24, 0], [0.24, 0.05], [0.19, 0.09], [0.19, 0.3], [0.23, 0.32], [0.23, 0.37], [0, 0.37]], 14), { surface: 'blue', mud: 0.25 }, [px, 0.25, pz]);
+    const fins: [number, number][] = [[0, 0], [0.13, 0]];
+    for (let k = 0; k < 7; k++) fins.push([0.13, 0.03 + k * 0.05], [0.155, 0.033 + k * 0.05], [0.155, 0.05 + k * 0.05], [0.13, 0.053 + k * 0.05]);
+    fins.push([0.13, 0.42], [0.16, 0.43], [0.15, 0.55], [0.06, 0.58], [0, 0.58]);
+    b.add(turned(fins, 14), { surface: 'blue', mud: 0.1 }, [px, 0.62, pz]);
+    b.add(box(0.13, 0.16, 0.1), { surface: 'blue' }, [px + 0.17, 0.85, pz]);
+  };
+  // The shaker's tank is decked over: only its motors show.
+  for (const z of T.shakerTankMotorsZ) motor(T.paddles[0]![0]!, z);
   T.paddles.forEach(([px, pz], i) => {
     const part = 1 + i;
     for (const s of [-1, 1]) b.add(box(wide + 0.3, 0.14, 0.08), { surface: 'blue', mud: 0.4 }, [mx, 0.14, pz! + s * 0.2]);
     b.add(box(0.62, 0.04, 0.55), { surface: 'blue', mud: 0.3 }, [px!, 0.23, pz!]);
-    b.add(turned([[0, 0], [0.24, 0], [0.24, 0.05], [0.19, 0.09], [0.19, 0.3], [0.23, 0.32], [0.23, 0.37], [0, 0.37]], 14), { surface: 'blue', mud: 0.25 }, [px!, 0.25, pz!]);
-    const fins: [number, number][] = [[0, 0], [0.13, 0]];
-    for (let k = 0; k < 7; k++) fins.push([0.13, 0.03 + k * 0.05], [0.155, 0.033 + k * 0.05], [0.155, 0.05 + k * 0.05], [0.13, 0.053 + k * 0.05]);
-    fins.push([0.13, 0.42], [0.16, 0.43], [0.15, 0.55], [0.06, 0.58], [0, 0.58]);
-    b.add(turned(fins, 14), { surface: 'blue', mud: 0.1 }, [px!, 0.62, pz!]);
-    b.add(box(0.13, 0.16, 0.1), { surface: 'blue' }, [px! + 0.17, 0.85, pz!]);
+    motor(px!, pz!);
     b.add(rod(0.035, 2.1, 10), { surface: 'steel', part, mud: 0.8 }, [px!, -0.85, pz!]);
     b.add(turned([[0, 0], [0.09, 0], [0.09, 0.12], [0, 0.12]], 8), { surface: 'steel', part }, [px!, 0.05, pz!]);
     // One painted key, so you can see it turn.
@@ -153,7 +162,30 @@ export function createPits(kit: MachineKit, floorHeight: number): Pits {
   b.add(pipeRun([[x1 - 0.12, 0.2, z0 + 0.2], [x1 - 0.12, 0.2, z1 - 0.2]], 0.05, 0.1, 8), { ...steel, mud: 0.5 });
   for (const z of [z0 + 1.1, z1 - 1.1]) b.add(pipeRun([[x1 - 0.12, 0.2, z], [x1 - 0.45, 0.24, z], [x1 - 0.6, -0.4, z]], 0.035, 0.1, 7), { ...steel, mud: 0.7 });
 
-  const { mesh, parts } = b.build(kit, 'pits-steel', 1 + T.paddles.length);
+  // --- The mud-gas separator, its foot on the mats.
+  const FLOAT = 1 + T.paddles.length;
+  const [sx, sz] = T.separator.at as [number, number];
+  const foot = 0.2 - top;
+  const white: Look = { surface: 'white', mud: 0.12 };
+  b.add(turned([[0, 0.3], [0.25, 0.34], [0.42, 0.46], [0.45, 0.6], [0.45, 3.3], [0.42, 3.44], [0.25, 3.56], [0.1, 3.6], [0.1, 3.72], [0, 3.72]], 24), white, [sx, foot, sz]);
+  for (const y of [0.62, 1.95, 3.28]) b.add(new THREE.TorusGeometry(0.455, 0.02, 5, 24), white, [sx, foot + y, sz], [Math.PI / 2, 0, 0]);
+  b.add(rod(0.17, 0.06, 16), steel, [sx, foot + 3.7, sz]);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    b.add(box(0.09, 0.75, 0.09), steel, [sx + Math.cos(a) * 0.4, foot + 0.37, sz + Math.sin(a) * 0.4], [0, -a, 0]);
+  }
+  // The manway, the inlet from the choke, and the mud's way back to the tank.
+  b.add(rod(0.24, 0.12, 18), white, [sx + 0.46, foot + 1.3, sz], [0, 0, Math.PI / 2]);
+  b.add(rod(0.28, 0.035, 18), steel, [sx + 0.52, foot + 1.3, sz], [0, 0, Math.PI / 2]);
+  b.add(pipeRun([[sx + 0.95, foot, sz - 0.2], [sx + 0.95, foot + 2.6, sz - 0.2], [sx + 0.4, foot + 2.6, sz - 0.1]], 0.06, 0.18, 8), steel);
+  b.add(tube([[sx - 0.25, foot + 0.5, sz], [sx - 0.62, foot + 0.6, sz], [sx - 0.62, foot + 2.3, sz], [sx - 0.8, foot + 2.7, sz - 0.05], [sx - 1.05, foot + 2.5, sz - 0.1]], 0.07, 16, 8), { ...steel, mud: 0.6 });
+  // The sight glass: a dark slot up its side with the level in it.
+  const glassAt = (r: number, y: number): [number, number, number] => [sx - Math.SQRT1_2 * r, foot + y, sz + Math.SQRT1_2 * r];
+  b.add(box(0.1, 1.5, 0.05), { surface: 'steelDark' }, glassAt(0.47, 1.65), [0, -Math.PI / 4, 0]);
+  b.add(box(0.06, 1.36, 0.02, 0), { surface: 'dark', worn: 0 }, glassAt(0.495, 1.65), [0, -Math.PI / 4, 0]);
+  b.add(box(0.075, 0.09, 0.02, 0), { surface: 'orange', worn: 0, part: FLOAT }, glassAt(0.51, 1.1), [0, -Math.PI / 4, 0]);
+
+  const { mesh, parts } = b.build(kit, 'pits-steel', 2 + T.paddles.length);
   group.add(mesh);
 
   const uniforms = {
@@ -175,6 +207,7 @@ export function createPits(kit: MachineKit, floorHeight: number): Pits {
   const back = new THREE.Matrix4();
   let under: number | null = null;
   let angle = 0;
+  let clock = 0;
   return {
     group,
     get under() {
@@ -186,11 +219,15 @@ export function createPits(kit: MachineKit, floorHeight: number): Pits {
       under = (under ?? want) + (want - (under ?? want)) * k;
       mud.position.y = -under;
       if (!input.still) {
+        clock += input.dt;
         angle = (angle + (input.dt * T.rpm * Math.PI * 2) / 60) % (Math.PI * 2);
         uniforms.uTurn.value = (uniforms.uTurn.value + input.dt * 0.11) % 1;
       }
       T.paddles.forEach(([x, z], i) => parts[1 + i]!.makeRotationY(angle + i).setPosition(x!, 0, z!).multiply(back.makeTranslation(-x!, 0, -z!)));
       uniforms.uFoam.value += (Math.min(1, input.gasUnits / T.foamUnits) - uniforms.uFoam.value) * k;
+      // The separator's level works up and down as slugs of gas come through.
+      const gas = uniforms.uFoam.value;
+      parts[FLOAT]!.makeTranslation(0, T.separator.riseM * gas * (0.75 + 0.17 * Math.sin(clock * 1.7) + 0.08 * Math.sin(clock * 4.3)), 0);
       uniforms.uUnder.value = under;
       uniforms.uMud.value.copy(input.mud);
       uniforms.uLit.value.copy(input.lit).multiplyScalar(0.62).add(flood.copy(input.floods).multiplyScalar(0.55));

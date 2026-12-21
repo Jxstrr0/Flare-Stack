@@ -85,6 +85,8 @@ export interface WellControl {
   /** For the tests: the mud's level now (boreLevel, eased) and how closed the ram is (0 open, 1 shut). */
   readonly level: number;
   readonly closed: number;
+  /** How closed the annular is, 0 to 1. */
+  readonly annular: number;
   dispose(): void;
 }
 
@@ -237,6 +239,9 @@ export function createWellControl(kit: MachineKit, floorHeight: number): WellCon
     },
     get closed() {
       return closed;
+    },
+    get annular() {
+      return annularClosed;
     },
     update(input) {
       // The mud comes up and drains back over a second or so.
