@@ -2375,6 +2375,15 @@ button {
   border-top: 2px dashed var(--text-dim);
 }
 
+.report__daily {
+  display: grid;
+  gap: 6px;
+}
+
+.report__key--best::before {
+  border-top: 2px dotted var(--text);
+}
+
 .report__plot {
   display: grid;
   gap: 2px;
@@ -2406,6 +2415,14 @@ button {
 .report__you {
   stroke: var(--accent);
   stroke-width: 3;
+}
+
+.report__best {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
 }
 
 .report__par {

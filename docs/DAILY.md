@@ -22,7 +22,8 @@ day, the same for every player, scored and kept on the phone.
 ## Playing it
 
 The pause card has a **Daily tour** group: today's well, your score if you've
-played it, how many days in a row, your best, and one button.
+played it, your streak and the paint it earns next, your best score, and one
+button.
 
 - **Play today's tour**: your own tour is kept (localStorage
   `flarestack.daily.home.v1`) and stays in its save slot untouched, then the
@@ -52,10 +53,24 @@ From the end-of-well report (`dailyScore()`, numbers in `daily.json`):
 The score never goes below 0. The report shows the score box above the money
 on a daily well.
 
+## The line to beat and the streak
+
+- The plan screen carries the day as its title, says whether this run counts
+  or is practice, and gives your time to beat: your fastest finished daily on
+  the same well type (a lost well never sets one). The first time round, par
+  is the line to beat.
+- The report's depth chart draws that run as a dotted line beside yours and
+  par. The well types come round about every eight weekdays, and the rock
+  differs each time, so it's a guide rather than a race on the same well.
+- Days in a row earn rig paint, once and for good: Slough teal at 3 days, Wild
+  rose at 7, Saskatoon berry at 14 (`streakDays` in `src/data/rig/paint.json`).
+  Looks only. The longest streak is what counts, so a broken one loses nothing.
+
 ## What's kept
 
 `flarestack.daily.v1` keeps each day's first finish (date, template, score,
-how it went, assisted) for the last 60 days. Nothing is sent anywhere; the
+how it went, assisted, and its drilling curve in 24 points) for the last 60
+days, and your longest streak. Nothing is sent anywhere; the
 play counts only note that a daily started or finished, with the score.
 
 There's no shared leaderboard: that needs a server, and adding one is

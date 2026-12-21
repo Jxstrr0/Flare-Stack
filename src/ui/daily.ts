@@ -3,7 +3,26 @@
 // own tour. The rules are in src/game/daily.ts; main.ts swaps the tours.
 
 import { t, tDynamic } from '../data/strings';
-import { best, dailyDate, dailyDateOf, dailyTemplate, dailySeed, isWeekend, loadKept, loadRecord, resultFor, RUN_KEY, streak, type DailyDate, type DailyResult } from '../game/daily';
+import {
+  best,
+  dailyDate,
+  dailyDateOf,
+  dailyTemplate,
+  dailySeed,
+  hoursOf,
+  isWeekend,
+  lineToBeat,
+  loadKept,
+  loadRecord,
+  longestStreak,
+  resultFor,
+  RUN_KEY,
+  streak,
+  type DailyDate,
+  type DailyRecord,
+  type DailyResult,
+} from '../game/daily';
+import { nextStreakPaint, streakDays, SWATCHES } from '../game/rigLook';
 import type { Session } from '../game/session';
 import { wellName } from '../game/wellname';
 import { generateWell } from '../sim/templates';
@@ -28,6 +47,35 @@ export function shareLine(result: DailyResult): string {
   return t('daily.shareText', { day: dayLabel(result.date), score: num(result.score), verdict: tDynamic(`daily.verdict.${result.verdict}`) });
 }
 
+/**
+ * The streak and what it earns: the colour won today, or the next one to aim
+ * for. Null before the first day.
+ */
+export function streakLine(record: DailyRecord, date: DailyDate): string | null {
+  const days = streak(record, date);
+  if (days === 0) return null;
+  const won = SWATCHES.find((id) => streakDays(id) === days);
+  if (won) return t('daily.streakWon', { days: num(days), paint: tDynamic(`paint.swatch.${won}`) });
+  const next = nextStreakPaint(longestStreak(record));
+  const line = days === 1 ? t('daily.streakOne') : t('daily.streak', { days: num(days) });
+  return next ? `${line} ${t('daily.streakNext', { days: num(streakDays(next)), paint: tDynamic(`paint.swatch.${next}`) })}` : line;
+}
+
+/** What the plan screen says about a daily well: its title, and the time to beat. Null on any other well. */
+export function dailyPlan(wellId: string, template: string, record: DailyRecord): { title: string; note: string } | null {
+  const date = dailyDateOf(wellId);
+  if (!date) return null;
+  const mine = resultFor(record, date);
+  const beat = lineToBeat(record, template);
+  return {
+    title: t('daily.report', { day: dayLabel(date) }),
+    note: [
+      mine ? t('daily.planPractice', { score: num(mine.score) }) : t('daily.planCounts'),
+      beat ? t('daily.planBeat', { hours: num(hoursOf(beat.line), 1), day: dayLabel(beat.date) }) : t('daily.planFirst'),
+    ].join(' '),
+  };
+}
+
 /** True when a daily run for today is kept, part-way through, while the player is on their own tour. */
 function runWaiting(today: DailyDate): boolean {
   const run = loadKept(RUN_KEY) as { tour?: { wellId?: unknown } } | null;
@@ -48,10 +96,10 @@ export function createDailyControls(getSession: () => Session, hooks: DailyHooks
   const status = el('p', { class: 'overlay__fine' }, [
     mine ? t('daily.score', { score: num(mine.score), verdict: tDynamic(`daily.verdict.${mine.verdict}`) }) : t('daily.notYet'),
   ]);
-  const days = streak(record, today);
+  const days = streakLine(record, today);
   const top = best(record);
-  const stats = el('p', { class: 'overlay__fine', hidden: days === 0 && !top }, [
-    t('daily.stats', { days: num(days), best: top ? num(top.score) : '0' }),
+  const stats = el('p', { class: 'overlay__fine', hidden: !days && !top }, [
+    [days, top ? t('daily.best', { best: num(top.score) }) : null].filter(Boolean).join(' '),
   ]);
 
   const play = el('button', { class: 'choice', type: 'button' }, [

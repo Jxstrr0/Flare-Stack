@@ -11,8 +11,8 @@ import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport, type WellRun } from '../game/report';
-import { dailyDateOf, dailyScore } from '../game/daily';
-import { dayLabel } from './daily';
+import { dailyDateOf, dailyScore, hoursOf, lineToBeat, resultFor, type DailyRecord } from '../game/daily';
+import { dayLabel, streakLine } from './daily';
 import type { ExplainerId } from '../game/explainers';
 import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
@@ -53,6 +53,8 @@ export interface ReportView {
     title: string;
     you: [number, number][];
     par: [number, number][];
+    /** A daily tour's line to beat: the player's fastest earlier run on this well type. */
+    best: { points: [number, number][]; label: string } | null;
     youLabel: string;
     parLabel: string;
     topLabel: string;
@@ -73,7 +75,7 @@ export interface ReportView {
   safety: { title: string; summary: string; lines: string[]; chip: string; level: ReportLevel };
   kicks: { text: string; grade: string; level: ReportLevel }[];
   /** On a daily tour (docs/DAILY.md): the day's score, part by part. Null on any other well. */
-  daily: { title: string; rows: [string, string][]; total: [string, string] } | null;
+  daily: { title: string; rows: [string, string][]; total: [string, string]; streak: string | null } | null;
 }
 
 /** One kick in words: size, method, casing against MAASP and how it ended (the grade is its own chip). */
@@ -106,9 +108,9 @@ const GRADE_LEVEL: Record<KickGrade, ReportLevel> = { good: 'ok', fair: 'warn', 
 /**
  * The report in words, in the player's units. `rigName` is the career rig's
  * name (src/game/rigLook.ts), for the line at the top and the share card;
- * null off the career.
+ * null off the career. `record` is the phone's daily results, on a daily well.
  */
-export function reportView(report: WellReport, f: Formatter, rigName: string | null = null): ReportView {
+export function reportView(report: WellReport, f: Formatter, rigName: string | null = null, record: DailyRecord | null = null): ReportView {
   const lost = report.verdict === 'lost';
   const s = report.settlement;
   return {
@@ -137,7 +139,7 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
-    curve: curveView(report, f),
+    curve: curveView(report, f, record),
     tiles: [
       [t('report.depth'), f.full(f.depth, report.depthFt)],
       [t('done.time'), t('done.hours', { hours: num(report.hours, 1) })],
@@ -155,7 +157,7 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
       grade: tDynamic(`kill.grade.${k.grade}`),
       level: GRADE_LEVEL[k.grade],
     })),
-    daily: dailyView(report),
+    daily: dailyView(report, record),
   };
 }
 
@@ -187,13 +189,13 @@ export function runLines(runs: readonly WellRun[], currentId: string, f: Formatt
 }
 
 /** The daily tour's score box, or null for any other well. */
-export function dailyView(report: WellReport): ReportView['daily'] {
+export function dailyView(report: WellReport, record: DailyRecord | null = null): ReportView['daily'] {
   const date = dailyDateOf(report.wellId);
   if (!date) return null;
   const score = dailyScore(report);
   const rows: [string, string][] =
     report.verdict === 'lost' ? [[t('daily.lostScore'), '']] : score.parts.map((p) => [tDynamic(`daily.part.${p.part}`), signedNum(p.points)]);
-  return { title: t('daily.report', { day: dayLabel(date) }), rows, total: [t('daily.total'), num(score.total)] };
+  return { title: t('daily.report', { day: dayLabel(date) }), rows, total: [t('daily.total'), num(score.total)], streak: record && streakLine(record, date) };
 }
 
 /** The safety section: counts by kind, worst first, and the injuries in a line each. */
@@ -271,18 +273,31 @@ function repReasons(s: Settlement): string[] {
   );
 }
 
-function curveView(report: WellReport, f: Formatter): ReportView['curve'] {
+/** On a daily tour: the player's fastest earlier run on this well type, to set beside this one. */
+function bestLine(report: WellReport, record: DailyRecord | null): ReturnType<typeof lineToBeat> {
+  const date = dailyDateOf(report.wellId);
+  if (!date || !record) return null;
+  // The day's own result is this very run, unless this is a practice replay.
+  const mine = resultFor(record, date)?.line;
+  const ended = report.log?.hours[report.log.hours.length - 1] ?? 0;
+  const isThisRun = !!mine && Math.abs(hoursOf(mine) - ended) < 0.01;
+  return lineToBeat(record, getWell(report.wellId).template ?? '', isThisRun ? date : null);
+}
+
+function curveView(report: WellReport, f: Formatter, record: DailyRecord | null): ReportView['curve'] {
   const log = report.log;
   if (!log) return null;
   const top = report.par.depthFt[0] ?? log.depthFt[0] ?? 0;
   const span = Math.max(1, report.tdFt - top);
-  const maxHours = Math.max(log.hours[log.hours.length - 1] ?? 0, report.par.hours[report.par.hours.length - 1] ?? 0, 0.1);
+  const best = bestLine(report, record);
+  const maxHours = Math.max(best ? hoursOf(best.line) : 0, log.hours[log.hours.length - 1] ?? 0, report.par.hours[report.par.hours.length - 1] ?? 0, 0.1);
   const scale = (hours: number[], depth: number[]): [number, number][] =>
     hours.map((h, i) => [clamp01(h / maxHours), clamp01(((depth[i] ?? top) - top) / span)]);
   return {
     title: t('report.curve'),
     you: scale(log.hours, log.depthFt),
     par: scale(report.par.hours, report.par.depthFt),
+    best: best ? { points: scale(best.line.hours, best.line.depthFt), label: t('report.curveBest', { day: dayLabel(best.date) }) } : null,
     youLabel: t('report.curveYou'),
     parLabel: t('report.curvePar'),
     topLabel: f.full(f.depth, top),
@@ -355,19 +370,21 @@ export function createReport(hooks: {
   const heroBox = el('p', { class: 'report__hero' }, [heroLabel, heroValue, heroNoteEl, stamp]);
   // The drilling curve: you (solid) against par (dashed), depth growing downward.
   const parLine = svg('polyline', { class: 'report__par', points: '', 'vector-effect': 'non-scaling-stroke' });
+  const bestLineEl = svg('polyline', { class: 'report__best', points: '', 'vector-effect': 'non-scaling-stroke' });
   const youLine = svg('polyline', { class: 'report__you', points: '', 'vector-effect': 'non-scaling-stroke' });
   const curveTitle = el('figcaption', { class: 'overlay__subtitle' });
   const youKey = el('span', { class: 'report__key report__key--you' });
+  const bestKey = el('span', { class: 'report__key report__key--best' });
   const parKey = el('span', { class: 'report__key report__key--par' });
   const topLabel = el('span');
   const bottomLabel = el('span');
   const hoursLabel = el('span');
   const curve = el('figure', { class: 'report__curve', hidden: true }, [
     curveTitle,
-    el('div', { class: 'report__keys' }, [youKey, parKey]),
+    el('div', { class: 'report__keys' }, [youKey, bestKey, parKey]),
     el('div', { class: 'report__plot' }, [
       el('span', { class: 'report__axis report__axis--top' }, [topLabel]),
-      svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [parLine, youLine]),
+      svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [parLine, bestLineEl, youLine]),
       el('span', { class: 'report__axis report__axis--bottom' }, [bottomLabel, hoursLabel]),
     ]),
   ]);
@@ -375,7 +392,8 @@ export function createReport(hooks: {
   // The daily tour's score, above the money (hidden on other wells).
   const dailyTitle = el('h3', { class: 'overlay__subtitle' });
   const dailyList = el('dl', { class: 'summary report__money' });
-  const dailyBox = el('div', { hidden: true }, [dailyTitle, dailyList]);
+  const dailyStreak = el('p', { class: 'overlay__fine' });
+  const dailyBox = el('div', { class: 'report__daily', hidden: true }, [dailyTitle, dailyList, dailyStreak]);
   const moneyTitle = el('h3', { class: 'overlay__subtitle' });
   const moneyList = el('dl', { class: 'summary report__money' });
   const repTitle = el('h3', { class: 'overlay__subtitle' });
@@ -481,6 +499,9 @@ export function createReport(hooks: {
         setText(curveTitle, view.curve.title);
         setText(youKey, view.curve.youLabel);
         setText(parKey, view.curve.parLabel);
+        bestLineEl.setAttribute('points', view.curve.best ? pts(view.curve.best.points) : '');
+        bestKey.hidden = !view.curve.best;
+        setText(bestKey, view.curve.best?.label ?? '');
         setText(topLabel, view.curve.topLabel);
         setText(bottomLabel, view.curve.bottomLabel);
         setText(hoursLabel, view.curve.hoursLabel);
@@ -489,6 +510,8 @@ export function createReport(hooks: {
       dailyBox.hidden = !view.daily;
       if (view.daily) {
         setText(dailyTitle, view.daily.title);
+        dailyStreak.hidden = !view.daily.streak;
+        setText(dailyStreak, view.daily.streak ?? '');
         const [dk, dv] = view.daily.total;
         dailyList.replaceChildren(...pairs(view.daily.rows), el('dt', { class: 'report__total' }, [dk]), el('dd', { class: 'report__total' }, [dv]));
       }
