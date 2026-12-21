@@ -343,6 +343,15 @@ jumpy"). Now the feet and hands come first and the body follows:
   far as the work is low; the head turns to what they watch. Rocketbox's idle
   runs underneath for the breathing, and its walk for the swing of the arms,
   turned by the steps instead of a clock.
+- **The weight.** A tong hand braces, feet wide and one ahead, and leans in
+  or back with how fast the tong goes and how hard it pulls; the slips come up
+  with the knees. All of it is worked out from the tools' own movement
+  (`crew.work` driveRad, pushRad), so new tool timings need no new animation.
+  Standing about, they shift from leg to leg and watch the block go up.
+- **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
+  the table housing (the slips hand only) or clear of its edge, and round the
+  rathole and the mousehole (`crew.holes`). New things that stand on the floor
+  near the crew belong there.
 - **Running** from a blowout is the recorded run, in step with the metres
   covered, taking over from the last pose in about a third of a second
   (`Runner` in `crew.ts` eases the path).
@@ -366,8 +375,8 @@ shows two machines on rig v2, built in code in
   setback, one stand per trip-pose cycle (`pose.cycleS`, from
   `tripCycleSeconds` in `src/render/pose.ts`).
 
-Where the handler is fitted, the floorhands stay at their spots instead of
-working the table, which is the point of the upgrade: fewer
+Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
+in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`). With reduced motion the racker holds still.
 

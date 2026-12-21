@@ -120,17 +120,33 @@ describe('the steps', () => {
     expect(jolt(body)).toBeLessThan(0.008);
   });
 
+  it('never crosses its feet, whichever way it is sent', () => {
+    const gait = new Gait(0, 0, 0);
+    // Pushed about and turned, as behind a swinging tong.
+    for (let k = 0; k < 60 * 20; k++) {
+      const t = k / 60;
+      const v = 0.6 * Math.cos(t * 1.7);
+      gait.step({ x: 0.35 * Math.sin(t * 1.7), z: 0.2 * Math.sin(t * 0.9), heading: 0.4 * Math.sin(t * 0.6), brace: t % 6 < 3 ? 1 : 0, vx: v }, 1 / 60);
+      const [l, r] = gait.feet;
+      const across = (l.x - r.x) * Math.cos(gait.heading) - (l.z - r.z) * Math.sin(gait.heading);
+      if (l.swing === null && r.swing === null) expect(across).toBeGreaterThan(0.08);
+    }
+  });
+
   it('steps up onto the table housing, and never stands half over its edge', () => {
     const half = tuning.rotary.housingHalf;
-    expect(FLOOR(0, 0).y).toBe(tuning.rotary.tableTop);
-    expect(FLOOR(half + 0.5, 0)).toEqual({ x: half + 0.5, y: 0, z: 0 });
-    for (const x of [half - 0.02, half + 0.02]) expect(Math.abs(FLOOR(x, 0.3).x - half)).toBeGreaterThan(0.12);
+    expect(FLOOR(0, 0, 0).y).toBe(tuning.rotary.tableTop);
+    expect(FLOOR(half + 0.5, 0, 0)).toEqual({ x: half + 0.5, y: 0, z: 0 });
+    // Beside it facing it, the toes stay out of its side; on it, the heels stay on.
+    expect(FLOOR(half + 0.02, 0.3, -Math.PI / 2).x).toBeGreaterThan(half + 0.2);
+    expect(FLOOR(half - 0.02, 0.3, -Math.PI / 2).x).toBeLessThan(half - 0.03);
+    expect(FLOOR(half - 0.02, 0.3, Math.PI / 2).x).toBeLessThan(half - 0.2);
   });
 });
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, hurry: false, holding: { slips: false, tongs: false } };
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false } };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
@@ -205,7 +221,10 @@ describe('the floor crew at work', () => {
     const still = (extra: Partial<FloorWorkInput>, who: number[]): void => {
       const drill = connection();
       const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
-      for (const i of who) for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - CREW[i]!.at[0], f.hands[i]!.at[2] - CREW[i]!.at[2])).toBeLessThan(0.01);
+      for (const i of who) {
+        const spot = (extra.handsOff && CREW[i]!.clearAt) || CREW[i]!.at;
+        for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - spot[0], f.hands[i]!.at[2] - spot[2])).toBeLessThan(0.01);
+      }
       crew.dispose();
     };
     still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);

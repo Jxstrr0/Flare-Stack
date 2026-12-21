@@ -166,6 +166,8 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   const cycle = new Glide(0, 9, 14);
   const height = new Glide(NaN, 1.6, 13);
   const sway = new Glide(0, 0.5, 8);
+  /** How far the hips are ahead of the feet, to suit the work. */
+  const shifted = new Glide(0, 0.35, 9);
   const lookYaw = new Glide(0, 2.4, 6);
   const lookPitch = new Glide(0, 2, 6);
   /** How far each heel was up as it left the ground, radians. */
@@ -284,27 +286,30 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
       const drop = stand + P.torsoM * Math.cos(P.bendRad * low) - workY;
       const level = clamp(workAhead - across0, 0, stretch * 0.95);
       const crouchTo = clamp(drop - Math.sqrt(stretch * stretch - level * level), 0, P.crouchM);
-      const crouch = crouchTo * hold;
+      const crouch = (crouchTo + P.effortCrouchM * (p.effort ?? 0)) * hold;
       const armsLevel = Math.sqrt(Math.max(0.01, stretch * stretch - (drop - crouchTo) ** 2));
       const from = workAhead - across0;
-      const shift = clamp(from > armsLevel ? from - armsLevel : Math.min(0, from - Math.min(P.elbowRoomM, armsLevel)), -P.shiftM, P.shiftM) * hold;
+      const shift = shifted.step(clamp(from > armsLevel ? from - armsLevel : Math.min(0, from - Math.min(P.elbowRoomM, armsLevel)), -P.shiftM, P.shiftM) * hold, dt);
 
       // --- The hips: over the feet, low enough for both to reach the ground ----
       const [left, right] = gait.feet;
       const on = left.swing !== null ? -1 : right.swing !== null ? 1 : 0;
-      const across = sway.step(on * P.swayM, dt) + pelvis.position.x * 0.6;
+      const across = sway.step(on !== 0 ? on * P.swayM : (p.rest ?? 0) * P.restSwayM, dt) + pelvis.position.x * 0.6;
       const px = gait.x + across * cos + shift * sin;
       const pz = gait.z - across * sin + shift * cos;
       let want = floor + stand - crouch;
       let must = Infinity;
+      // How fast the hips go over the ground, bending to the work included.
+      const vx = gait.vx + shifted.v * sin;
+      const vz = gait.vz + shifted.v * cos;
       for (const f of gait.feet) {
         const fs = Math.sin(f.yaw);
         const fc = Math.cos(f.yaw);
         const at = f.swing === null ? f : f.to;
         // How high the hip can be and still reach this foot, `soon` seconds from now.
         const most = (soon: number, straight: number, heels: number): number => {
-          const hx = px + gait.vx * soon + f.side * P.hipHalfM * cos - at.x;
-          const hz = pz + gait.vz * soon - f.side * P.hipHalfM * sin - at.z;
+          const hx = px + vx * soon + f.side * P.hipHalfM * cos - at.x;
+          const hz = pz + vz * soon - f.side * P.hipHalfM * sin - at.z;
           const a = ankleAt(heels * heelMost(hx * fs + hz * fc));
           const near = Math.max(0, Math.hypot(hx, hz) - a.ahead);
           return at.y + P.toeThickM + a.up + Math.sqrt(Math.max(0.09, (leg * straight) ** 2 - near * near));
@@ -358,7 +363,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
         const a = pitch > 0 ? ankleAt(pitch) : { up: ballUp, ahead: 0 };
         end.set(f.x + fs * a.ahead, f.y + P.toeThickM + a.up, f.z + fc * a.ahead);
         // Knees go the way between the hips and the toes.
-        const kneeYaw = h + angleTo(h, f.yaw) * 0.6 + f.side * P.kneesOutRad;
+        const kneeYaw = h + angleTo(h, f.yaw) * 0.6 + f.side * (P.kneesOutRad + 0.25 * (p.snug ?? 0));
         reach(l, end, pole.set(Math.sin(kneeYaw), 0, Math.cos(kneeYaw)));
         // The sole: x down through the ankle, z across.
         hinge.set(-fc, 0, fs);
@@ -402,7 +407,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
           dir.subVectors(end, shoulder).normalize();
           pole.subVectors(placeOf(joint, l.lower), shoulder);
           pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-          const out = P.elbowOut + low * 0.4;
+          const out = (P.elbowOut + low * 0.4) * (1 - (p.snug ?? 0));
           side.set(cos * s * out - sin * 0.35, -0.75 * (1 - low * 0.6), -sin * s * out - cos * 0.35).normalize();
           pole.lerp(side, hold);
           // The wrist, back from the middle of the palm.

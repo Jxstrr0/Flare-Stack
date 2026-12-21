@@ -124,6 +124,9 @@ export interface DerrickPath {
   ground: number;
 }
 
+/** The catwalk's deck over the ground (tools/blender/rigkit/land.py catwalk). */
+const CATWALK_M = 1.1;
+
 /** The derrickhand's way up to the monkey board on one rig style (kit.json, land.py). */
 export function derrickPath(style: KitStyle): DerrickPath {
   const k = kitSizes(style);
@@ -135,8 +138,8 @@ export function derrickPath(style: KitStyle): DerrickPath {
   const lz = leg + D.ladder[1]!;
   const door = -k.floorHalf - 0.2;
   const points: Vec3[] = [
-    [D.offAt[0]!, ground, door - rampRun(style) + D.offAt[1]!],
-    [0, ground + 1, door - rampRun(style)], // the catwalk's far end
+    [D.offAt[0]!, ground + CATWALK_M, door - rampRun(style) + D.offAt[1]!],
+    [0, ground + CATWALK_M, door - rampRun(style)], // the foot of the ramp
     [0, -0.2, door], // the top of the V-door ramp
     [0, 0, leg - 1.1], // on the floor, outside the mast
     [leg - 1.2, 0, leg - 1.1], // round the leg
@@ -301,7 +304,7 @@ function createDerrickhand(path: DerrickPath): {
     grip(at[0], at[2], h, D.reachM - 0.02, 0.14 + 0.09 * down, [rungs[1] + 5 * D.rungM, rungs[0] + 5 * D.rungM]);
     stance.cycle = gait.cycle;
     pose.gait = stance;
-    pose.hold = k;
+    pose.hold = pose.snug = k;
     pose.lean = 0;
     pose.look.set(rung - 0.5, (rungs[0] + rungs[1]) / 2 + 2, at[2]);
     return pose;
@@ -328,6 +331,7 @@ function createDerrickhand(path: DerrickPath): {
         const end = points[points.length - 1]!;
         gait.place(end[0], end[2], 0);
         pose.gait = gait;
+        pose.snug = 0;
         pose.hold = pose.lean = 0;
         pose.look.set(0, path.boardY, 0);
         return s > 0 ? pose : null;
@@ -387,6 +391,7 @@ function createDerrickhand(path: DerrickPath): {
       pose.hold = hold.step(onBoard && sincePipe < 2.2 ? 1 : 0, dt);
       grip(gx, gz, gh, 0.5, 0.06, [floor + 1.35, floor + 1.15], 0.8);
       pose.gait = gait;
+      pose.snug = 0;
       pose.lean = 0;
       if (onBoard) pose.look.set(rack ? gx - 1 : 0, path.boardY + 1.4, rack ? gz : 0);
       else pose.look.set(gx + Math.sin(gh) * 3, floor + 1.2, gz + Math.cos(gh) * 3);
@@ -398,6 +403,7 @@ function createDerrickhand(path: DerrickPath): {
         // Looking, letting go.
         if (climbing) return onLadder(s - foot, mount.step(1, dt));
         pose.gait = gait;
+        pose.snug = 0;
         pose.hold = hold.step(0, dt);
         return pose;
       }

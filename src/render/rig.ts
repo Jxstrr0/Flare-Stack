@@ -1176,6 +1176,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         cycleS: simPose.cycleS,
         roughneck,
         handsOff: pipeHandler,
+        quillM: shownQuill ?? simPose.quillM,
         hurry,
         holding: crew.holding(),
       },

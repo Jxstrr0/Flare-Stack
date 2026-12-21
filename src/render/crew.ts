@@ -46,23 +46,45 @@ export interface BodyPose {
   hold: number;
   /** Leaning into the work, radians. */
   lean: number;
+  /** 0 to 1: elbows in and knees out, as in a ladder's cage. */
+  snug?: number;
+  /** 0 to 1: how hard they are working at what they hold. */
+  effort?: number;
+  /** -1 to 1: which leg they rest on while they stand (1 the left). */
+  rest?: number;
   /** The point they are watching. */
   look: THREE.Vector3;
 }
 
-/** The rig floor with the rotary table's housing on it: a step up, and no foot half over its edge. */
-export const FLOOR: Ground = (x, z) => {
+/** How far a boot reaches from its ankle toward a wall or an edge that is at `cos` to the way it points, m. */
+const bootM = (cos: number): number => (cos > 0 ? 0.21 : -0.05) * cos + 0.05 * Math.sqrt(Math.max(0, 1 - cos * cos)) + 0.01;
+
+/** The rig floor with the rotary table's housing on it: a step up, no foot half over its edge and no toe in its side, nor in the rathole or the mousehole. The tong hands stay down off it (`up` false). */
+const floor = (up: boolean): Ground => (x, z, yaw) => {
   const half = tuning.rotary.housingHalf;
-  const boot = 0.13;
   const ax = Math.abs(x);
   const az = Math.abs(z);
-  if (ax < half && az < half) {
-    const inside = (v: number): number => Math.sign(v) * Math.min(Math.abs(v), half - boot);
-    return { x: inside(x), y: tuning.rotary.tableTop, z: inside(z) };
+  // The way each foot points, outward from the well (cos of the angle to each side's own outward way).
+  const outX = Math.sin(yaw) * Math.sign(x);
+  const outZ = Math.cos(yaw) * Math.sign(z);
+  if (up && ax < half && az < half) {
+    return { x: Math.sign(x) * Math.min(ax, half - bootM(outX)), y: tuning.rotary.tableTop, z: Math.sign(z) * Math.min(az, half - bootM(outZ)) };
   }
-  if (ax < half + boot && az < half + boot) return ax > az ? { x: Math.sign(x) * (half + boot), y: 0, z } : { x, y: 0, z: Math.sign(z) * (half + boot) };
+  // Round the rathole and the mousehole, whose rims stand up out of the floor.
+  for (const [hx, hz, r] of K.holes.at as [number, number, number][]) {
+    const dx = x - hx;
+    const dz = z - hz;
+    const d = Math.max(1e-3, Math.hypot(dx, dz));
+    const clear = r + bootM(-(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d);
+    if (d < clear) return { x: hx + (dx / d) * clear, y: 0, z: hz + (dz / d) * clear };
+  }
+  const offX = half + bootM(-outX);
+  const offZ = half + bootM(-outZ);
+  if (ax < offX && az < offZ) return offX - ax < offZ - az ? { x: Math.sign(x) * offX, y: 0, z } : { x, y: 0, z: Math.sign(z) * offZ };
   return { x, y: 0, z };
 };
+
+export const FLOOR = floor(true);
 
 /** Facing the well from (x, z), radians. */
 const facing = (x: number, z: number): number => Math.atan2(-x, -z);
@@ -134,7 +156,7 @@ export class Runner {
     const wasZ = gz.x;
     gx.step(x, dt);
     gz.step(z, dt);
-    gy.step(y + (y > -0.25 ? this.ground(gx.x, gz.x).y : 0), dt);
+    gy.step(y + (y > -0.25 ? this.ground(gx.x, gz.x, this.heading).y : 0), dt);
     this.at.set(gx.x, gy.x, gz.x);
     const step = Math.hypot(gx.x - wasX, gz.x - wasZ);
     this.metres += step;
@@ -158,6 +180,13 @@ interface Worker extends Hand {
   member: CrewMember;
   holdGlide: Glide;
   leanGlide: Glide;
+  effortGlide: Glide;
+  /** How far the slips were in last frame, to feel their weight as they move. */
+  lastSlips: number;
+  restGlide: Glide;
+  /** The leg they are shifting to, and for how much longer. */
+  restOn: number;
+  restFor: number;
   /** Seconds since the floor last needed them. */
   idleFor: number;
   /** Where their tong's spot was last frame (null away from it), to walk with it instead of after it. */
@@ -172,20 +201,26 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
     const [x, , z] = member.at;
     return {
       member,
-      gait: new Gait(x, z, facing(x, z), FLOOR),
+      gait: new Gait(x, z, facing(x, z), floor(member.job === 'slips')),
       grips: [newGrip(), newGrip()],
       hold: 0,
       lean: 0,
       look: new THREE.Vector3(0, 1, 0),
       run: null,
       holdGlide: new Glide(0, 1.5 / W.holdS, 10),
-      leanGlide: new Glide(0, 0.4, 8),
+      leanGlide: new Glide(0, 0.7, 7),
+      effortGlide: new Glide(0, 3, 9),
+      lastSlips: 0,
+      restGlide: new Glide(0, 0.9, 3),
+      restOn: 1,
+      restFor: Math.random() * 6,
       idleFor: Infinity,
       last: null,
       watch: new THREE.Vector3(0, 1, 0),
       watchFor: 1 + Math.random() * 3,
     };
   });
+  let started = false;
   const across = new THREE.Vector3();
   const toward = new THREE.Vector3();
 
@@ -207,6 +242,17 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
       g.palm.set(0, 0, i === 0 ? -1 : 1);
       g.at.addScaledVector(g.palm, -0.016);
     });
+  }
+
+  /** Now and then their weight goes to the other leg, or evenly on both. */
+  function shiftWeight(h: Worker, busy: boolean, dt: number): void {
+    h.restFor -= dt;
+    if (h.restFor < 0) {
+      const [from, to] = W.restS as [number, number];
+      h.restFor = from + Math.random() * (to - from);
+      h.restOn = Math.random() < 0.3 ? 0 : h.restOn > 0 ? -1 : 1;
+    }
+    h.rest = h.restGlide.step(busy ? 0 : h.restOn, dt);
   }
 
   function idleWatch(h: Worker, i: number, dt: number): void {
@@ -235,17 +281,18 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         const job = m.job!;
         if (escape) {
           // They let go and look, then run.
-          h.run ??= new Runner([gait.x, FLOOR(gait.x, gait.z).y, gait.z], gait.heading);
+          h.run ??= new Runner([gait.x, FLOOR(gait.x, gait.z, gait.heading).y, gait.z], gait.heading);
           h.run.step(escape[i]!, dt);
           h.hold = h.holdGlide.step(0, dt);
           h.lean = h.leanGlide.step(0, dt);
           h.look.set(0, 1.5, 0);
           return;
         }
-        if (h.run) {
-          // A new tour: back at their spot.
+        const spot = (work.handsOff && m.clearAt) || m.at;
+        if (h.run || !started) {
+          // A new tour: at their spot.
           h.run = null;
-          gait.place(m.at[0], m.at[2], facing(m.at[0], m.at[2]));
+          gait.place(spot[0], spot[2], facing(spot[0], spot[2]));
         }
         const call = job === 'slips' ? work.crew.slips : work.crew.tongs ? 'on' : 'off';
         // The tong hands come to their tongs, too, when the slips' hand is called to the table.
@@ -254,18 +301,17 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         const atWork = h.idleFor < W.leaveAfterS;
         const bar = job === 'slips' ? null : atTong(job, work.reach, work.torque);
         const [slipsX, slipsZ] = W.slipsAt as [number, number];
-        const goal: GaitGoal = !atWork ? { x: m.at[0], z: m.at[2], heading: facing(m.at[0], m.at[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });
+        const goal: GaitGoal = !atWork ? { x: spot[0], z: spot[2], heading: facing(spot[0], spot[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });
         if (bar) gripBar(h, bar, TONGS[job as keyof typeof TONGS].y);
         else gripSlips(h, work.slips);
         const near = Math.hypot(goal.x - gait.x, goal.z - gait.z) < W.reachM;
         const holds = call === 'on' && (near || h.hold > 0.5) ? 1 : 0;
-        const push = work.torque * (bar ? W.pushRad : 0);
         if (still) {
           // Reduced motion: at their spots, hands at their sides, looking at the work.
           gait.place(goal.x, goal.z, goal.heading);
           h.holdGlide.snap(0);
           h.leanGlide.snap(0);
-          h.hold = h.lean = 0;
+          h.hold = h.lean = h.effort = h.rest = 0;
           h.look.set(0, 0.9, 0);
           return;
         }
@@ -275,14 +321,27 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
           goal.vz = (goal.z - h.last.z) / dt;
         }
         h.last = bar && atWork ? goal : null;
+        // What it takes: a tong is pushed in, hauled back out and leaned on for
+        // the torque; the slips are lifted with the legs, the back held up.
+        const drive = THREE.MathUtils.clamp(((goal.vx ?? 0) * Math.sin(goal.heading) + (goal.vz ?? 0) * Math.cos(goal.heading)) / W.driveMps, -1, 1);
+        const lift = dt > 0 ? Math.min(1, (Math.abs(work.slips - h.lastSlips) / dt) * tuning.rotary.moveSeconds) : 0;
+        h.lastSlips = work.slips;
+        const effort = holds ? (bar ? Math.max(Math.abs(drive), work.torque) : lift) : 0;
+        goal.brace = holds * (bar ? 1 : 0.4);
         gait.step(goal, dt);
         h.hold = h.holdGlide.step(holds, dt);
-        h.lean = h.leanGlide.step(push, dt);
+        h.effort = h.effortGlide.step(effort, dt);
+        h.lean = h.leanGlide.step(holds ? (bar ? drive * W.driveRad + work.torque * W.pushRad : -lift * W.driveRad * 0.6) : 0, dt);
+        shiftWeight(h, holds > 0 || gait.speed > 0.1, dt);
         idleWatch(h, i, dt);
+        const block = work.quillM + 1;
         if (holds || h.hold > 0.1) h.look.addVectors(h.grips[0].at, h.grips[1].at).multiplyScalar(0.5).lerp(UP, bar ? 0.75 : 0.1);
-        else if (call === 'by') h.look.set(0, work.step === 'up' ? 6 : 1, 0);
+        // Anyone near work that's going on watches it: the block on its way up, or the table.
+        else if (call === 'by' || work.step !== 'idle') h.look.set(0, work.step === 'up' ? block : 1, 0);
+        else if (h.watch.y > 5) h.look.set(0, block, 0);
         else h.look.copy(h.watch);
       });
+      started = true;
     },
   };
 }
