@@ -5,6 +5,7 @@
 import { t } from '../data/strings';
 import { canOpenPassport, sendToPassport } from '../game/passport';
 import { isSupporter, onSupporter, SUPPORT_URL } from '../game/supporter';
+import { ON_ITCH } from '../game/onItch';
 import type { Session } from '../game/session';
 import { el, setData, setText } from './dom';
 
@@ -36,6 +37,8 @@ export function createStudioControls(getSession: () => Session): StudioControls 
     passportNote,
     support,
   ]);
+  // On itch.io there is no Passport bridge and itch has its own donate button.
+  root.hidden = ON_ITCH;
   const sync = (): void => {
     thanks.hidden = !isSupporter();
   };

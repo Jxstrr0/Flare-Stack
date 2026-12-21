@@ -18,7 +18,8 @@
     "layout": "node scripts/layout.mjs",
     "render-check": "node scripts/render-check.mjs",
     "rig:bake": "blender --background --factory-startup --python tools/blender/rig.py --",
-    "rig:pack": "node scripts/rig-pack.mjs"
+    "rig:pack": "node scripts/rig-pack.mjs",
+    "itch": "npm run build && node scripts/itch-zip.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
