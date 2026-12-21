@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.34.0 (the speed switch; after 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.39.0 (extra casing costs part of the profit, Careful pace is 10% slower instead of 25%, and a rig can be traded down at any balance; after 1.2.34.0's the speed switch; after 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
