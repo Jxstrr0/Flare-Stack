@@ -61,7 +61,7 @@ import { createGauge, type Gauge } from './gauge';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
+import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, type GaugeId } from './view';
 import { createCabWindow } from './window';
 import { createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
@@ -1347,16 +1347,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         brake.setDisabled(view.brake.disabled, view.brake.readout);
         if (!view.brake.disabled) brake.show(view.brake.readout, view.brake.spoken);
       }
-      cabinNow =
-        layout === 'cab'
-          ? {
+      // The 3D console: the whole doghouse in the landscape cab, the desk and
+      // pods alone under the portrait window (drag the window to look down).
+      cabinNow = {
+              whole: layout === 'cab',
+              knobs: [session.faders.pumps, session.faders.mud, session.faders.choke],
+              ropFtHr: tour.live.ropFtHr,
+              panel: consoleView(tour, formatter(settings.units), inputs, brakeOn),
               brake: brakeOn ? (session.brake ?? 0) : session.faders.wob,
               rotary: session.faders.rotary,
               lamps: LAMPS.map((id) => view.lamps[id].level),
               steady: LAMPS.map((id) => view.lamps[id].acked),
               talking: performance.now() - radioAtMs < CALL_LIGHT_MS,
-            }
-          : null;
+            };
 
       for (const [id, button] of Object.entries(actions)) {
         const a = view.actions[id as keyof typeof actions];
