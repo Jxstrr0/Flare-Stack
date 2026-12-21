@@ -28,6 +28,7 @@ import {
   finishWell,
   jobBoard,
   legendBoard,
+  payRent,
   newCareer,
   kitForOffer,
   playerCanDrill,
@@ -119,7 +120,8 @@ function legendsLeft(career: Career): { id: string; rig: RigId | null }[] {
 
 /** A legend the player's own rig can take now. */
 function legendOffer(career: Career): Offer | null {
-  return legendBoard(career).find((s) => s.offer !== null && !s.done)?.offer ?? null;
+  // A leased rig only with the reserve still in hand after the rent.
+  return legendBoard(career).find((s) => s.offer !== null && !s.done && career.money - (s.offer.rentDollars ?? 0) >= (s.offer.rentDollars ? reserve(career) : -Infinity))?.offer ?? null;
 }
 
 /** The board's wells the player's own rig can drill. */
@@ -350,7 +352,7 @@ export function playWholeCareer(seed: string, maxSteps: number, afterFinale = 3)
     }
     stuckInARow = 0;
     const isLegend = offer === legend;
-    if (offer.pad) career = takePad(career, offer);
+    career = payRent(takePad(career, offer), offer);
     const well = wellForOffer(career, offer);
     const contract = isLegend ? 'turnkey' : fleetContract(offer, well.rig);
     const kit = kitForOffer(career, offer);

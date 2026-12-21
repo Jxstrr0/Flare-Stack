@@ -347,11 +347,16 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     legendOffers = (view.legends?.wells ?? []).map((card) => card.offer);
     legendsList.replaceChildren(
       ...(view.legends?.wells ?? []).map((card, i) => {
-        const take = el('button', { class: 'choice career__take', type: 'button', hidden: onWell || !card.offer }, [t('career.legends.take')]);
-        take.addEventListener('click', () => {
+        const go = (): void => {
           const offer = legendOffers[i];
           if (offer) hooks.onTake(offer);
-        });
+        };
+        // A leased rig costs money up front, so it takes two taps like any purchase.
+        const take = card.lease
+          ? buyButton(card.lease, formatPrice(card.lease), () => (go(), null), '', undefined, fleetStatus)
+          : el('button', { class: 'choice career__take', type: 'button' }, [t('career.legends.take')]);
+        if (!card.lease) take.addEventListener('click', go);
+        take.hidden = onWell || !card.offer;
         return el('li', { class: 'career__offer', 'data-done': card.done ? 'true' : 'false' }, [
           el('span', { class: 'career__offer-title' }, [card.title]),
           el('span', { class: 'career__offer-facts' }, [card.facts]),

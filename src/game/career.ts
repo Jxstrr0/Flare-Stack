@@ -395,8 +395,10 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const walking = padLeft === true;
   const nextPad: Pad | null = career.pad && walking ? { ...career.pad, done: padWell } : null;
   const padBonus = career.pad && handedOver && padWell >= 2 ? pads.bonusDollars : 0;
-  // A jackup moves on and then waits for a calm sea to jack up (docs/rules/GREYBANKS.md, section 4).
-  const jack = walking ? { hours: 0, dollars: 0 } : jackupMoveWait(career.rig, result.wellId);
+  // A jackup moves on and then waits for a calm sea to jack up (docs/rules/GREYBANKS.md, section 4);
+  // not after a well on a lent rig, when Sundog's own stayed where it was.
+  const lent = wellById(result.wellId)?.loan === true;
+  const jack = walking || lent ? { hours: 0, dollars: 0 } : jackupMoveWait(career.rig, result.wellId);
   const moveDays = walking ? pads.walkHours / 24 : careerTuning.rigMoveDays + jack.hours / 24;
   const days = s.hours / 24 + moveDays;
   // Interest on what Sundog owed going into the well.
@@ -420,7 +422,7 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
     reputation: Math.min(r.max, Math.max(r.min, career.reputation + reputationChange)),
     wellsDrilled: career.wellsDrilled + (handedOver ? 1 : 0),
     // Every well wears the rig a little (looks only; rigLook.ts).
-    looks: wellById(result.wellId)?.loan ? career.looks : wornAfterWell(career.looks, career.rigUid),
+    looks: lent ? career.looks : wornAfterWell(career.looks, career.rigUid),
     // A lost-time incident starts the count again; this well counts only without one.
     wellsTowardPromotion: result.lostTime > 0 ? 0 : career.wellsTowardPromotion + (handedOver ? 1 : 0),
     kicksKilledCleanly: career.kicksKilledCleanly + result.kicksKilledCleanly,
@@ -566,6 +568,8 @@ export interface Offer {
   pad?: { seed: string; wells: number; well: number };
   /** The operator lends this rig for the well (loanOffer). */
   loan?: RigId;
+  /** What Sundog pays up front for that rig, dollars (a leased rig; an operator's loan is free). */
+  rentDollars?: number;
 }
 
 /** Why a template isn't on the board yet, for the career screen to show as a goal. */
@@ -815,6 +819,11 @@ export function takePad(career: Career, offer: Offer): Career {
   return { ...career, pad: { templateId: offer.templateId, seed: offer.pad.seed, wells: offer.pad.wells, done: 0 } };
 }
 
+/** Pays an offer's rent, if it has one: the leased rig's price, up front and gone whatever the well does. */
+export function payRent(career: Career, offer: Offer): Career {
+  return offer.rentDollars ? { ...career, money: career.money - offer.rentDollars } : career;
+}
+
 /** Walks away from the pad part-way: the rest of its wells go, and so does some reputation. */
 export function quitPad(career: Career): Career {
   if (!career.pad) return career;
@@ -836,13 +845,13 @@ export function wellForOffer(career: Career, offer: Offer): WellSpec {
   if (!template) throw new Error(`No well template ${offer.templateId}`);
   // Old Nine is drilled on the bare single as it came, whatever Sundog owns.
   const rig = offer.loan ?? (template.bare ? template.rig : career.rig);
-  const well = generateWell(template, offer.wellSeed);
+  const well = { ...generateWell(template, offer.wellSeed), ...(offer.loan ? { loan: true } : {}) };
   // The well starts on the career's date, so its weather, sea and ice road
   // are the season's (docs/rules/SEASONS.md). A legend keeps its own month:
   // it's hand-made.
   if (template.legend) return { ...well, rig, contracts: [...offer.contracts] };
   const date = careerDate(career.day);
-  return { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) }, ...(offer.loan ? { loan: true } : {}) };
+  return { ...well, rig, contracts: [...offer.contracts], start: { ...well.start, month: date.month, day: Math.min(28, date.day) } };
 }
 
 /** The kit on the rig for an offer's well: none on Old Nine, the loaned rig's own and what travels on a loan, Sundog's otherwise. */
@@ -892,11 +901,15 @@ export function legendBoard(career: Career): LegendSlot[] {
     if (!template) return [];
     const done = career.legends.find((l) => l.id === id) ?? null;
     let needs: LegendSlot['needs'] = null;
-    if (!template.bare && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
+    // A rig Sundog doesn't own can be leased for the one well (Kelbo, 21 Dec
+    // 2026: the last legend no longer waits on the semi's full price).
+    const lease = legendTuning.lease;
+    const leased = template.rig === lease.rig && !ownedRigs(career).includes(template.rig) && career.money >= lease.dollars;
+    if (!template.bare && !leased && !rigCanDrill(career.rig, template)) needs = { rig: template.rig };
     else if (pastBankLine(career)) needs = { bankLine: true };
     else if (regionClosed(career.seed, career.day, template.region)) needs = { breakup: true };
     const offer: Offer | null =
-      done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'] };
+      done || needs ? null : { templateId: id, wellSeed: `${career.seed}-legend-${career.log.length}`, contracts: ['turnkey'], ...(leased ? { loan: template.rig, rentDollars: lease.dollars } : {}) };
     return [{ templateId: id, done, offer, needs: done ? null : needs }];
   });
 }

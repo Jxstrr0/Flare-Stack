@@ -38,7 +38,7 @@ import { RIGS, isSuperDeep, type RigId, type WellSpec } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
-import { fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
+import { ownedRigs, fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
 import { companyPerDay, SPONSORS, type SponsorId } from '../game/company';
 import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
@@ -86,6 +86,8 @@ export interface LegendCard {
   risk: string | null;
   /** The offer to take it now, or null. */
   offer: Offer | null;
+  /** The two-tap button that leases the rig and takes the well, when the offer has a rent; null otherwise. */
+  lease: ShopButton | null;
 }
 
 /** One of Sundog's rigs on the Fleet card. */
@@ -363,18 +365,22 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
       const template = templateById(s.templateId);
       // The forecast is the same every try, so any seed shows the well.
       const well = template ? generateWell(template, 'legend') : null;
-      const rig = template?.bare ? template.rig : career.rig;
+      const rig = s.offer?.loan ?? (template?.bare ? template.rig : career.rig);
       const state = s.done
         ? t('career.legends.done', { day: num(Math.round(s.done.day)) })
         : s.needs && 'rig' in s.needs
-          ? t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
+          ? s.needs.rig === legendTuning.lease.rig && !ownedRigs(career).includes(s.needs.rig)
+            ? t('career.legends.needsRigOrLease', { rig: tDynamic(`career.rig.${s.needs.rig}`), money: f.money(legendTuning.lease.dollars) })
+            : t('career.legends.needsRig', { rig: tDynamic(`career.rig.${s.needs.rig}`) })
           : s.needs && 'breakup' in s.needs
             ? t('career.legends.breakup')
             : s.needs
               ? t('career.legends.bankLine')
             : template?.bare
               ? t('career.legends.bare')
-              : t('career.legends.open');
+              : s.offer?.rentDollars
+                ? t('career.legends.lease', { excess: f.money(RIGS[s.offer.loan!].price * economy.blowout.loanExcessShare) })
+                : t('career.legends.open');
       return {
         title: well ? wellName(well) : s.templateId,
         facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), region: tDynamic(`region.${well.region}`), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
@@ -383,6 +389,7 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
         pay: well && s.offer ? payLine(well, s.offer.contracts, f) : null,
         risk: well && s.offer ? riskLine(well) : null,
         offer: s.offer,
+        lease: s.offer?.rentDollars ? { label: t('career.legends.leaseTake', { money: f.money(s.offer.rentDollars) }), price: s.offer.rentDollars, affordable: true } : null,
       };
     }),
   };
