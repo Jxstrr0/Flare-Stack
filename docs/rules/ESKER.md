@@ -108,7 +108,7 @@ one roll u per task:  u < p_lostTime                        → lost-time incide
 
 | Multiplier | Value | When |
 | --- | --- | --- |
-| `pace` | ×0.5, ×1 or ×2 | the crew's pace, picked on the pause card: Careful, Steady or Push (`safety.json` `pace`; from 1.2.11.0). Careful jobs take ×1.25 as long, Push ×0.75. Fast and Skip only skip time and never change the risk (before 1.2.11.0, fast mode was ×2) |
+| `pace` | ×0.5, ×1 or ×2 | the crew's pace, picked on the pause card: Careful, Steady or Push (`safety.json` `pace`; from 1.2.11.0). Careful jobs take ×1.1 as long, Push ×0.75. Fast and Skip only skip time and never change the risk (before 1.2.11.0, fast mode was ×2) |
 | `freeze` | ×3 | a freeze-up warning is up and not dealt with |
 | `tired` | ×1 to ×1.5 | rising from hour 8 to hour 12 of the crew's tour (tours change at 06:00 and 18:00) |
 | `secondHand` | ×1.25 | second-hand kit that the task touches |
