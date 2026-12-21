@@ -43,9 +43,7 @@ import { preview } from 'vite';
 /**
  * The screens to check on. `skip` names scenes that don't apply there (the
  * landscape cab shows every lamp at once, so there is no second lamp page).
- * `landscape` marks the cab's sizes: there the guided tour opens with the
- * toolpush's brake moment, which is tapped away before each scene except the
- * guide card's own (that scene checks the brake moment's card instead).
+ * `landscape` marks the cab's sizes.
  */
 const VIEWPORTS = [
   { name: 'phone', width: 360, height: 560 },
@@ -119,6 +117,8 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => page.click('.title__button--settings'),
   },
+  { name: 'kill school', title: true, root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.title__button--school') },
+  { name: 'kill school, metric', title: true, units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => page.click('.title__button--school') },
   { name: 'cab, rig view', open: async () => {} },
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
   // Gloves mode (Settings, Display): faders three to a row with − / + buttons;
@@ -129,8 +129,8 @@ const SCENES = [
   // The guided tour hides the Kill tab until the kill sheet, so this one
   // opens a later well (scenes carry no guide).
   { name: 'cab, kill tab', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=2') },
-  // A fresh profile starts on the guided first tour; the toolpush stops the
-  // clock at the first connection, a few seconds in.
+  // A fresh profile starts on the guided first tour, on the toolpush's first
+  // card: bring up the pumps.
   { name: 'guide card', open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }) },
   {
     name: 'guide card, metric',
@@ -138,7 +138,10 @@ const SCENES = [
     open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }),
   },
   { name: 'mid-kill', query: '?scene=kill', open: async () => {} },
+  { name: 'guide card, mid-kill', query: '?scene=lesson', open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }) },
+  { name: 'guide card, mid-kill, metric', query: '?scene=lesson', units: 'metric', open: async (page) => page.waitForSelector('.guide:not([hidden])', { timeout: 20000 }) },
   { name: 'mid-kill, metric', query: '?scene=kill', units: 'metric', open: async () => {} },
+  { name: 'well dead', query: '?scene=dead', open: async () => {} },
   {
     name: 'kill sheet open',
     query: '?scene=killSheet',
@@ -436,6 +439,9 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
+  // The plain cab scenes drill the practice well, past its plan screen: a new
+  // player's first tour opens on the toolpush's cards instead.
+  const inCab = !scene.query && !scene.well && !scene.title && !scene.name.startsWith('guide card');
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // The browser's default text size: 16 px, or 32 px for 200% text.
@@ -447,7 +453,7 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
     localStorage.setItem('flarestack.analytics', 'off');
     if (news) localStorage.setItem('flarestack.news.v1', '0.1.0.0');
     if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-  }, [{ ...(scene.units ? { units: scene.units } : {}), ...(scene.well ? { well: scene.well } : {}), ...(scene.gloves ? { gloves: true } : {}) }, !!scene.news]);
+  }, [{ ...(scene.units ? { units: scene.units } : {}), ...(scene.well || inCab ? { well: scene.well ?? 'practice' } : {}), ...(scene.gloves ? { gloves: true } : {}) }, !!scene.news]);
   // Flat graphics: this check is about the page's words and boxes, and a
   // software-drawn 3D view (the start screen's is full-screen) only slows
   // it down. The 3D window check (render-check.mjs) covers the 3D view.
@@ -458,11 +464,8 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
   // Every visit opens on the start screen (src/ui/title.ts): Continue
   // goes past it, except for the scenes that check it.
   if (!scene.title && (await page.locator('.title:not([hidden])').count())) await page.click('.title__button--continue');
+  if (inCab) await page.click('.plan .big-button');
   await page.waitForTimeout(400); // a few frames, so every readout has its words
-  if (viewport.landscape && !scene.name.startsWith('guide card')) {
-    const brakeMoment = page.locator('.guide:not([hidden])');
-    if (await brakeMoment.count()) await brakeMoment.click();
-  }
   await scene.open(page);
   await page.waitForTimeout(250);
   const problems = await page.evaluate(findProblems, {

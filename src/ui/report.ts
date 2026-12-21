@@ -352,6 +352,9 @@ export interface ReportCard {
 /** The end-of-well card: it covers the cab once the well is handed over or lost. */
 export function createReport(hooks: {
   onAgain: () => void;
+  /** Start the career. Offered ahead of another lesson when offerCareer says so (a lesson well handed over, no career yet). */
+  onCareer?: () => void;
+  offerCareer?: () => boolean;
   /** Try the lost well again (session.ts retryWell); the button shows only when canRetry says so. */
   onRetry?: () => void;
   canRetry?: () => boolean;
@@ -420,6 +423,11 @@ export function createReport(hooks: {
   // Try again: the same well and rock, for a lost well (a practice run on the career).
   const retry = el('button', { class: 'choice report__retry', type: 'button', hidden: true }, [t('report.retry')]);
   retry.addEventListener('click', () => hooks.onRetry?.());
+  // The first tour and the lessons lead into the career (play audit, 21 Dec 2026).
+  const careerNote = el('p', { class: 'overlay__note' }, [t('done.careerNote')]);
+  const career = el('button', { class: 'big-button', type: 'button' }, [t('done.career')]);
+  career.addEventListener('click', () => hooks.onCareer?.());
+  const careerBox = el('div', { class: 'report__actions', hidden: true }, [careerNote, career]);
   // Share: the report as a picture (src/ui/shareCard.ts), loaded only when asked for.
   const share = el('button', { class: 'choice report__share', type: 'button' }, [t('share.button')]);
   const shareNote = el('p', { class: 'overlay__fine', 'aria-live': 'polite' });
@@ -462,7 +470,7 @@ export function createReport(hooks: {
           runsTitle,
           runsList,
           explainBox,
-          el('div', { class: 'report__actions' }, [share, retry, again]),
+          el('div', { class: 'report__actions' }, [careerBox, share, retry, again]),
           shareNote,
         ]),
       ]),
@@ -476,6 +484,11 @@ export function createReport(hooks: {
     show(view) {
       shown = view;
       retry.hidden = !(hooks.canRetry?.() ?? false);
+      // With the career on offer, another lesson steps down to a plain button.
+      const offer = hooks.offerCareer?.() ?? false;
+      careerBox.hidden = !offer;
+      again.className = offer ? 'choice report__retry' : 'big-button';
+      setText(again, t(offer ? 'done.lesson' : 'done.again'));
       setText(shareNote, '');
       setText(kicker, view.kicker);
       assisted.hidden = !view.assisted;

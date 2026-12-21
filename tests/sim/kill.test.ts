@@ -13,7 +13,7 @@ import {
   type KickRecord,
   type KillSheet,
 } from '../../src/sim/kill';
-import { act, createTour, geometryOf, getWell, kickReport, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, geometryOf, getWell, kickReport, killedAndDead, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -272,11 +272,58 @@ describe('kills in the tour (by-the-book bot)', () => {
     for (const key of ['radio.killStartDrillers', 'radio.kickOut', 'radio.secondCirculation', 'radio.killMudAtSurface']) expect(keys).toContain(key);
   });
 
+  it('never calls the well dead with the choke open on a kick still flowing in', () => {
+    // The guided first tour's small kick (play audit, 21 Dec 2026): the choke
+    // opened first, with the pumps off, bleeds both gauges to nothing.
+    const s = createTour('first', 'flowing');
+    const still: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 9.5 };
+    for (let i = 0; i < 20_000 && s.pit.gainBbl < 1; i++) step(s, { ...still, wobKlb: 35, rpm: 170, gpm: 850 }, 1);
+    act(s, 'shutIn');
+    for (let i = 0; i < 1800 && !s.killSheet; i++) step(s, still, 1);
+    expect(s.killSheet).not.toBeNull();
+    let zero = false;
+    for (let i = 0; i < 1800; i++) {
+      step(s, { ...still, chokeOpen: 0.5 }, 1);
+      if (s.live.sidppPsi <= 5 && s.live.casingPsi <= 5) zero = true;
+      expect(killedAndDead(s)).toBe(false);
+    }
+    expect(zero).toBe(true);
+    const keys = s.radio.calls.map((c) => c.key);
+    expect(keys).not.toContain('radio.wellDead');
+    expect(keys).toContain('radio.chokeFlowing');
+    // Opening up now is still opening up live.
+    act(s, 'openUp');
+    expect(s.kicks.at(-1)?.openedLive).toBe(true);
+  });
+
   it('coaches a driller who starts the pumps with the choke shut', () => {
     const { s, sheet } = kickAndShutIn('coach');
     for (let i = 0; i < 30; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: 10.9, chokeOpen: 0.1 }, 1);
     expect(s.live.casingPsi).toBeGreaterThan(sheet.sicpPsi + 50);
     expect(s.radio.calls.some((c) => c.key === 'radio.killStartHigh')).toBe(true);
+  });
+
+  it('calls a drift once, not every few seconds, and again after it has come back', () => {
+    const { s, sheet } = kickAndShutIn('drift');
+    circulate(s, 10.9, () => s.kill !== null && s.seconds - s.kill.startedAt > 300);
+    const calls = (key: string): number => s.radio.calls.filter((c) => c.key === key).length;
+    // The pumps too fast for ten minutes: one call.
+    for (let i = 0; i < 600; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: 150, mudTargetPpg: 10.9, chokeOpen: 0.45 }, 1);
+    expect(calls('radio.killRate')).toBe(1);
+    // Back at the rate, then the choke pinched: the drillpipe gets its own call.
+    circulate(s, 10.9, () => Math.abs(s.live.sppPsi - sheet.icpPsi) < 20);
+    const before = calls('radio.killHigh');
+    for (let i = 0; i < 400; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: 10.9, chokeOpen: 0.25 }, 1);
+    expect(calls('radio.killHigh')).toBe(before + 1);
+  });
+
+  it('runs four times as fast on Fast while the drillpipe holds the schedule, and hands back on a drift', () => {
+    const { s } = kickAndShutIn('fast');
+    circulate(s, 10.9, () => s.kill !== null && s.seconds - s.kill.startedAt > 300 && Math.abs(s.live.sppPsi - (s.live.killTargetPsi ?? 0)) < 20);
+    expect(timeScale(s, 'normal')).toBe(30);
+    expect(timeScale(s, 'fast')).toBe(120);
+    s.live.sppPsi = (s.live.killTargetPsi as number) + 60;
+    expect(timeScale(s, 'fast')).toBe(30);
   });
 
   it('says to bleed when migrating gas pushes the drillpipe up while waiting on kill mud', () => {

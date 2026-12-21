@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { WELLS, useSavedWell, forgetSavedWells } from '../../src/sim/data';
 import { generateWell, templateById } from '../../src/sim/templates';
-import { defaultChoices, makePlan, parProfit } from '../../src/sim/plan';
+import { defaultChoices, kickHelp, makePlan, parProfit } from '../../src/sim/plan';
 import { formatter } from '../../src/ui/format';
 import { planView } from '../../src/ui/planview';
 
@@ -37,6 +37,17 @@ describe('the plan screen', () => {
     expect(v.marker.ft).toBeNull();
     expect(v.marker.restFt).toBe(2950);
     expect(v.marker.short).toBe('Add casing');
+    // It says what to change, and doing that clears the warning.
+    expect(v.sections[0]?.advice).toMatch(/^Try casing at 2,\d{3} ft: the hole below it takes a 1\d\.\d bbl kick\.$/);
+    const help = kickHelp(practice, { ...defaultChoices(practice), casingPoints: [] }, 0);
+    if (help?.kind !== 'addCasing') throw new Error('no casing to add');
+    const helped = planView(practice, { ...defaultChoices(practice), casingPoints: [help.ft] }, 'oilfield');
+    expect(helped.sections[1]?.level).toBe('ok');
+    expect(helped.sections[1]?.advice).toBeNull();
+  });
+
+  it('hides the No casing preset on a well whose default plan has none', () => {
+    expect(planView(first, defaultChoices(first), 'oilfield').presets).toEqual({ default: true, noCasing: null });
   });
 
   it('says who pays for bits, mud and casing, and prices footage per metre in metric', () => {

@@ -19,7 +19,7 @@ import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
 import { fishing } from './stuck';
-import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
+import { getWell, killOnSchedule, shownGasUnits, step, type Inputs, type TourState } from './tour';
 
 /**
  * The speed button: played time, Fast (x4), or Skip, which runs quiet
@@ -147,9 +147,10 @@ export function timeScale(state: TourState, speed: Speed, acked?: Acked): number
       if (state.riser?.eds && !warningSign(state, true, acked)) return time.crew.waitOnWeather;
       // Gas past the stack on its way up the riser: slow, so there's time to divert.
       if (state.riser?.gas && !state.riser.diverting) return time.shutIn;
-      // Circulating a kill at 30x; waiting on kill mud at 60x once the
-      // pressures are read (back to 10x if the shoe is getting close).
-      if (state.live.gpm > 0) return killCirculationScale(state);
+      // Circulating a kill at 30x, and Fast runs it four times that while the
+      // drillpipe is on schedule (Kelbo, 21 Dec 2026); waiting on kill mud at
+      // 60x once the pressures are read (back to 10x if the shoe is getting close).
+      if (state.live.gpm > 0) return killCirculationScale(state) * (hurried(speed) && killOnSchedule(state) ? time.fastCrew : 1);
       if (state.live.shutInSettled) {
         const shoe = lamps(state).shoe;
         if (shoe === 'off' || lampAcked(acked, 'shoe', shoe)) return time.shutInWaiting;

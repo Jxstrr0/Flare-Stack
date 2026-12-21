@@ -5,11 +5,11 @@
     "scale": 9
   },
   "par": {
-    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct, and loses no time to trouble. stepFt is how finely the hole is walked.",
+    "about": "Par is the rig time an expert crew would need for the plan (plan v2). The expert drills at wobKlb and rpm (never so light a PDC bounces), keeps planned mud (the section's highest forecast pore plus mudOverbalancePpg, never under the well's starting mud), trips for a new bit once it is down to bitChangeAtPct (20, where a careful driller trips; at 10, par finished some sections on a nearly dead bit and priced those wells a whole trip short), and loses no time to trouble. stepFt is how finely the hole is walked.",
     "wobKlb": 40,
     "rpm": 180,
     "mudOverbalancePpg": 0.3,
-    "bitChangeAtPct": 10,
+    "bitChangeAtPct": 20,
     "stepFt": 10
   },
   "contracts": {
@@ -31,9 +31,10 @@
     "ventRepairShare": 0.15
   },
   "kickTolerance": {
-    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red).",
+    "about": "Kick tolerance (plan v2, Well control): the largest gas kick that can be shut in and circulated out without passing MAASP, per section, worked from the forecast. The kick comes from the section's worst pore pressure (forecast plus the region's offset) or, if the planned mud already covers that, from minIntensityPpg over the mud. Under warnBbl the plan screen shows it amber; at zero the section can't take a kick at all (red). helpBbl: the least a change must add before the plan screen suggests it.",
     "minIntensityPpg": 0.5,
-    "warnBbl": 10
+    "warnBbl": 10,
+    "helpBbl": 3
   },
   "casingMarker": {
     "about": "Where the plan screen's casing-point marker may go: at least clearFt below the shoe and above TD, in steps of stepFt.",

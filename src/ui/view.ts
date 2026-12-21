@@ -12,9 +12,11 @@ import { crewClock, wallClock } from '../sim/clock';
 import type { RadioCall, Urgency } from '../sim/radio';
 import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
-import { NO_MARGIN, bitTvd, budgetLeft, getWell, holePct, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
+import { NO_MARGIN, bitTvd, budgetLeft, geometryOf, getWell, holePct, killedAndDead, crewSliding, slideDue, rigOf, sectionReading, shownGasUnits, type SectionReading, type TourState } from '../sim/tour';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
+import { annulusLayout } from '../sim/column';
+import type { KillChart } from './killconsole';
 import { seaNowFt } from '../sim/seatour';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Units } from './format';
@@ -100,6 +102,8 @@ export interface ActionView {
   enabled: boolean;
   /** Needs a hold to fire (the costly or dangerous ones). */
   hold: boolean;
+  /** Lit up: the thing to do now. */
+  lit?: boolean;
 }
 
 export interface CabView {
@@ -149,17 +153,8 @@ export interface KillSheetView {
   summary: string | null;
   /** What to do next, in full, at the top of the open sheet (null when there's nothing to do). */
   note: string | null;
-  /** The drillpipe schedule, psi against strokes, and where the kill is on it (null before a kill sheet). */
-  chart: null | {
-    icp: number;
-    fcp: number;
-    toBit: number;
-    total: number;
-    strokes: number | null;
-    dp: number | null;
-    /** True for the driller's first circulation, which holds ICP all the way round. */
-    flat: boolean;
-  };
+  /** The kill console: the schedule, both gauges and the gas in the hole (null before a kill sheet). */
+  chart: KillChart | null;
   rows: [string, string][];
   /** The player's own working, from Senior driller (null when the toolpush fills the sheet in). */
   form: KillFormView | null;
@@ -274,13 +269,13 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     directional: section !== null,
     zoneBand: section ? { from: -section.halfFt, to: section.halfFt } : { from: null, to: null },
     zones: gaugeZones(state, pore, frac, section),
-    killSheet: killSheetView(state, f, own),
+    killSheet: killSheetView(state, f, own, faders),
     // A section gauge chosen on an earlier, directional well: back to the pit.
-    helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own),
+    helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own, faders),
     faders: faderViews(state, f, faders),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
-    actions: actionViews(state, well.tdFt, f),
+    actions: actionViews(state, well.tdFt, f, killStep(state, faders, own), faders),
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
@@ -455,6 +450,7 @@ function helperLine(
   pore: number | null,
   frac: number | null,
   own: OwnSheet,
+  faders: FaderSettings,
 ): string {
   const live = state.live;
   if (own === 'open') {
@@ -472,6 +468,8 @@ function helperLine(
       total: num(sheet.strokesToBit + sheet.strokesBitToSurface),
     });
   }
+  if (killedAndDead(state)) return deadLine(state);
+  if (state.kill?.phase === 'check') return checkLine(state, faders);
   if (state.mode === 'shutIn') {
     return live.shutInSettled
       ? t('help.shutIn', {
@@ -529,6 +527,7 @@ function helperLine(
       const call = s?.call;
       if (!s || !call) return t('help.dd.none', { kop: f.full(f.depth, s?.kopFt ?? 0) });
       if (call.kind === 'slide' && call.leftFt > 0) {
+        if (crewSliding(state)) return t('help.dd.sliding', { left: f.full(f.depth, call.leftFt) });
         return t(call.toolface === 'high' ? 'help.dd.slideHigh' : 'help.dd.slideLow', { left: f.full(f.depth, call.leftFt) });
       }
       return t('help.dd.rotate');
@@ -544,7 +543,7 @@ function scheduleVerdict(dp: number, target: number): StringKey {
 }
 
 /** The Kill sheet view: what the toolpush filled in, and where the kill stands. */
-function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheetView {
+function killSheetView(state: TourState, f: Formatter, own: OwnSheet, faders: FaderSettings): KillSheetView {
   const sheet = state.killSheet;
   const live = state.live;
   if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [], form: null };
@@ -580,7 +579,7 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
         form,
       };
     }
-    return { ...killSheetView(state, f, 'none'), form };
+    return { ...killSheetView(state, f, 'none', faders), form };
   }
   const kill = state.kill;
   const total = sheet.strokesToBit + sheet.strokesBitToSurface;
@@ -612,11 +611,11 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
   const open = state.mode === 'shutIn' && sheet.atSeconds >= state.shutIn.startedAt;
   if (!open) status = t('kill.closed');
   else if (!kill) {
-    status = t('kill.ready', { mix, icp: p(sheet.icpPsi) });
+    status = t(faders.chokeOpen > 0 ? 'kill.readyPump' : 'kill.ready');
     note = t('kill.readyNote', { mix, icp: p(sheet.icpPsi) });
-  } else if (kill.phase === 'dead') status = t('kill.dead');
+  } else if (kill.phase === 'dead') status = deadLine(state);
   else if (kill.phase === 'check') {
-    status = t('kill.check');
+    status = checkLine(state, faders);
     note = t('kill.checkNote');
   } else if (kill.phase === 'weightUp') {
     status = t('kill.weightUp', { mix });
@@ -628,19 +627,48 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet): KillSheet
       strokes: num(kill.strokes),
       total: num(total),
     });
+  // The kick in the hole, from the bit up, neighbouring pieces joined.
+  const depthFt = Math.max(1, state.holeDepthFt);
+  const gas: [number, number][] = [];
+  for (const { slug, topFt, baseFt } of open ? annulusLayout(state.column, geometryOf(state)) : []) {
+    if (slug.fluid === 'mud' || baseFt <= topFt) continue;
+    const last = gas[gas.length - 1];
+    if (last && last[0] * depthFt - baseFt < 1) last[0] = topFt / depthFt;
+    else gas.push([topFt / depthFt, baseFt / depthFt]);
+  }
   const onSchedule = open && kill !== null && (kill.phase === 'circulating' || kill.phase === 'weightUp');
+  const pumping = onSchedule && live.gpm > 0;
   return {
     status,
-    summary: t('kill.summary', { icp: p(sheet.icpPsi), fcp: p(sheet.fcpPsi), mix }),
+    // While pumping, the readings under it carry the target instead.
+    summary: pumping ? null : t('kill.summary', { icp: p(sheet.icpPsi), fcp: p(sheet.fcpPsi), mix }),
     note,
     chart: {
+      id: `${sheet.atSeconds}:${kill?.circulation ?? 0}`,
       icp: sheet.icpPsi,
       fcp: sheet.fcpPsi,
       toBit: sheet.strokesToBit,
       total,
       strokes: onSchedule ? Math.min(kill.strokes, total) : null,
-      dp: onSchedule && live.gpm > 0 ? live.sppPsi : null,
+      dp: pumping ? live.sppPsi : null,
+      casing: live.casingPsi,
+      limit: live.maaspPsi,
+      band: wellTuning.kill.coachTolerancePsi,
       flat: onSchedule && kill.method === 'drillers' && kill.circulation === 1,
+      gas,
+      shoe: state.shoe.ft / depthFt,
+      readings: {
+        dp:
+          pumping && live.killTargetPsi !== null
+            ? t('kill.reading.dpTarget', { dp: f.pressure.value(live.sppPsi), target: p(live.killTargetPsi) })
+            : t('kill.reading.dp', { dp: p(live.gpm > 0 ? live.sppPsi : live.sidppPsi) }),
+        casing: t('kill.reading.casing', { casing: f.pressure.value(live.casingPsi), limit: p(live.maaspPsi) }),
+        gas: gas.length > 0 ? t('kill.reading.gas', { depth: f.full(f.depth, (gas[gas.length - 1] as [number, number])[0] * depthFt) }) : t('kill.reading.noGas'),
+      },
+      dpOff: pumping && live.killTargetPsi !== null && scheduleVerdict(live.sppPsi, live.killTargetPsi) !== 'kill.verdict.on',
+      casingHigh: live.casingPsi > live.maaspPsi,
+      scale: f.scale.pressure,
+      unit: f.pressure.unit,
     },
     rows,
     form: null,
@@ -688,7 +716,10 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
   const choke = t('fader.pctOpen', { pct: num(s.chokeOpen * 100) });
   return {
     wob: { readout: f.weight.value(s.wobKlb), spoken: weight, disabled: false },
-    rotary: { readout: num(s.rpm), spoken: rpm, disabled: false },
+    // The crew has the rotary through a slide; the fader keeps its place for after.
+    rotary: crewSliding(state)
+      ? { readout: t('fader.sliding'), spoken: t('fader.sliding'), disabled: true }
+      : { readout: num(s.rpm), spoken: rpm, disabled: false },
     pumps: { readout: f.flow.value(s.gpm), spoken: flow, disabled: false },
     mud: { readout: f.density.value(s.mudTargetPpg), spoken: mud, disabled: false },
     choke: shut
@@ -741,13 +772,15 @@ export function steamDue(state: TourState): boolean {
 
 /**
  * What the casing button does now: steam frozen lines first, then treat the
- * mud for H2S when the lamp is lit with no scavenger in it, else run casing.
+ * mud for H2S when the lamp is lit with no scavenger in it, else take the
+ * slide the directional driller called, else run casing.
  */
-export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'chill' | 'runCasing' {
+export function casingAction(state: TourState): 'steamLines' | 'treatMud' | 'jar' | 'chill' | 'slide' | 'runCasing' {
   if (steamDue(state)) return 'steamLines';
   if (treatDue(state)) return 'treatMud';
   if (state.stuck.pipe) return 'jar';
   if (chillDue(state)) return 'chill';
+  if (slideDue(state) && !state.assists.ddSlides) return 'slide';
   return 'runCasing';
 }
 
@@ -812,21 +845,82 @@ function stuckActions(state: TourState): Pick<CabView['actions'], 'casing' | 'bi
   };
 }
 
-function actionViews(state: TourState, tdFt: number, f: Formatter): CabView['actions'] {
+/** What the flow check button does through a kill (screen.ts), or null when there's nothing for it to do. */
+export type KillStep = 'killRate' | 'stopPumps' | 'shutChoke';
+
+/**
+ * The next pump or choke step of a kill, one at a time: pumps to the kill
+ * rate; then, once kill mud is round, stop them, then shut the choke. The
+ * driller works the choke in between.
+ */
+export function killStep(state: TourState, faders: FaderSettings, own: OwnSheet): KillStep | null {
+  const { kill, killSheet: sheet } = state;
+  if (state.mode !== 'shutIn' || !sheet || sheet.atSeconds < state.shutIn.startedAt || own === 'open' || kill?.phase === 'dead') return null;
+  if (kill?.phase === 'check') return faders.gpm > 0 ? 'stopPumps' : faders.chokeOpen > 0 ? 'shutChoke' : null;
+  return 'killRate';
+}
+
+/** The pump rate the kill sheet is worked out at, gpm. */
+export function killRateGpm(state: TourState): number {
+  return (state.killSheet?.scrSpm ?? wellTuning.kill.scrSpm) * wellTuning.geometry.pumpBblPerStroke * 42;
+}
+
+function killStepAction(state: TourState, step: KillStep, faders: FaderSettings): ActionView {
+  if (step !== 'killRate') return { label: t(`action.${step}`), enabled: true, hold: false, lit: true };
+  // The choke has to be open first: pumping on a shut choke breaks down the shoe in seconds.
+  const there = Math.abs(faders.gpm - killRateGpm(state)) <= KILL_RATE_NEAR_GPM;
+  const enabled = faders.chokeOpen > 0 && !there;
+  return { label: t('action.killRate'), enabled, hold: false, ...(enabled ? { lit: true } : {}) };
+}
+
+/** Kill mud's round: stop the pumps, then shut the choke, then read the gauges. */
+function checkLine(state: TourState, faders: FaderSettings): string {
+  if (faders.gpm > 0) return t('kill.checkStop');
+  if (faders.chokeOpen > 0) return t('kill.checkShut');
+  return t(state.live.shutInSettled ? 'kill.check' : 'kill.checkWait');
+}
+
+/** The pump fader steps by 10 gpm, so this near is at the kill rate. */
+const KILL_RATE_NEAR_GPM = 10;
+
+/** The well's dead: which button to tap now. */
+function deadLine(state: TourState): string {
+  return t(drillsOn(state) ? 'kill.dead' : 'kill.deadOpenUp');
+}
+
+/** True when opening up goes back to making hole: not at TD, a casing point or a call-out's hand-back. */
+export function drillsOn(state: TourState): boolean {
+  const well = getWell(state.wellId);
+  const casingFt = state.plan.casingPoints[state.casing.next];
+  // A bit trip the shut-in broke into carries on first; a connection is part of drilling on.
+  if (state.shutIn.job && state.shutIn.job.mode !== 'connection') return false;
+  return !state.chair && state.holeDepthFt < well.tdFt && (casingFt === undefined || state.holeDepthFt < casingFt);
+}
+
+function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillStep | null, faders: FaderSettings): CabView['actions'] {
   const m = state.mode;
   const atTd = state.holeDepthFt >= tdFt;
   // The riser off in a storm: nothing to do but wait for it to latch back up.
   const off = !!state.riser?.eds;
   const views: CabView['actions'] = {
-    flowCheck: glycolAction(state) ?? riserAction(state) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
+    flowCheck: glycolAction(state) ?? riserAction(state) ?? (step ? killStepAction(state, step, faders) : null) ?? { label: t('action.flowCheck'), enabled: m === 'drilling', hold: false },
     shutIn:
       m === 'shutIn'
-        ? { label: t('action.openUp'), enabled: !off, hold: true }
+        ? // The kick's killed: one tap opens up and drills on (screen.ts puts the
+          // faders back). Any other shut-in keeps the held Open up.
+          killedAndDead(state)
+          ? { label: t(drillsOn(state) ? 'action.backToDrilling' : 'action.openUp'), enabled: !off, hold: false }
+          : { label: t('action.openUp'), enabled: !off, hold: true }
         : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
     // A freeze-up turns the casing button into Steam lines until the lines
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
     casing: casingAction(state) === 'chill'
       ? { label: t(state.arctic?.chill ? 'action.chillOff' : 'action.chill'), enabled: true, hold: false }
+      : casingAction(state) === 'slide'
+      ? // The DD wants a slide: lit until the crew has it, then a way out of it.
+        crewSliding(state)
+        ? { label: t('action.slideStop'), enabled: true, hold: false }
+        : { label: t('action.slide'), enabled: true, hold: false, lit: true }
       : casingAction(state) !== 'runCasing'
       ? { label: t(casingAction(state) === 'steamLines' ? 'action.steamLines' : 'action.treatMud'), enabled: m !== 'done' && m !== 'lost', hold: false }
       : state.sea?.waitingFor

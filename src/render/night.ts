@@ -543,7 +543,8 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
     }),
   );
   // The portrait window: a pane just behind the frame bars (which sit 0.5 m
-  // in front of the eye), sized to the view in update().
+  // in front of the eye), sized with them when the window changes shape
+  // (rig.ts resize).
   const frostView = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), frostMaterial);
   frostView.position.z = -0.51;
   frostView.renderOrder = 3;
@@ -648,12 +649,6 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
       const on = frost > 0.001;
       frostView.visible = on;
       frostCab.visible = on;
-      if (on) {
-        // Fill the view at the pane's distance, whatever the window's shape.
-        const cam = input.camera;
-        const halfH = Math.tan((cam.fov / 2) * (Math.PI / 180)) * -frostView.position.z;
-        frostView.scale.set(halfH * 2 * cam.aspect, halfH * 2, 1);
-      }
 
       lastSeconds = s;
       first = false;

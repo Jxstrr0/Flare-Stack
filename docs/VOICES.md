@@ -162,6 +162,8 @@ dispatcher are not crew and keep their one voice.
   one each, eleven_v4, 6,900 credits. Sheet `audio/script-crews.csv` (line id
   = the first cast's id plus `-B` or `-C`, `same_as` names it). Masters
   (128 kbps) are in the project's files, `flarestack-crew-voices/`.
+- **Added later** (21 Dec 2026, inside Kelbo's 4,010 credit cap for the audit
+  round): DOG-FLOOR-0020, `radio.flowingHard`, in all three casts, 91 credits.
 - **Where they live:** the studio's assets host,
   `https://assets.longlight.games/flarestack/voice/crew-b/` and `crew-c/`
   (Jxstrr0/longlight-assets `files/flarestack/voice/`), because they would

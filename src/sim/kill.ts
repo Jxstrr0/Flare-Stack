@@ -232,7 +232,7 @@ export interface Kill {
   /** Pump strokes since this circulation started. */
   strokes: number;
   startedAt: number;
-  /** When the toolpush last coached on the radio, game seconds. */
+  /** When the toolpush called the drift the kill is in now, game seconds (0 while it's on schedule). */
   coachedAt: number;
 }
 
@@ -249,7 +249,7 @@ export function startKill(sheet: KillSheet, pitPpg: number, atSeconds: number): 
     phase: 'circulating',
     strokes: 0,
     startedAt: atSeconds,
-    coachedAt: atSeconds,
+    coachedAt: 0,
   };
 }
 

@@ -293,7 +293,7 @@ export interface Shoe {
 }
 
 /** A button on the action bar. */
-export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'jar' | 'fish' | 'divert' | 'disconnect' | 'chill' | 'glycol';
+export type Action = 'flowCheck' | 'shutIn' | 'openUp' | 'bitTrip' | 'runCasing' | 'steamLines' | 'treatMud' | 'toolface' | 'slide' | 'jar' | 'fish' | 'divert' | 'disconnect' | 'chill' | 'glycol';
 
 /** Gas on its way up to the shakers. */
 interface GasParcel {
@@ -756,12 +756,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   let gpm = clamp(inputs.gpm, rig.gpm[0], rig.gpm[1]);
   if (state.path && inputs.toolface) state.path.toolface = inputs.toolface;
   if (inputs.pace && PACES.includes(inputs.pace)) state.crew.pace = inputs.pace;
-  // "DD slides for you": the crew takes the slide the DD called (the rotary
-  // to zero, the toolface he wants) and hands the rotary back after it.
-  const ddCall = state.path?.call;
-  if (state.assists.ddSlides && state.path && ddCall && ddCall.leftFt > 0 && state.mode === 'drilling') {
+  // The crew takes the slide the DD called (the rotary to zero, the toolface
+  // he wants) and hands the rotary back after it: the Slide button for one
+  // slide, or the "DD slides for you" assist for all of them.
+  if (state.path?.call && crewSliding(state)) {
     rpm = 0;
-    state.path.toolface = ddCall.toolface;
+    state.path.toolface = state.path.call.toolface;
   }
   const shut = state.mode === 'shutIn';
   if (shut) {
@@ -1119,7 +1119,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   checkBlowout(state, rig.bopPsi);
 
   // 16. The crew speaks up when something changes.
-  crewCalls(state, inputs.sheetYours === true);
+  crewCalls(state, inputs.sheetYours === true, inputs.chokeOpen);
 
   // 17. The report's depth log.
   logDepth(state);
@@ -1158,6 +1158,12 @@ export function act(state: TourState, action: Action): boolean {
       state.path.toolface = state.path.toolface === 'high' ? 'low' : 'high';
       return true;
 
+    case 'slide':
+      // The Slide button: the crew takes the called slide; a second tap takes the rotary back.
+      if (!slideDue(state) || !state.path?.call) return false;
+      state.path.call.crew = !state.path.call.crew;
+      return true;
+
     case 'flowCheck':
       if (state.mode !== 'drilling') return false;
       state.mode = 'flowCheck';
@@ -1184,8 +1190,7 @@ export function act(state: TourState, action: Action): boolean {
       // The riser is off the stack: nothing to open into until it's back.
       if (disconnected(state)) return false;
       riserOffHole(state, well, 'reconnect');
-      const dead = drill.shutIn.deadWithinPsi;
-      const stillLive = state.live.sidppPsi > dead || state.live.casingPsi > dead;
+      const stillLive = !gaugesDead(state);
       const job = state.shutIn.job;
       state.mode = job?.mode ?? restingMode(state, well);
       if (job) state.modeSecondsLeft = job.secondsLeft;
@@ -1975,7 +1980,7 @@ function tickMode(state: TourState, well: WellSpec, streams: RngStreams): void {
 }
 
 /** The crew's warnings, each with a cooldown so the radio doesn't nag. */
-function crewCalls(state: TourState, sheetYours: boolean): void {
+function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): void {
   const t = state.seconds;
   const live = state.live;
   const shown = state.pit.shownBbl;
@@ -2042,15 +2047,14 @@ function crewCalls(state: TourState, sheetYours: boolean): void {
       say(state.radio, t, 'toolpush', sheet.scrSpm < wellTuning.kill.scrSpm ? 'radio.clfSlow' : 'radio.clfRead', 'warn', params, 0);
     }
   }
-  const dead = drill.shutIn.deadWithinPsi;
-  const wellDead = live.sidppPsi <= dead && live.casingPsi <= dead && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
+  const wellDead = gaugesDead(state) && live.kickInHoleBbl < drill.shutIn.kickInHoleBbl;
   if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && wellDead) {
     say(state.radio, t, 'toolpush', 'radio.wellDead', 'info');
     const kick = openKick(state);
     if (kick && kick.deadAt === null) kick.deadAt = t;
     if (state.kill) state.kill.phase = 'dead';
   }
-  coachKill(state, wellDead);
+  coachKill(state, wellDead, chokeOpen > 0);
 }
 
 /**
@@ -2218,6 +2222,34 @@ export function checkKillSheet(state: TourState, entries: SheetEntries): SheetMa
   return marks;
 }
 
+/** Both gauges read (next to) nothing. On its own that doesn't mean the well is dead: see gaugesDead. */
+function gaugesNearZero(state: TourState): boolean {
+  const near = drill.shutIn.deadWithinPsi;
+  return state.live.sidppPsi <= near && state.live.casingPsi <= near;
+}
+
+/**
+ * Both gauges read nothing and the mud is holding the well. An open choke
+ * with the pumps off bleeds both gauges to zero while the well flows out
+ * through it, so the open rock mustn't be pushing in by more than the
+ * gauges could hide either (the first tour called that "Well's dead" with
+ * the kick untreated; play audit, 21 Dec 2026).
+ */
+function gaugesDead(state: TourState): boolean {
+  const { poreMarginPpg, tvdFt } = state.live;
+  const pushingInPsi = -poreMarginPpg * wellTuning.psiPerFtPerPpg * tvdFt;
+  return gaugesNearZero(state) && pushingInPsi <= drill.shutIn.deadWithinPsi;
+}
+
+/**
+ * True once a kick has been killed and the well is still shut in, dead:
+ * nothing is left to do but open up and drill on (the screen's Back to
+ * drilling). A shut-in that found no kick doesn't count.
+ */
+export function killedAndDead(state: TourState): boolean {
+  return state.mode === 'shutIn' && !!openKick(state)?.deadAt && state.live.kickInHoleBbl < drill.shutIn.kickInHoleBbl && gaugesDead(state);
+}
+
 /** The kick record for the present shut-in, if the shut-in found a kick. */
 function openKick(state: TourState): KickRecord | undefined {
   const last = state.kicks[state.kicks.length - 1];
@@ -2325,15 +2357,19 @@ function runKill(state: TourState, pumpedBbl: number): void {
     secondCirculation: { kmw: sheet.mixPpg, icp: Math.round(sheet.icpPsi), fcp: Math.round(sheet.fcpPsi) },
     killMudAtSurface: {},
   };
-  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, 'info', params[e], 0);
+  // Kill mud round wants the pumps stopped: coachKill repeats that one if they aren't.
+  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
 }
+
+/** The toolpush's calls for a kill gone off its schedule. */
+const DRIFT_CALLS = ['radio.killRate', 'radio.killHigh', 'radio.killLow'];
 
 /**
  * The toolpush on the kill: the pump rate, then the drillpipe gauge against
  * the schedule. After kill mud is round and the gauges settle with pressure
  * still on, a new kill sheet goes up.
  */
-function coachKill(state: TourState, wellDead: boolean): void {
+function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolean): void {
   const kill = state.kill;
   const sheet = state.killSheet;
   const k = { ...wellTuning.kill, ...coachTuning(state) };
@@ -2343,8 +2379,16 @@ function coachKill(state: TourState, wellDead: boolean): void {
   // migrates, and the shoe takes the strain. Bleed to hold the drillpipe.
   if (state.mode === 'shutIn' && sheet && sheet.atSeconds >= state.shutIn.startedAt && live.gpm <= 0 && kill?.phase !== 'check') {
     if (live.sidppPsi > sheet.sidppPsi + k.bleedAbovePsi) {
-      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachEverySeconds);
+      say(state.radio, t, 'toolpush', 'radio.bleed', 'warn', { sidpp: Math.round(sheet.sidppPsi) }, k.coachRepeatSeconds);
     }
+  }
+  // The choke open with the pumps off: both gauges fall to zero, but only
+  // because the well is flowing out through the choke and more is coming in.
+  // He lets the moment before the pumps come on go by: it takes more kick to say so.
+  const more = state.pit.gainBbl - state.shutIn.sizeBbl > drill.shutIn.kickInHoleBbl;
+  if (state.mode === 'shutIn' && state.shutIn.announced && live.gpm <= 0 && chokeOpen && more && gaugesNearZero(state) && !gaugesDead(state)) {
+    say(state.radio, t, 'toolpush', 'radio.chokeFlowing', 'warn', {}, k.coachRepeatSeconds);
+    return;
   }
   if (state.mode !== 'shutIn' || !kill || !sheet) return;
   if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {
@@ -2365,6 +2409,11 @@ function coachKill(state: TourState, wellDead: boolean): void {
     }, 0);
     return;
   }
+  // Still pumping with kill mud round: say it again now and then.
+  if (kill.phase === 'check' && live.gpm > 0) {
+    say(state.radio, t, 'toolpush', 'radio.killMudAtSurface', 'warn', {}, k.coachRepeatSeconds);
+    return;
+  }
   if (live.gpm <= 0 || live.killTargetPsi === null) return;
   // Bringing the pumps up: the choke should hold the casing where it was.
   if (t - kill.startedAt < k.coachGraceSeconds) {
@@ -2375,21 +2424,46 @@ function coachKill(state: TourState, wellDead: boolean): void {
     }
     return;
   }
-  if (t - kill.coachedAt < k.coachEverySeconds) return;
+  // One call for each drift: back on schedule clears it (coachedAt 0), and
+  // a drift of another kind is a new one.
+  const last = state.radio.calls.filter((c) => DRIFT_CALLS.includes(c.key)).at(-1)?.key;
+  const callDrift = (key: string, params: Record<string, number>): void => {
+    if (key === last && kill.coachedAt > 0 && t - kill.coachedAt < k.coachRepeatSeconds) return;
+    if (say(state.radio, t, 'toolpush', key, 'warn', params, k.coachEverySeconds)) kill.coachedAt = t;
+  };
   if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
     // The fader reads gpm, so the call gives both (to the fader's 10 gpm).
     const gpm = Math.round((sheet.scrSpm * wellTuning.geometry.pumpBblPerStroke * 42) / 10) * 10;
-    say(state.radio, t, 'toolpush', 'radio.killRate', 'warn', { spm: sheet.scrSpm, gpm }, 0);
-    kill.coachedAt = t;
+    callDrift('radio.killRate', { spm: sheet.scrSpm, gpm });
     return;
   }
   const off = live.sppPsi - live.killTargetPsi;
-  if (Math.abs(off) <= k.coachTolerancePsi) return;
-  say(state.radio, t, 'toolpush', off > 0 ? 'radio.killHigh' : 'radio.killLow', 'warn', {
-    psi: Math.round(live.sppPsi),
-    target: Math.round(live.killTargetPsi),
-  }, 0);
-  kill.coachedAt = t;
+  if (Math.abs(off) <= k.coachTolerancePsi) {
+    if (Math.abs(off) <= k.coachTolerancePsi * k.coachBackShare) kill.coachedAt = 0;
+    return;
+  }
+  callDrift(off > 0 ? 'radio.killHigh' : 'radio.killLow', { psi: Math.round(live.sppPsi), target: Math.round(live.killTargetPsi) });
+}
+
+/**
+ * True while a kill is being pumped the way it should be: the pumps near the
+ * kill rate, the drillpipe on its schedule and the casing under the shoe's
+ * limit. The clock may run Fast then (clock.ts); any drift hands it back.
+ */
+export function killOnSchedule(state: TourState): boolean {
+  const { kill, killSheet: sheet, live } = state;
+  const k = wellTuning.kill;
+  return (
+    state.mode === 'shutIn' &&
+    !!kill &&
+    !!sheet &&
+    (kill.phase === 'circulating' || kill.phase === 'weightUp') &&
+    live.killTargetPsi !== null &&
+    state.seconds - kill.startedAt >= k.coachGraceSeconds &&
+    Math.abs(live.spm - sheet.scrSpm) <= sheet.scrSpm * k.coachRateShare &&
+    Math.abs(live.sppPsi - live.killTargetPsi) <= k.coachTolerancePsi &&
+    live.casingPsi < live.maaspPsi
+  );
 }
 
 /** How the tour's kicks were handled, for the report. */
@@ -2645,6 +2719,16 @@ export function sectionReading(state: TourState): SectionReading | null {
   };
 }
 
+/** True while a slide the DD called is still to do, with the bit on bottom to do it. */
+export function slideDue(state: TourState): boolean {
+  return state.mode === 'drilling' && (state.path?.call?.leftFt ?? 0) > 0;
+}
+
+/** True while the crew has the rotary for the called slide (the Slide button, or the assist). */
+export function crewSliding(state: TourState): boolean {
+  return slideDue(state) && (state.assists.ddSlides || state.path?.call?.crew === true);
+}
+
 /** The well's target zone (the layer marked `target`), or null on a well without one. */
 function targetZone(well: WellSpec): Zone | null {
   const layer = well.layers.find((l) => l.target);
@@ -2664,8 +2748,10 @@ function slideProgress(state: TourState, ft: number): void {
   const slidSoFar = path.slide.ft + ft;
   if (call && call.leftFt > 0) {
     if (path.toolface === call.toolface) {
+      // The crew hands the rotary back by itself, so there's nothing to tell the driller.
+      const byCrew = crewSliding(state);
       call.leftFt = Math.max(0, call.leftFt - ft);
-      if (call.leftFt === 0) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
+      if (call.leftFt === 0 && !byCrew) say(state.radio, state.seconds, 'directional', 'radio.ddDone', 'info', {}, 0);
     } else if (slidSoFar > dd.wrongSideFt) {
       const key = call.toolface === 'high' ? 'radio.ddWantHigh' : 'radio.ddWantLow';
       say(state.radio, state.seconds, 'directional', key, 'warn', {}, dd.nagQuietSeconds);
@@ -2724,6 +2810,8 @@ function directionalDriller(state: TourState, well: WellSpec, now: { sliding: bo
     const ft = curveSlideFt(path, plan, zone, standLeft);
     const leftFt = Math.min(ft, state.nextConnectionFt - md); // a whole stand is done at the connection
     path.call = { kind: ft > 0 ? 'slide' : 'rotate', ft, leftFt, toolface: 'high', atSeconds: at, untilMd: state.nextConnectionFt };
+    // Still rotating from the last stand: nothing for the driller to change.
+    if (ft <= 0 && call?.kind === 'rotate') return;
     const key = ft <= 0 ? 'radio.ddCurveRotate' : ft >= standLeft ? 'radio.ddCurveAll' : 'radio.ddCurve';
     say(state.radio, at, 'directional', key, 'info', { slideFt: ft }, 0);
     return;

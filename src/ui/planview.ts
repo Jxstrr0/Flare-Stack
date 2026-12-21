@@ -32,6 +32,7 @@ import {
   mudRange,
   sectionsOf,
   tidyCasingPoints,
+  kickHelp,
   type PlanChoices,
   type Section,
 } from '../sim/plan';
@@ -58,6 +59,8 @@ export interface PlanSectionView {
   note: string | null;
   /** The bit this section is drilled with (the casing job before it runs in a new one). */
   bit: BitType;
+  /** What to do about a low kick tolerance, or null when it's fine. */
+  advice: string | null;
   /** The section's mud stepper: the weight now, and whether it can go a step lighter or heavier. */
   mud: {
     ppg: number;
@@ -81,7 +84,8 @@ export interface PlanView {
   twist: string | null;
   /** The surface shoe's label on the chart. */
   shoe: string;
-  presets: { default: boolean; noCasing: boolean };
+  /** Which preset the plan is on. noCasing is null when the default plan has no casing already: the button would do nothing new. */
+  presets: { default: boolean; noCasing: boolean | null };
   /** The casing marker: where it is (null with no casing), and how far it may go. */
   marker: {
     ft: number | null;
@@ -143,6 +147,16 @@ function thinForTrips(well: WellSpec, s: Section, pace: Pace): boolean {
   return !s.underPore && swab > s.overPorePpg;
 }
 
+/** One line on what to change when a kick would be hard to handle here. */
+function kickAdvice(f: Formatter, well: WellSpec, choices: PlanChoices, index: number): string {
+  const help = kickHelp(well, choices, index);
+  if (!help) return t('plan.advice.none');
+  const kick = f.full(f.volume, help.kickBbl);
+  if (help.kind === 'mud') return t('plan.advice.mud', { mud: f.full(f.density, help.ppg), kick });
+  return t(help.kind === 'addCasing' ? 'plan.advice.addCasing' : 'plan.advice.moveCasing', { depth: f.full(f.depth, help.ft), kick });
+}
+
+
 function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices, pace: Pace): PlanSectionView[] {
   const range = mudRange(well);
   return sectionsOf(well, choices.casingPoints, choices.mudPpg).map((s, i) => {
@@ -165,6 +179,7 @@ function sectionText(f: Formatter, well: WellSpec, choices: PlanChoices, pace: P
           .filter((x): x is string => x !== null)
           .join(' ') || null,
       bit: bitFor(choices, i),
+      advice: s.level === 'ok' ? null : kickAdvice(f, well, choices, i),
       mud: {
         ppg: s.mudPpg,
         text: mud,
@@ -274,7 +289,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
         plan.bits === undefined &&
         plan.mudPpg === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
-      noCasing: plan.casingPoints.length === 0,
+      noCasing: defaults.casingPoints.length === 0 ? null : plan.casingPoints.length === 0,
     },
     marker: {
       ft: markerFt,
