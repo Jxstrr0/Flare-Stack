@@ -36,7 +36,7 @@ import {
   type OwnedUpgrade,
   type UpgradeId,
 } from '../game/career';
-import { RIGS, isSuperDeep, type RigId } from '../sim/data';
+import { RIGS, isSuperDeep, type RigId, type WellSpec } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
@@ -46,7 +46,8 @@ import { generateWell, templateById } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
 import { lookOf, rigName, type RigLook } from '../game/rigLook';
-import type { ContractType } from '../sim/plan';
+import { defaultChoices, makePlan, parProfit, type ContractType } from '../sim/plan';
+import { risksOf } from '../game/risks';
 import { num, type Formatter } from './format';
 import { safetyLine } from './planview';
 
@@ -55,10 +56,12 @@ export interface OfferCard {
   offer: Offer;
   /** The operator and lease, as on the sign at the lease road. */
   title: string;
-  /** Depth to TD and the rig. */
+  /** The region, depth to TD and the rig. */
   facts: string;
-  /** The contracts it can be drilled on. */
-  contracts: string;
+  /** The par hours and what each contract would make at par: "At par, 14.5 h: daywork $24,000, footage $22,000". */
+  pay: string;
+  /** What the forecast says to watch for (src/game/risks.ts). */
+  risk: string;
   /** "A pad of 3 wells…" on a pad's first well, "Pad well 2 of 3" after; null for a single well. */
   pad: string | null;
   /** True when the rig the player sits in can drill it (a fleet's board holds wells for its other rigs too). */
@@ -73,12 +76,15 @@ export interface OfferCard {
 export interface LegendCard {
   /** "Old Nine, Gullwing Petroleum". */
   title: string;
-  /** Depth to TD and the rig. */
+  /** The region, depth to TD and the rig. */
   facts: string;
   /** Handed over (and when), what it needs first, or what it pays. */
   state: string;
   /** True once it is handed over: the card shows a tick and the word. */
   done: boolean;
+  /** What it pays and what to watch for, while it can be taken; null otherwise. */
+  pay: string | null;
+  risk: string | null;
   /** The offer to take it now, or null. */
   offer: Offer | null;
 }
@@ -372,9 +378,11 @@ function legendCards(career: Career, f: Formatter): CareerView['legends'] {
               : t('career.legends.open');
       return {
         title: well ? wellName(well) : s.templateId,
-        facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
+        facts: well ? t('career.offer.facts', { td: f.full(f.depth, well.tdFt), region: tDynamic(`region.${well.region}`), rig: tDynamic(`report.rig.${s.done || s.needs ? well.rig : rig}`) }) : '',
         state,
         done: s.done !== null,
+        pay: well && s.offer ? payLine(well, s.offer.contracts, f) : null,
+        risk: well && s.offer ? riskLine(well) : null,
         offer: s.offer,
       };
     }),
@@ -608,10 +616,12 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     offer,
     title: wellName(well),
     facts: t(isSuperDeep(well) ? 'career.offer.factsDeep' : well.helium ? 'career.offer.factsHelium' : 'career.offer.facts', {
+      region: tDynamic(`region.${well.region}`),
       td: f.full(f.depth, well.tdFt),
       rig: tDynamic(`report.rig.${well.rig}`),
     }),
-    contracts: contractList(offer.contracts),
+    pay: payLine(well, offer.contracts, f),
+    risk: riskLine(well),
     pad: padLine(offer, f),
   };
 }
@@ -679,12 +689,21 @@ function padLine(offer: Offer, f: Formatter): string | null {
   });
 }
 
-/** "Daywork", "Daywork or footage". */
-function contractList(contracts: readonly ContractType[]): string {
-  // "Daywork or footage": only the first name keeps its capital.
-  const names = contracts.map((c, i) => (i === 0 ? tDynamic(`contract.${c}`) : tDynamic(`contract.${c}`).toLowerCase()));
-  if (names.length <= 1) return names[0] ?? '';
-  return t('career.offer.or', { first: names.slice(0, -1).join(', '), last: names[names.length - 1] ?? '' });
+/**
+ * What a well should make on each contract, the plan screen's own estimate at
+ * par on the well's default plan: "At par, 14.4 h: daywork $24,000, footage $22,000".
+ */
+function payLine(well: WellSpec, contracts: readonly ContractType[], f: Formatter): string {
+  const plans = contracts.map((contract) => makePlan(well, { ...defaultChoices(well), contract }));
+  const pay = plans.map((plan) => t('career.offer.payOne', { contract: tDynamic(`contract.${plan.contract}`).toLowerCase(), profit: f.money(Math.round(parProfit(well, plan) / 1000) * 1000) }));
+  return t('career.offer.pay', { hours: t('plan.hours', { hours: num(plans[0]?.parHours ?? 0, 1) }), pay: pay.join(', ') });
+}
+
+/** The forecast's one or two biggest risks, or that it flags nothing. */
+function riskLine(well: WellSpec): string {
+  const risks = risksOf(well).slice(0, careerTuning.board.risks.most);
+  if (risks.length === 0) return t('career.offer.riskNone');
+  return t('career.offer.risk', { risks: risks.map((id) => tDynamic(`career.risk.${id}`)).join(', ') });
 }
 
 /** Wells to go, and any reputation or clean kills still needed, for the next rank. */

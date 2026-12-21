@@ -77,6 +77,13 @@ drawn from the career's seed and well count, so it is the same after a
 reload. `lockedTemplates` says what each closed well needs, for the career
 screen to show as a goal.
 
+Each offer shows its par hours and what each contract should make at par
+(the plan screen's own estimate, on the well's default plan), then one line
+on what to watch for: up to two risks read from the forecast
+(`src/game/risks.ts`; Kelbo, 21 Dec 2026). It never uses the true rock, so it
+gives nothing away the plan screen wouldn't. A legend well that can be taken
+shows the same two lines.
+
 | Template | Needs |
 | --- | --- |
 | esker-01, 02, 08 | nothing |
