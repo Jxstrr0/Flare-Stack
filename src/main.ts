@@ -101,7 +101,7 @@ import { lamps } from './sim/alarms';
 import { getWell, type TourState } from './sim/tour';
 import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
-import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
+import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, lineOf, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { createDailyControls } from './ui/daily';
 import { finaleSample, sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
@@ -386,6 +386,7 @@ async function boot(): Promise<void> {
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
+    onSkipBlowout: () => stage?.skipBlowout(),
     onAck(): void {
       // Acknowledge the alarms: a soft click and a tick of the phone say it took.
       const tour = session.tour;
@@ -716,7 +717,17 @@ async function boot(): Promise<void> {
     if (!date || session.scene) return;
     const report = buildReport(session.tour, settle(session.tour));
     const score = dailyScore(report).total;
-    saveRecord(addResult(loadRecord(), { date, template: getWell(session.tour.wellId).template ?? '', score, verdict: report.verdict, assisted: report.assisted }));
+    const line = lineOf(report);
+    saveRecord(
+      addResult(loadRecord(), {
+        date,
+        template: getWell(session.tour.wellId).template ?? '',
+        score,
+        verdict: report.verdict,
+        assisted: report.assisted,
+        ...(line ? { line } : {}),
+      }),
+    );
     count('daily_finished', { verdict: report.verdict, score });
   }
 

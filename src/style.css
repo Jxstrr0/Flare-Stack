@@ -2120,6 +2120,14 @@ button {
   color: var(--text-dim);
 }
 
+/* A job's special term: set off by a bar, not by colour alone. */
+.career__offer-twist {
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--text);
+  font-size: 0.95rem;
+}
+
 /* What the job should make: the line to compare between offers. */
 .career__offer-pay {
   font-size: 0.95rem;
@@ -2437,6 +2445,15 @@ button {
   border-top: 2px dashed var(--text-dim);
 }
 
+.report__daily {
+  display: grid;
+  gap: 6px;
+}
+
+.report__key--best::before {
+  border-top: 2px dotted var(--text);
+}
+
 .report__plot {
   display: grid;
   gap: 2px;
@@ -2468,6 +2485,14 @@ button {
 .report__you {
   stroke: var(--accent);
   stroke-width: 3;
+}
+
+.report__best {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
 }
 
 .report__par {
@@ -2833,6 +2858,52 @@ button {
 
 .cab[data-gfx='3d'] .cab__rig {
   display: none;
+}
+
+/* The blowout scene (src/render/blowout.ts): the window takes over the whole
+   screen, with the radio across the top like a subtitle, until the report. */
+.screen[data-blowout='on'] .cab {
+  position: fixed;
+  inset: 0;
+  z-index: 8; /* over the panel, under the cards (.overlay is 10) */
+  border: 0;
+  border-radius: 0;
+}
+
+/* Still laid out, so the view keeps the crew clear of the radio and Skip. */
+.screen[data-blowout='on'] :is(.cab__top, .cab__bottom) {
+  visibility: hidden;
+}
+
+.screen[data-blowout='on'] .radio-box {
+  position: fixed;
+  z-index: 8;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  width: min(36rem, 100% - 16px);
+  transform: translateX(-50%);
+}
+
+.blowout-skip {
+  position: absolute;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 1;
+  min-height: var(--tap);
+  padding: 6px 16px;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--glass);
+  font-weight: 600;
+  /* A moment's wait, so a last tap on the controls can't skip the scene. */
+  animation: blowout-skip-in 0.3s 2s both;
+}
+
+@keyframes blowout-skip-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
 }
 
 /* ?perf=1: tier, frame rate, draw calls and triangles over the window. */
@@ -4785,7 +4856,8 @@ body {
    each menu row, and the tour's region colour as a thin bar down each row and
    a dot by the well's name. Region colours are soft and cool on purpose: amber
    and red still only ever mean trouble, so no region is warm.
-   screen.ts sets data-region on <html> from the tour's well. */
+   screen.ts sets data-region on <html> from the tour's well, and the career
+   map (careermap.ts) on each pin. */
 :root {
   --region: #8fb4e3;                 /* Esker Plains: prairie sky blue (also the default) */
   --card-light: rgba(255, 214, 160, 0.07); /* the flood's pool of light on a card's top */
@@ -4793,23 +4865,27 @@ body {
   --button-glow: rgba(246, 220, 170, 0.32); /* round the main button */
 }
 
-:root[data-region='coldspring'] {
+[data-region='esker'] {
+  --region: #8fb4e3;
+}
+
+[data-region='coldspring'] {
   --region: #74c4b2; /* spruce teal */
 }
 
-:root[data-region='fireweed'] {
+[data-region='fireweed'] {
   --region: #e195cb; /* fireweed pink */
 }
 
-:root[data-region='ossara'] {
+[data-region='ossara'] {
   --region: #b9a2ea; /* dusk violet over the dunes */
 }
 
-:root[data-region='greyBanks'] {
+[data-region='greyBanks'] {
   --region: #93abc6; /* North Atlantic slate */
 }
 
-:root[data-region='frostbank'] {
+[data-region='frostbank'] {
   --region: #a8e0ee; /* sea ice */
 }
 
@@ -5019,6 +5095,138 @@ body:has(.overlay--backdrop:not([hidden])) .menu-backdrop {
 /* Over the money and reputation, the record's big number reads as the headline. */
 .career__money {
   font-size: 1.25rem;
+}
+
+/* The career map (careermap.ts): a sketch with a pin for each region, and a
+   card under it for the one picked. */
+.map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 460px;
+}
+
+.map__box {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--cab-line);
+  background: linear-gradient(200deg, #1b2a3a, #141c27);
+}
+
+.map__art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.map__land {
+  fill: #2f2c25;
+  stroke: #5b5546;
+  stroke-width: 1.2;
+}
+
+.map__mark {
+  fill: none;
+  stroke: #6c6553;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map__mark--wave,
+.map__mark--ice {
+  stroke: #41566d;
+}
+
+.map__road {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.map__road--open {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.map__label {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #14181d;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* Numbers and words carry the state; the ring and fill only repeat it. */
+.map__pin {
+  position: absolute;
+  width: var(--tap);
+  height: var(--tap);
+  margin: calc(var(--tap) / -2) 0 0 calc(var(--tap) / -2);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--region);
+  background: #1d2126;
+  color: var(--text);
+  font-size: 18px; /* on the picture, so it doesn't outgrow the pin at big text */
+  font-weight: 700;
+}
+
+.map__pin[data-state='closed'] {
+  border-style: dashed;
+}
+
+.map__pin[data-state='open'],
+.map__pin[data-state='done'] {
+  background: var(--region);
+  color: #14181d;
+}
+
+.map__pin[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px #14181d, 0 0 0 5px var(--text);
+}
+
+.map__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border-left: 3px solid var(--region);
+  padding-left: 12px;
+}
+
+.map__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.map__rig .pic {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.map__title,
+.map__about {
+  margin: 0;
+}
+
+.map__title {
+  font-size: 1.15rem;
+}
+
+.map__chip {
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }
 
 /* Section headings: a hairline over them and a short tick in the region's colour. */
