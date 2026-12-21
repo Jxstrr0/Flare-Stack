@@ -346,7 +346,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const bottom = chartDepthFt(w);
     const marks: HTMLElement[] = [];
     grid.replaceChildren();
-    for (const tick of axisTicks(span[0], span[1], f.scale.density, 6)) {
+    for (const tick of axisTicks(span[0], span[1], f.scale.density, 4)) {
       const x = xOf(tick.at);
       grid.append(svg('line', { class: 'plan__grid', x1: x, x2: x, y1: 0, y2: bottom }));
       // The casing handle can sit over the right-hand end.
