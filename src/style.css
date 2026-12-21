@@ -3927,6 +3927,61 @@ a.studio__link {
   color: var(--title-ink-soft);
 }
 
+/* What's new (src/ui/title.ts): a small glass note under the tagline after an update. */
+.title__news {
+  margin-top: 0.75rem;
+  padding: 6px 8px 10px 12px;
+  display: grid;
+  gap: 6px;
+  max-width: 26rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--cab-line);
+  background: var(--title-panel);
+  backdrop-filter: blur(6px);
+  text-shadow: none;
+}
+
+.title__news[hidden] {
+  display: none;
+}
+
+.title__news-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title__news-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.title__news-list {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: var(--title-ink-soft);
+}
+
+.title__news-ok {
+  flex: none;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--cab-2);
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+}
+
 .title__menu {
   position: relative;
   display: grid;
