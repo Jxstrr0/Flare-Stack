@@ -59,6 +59,7 @@ import { setSceneAmbient } from '../audio/floorsounds';
 import { createMachineKit } from './machine';
 import { TWIN_PAINTS, bakedTwins, createHoist } from './hoist';
 import { BlockTravel } from './hoistmotion';
+import { GEAR_PAINTS, replacedIn } from './gear/replaces';
 import { hideBaked } from './rigkit/hide';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
@@ -601,7 +602,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       if (disposed) return rig.dispose();
       baked = rig;
       // The game's own moving drawworks and sheaves stand where the bake's did.
-      if (useKit()) hideBaked(rig.group, TWIN_PAINTS, bakedTwins(R.mastHeight));
+      if (useKit()) {
+        hideBaked(rig.group, TWIN_PAINTS, bakedTwins(R.mastHeight));
+        // So does the moving mud gear (src/render/gear/).
+        hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
+      }
       rig.setWear?.(wear);
       scene.add(rig.group);
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');

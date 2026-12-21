@@ -1,5 +1,5 @@
 // Which pieces of rig v2's bake the moving gear stands in for (gear.json
-// `replaces`). kitRig.ts leaves these out as the rig loads, so nothing is
+// `replaces`). rig.ts leaves these out as the rig loads (rigkit/hide.ts), so nothing is
 // drawn twice and no rig has to be baked again.
 
 import tuning from '../../data/tuning/gear.json';
@@ -16,6 +16,9 @@ interface Replaced {
 }
 
 const ALL: Replaced[] = [...tuning.shaker.replaces];
+
+/** Every paint they use, so meshes of other paints are passed over. */
+export const GEAR_PAINTS = [...new Set(ALL.flatMap((r) => r.paints))];
 
 /** Says whether a baked triangle of `paint`, its middle at (x, y, z) in the rig's frame, is one the gear replaces. */
 export function replacedIn(style: KitStyle): (paint: string, x: number, y: number, z: number) => boolean {
