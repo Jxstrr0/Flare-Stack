@@ -117,6 +117,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   /** The rig style the scene is built for, and whether it uses the small (1k) lightmaps. */
   let style: KitStyle = 'single';
   let small = false;
+  /** Portrait: a drag on the window looks around only while the page fits; with big text the page scrolls instead. */
+  let lookable = false;
 
   const overlay = perf ? document.createElement('div') : null;
   if (overlay) {
@@ -254,8 +256,6 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   // --- Looking around the doghouse (landscape cab): drag to turn, tap to lean in.
   const gaze = createGaze();
   let cabinOn = false;
-  /** Portrait: a drag on the window looks around only while the page fits; with big text the page scrolls instead. */
-  let lookable = false;
   let held: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   function onDown(e: PointerEvent): void {
     if (!cabinOn || !rig || lastView !== 'rig' || held) return;

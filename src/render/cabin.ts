@@ -59,7 +59,7 @@ export interface Cabin {
    * flashing lamps (it stands still with reduced motion) and `now` one that
    * always runs; with `still` (reduced motion) the levers go straight to
    * their places and the autodriller's lever doesn't nudge. `seen` is whether
-   * the monitors are in view: they're only repainted while they are.
+   * the view reaches down to the console: it's only drawn while it does.
    */
   update(input: CabinInput, light: number, t: number, now: number, still: boolean, seen: boolean): void;
   dispose(): void;
@@ -163,7 +163,9 @@ export function createCabin(labels: PlateLabels): Cabin {
     ...consoleGeometry(),
     finish(box(-T.halfWidth, T.floorY, z - wall, T.halfWidth, T.desk.wallTop, z), wallPaint),
   ]);
-  group.add(new THREE.Mesh(own(desk), paint.material));
+  const low = new THREE.Group();
+  group.add(low);
+  low.add(new THREE.Mesh(own(desk), paint.material));
 
   // --- The monitors: two panes sharing one picture (consolescreens.ts).
   const monitors = own(createConsoleScreens());
@@ -174,7 +176,7 @@ export function createCabin(labels: PlateLabels): Cabin {
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) / 2 + (side < 0 ? 0 : 0.5));
     return p.applyMatrix4(screenMatrix(side));
   };
-  group.add(new THREE.Mesh(own(mergeGeometries([pane(-1), pane(1)])), screenMaterial));
+  low.add(new THREE.Mesh(own(mergeGeometries([pane(-1), pane(1)])), screenMaterial));
 
   // --- The annunciator: twelve lamps along the top of the glass.
   const lampCount = T.annunciator.count;
@@ -195,14 +197,14 @@ export function createCabin(labels: PlateLabels): Cabin {
   const stick = new THREE.Mesh(own(stickGeometry()), paint.material);
   stick.position.set(T.desk.stickX, T.desk.podY, T.joystick.z);
   const knobs = new THREE.InstancedMesh(own(knobGeometry()), paint.material, KNOBS.length);
-  group.add(lever, stick, knobs);
+  low.add(lever, stick, knobs);
 
   // --- The AUTO button, and its three small lamps: off, ready, holding.
   const buttonMaterial = own(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }));
   const buttons = new THREE.InstancedMesh(own(new THREE.BoxGeometry(1, 1, 1)), buttonMaterial, 4);
   buttons.setMatrixAt(0, new THREE.Matrix4().makeScale(0.03, 0.008, 0.03).setPosition(T.desk.autoX, T.desk.podY + 0.004, T.desk.autoZ));
   for (let i = 0; i < 3; i++) buttons.setMatrixAt(i + 1, new THREE.Matrix4().makeScale(0.008, 0.004, 0.005).setPosition(T.desk.autoX - 0.013 + i * 0.013, T.desk.podY + 0.002, T.desk.autoZ - 0.028));
-  group.add(buttons);
+  low.add(buttons);
 
   // --- The radio handset on the left post, with a light that comes on with a call.
   const handset = new THREE.Mesh(own(handsetGeometry()), paint.material);
@@ -249,6 +251,7 @@ export function createCabin(labels: PlateLabels): Cabin {
       paint.setLight(k, 0.5 * (1 - share(light)) + 0.12);
       paint.follow(group);
       shell.visible = input.whole;
+      low.visible = seen;
 
       // The brake lever: where the driller's control is, or, with the
       // autodriller holding the weight, moving by itself. It opens further
