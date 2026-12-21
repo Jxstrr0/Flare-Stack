@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.34.0 (the speed switch; after 1.2.33.0's kick you feel and start screen with the lit flare and Help, after 1.2.32.0's helium wells in Esker, 1.2.31.0's first tour that waits for Shut in and 1.2.30.0's super-deep Ossara wells), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.37.0 (the blowout's sound, even voices and a rig you hear on a phone's speaker; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -782,20 +782,6 @@ bought ("much less need for dudes flying across the floor").
       works the table, and nobody steps up for the next connection either
 - [x] The derrickhand eases in and out of the walk and the climb too
 
-## After 1.0: clearer kills, lessons and plans (from 1.2.40.0)
+## After 1.0: louder where it counts (1.2.37.0)
 
-From the play audit's list (Kelbo's picks, 21 Dec 2026).
-
-- [x] Back to drilling: once a kick is killed, one tap opens up, puts the
-      weight, rotary, pumps and brake back where they were at the shut in
-      and shows the rig. An open choke on a flowing well no longer passes
-      for a dead one (`gaugesDead`, tour.ts) (1.2.40.0)
-- [x] The kill console (`src/ui/killconsole.ts`): pressure against strokes
-      with scales, the drillpipe's band to hold, both gauges' traces, the
-      shoe's limit and the gas climbing the well. On a short phone it takes
-      the gauges' room while the Kill tab is up (1.2.40.0)
-- [x] Plan screen: mud weights and depths on the chart, what to change when
-      kick tolerance is low (`kickHelp`, plan.ts), and no No casing preset
-      where the default plan has none (1.2.40.0)
-- [x] The first tour's report, and the lessons', offer the career first
-      (1.2.40.0)
+- [x] The blowout roars and burns out loud, with the cab shaking through it; crew voices evened out; the diesel and pump carry on a phone's own speaker; repeated sounds vary (docs/SOUND.md, docs/VOICES.md; audit fixes L1, L8, L11, L13) (1.2.37.0)

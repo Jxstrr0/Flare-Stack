@@ -92,7 +92,9 @@ stops (`casingPoint`) until the driller presses Run casing. The crew trips
 out, runs the casing, cements it and trips back in (`casing`): 1 game hour
 per 1,000 ft for the trip, 2 for the casing, 6 for the cement, on a 1,440x
 crew clock. It costs $30 a foot and a $40,000 cement job (`casing.json`),
-paid once even if a shut-in interrupts it.
+paid once even if a shut-in interrupts it. The crew won't start it, or hand
+the well over at TD, while the well flows with the pumps off or KICK is lit:
+the toolpush says to shut in first.
 
 The new shoe really holds the true fracture pressure of the rock there, less
 0.4 to 1.0 ppg if the cement job was poor (a 15% seeded chance). After
@@ -171,6 +173,10 @@ pressures, the highest casing pressure against the lowest MAASP meanwhile,
 the method, when the well was dead and whether it was opened up live. Plan
 v2's grading: under 10 bbl, under MAASP and killed is good; over 25 bbl,
 past MAASP or opened live is a write-up; anything else is fair.
+A kick nobody shuts in counts too (Kelbo, 21 Dec 2026): once the pit gauge
+reaches the red KICK lamp with the well open, it goes on the record as a
+write-up with its biggest gain, and the toolpush says so. Shutting in while
+it's still coming replaces that with the shut-in's own record and grade.
 
 **The column during a kill.** Oil or water that trickles in while the pumps
 run mixes into the mud going past (cut mud). When the stack of slugs is

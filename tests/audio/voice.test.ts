@@ -25,6 +25,8 @@ const packDir = (pack: string) => join(root, 'public', pack);
 const NOT_VOICED = [
   // Choke open with the pumps off on a live well: text, as the voice stays modest.
   'radio.chokeFlowing',
+  // The toolpush on a kick left open (Kelbo, 21 Dec 2026), kept as text.
+  'radio.kickOpen',
   // Frostbank (milestone 11): the ice road and the cold rule, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
   'radio.roadSoftening',
   'radio.roadGone',
@@ -64,6 +66,8 @@ const NOT_VOICED = [
   'radio.weatherWaitDrill',
   'radio.weatherClearDrill',
   'radio.weatherClear',
+  // A refused casing job (21 Dec 2026): text until a voice batch is quoted.
+  'radio.casingFlowing',
   'radio.pitCallSteady',
   'radio.pitCallUp',
   'radio.pitCallDown',

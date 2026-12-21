@@ -182,6 +182,49 @@ describe('the kill sheet (plan v2 worked example)', () => {
     expect(kickGrade({ ...base, sizeBbl: 26 })).toBe('writeUp');
     expect(kickGrade({ ...base, maxCasingPsi: 501 })).toBe('writeUp');
     expect(kickGrade({ ...base, openedLive: true })).toBe('writeUp');
+    expect(kickGrade({ ...base, ignored: true })).toBe('writeUp');
+  });
+});
+
+describe('a kick nobody shuts in (Kelbo, 21 Dec 2026)', () => {
+  /** The pay sand flowing into an open hole until the pit gauge has it at `bbl`. */
+  function leaveOpen(seed: string, bbl: number): { s: TourState; still: Inputs } {
+    const s = createTour('practice', seed);
+    placeAt(s, 4650, 10.9);
+    s.mode = 'td';
+    const still: Inputs = { ...GOOD, wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: 10.9 };
+    for (let i = 0; i < 3600 && s.pit.shownBbl < bbl; i++) step(s, still, 1);
+    return { s, still };
+  }
+
+  it('goes on the record as a write-up once KICK is red, with its biggest gain', () => {
+    const { s, still } = leaveOpen('open', 5);
+    expect(s.kicks).toHaveLength(0);
+    for (let i = 0; i < 3600 && s.pit.shownBbl < 20; i++) step(s, still, 1);
+    expect(s.kicks).toHaveLength(1);
+    expect(s.kicks[0]).toMatchObject({ ignored: true, openedAt: null });
+    expect(s.kicks[0]!.sizeBbl).toBeCloseTo(s.pit.gainBbl, 6);
+    expect(s.radio.calls.filter((c) => c.key === 'radio.kickOpen')).toHaveLength(1);
+    expect(kickReport(s)[0]!.grade).toBe('writeUp');
+    // The gain goes away: closed, and the next one is a kick of its own.
+    s.pit.gainBbl = 0;
+    s.pit.shownBbl = 0;
+    step(s, still, 1);
+    expect(s.kicks[0]!.openedAt).not.toBeNull();
+    s.pit.gainBbl = 12;
+    s.pit.shownBbl = 12;
+    step(s, still, 1);
+    expect(s.kicks).toHaveLength(2);
+  });
+
+  it('is replaced by the shut-in\u2019s own record when the driller shuts in after all', () => {
+    const { s, still } = leaveOpen('late', 10);
+    expect(s.kicks[0]?.ignored).toBe(true);
+    act(s, 'shutIn');
+    for (let i = 0; i < 1800 && !s.killSheet; i++) step(s, still, 1);
+    expect(s.kicks).toHaveLength(1);
+    expect(s.kicks[0]!.ignored).toBeUndefined();
+    expect(s.kicks[0]!.sicpPsi).toBeGreaterThan(0);
   });
 });
 

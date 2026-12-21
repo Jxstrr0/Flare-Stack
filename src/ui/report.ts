@@ -78,6 +78,7 @@ export interface ReportView {
 
 /** One kick in words: size, method, casing against MAASP and how it ended (the grade is its own chip). */
 export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
+  if (kick.ignored) return t('report.kickIgnored', { n: num(n), size: f.full(f.volume, kick.sizeBbl) });
   const ending =
     kick.deadAt !== null
       ? t('done.kick.dead', { hours: num((kick.deadAt - kick.shutInAt) / 3600, 1) })
@@ -141,7 +142,7 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     tiles: [
       [t('report.depth'), f.full(f.depth, report.depthFt)],
       [t('done.time'), t('done.hours', { hours: num(report.hours, 1) })],
-      [t('report.kicksShutIn'), num(report.kicks.length)],
+      [t('report.kicks'), num(report.kicks.length)],
       [t('done.maxGain'), f.full(f.volume, report.maxGainBbl)],
     ],
     money: { ...moneyView(s, f), ...(report.practice ? { title: t('report.moneyPractice') } : {}) },

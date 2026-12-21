@@ -20,6 +20,7 @@
 //
 // Pure: no DOM, no clock, no Math.random.
 
+import alarmTuning from '../data/tuning/alarms.json';
 import casingTuning from '../data/tuning/casing.json';
 import drill from '../data/tuning/drilling.json';
 import reportTuning from '../data/tuning/report.json';
@@ -94,6 +95,7 @@ import {
   ropFtPerHr,
   type HoleGeometry,
 } from './drilling';
+import { lamps } from './alarms';
 import { callThresholds, influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
@@ -217,7 +219,7 @@ import {
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 26; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel)
+export const TOUR_STATE_VERSION = 27; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored)
 
 /** What the rig is doing. */
 export type Mode =
@@ -709,7 +711,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
   const region = regionOf(well);
   updateWeather(state, well, region, streams.weather);
   // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
-  if (updateSea(state, well, region, streams.sea, dt)) startCasingJob(state, well, region, streams);
+  if (updateSea(state, well, region, streams.sea, dt) && !casingRefused(state)) startCasingJob(state, well, region, streams);
   // The semi's riser: gas past the stack, the storm call, the disconnect.
   if (updateRiser(state, well, region, streams.incident, dt) === 'disconnectNow' && state.mode !== 'shutIn') act(state, 'shutIn');
 
@@ -867,7 +869,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number): void 
     // when it gets there; with the pumps off it rides up as its own slug.
     const total = byFluid.gas + byFluid.oil + byFluid.water;
     if (gpm > 0 && byFluid.water > 0 && total > 0) {
-      state.water.parcels.push({ bbl: (influxBbl * byFluid.water) / total, outAtBbl: state.circulatedBbl + annulusBbl(depth, holeNow(state)) });
+      // Water that comes up within waterParcelBbl of pumping of the last lot joins it,
+      // so a long flow doesn't fill the save with an entry for every second.
+      const water = (influxBbl * byFluid.water) / total;
+      const outAtBbl = state.circulatedBbl + annulusBbl(depth, holeNow(state));
+      const last = state.water.parcels[state.water.parcels.length - 1];
+      if (last && outAtBbl - last.outAtBbl < drill.mud.waterParcelBbl) last.bbl += water;
+      else state.water.parcels.push({ bbl: water, outAtBbl });
     }
     washOut(state, well, region, hole.layers, kickScale * minutes);
   }
@@ -1233,6 +1241,7 @@ export function act(state: TourState, action: Action): boolean {
       return true;
 
     case 'runCasing': {
+      if ((state.mode === 'td' || state.mode === 'casingPoint') && casingRefused(state)) return false;
       if (state.mode === 'td') {
         // A call-out drilled through the sand without a kick: back to its crew.
         if (state.chair) {
@@ -1255,6 +1264,18 @@ export function act(state: TourState, action: Action): boolean {
       return true;
     }
   }
+}
+
+/**
+ * No casing, and no handover, while the well flows: more coming out than the
+ * pumps put in (at TD or a casing point they are off), or KICK lit. The
+ * toolpush says to shut in first. Returns true if the job is refused.
+ */
+function casingRefused(state: TourState): boolean {
+  const { flowOutBblMin, gpm } = state.live;
+  const flowing = flowOutBblMin - gpm / 42 > drill.flowCheck.flowingBblPerMin || lamps(state).kick !== 'off';
+  if (flowing) say(state.radio, state.seconds, 'toolpush', 'radio.casingFlowing', 'danger', {}, 0);
+  return flowing;
 }
 
 /** What the tour has cost so far, dollars. */
@@ -1887,6 +1908,7 @@ function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): vo
   at.gasUnits *= sooner;
   at.bitPct *= feelBitFactor(state.crew.traits);
   if (shown >= at.pitGainBbl) say(state.radio, t, 'mudLogger', 'radio.pitGain', shown >= a.pitGainBbl * 2 ? 'danger' : 'warn', { bbl: round1(shown) });
+  trackOpenKick(state);
   if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   const gas = shownGasUnits(state);
   if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
@@ -1912,6 +1934,8 @@ function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: number): vo
   if (state.mode === 'shutIn' && live.shutInSettled && !state.shutIn.announced && (live.sidppPsi + live.casingPsi > drill.shutIn.deadWithinPsi || kickToCirculate)) {
     state.shutIn.announced = true;
     fillKillSheet(state, state.shutIn.sizeBbl);
+    // Shut in after all: this record takes the place of the one for leaving it open.
+    if (openIgnoredKick(state)) state.kicks.pop();
     state.kicks.push({
       shutInAt: state.shutIn.startedAt,
       sizeBbl: state.shutIn.sizeBbl,
@@ -2098,7 +2122,47 @@ export function killedAndDead(state: TourState): boolean {
 /** The kick record for the present shut-in, if the shut-in found a kick. */
 function openKick(state: TourState): KickRecord | undefined {
   const last = state.kicks[state.kicks.length - 1];
-  return last && last.shutInAt === state.shutIn.startedAt && last.openedAt === null ? last : undefined;
+  return last && !last.ignored && last.shutInAt === state.shutIn.startedAt && last.openedAt === null ? last : undefined;
+}
+
+/** The kick being left open right now, if there is one (trackOpenKick). */
+function openIgnoredKick(state: TourState): KickRecord | undefined {
+  const last = state.kicks[state.kicks.length - 1];
+  return last?.ignored && last.openedAt === null ? last : undefined;
+}
+
+/**
+ * A kick nobody shuts in goes on the record too (Kelbo, 21 Dec 2026). It
+ * starts when the pit gauge the driller sees reaches the red KICK lamp with
+ * something new in the hole since the well was last opened up, keeps the
+ * biggest gain, and closes when the gain is back under the amber lamp, so a
+ * later kick is its own.
+ */
+function trackOpenKick(state: TourState): void {
+  if (state.mode === 'shutIn') return;
+  const lamp = alarmTuning.kick;
+  const shown = state.pit.shownBbl;
+  const open = openIgnoredKick(state);
+  if (open) {
+    open.sizeBbl = Math.max(open.sizeBbl, state.pit.gainBbl);
+    if (shown < lamp.warnGainBbl) open.openedAt = state.seconds;
+    return;
+  }
+  if (shown < lamp.dangerGainBbl || state.pit.influxBbl - state.pit.kickBaseBbl < drill.shutIn.kickInHoleBbl) return;
+  state.kicks.push({
+    shutInAt: state.seconds,
+    sizeBbl: Math.max(shown, state.pit.gainBbl),
+    sidppPsi: 0,
+    sicpPsi: 0,
+    maxCasingPsi: 0,
+    maaspPsi: state.live.maaspPsi,
+    method: null,
+    deadAt: null,
+    openedAt: null,
+    openedLive: false,
+    ignored: true,
+  });
+  say(state.radio, state.seconds, 'toolpush', 'radio.kickOpen', 'danger', {}, 0);
 }
 
 /** The toolpush fills in the kill sheet from the settled shut-in pressures. */
