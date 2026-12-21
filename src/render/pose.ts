@@ -362,7 +362,7 @@ function makeUpSound(roughneck: boolean): FloorSound {
 // buzz (src/audio/haptics.ts).
 
 /** A moment the doghouse feels: the top drive stalling, a torque spike, the slips set. */
-export type Jolt = 'stall' | 'torque' | 'slips';
+export type Jolt = 'stall' | 'torque' | 'slips' | 'bop';
 
 export interface ShakeInput {
   /** The top drive's torque over its limit (floorsounds.ts torqueShare). */
@@ -370,6 +370,10 @@ export interface ShakeInput {
   stalled: boolean;
   /** The slips went in this frame (as drawn by the rotary table). */
   slipsSet: boolean;
+  /** How hard a kick is felt, 0 to 1 (floorsounds.ts kickFeel). */
+  kick?: number;
+  /** The well was shut in this frame. */
+  shutIn?: boolean;
 }
 
 export interface ShakeView {
@@ -392,6 +396,8 @@ export function createCabShake(): CabShake {
   let energy = 0;
   /** Seconds since the slips last went in (Infinity before the first time). */
   let sinceSlips = Infinity;
+  /** Seconds since the BOP last slammed shut. */
+  let sinceBop = Infinity;
   let wasStalled = false;
   /** A torque spike jolts once, then waits for the torque to ease below rattleFrom (no buzz storm while it hovers). */
   let spikeArmed = true;
@@ -399,28 +405,33 @@ export function createCabShake(): CabShake {
     step(input, dt, on) {
       clock += dt;
       sinceSlips += dt;
+      sinceBop += dt;
       energy *= Math.exp(-dt / s.decayS);
       let jolt: Jolt | null = null;
-      if (input.stalled && !wasStalled) jolt = 'stall';
+      if (input.shutIn) jolt = 'bop';
+      else if (input.stalled && !wasStalled) jolt = 'stall';
       else if (spikeArmed && input.share >= s.spikeShare) jolt = 'torque';
       else if (input.slipsSet) jolt = 'slips';
       wasStalled = input.stalled;
       if (input.share >= s.spikeShare) spikeArmed = false;
       else if (input.share < s.rattleFrom) spikeArmed = true;
+      if (jolt === 'bop') sinceBop = 0;
       if (jolt === 'slips') sinceSlips = 0;
       else if (jolt) energy = Math.max(energy, s.kick[jolt]);
       if (!on) return { pitchDeg: 0, yawDeg: 0, jolt };
       // The rattle: steady while the torque runs past rattleFrom of the limit.
       // (The torque is 0 unless the pipe turns or strains against a stall.)
       const strain = span(input.share, s.rattleFrom, 1);
-      const amp = energy * s.kickDeg + strain * s.rattleDeg;
+      const amp = energy * s.kickDeg + strain * s.rattleDeg + (input.kick ?? 0) * s.rumbleDeg;
       // Two unrelated tones per axis, so the shake never looks like a loop.
       const wave = (a: number, b: number, phase: number): number =>
         0.6 * Math.sin(clock * 2 * Math.PI * a + phase) + 0.4 * Math.sin(clock * 2 * Math.PI * b + 2 * phase);
       // The thump: one dip and back over thumpS.
       const thump = sinceSlips < s.thumpS ? -s.thumpDeg * Math.sin((Math.PI * sinceSlips) / s.thumpS) : 0;
+      // The push: the BOP slams shut and the view lunges down and settles back.
+      const push = sinceBop < s.pushS ? -s.pushDeg * Math.sin((Math.PI * sinceBop) / s.pushS) : 0;
       return {
-        pitchDeg: amp * wave(s.hz[0]!, s.hz[1]!, 0) + thump,
+        pitchDeg: amp * wave(s.hz[0]!, s.hz[1]!, 0) + thump + push,
         yawDeg: amp * s.yawShare * wave(s.hz[1]!, s.hz[2]!, 1.3),
         jolt,
       };

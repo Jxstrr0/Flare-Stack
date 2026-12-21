@@ -473,6 +473,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.kickFeel': 'A kick now rumbles: the cab shakes, the pit gauge trembles and the phone beats faster until you shut in.',
   'news.firstTour': 'The first tour now waits for you to shut the well in, and names the gauges in plain words.',
   'news.ack': 'Tap the lamp panel to acknowledge alarms: the horn stops and the lamps stay lit. Acknowledged warnings stop slowing Fast (Kick and H2S never do).',
   'news.calmCalls': 'Fewer false alarms: pushing the brake no longer calls a drilling break, and low pump rate is judged by the hole you\u2019re in.',

@@ -12,6 +12,7 @@ import {
   ambientLevels,
   floorFile,
   groanNow,
+  kickFeel,
   postFloorSound,
   sceneAmbient,
   setSceneAmbient,
@@ -153,5 +154,17 @@ describe('the top drive groan', () => {
   it('groans on a stall, but never twice inside the gap', () => {
     expect(groanNow(0, 0, false, true, 99)).toBe(true);
     expect(groanNow(0, 1, false, true, t.groanGapSeconds - 0.1)).toBe(false);
+  });
+});
+
+describe('the kick felt', () => {
+  it('grows with the pit gain and stops once the well is shut in', () => {
+    const s = tour(10, 100);
+    expect(kickFeel(s)).toBe(0);
+    s.pit.shownBbl = t.returns.feelFullBbl / 2;
+    expect(kickFeel(s)).toBeCloseTo(0.5);
+    expect(ambientLevels(s, CLEAR, 0).kickRumble).toBeCloseTo(t.levels.kickRumble * 0.5);
+    s.mode = 'shutIn';
+    expect(kickFeel(s)).toBe(0);
   });
 });

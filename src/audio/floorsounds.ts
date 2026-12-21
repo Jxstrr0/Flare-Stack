@@ -97,6 +97,8 @@ export interface AmbientMix {
   loops: Record<AmbientLoop, number>;
   /** The hiss over the flowline while a kick pushes extra flow. */
   kickHiss: number;
+  /** The low rumble under it, growing with the pit gain (kickFeel). */
+  kickRumble: number;
   /** The low-pass over the whole machinery bus, Hz (heavy snow muffles it). */
   muffleHz: number;
 }
@@ -133,8 +135,21 @@ export function ambientLevels(state: TourState, ambient: SceneAmbient | null, fl
       flare: on * L.flare * roar,
     },
     kickHiss: on * L.kickHiss * kick,
+    kickRumble: on * L.kickRumble * kickFeel(state),
     muffleHz: t.muffle.openHz * Math.pow(t.muffle.snowHz / t.muffle.openHz, muffle),
   };
+}
+
+/**
+ * How hard a kick is felt, 0 to 1: the larger of the extra returns and the
+ * pit gain (over feelFullBbl), until the well is shut in. The rumble, the
+ * cab shake and the phone buzz all follow it.
+ */
+export function kickFeel(state: TourState): number {
+  if (state.mode === 'shutIn' || state.mode === 'lost') return 0;
+  const over = state.live.flowOutBblMin > 0 ? state.live.returnsPct - 100 : 0;
+  const flow = clamp01((over - t.returns.kickPct) / (t.returns.kickFullPct - t.returns.kickPct));
+  return Math.max(flow, clamp01(state.pit.shownBbl / t.returns.feelFullBbl));
 }
 
 /** The top drive's torque as a share of its limit (1 = at the limit). */

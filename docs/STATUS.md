@@ -657,6 +657,13 @@ detents, precision drag and − / + buttons).
       in), SPP, ECD and WOB read Pump psi, Hole weight and Bit weight, and
       the alarm row and the Kill tab stay hidden until the toolpush brings
       them up (1.2.31.0)
+- [x] A kick you feel (itch review, 21 Dec 2026): as a kick grows
+      (`kickFeel`, the larger of the extra returns and the pit gain), a low
+      rumble rises under the flowline hiss, the cab rumbles, the pit gauge
+      shakes and the phone beats like a pulse, faster as it grows; shutting
+      in jolts the cab, pushes the view down as the BOP slams and gives the
+      phone one hard buzz. All of it stops once the well is shut in, and
+      the shake follows the Cab shake switch and reduced motion (1.2.32.0)
 
 ## After 1.0: crew and steam clean-up (done, 1.2.1.0)
 

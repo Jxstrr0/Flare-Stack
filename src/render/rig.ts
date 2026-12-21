@@ -20,7 +20,7 @@ import { gasUnits, oilMud, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createCabShake, createFloorWork, followQuill, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
-import { postFloorSound, torqueShare } from '../audio/floorsounds';
+import { kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
@@ -1040,6 +1040,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let shakeOn = true;
   /** The slips as last drawn (null before the first frame). */
   let slipsShown: boolean | null = null;
+  /** The tour's mode last frame, to catch the moment the well is shut in. */
+  let modeShown: TourState['mode'] | null = null;
   /** The last jolt not yet taken by takeJolt. */
   let jolt: Jolt | null = null;
 
@@ -1123,11 +1125,18 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The doghouse feels the floor: a rattle near the torque limit, a jolt
     // on a stall or spike, a thump as the slips go in (not on the first frame).
     const felt = cabShake.step(
-      { share: torqueShare(state), stalled: state.stalled, slipsSet: slipsShown !== null && pose.slips && !slipsShown },
+      {
+        share: torqueShare(state),
+        stalled: state.stalled,
+        slipsSet: slipsShown !== null && pose.slips && !slipsShown,
+        kick: kickFeel(state),
+        shutIn: modeShown !== null && state.mode === 'shutIn' && modeShown !== 'shutIn',
+      },
       dt,
       shakeOn && !still && !shot && !blow,
     );
     slipsShown = pose.slips;
+    modeShown = state.mode;
     shakePitch = felt.pitchDeg;
     shakeYaw = felt.yawDeg;
     jolt = felt.jolt ?? jolt;

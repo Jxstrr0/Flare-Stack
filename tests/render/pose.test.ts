@@ -267,3 +267,28 @@ describe('cab shake torque spikes', () => {
     expect(jolts[7]).toBe('torque');
   });
 });
+
+describe('cab shake on a kick', () => {
+  const calm = { share: 0.3, stalled: false, slipsSet: false };
+  it('rumbles as the kick grows', () => {
+    const shake = createCabShake();
+    let small = 0;
+    let big = 0;
+    for (let i = 0; i < 60; i++) small = Math.max(small, Math.abs(shake.step({ ...calm, kick: 0.2 }, 1 / 60, true).pitchDeg));
+    for (let i = 0; i < 60; i++) big = Math.max(big, Math.abs(shake.step({ ...calm, kick: 1 }, 1 / 60, true).pitchDeg));
+    expect(small).toBeGreaterThan(0);
+    expect(big).toBeGreaterThan(small);
+  });
+
+  it('jolts once and pushes the view down when the well is shut in', () => {
+    const shake = createCabShake();
+    expect(shake.step({ ...calm, shutIn: true }, 1 / 60, true).jolt).toBe('bop');
+    let lowest = 0;
+    for (let i = 0; i < 30; i++) {
+      const v = shake.step(calm, 1 / 60, true);
+      expect(v.jolt).toBeNull();
+      lowest = Math.min(lowest, v.pitchDeg);
+    }
+    expect(lowest).toBeLessThan(-0.3);
+  });
+});

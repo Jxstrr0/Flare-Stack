@@ -77,6 +77,7 @@ import { createSlotControls } from './slots';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { SaveData } from '../game/save/migrations';
 import type { Bus } from '../audio/synth';
+import { kickFeel } from '../audio/floorsounds';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
 import { createMenuPages, menuItem } from './menu';
@@ -342,6 +343,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // Plain names on the guided first tour (itch review, 21 Dec 2026): SPP, ECD
   // and WOB read as words until the player has met them once.
   let plainShown: boolean | null = null;
+  let kickShown = -1;
 
   // --- Gauges ------------------------------------------------------------------
   const ranges: Record<GaugeId, [number, number, number?]> = {
@@ -1030,6 +1032,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       const seen = session.guide?.seen;
       cab.tabs.kill.hidden = !!seen && !seen.includes('killSheet');
       const lampsLater = !!seen && !seen.includes('gain');
+
+      // A growing kick shakes the pit gauge (the Cab shake switch; reduced
+      // motion stops the animation in style.css).
+      const kick = settings.shake && !paused ? Math.round(kickFeel(tour) * 10) / 10 : 0;
+      if (kick !== kickShown) {
+        kickShown = kick;
+        const pit = (gauges.get('pit') as Gauge).root;
+        pit.style.setProperty('--kick', String(kick));
+        setData(pit, 'kick', kick >= 0.2 ? 'on' : 'off');
+      }
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
       const guideKey = showing && `${showing}:${settings.units}`;
