@@ -112,4 +112,24 @@ describe('sending', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
     expect(await cloud.find('K7QF2MXP9WCDHT4R')).toMatchObject({ ok: false });
   });
+
+  it('on itch.io restores only: never reads or writes the cloud key and never sends', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ code: 'FLR1:a.b$1', savedAt: 5 }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const planted = JSON.stringify({ code: 'K7QF2MXP9WCDHT4R', on: true });
+    stored.set(CLOUD_KEY, planted);
+    const cloud = new Cloud({ copy: async () => 'FLR1:a.b$1', busy: () => false, restoreOnly: true });
+    expect(cloud.state).toEqual({ code: null, on: false, last: 0, fp: '' });
+    cloud.setOn(true);
+    cloud.now();
+    cloud.soon();
+    await cloud.send(true);
+    expect(fetch).not.toHaveBeenCalled();
+    // A typed code still finds a copy, once.
+    expect((await cloud.find('K7QF2MXP9WCDHT4R')).ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    cloud.adopt('K7QF2MXP9WCDHT4R', 5, 'FLR1:a.b$1');
+    expect(stored.get(CLOUD_KEY)).toBe(planted);
+    expect(cloud.status(Date.now())).toContain('itch');
+  });
 });

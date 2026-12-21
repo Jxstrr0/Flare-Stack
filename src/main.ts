@@ -109,6 +109,7 @@ import { registerServiceWorker } from './pwa/register';
 import { CLOUD_LIVE, Cloud, cloudCopy } from './game/save/cloud';
 import { createCloudControls, type CloudControls } from './ui/cloud';
 import { createStudioControls } from './ui/studio';
+import { ON_ITCH } from './game/onItch';
 import { keepStamp } from './game/passport';
 import { startSupporter } from './game/supporter';
 import { dueGuide, showGuide } from './game/guide';
@@ -293,6 +294,7 @@ async function boot(): Promise<void> {
     },
     busy: () => !paused,
     changed: () => cloudControls?.sync(),
+    restoreOnly: ON_ITCH,
   });
 
   const sound = createSound();
