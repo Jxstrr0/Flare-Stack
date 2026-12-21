@@ -80,6 +80,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   const legs = [limb('L Thigh', 'L Calf', 'L Foot'), limb('R Thigh', 'R Calf', 'R Foot')] as const;
   const toes = [bone('L Toe0'), bone('R Toe0')] as const;
   const arms = [limb('L UpperArm', 'L Forearm', 'L Hand'), limb('R UpperArm', 'R Forearm', 'R Hand')] as const;
+  const shoulderAt = arms.map((l) => l.upper.parent!.position.clone());
   const fingers = ['L', 'R'].map((s) => [1, 2, 3, 4].flatMap((n) => ['', '1', '2'].map((j) => bone(`${s} Finger${n}${j}`))));
   // The hips' height over the floor in the model, and the ankle's over the sole with the foot flat.
   const armature = pelvis.parent!;
@@ -105,6 +106,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   function sample(dt: number): void {
     bones.forEach((b, i) => b.quaternion.copy(clean[i]!));
     pelvis.position.copy(cleanHips);
+    arms.forEach((l, i) => l.upper.parent!.position.copy(shoulderAt[i]!));
     mixer.update(dt);
     bones.forEach((b, i) => clean[i]!.copy(b.quaternion));
     cleanHips.copy(pelvis.position);
@@ -115,6 +117,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
   let blend = 1;
   const were = bones.map((b) => b.quaternion.clone());
   const wereHips = new THREE.Vector3();
+  const wereShoulders = shoulderAt.map((p) => p.clone());
   /** The hips in the world this frame, and how far they came since the last. */
   const hipsAt = new THREE.Vector3();
   const hipsBy = new THREE.Vector3();
@@ -123,6 +126,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
     running = toRun;
     blend = 0;
     bones.forEach((b, i) => were[i]!.copy(b.quaternion));
+    arms.forEach((l, i) => wereShoulders[i]!.copy(l.upper.parent!.position));
     wereHips.addVectors(hipsAt, hipsBy);
     pelvis.getWorldQuaternion(were[0]!);
   }
@@ -142,6 +146,7 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
     const k = smooth(blend);
     bones.forEach((b, i) => b.quaternion.slerp(were[i]!, 1 - k));
     pelvis.position.lerpVectors(wereHips, pelvis.position, k);
+    arms.forEach((l, i) => l.upper.parent!.position.lerp(wereShoulders[i]!, 1 - k));
   }
 
   // The recorded walk's place in its loop where the left foot lifts, so its arms swing with the steps taken here.
@@ -414,9 +419,15 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
       q1.setFromAxisAngle(X, ly / 2);
       q2.setFromAxisAngle(Z, lp / 2);
       for (const b of [neck, head]) b.quaternion.multiply(q1).multiply(q2);
+      // On this skeleton the shoulders hang from the neck: they stay with the chest when it turns.
+      q1.multiply(q2).invert();
+      arms.forEach((l, i) => {
+        l.upper.parent!.position.copy(shoulderAt[i]!).applyQuaternion(q1);
+        l.upper.parent!.quaternion.premultiply(q1);
+      });
 
       // --- The arms ------------------------------------------------------------------
-      refresh(neck); // the shoulders hang from it
+      refresh(neck);
       refresh(head);
       for (const i of [0, 1] as const) {
         const l = arms[i];
