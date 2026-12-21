@@ -28,10 +28,10 @@ import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
 import { createHandler } from './rigkit/handler';
-import { kitSizes, kitStyle, type KitStyle } from './rigkit/style';
+import { kitSizes, kitStyle, rampRun, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
-import { CREW, blowoutLook, crewAt, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
-import { createCrew, type FloorJob } from './crew';
+import { CREW, blowoutLook, crewAt, routeOn, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
+import { createCrew } from './crew';
 import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
 import { createRainGlass } from './rainglass';
 import { NO_FLASH, frozenShare, hash01, lightningAt, weatherAt } from './weather';
@@ -1118,7 +1118,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const cabShake = createCabShake();
   let shakeOn = true;
   /** The slips as last drawn (null before the first frame). */
-  let slipsShown: boolean | null = null;
+  let slipsSeated: boolean | null = null;
   /** The tour's mode last frame, to catch the moment the well is shut in. */
   let modeShown: TourState['mode'] | null = null;
   /** The last jolt not yet taken by takeJolt. */
@@ -1131,7 +1131,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // A scene already under way (after a quality change) starts from the
       // crew's usual spots; a new one from where they stand now.
       const at = sceneClock > 0.5 ? CREW.map((m) => m.at) : crew.positions();
-      const escape = CREW.map((m, i) => ({ ...m, at: at[i]! }));
+      const floor = { floorHalf: R.floorHalf, floorHeight: R.floorHeight, ramp: rampRun(style) - rampRun('single') };
+      const escape = CREW.map((m, i) => ({ ...m, at: [at[i]![0], 0, at[i]![2]] as [number, number, number], route: routeOn(m.route, floor) }));
       // The derrickhand, if they're up the derrick: the fire waits for them too.
       const aloft = crew.aloft?.();
       if (aloft) escape.push(aloft);
@@ -1155,37 +1156,44 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
       seaLife?.update({ hourOfDay: skyHour, hsM, sea, dark: 1 - skyLight, lit, time: flickerClock, dt, still });
     }
-    const simPose = rigPose(state, realClock);
-    // Reduced motion, or the first frame: the top drive goes straight to its place.
+    // On a trip the top drive runs to the floor work's own clock, which waits for the crew at the table.
+    const simPose = rigPose(state, floorWork.tripS);
     // The floor crew's steps at a connection or on a trip stand (pose.ts):
-    // they may hold the top drive and the slips while the joint is made up.
+    // they hold the top drive and the slips while the joint is made up.
     const roughneck = hasKit(state.kit, 'ironRoughneck');
     const pipeHandler = useKit() && hasKit(state.kit, 'pipeHandler');
     const tripping = state.mode === 'trip' || state.mode === 'casing';
     const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
+    const hurry = speedUp > 1;
     const work = floorWork.step(
       {
         connection: state.mode === 'connection' || behind,
         drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
         tripping,
-        slips: simPose.slips || behind,
-        atTable: shownQuill !== null && shownQuill <= tuning.rig.stickUp + 0.3,
+        atTable: shownQuill !== null && shownQuill <= R.stickUp + 0.05,
         caughtUp: !behind,
+        leftM: state.mode === 'drilling' && shownQuill !== null ? shownQuill - R.stickUp : Infinity,
         cycleS: simPose.cycleS,
         roughneck,
+        handsOff: pipeHandler,
+        hurry,
+        holding: crew.holding(),
       },
-      // With Fast or Skip on the crew hurries too (stage.ts speedUp).
-      dt * speedUp,
+      dt,
       still,
     );
     for (const sound of work.sounds) postFloorSound(sound);
+    // Reduced motion, or the first frame: the top drive goes straight to its place.
     if (shownQuill === null || still) shownQuill = simPose.quillM;
-    else if (!work.holdQuill) shownQuill = followQuill(shownQuill, simPose.quillM, dt, tuning.rig.topDriveMps * speedUp);
+    else if (work.quill !== 'hold') {
+      const to = work.quill === 'lower' ? R.stickUp : simPose.quillM;
+      shownQuill = followQuill(shownQuill, to, dt, tuning.rig.topDriveMps * Math.min(speedUp, tuning.rig.hurryMax));
+    }
     const pose = shownPose(simPose, shownQuill);
     pose.rpm = work.rpm ?? pose.rpm;
-    if (work.holdSlips) {
-      pose.slips = true;
-      pose.newJoint = work.step === 'latch' || work.step === 'makeUp';
+    if (!still) {
+      pose.slips = work.onSlips;
+      pose.newJoint = work.newJoint;
     }
     const q = pose.quillM;
     hoist.position.y = q;
@@ -1202,7 +1210,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     pipe.scale.y = pipeTop;
     stripe.scale.y = pipeTop;
     toolJoint.position.y = pipeTop - 0.25;
-    rotary.update(pose.slips, dt, still);
+    rotary.update(work.slips);
     // The doghouse feels the floor: a rattle near the torque limit, a jolt
     // on a stall or spike, a thump as the slips go in (not on the first frame).
     const felt = cabShake.step(
@@ -1210,7 +1218,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         // A lost well: the sim has stopped, and only the blowout shakes the cab.
         share: blow ? 0 : torqueShare(state),
         stalled: state.stalled && !blow,
-        slipsSet: slipsShown !== null && pose.slips && !slipsShown,
+        slipsSet: slipsSeated === false && work.slips === 1,
         kick: kickFeel(state),
         blowout: blow ? Math.max((state.lost?.reason === 'underground' ? 1 : blow.spray) * tuning.shake.sprayShare, blow.fire) : 0,
         shutIn: modeShown !== null && state.mode === 'shutIn' && modeShown !== 'shutIn',
@@ -1218,7 +1226,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       dt,
       shakeOn && !still && !shot,
     );
-    slipsShown = pose.slips;
+    slipsSeated = work.slips === 1;
     modeShown = state.mode;
     // The shaker camera's picture grows with the lamps that are about the mud
     // coming back, never before them: spotting a kick stays the driller's job.
@@ -1242,20 +1250,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
 
     // The crew works the connection, or clears the rig.
     // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
-    handler.update({ fitted: pipeHandler, mode: pose.catchingUp || work.holdSlips ? 'connection' : state.mode }, pose, dt * speedUp, realClock, still);
-    // The floorhands (crew.ts): up to the table as the stand is nearly
-    // drilled down, there through the connection or the trip, at the tong
-    // handles while the hand tongs make the joint up. With the pipe handler
-    // fitted the machines do the floor's work and everyone stays clear.
-    const readying = state.mode === 'drilling' && q <= R.stickUp + tuning.crew.move.readyM;
-    const onFloor = pose.slips || work.step !== 'idle' || tripping || readying;
-    const job: FloorJob = { table: onFloor && !pipeHandler && !state.lost, slips: pose.slips, tongs: work.tongs, roughneck };
+    handler.update({ fitted: pipeHandler, mode: pose.catchingUp || work.onSlips ? 'connection' : state.mode }, pose, dt * speedUp, floorWork.tripS, still);
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.
     const handTrip = tripping && !pipeHandler;
     crew.board?.(handTrip && !state.lost, (q - R.stickUp) / Math.max(0.1, pose.topM - R.stickUp));
-    // With Fast or Skip the hands hurry between spots too (crew.ts caps it).
-    crew.update(dt, realClock, job, lost ? { crew: lost.crew, t: sceneT } : null, still, speedUp);
+    crew.update(dt, realClock, work, lost ? { crew: lost.crew, t: sceneT } : null, still);
     castShadows(q, lost ? crewAt(sceneT, lost.crew).map((p) => p.off) : null);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
     if (pennant.visible) flag.rotation.y = still ? 0 : Math.sin(realClock * Math.PI * 2 * S.waveHz) * S.waveM;
@@ -1278,7 +1278,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const f = still ? 0.5 : Math.min(1, Math.max(0, (q - R.stickUp) / Math.max(1, pose.topM - R.stickUp)));
     // They lean in a little while the crew works at the table (not at Fast or
     // Skip, where the stands go by too quickly for it).
-    const leanTo = onFloor && !blow && !still && speedUp === 1 ? cam.leanIn : 1;
+    const leanTo = (work.step !== 'idle' || work.crew.slips !== 'off') && !blow && !still && !hurry ? cam.leanIn : 1;
     lean = still ? 1 : lean + (leanTo - lean) * Math.min(1, dt * cam.leanPerSecond);
     // In a blowout the view tilts up a little to take in the spray, with the
     // floor and the crew clearing it still in sight.
