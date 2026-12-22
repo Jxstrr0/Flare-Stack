@@ -272,7 +272,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     [
       // Two columns on a wide screen (style.css, "Wide menus"): the well and
       // its chart on the left, the picks and the numbers on the right.
-      el('div', { class: 'overlay__card overlay__card--wide split' }, [
+      // The card scrolls inside, so Spud stays in reach at its foot (Kelbo, 22 Dec 2026).
+      el('div', { class: 'overlay__card overlay__card--wide plan__card' }, [
+        el('div', { class: 'plan__scroll split' }, [
         el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'plan__head' }, [title, menu])]),
         el('div', { class: 'split__col' }, [
           wellLine,
@@ -299,8 +301,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
           el('h3', { class: 'overlay__subtitle' }, [t('plan.numbers')]),
           rows,
           budgetNote,
-          spud,
         ]),
+        ]),
+        el('div', { class: 'plan__foot' }, [spud]),
       ]),
     ],
   );

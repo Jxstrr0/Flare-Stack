@@ -14,7 +14,7 @@ import { el, setAttr, setData, setText } from './dom';
 import { icon, type IconName } from './icons';
 
 /** A page of the pause card besides the first one. */
-export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'daily' | 'help';
+export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'daily' | 'help' | 'plan';
 
 /** A tab on the Settings page. */
 export type SettingsTabId = 'game' | 'sound' | 'display' | 'about';
@@ -73,12 +73,13 @@ export interface MenuParts {
   foot: HTMLElement[];
 }
 
-const PAGE_TITLE: Record<MenuPageId, 'menu.settings' | 'menu.saves' | 'menu.newTour' | 'daily.title' | 'menu.help'> = {
+const PAGE_TITLE: Record<MenuPageId, 'menu.settings' | 'menu.saves' | 'menu.newTour' | 'daily.title' | 'menu.help' | 'plan.title'> = {
   settings: 'menu.settings',
   saves: 'menu.saves',
   newTour: 'menu.newTour',
   daily: 'daily.title',
   help: 'menu.help',
+  plan: 'plan.title',
 };
 
 const TAB_LABEL: Record<SettingsTabId, 'settings.tab.game' | 'settings.tab.sound' | 'settings.tab.display' | 'settings.tab.about'> = {

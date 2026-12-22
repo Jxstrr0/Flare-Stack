@@ -1755,6 +1755,15 @@ button {
   background: var(--text);
 }
 
+/* Where the plan's mud sits on the Mud fader (view.ts planMudNow). */
+.fader__mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-bottom: -1px;
+  border-top: 2px dashed var(--text);
+}
+
 .fader__label {
   font-size: 0.75rem;
   font-weight: 600;
@@ -1983,13 +1992,14 @@ button {
  * are invisible on a phone (display: contents, so the order and the gaps are
  * exactly the one column they always were) and become columns here.
  * `--full` spans both, `--right` takes the right-hand column, and `--tall`
- * runs it down beside every left-hand group after it.
+ * runs it down beside every left-hand group after it. A phone on its side is
+ * too short for one column, so it gets the two as well.
  */
 .split__col {
   display: contents;
 }
 
-@media (min-width: 60em) {
+@media (min-width: 60em), (min-width: 40em) and (max-height: 30em) {
   .overlay__card--wide {
     width: min(100%, 880px);
   }
@@ -3318,6 +3328,59 @@ button {
 }
 
 /* --- Plan screen, before spud (src/ui/plan.ts) ----------------------------------- */
+/* The plan scrolls inside its card, so Spud stays in reach at the foot. */
+.plan__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.plan__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.plan__foot {
+  flex: none;
+  display: grid;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--cab-line);
+}
+
+/* Every line counts on a phone on its side. */
+@media (max-height: 30em) {
+  .plan {
+    padding-block: 8px;
+  }
+
+  .plan__scroll {
+    padding-block: 14px;
+  }
+
+  .plan__foot {
+    padding-block: 8px;
+  }
+}
+
+/* The pause card's Well plan page (src/ui/planpage.ts). */
+.planpage {
+  display: grid;
+  gap: 12px;
+}
+
+.planpage__now {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--region);
+}
+
 .plan__head {
   display: flex;
   flex-wrap: wrap;

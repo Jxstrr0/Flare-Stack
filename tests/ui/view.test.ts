@@ -7,7 +7,9 @@ import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { LATERAL } from '../sim/helpers/lateral';
 import { act, createTour, edgeNow, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { formatter, type Units } from '../../src/ui/format';
-import { GAUGES, cabView, radioView, type CabView } from '../../src/ui/view';
+import { GAUGES, cabView, planMudNow, radioView, type CabView } from '../../src/ui/view';
+import { sectionsOf } from '../../src/sim/plan';
+import { getWell } from '../../src/sim/tour';
 import { afterEach } from 'vitest';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -51,6 +53,24 @@ describe('the cab view', () => {
     expect(v.hole.shoe).toBe('Shoe 137 m');
     expect(v.gauges.ecd.unit).toBe('kg/m³');
     expect(v.gauges.spp.unit).toBe('kPa');
+  });
+
+  it("marks the plan's mud for the section being drilled, and not when it would mislead", () => {
+    const s = createTour('practice', 'plan mud');
+    const plan = sectionsOf(getWell('practice'), s.plan.casingPoints, s.plan.mudPpg).map((x) => x.mudPpg);
+    expect(plan.length).toBeGreaterThan(1);
+    expect(planMudNow(s)).toBe(plan[0]);
+    expect(cabView(s, 'oilfield', GOOD, 'mud').helper).toContain(`Your plan calls for ${plan[0]?.toFixed(1)}`);
+    s.casing.next = 1;
+    expect(planMudNow(s)).toBe(plan[1]);
+    // A kick that needed heavier mud than the plan: no mark to ease back to.
+    s.killSheet = { mixPpg: (plan[1] ?? 0) + 0.5 } as NonNullable<TourState['killSheet']>;
+    expect(planMudNow(s)).toBeNull();
+    s.killSheet = null;
+    s.mode = 'shutIn';
+    expect(planMudNow(s)).toBeNull();
+    // The guided tour never showed a plan.
+    expect(planMudNow(createTour('first', 'plan mud'))).toBeNull();
   });
 
   it('never shows a broken line through a whole tour, in either units', { timeout: 30_000 }, () => {

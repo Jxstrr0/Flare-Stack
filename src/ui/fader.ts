@@ -43,6 +43,8 @@ export interface Fader {
   set(value: number): void;
   /** Updates the readout above the track and the screen-reader value. */
   show(readout: string, spoken: string): void;
+  /** A dashed line across the track at a position worth aiming for (the plan's mud), or null for none. */
+  mark(at: number | null): void;
   setDisabled(disabled: boolean, note?: string): void;
   value(): number;
 }
@@ -60,6 +62,7 @@ export function createFader(o: FaderOptions): Fader {
   const readout = el('span', { class: 'fader__readout', 'aria-hidden': 'true' });
   const fill = el('span', { class: 'fader__fill' });
   const thumb = el('span', { class: 'fader__thumb' });
+  const mark = el('span', { class: 'fader__mark', hidden: true });
   const track = el(
     'div',
     {
@@ -72,7 +75,7 @@ export function createFader(o: FaderOptions): Fader {
       'aria-valuemin': 0,
       'aria-valuemax': 100,
     },
-    [fill, thumb],
+    [fill, mark, thumb],
   );
   const label = el('span', { class: 'fader__label' }, [o.label]);
   const fine = el('span', { class: 'fader__fine', 'aria-hidden': 'true' }, [o.words?.fine ?? '']);
@@ -208,6 +211,10 @@ export function createFader(o: FaderOptions): Fader {
     show(text, spoken) {
       setText(readout, text);
       setAttr(track, 'aria-valuetext', spoken);
+    },
+    mark(at) {
+      mark.hidden = at === null;
+      if (at !== null) mark.style.bottom = `${(clamp01(at) * 100).toFixed(2)}%`;
     },
     setDisabled(d, note) {
       if (d !== disabled) {
