@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.42.0 (a working console in the cab; a camera that finds the action; the crew put their backs into it; Engines that work for a living; kill mud that holds a barely flowing zone; a top drive, block and drawworks that work like the real thing; a real iron roughneck; a lighter iron roughneck; a loader working the lease, and proper crew trucks; one worn-paint material for every machine; real decks on the offshore rigs; the rig draws only what's in the window; mud and well control gear that moves; the biggest sim file, split in five; fishing leaves the hole open, and trapped pressure is called right; every rock has a sweet spot; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.43.0 (casing after a kill; the PR check draws the heaviest views on Lite; photo mode lighter on phones; tidier footwork and hands when the crew walks pipe; the crew moves pipe by hand in the real order; the pipe handler works like a real one; a mud hose that hangs in a round loop; the floorhand walks round the pipe in the table; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1027,3 +1027,35 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 - [x] The Rate line, a rattle, a cab shake and two tips from the toolpush help the driller find it again in each new rock
 - [x] The first tour's Rate card teaches it; the weight and rotary the cards ask for stay clear of the chatter
 - [x] Par time counts it, and the balance bot's careful driver eases back at the edge
+
+## Casing after a kill (1.2.43.0)
+
+- [x] A dead well reads dead when only the drillpipe shows pressure from heavier mud outside it, and waiting on weather no longer outlasts the pump-out after a kill (balance run: a Grey Banks legend kicked five times in a row on its casing job)
+
+## The PR check draws the heaviest views on Lite (1.2.43.0)
+
+- The PR check now opens the heavy rig with every upgrade (`?scene=fitted`) and a trip by hand (`?scene=handTrip`) with the phone on its side, on Lite, and fails over 150k triangles or 150 draw calls. With every new machine in they read about 138k.
+
+## Photo mode lighter on phones (1.2.43.0)
+
+- [x] The mud and well control gear is only drawn where the rig floor doesn't hide it (`src/render/gear/hidden.ts`)
+
+## Tidier footwork and hands when the crew walks pipe (1.2.43.0)
+
+- [x] Walking pipe by hand: no jump as the hands change from slips to pipe, hands pass in front of the body, no crossed feet, and the derrickhand keeps clear of the ramp's rail (docs/RIG.md)
+
+## The crew moves pipe by hand in the real order (1.2.43.0)
+
+- [x] Trips, connections and casing by hand in their real order on every rig: elevators, tongs, a hand on the pin and the derrickhand's rope (docs/RIG.md)
+
+## The pipe handler works like a real one (1.2.43.0)
+
+- [x] The pipe handler in 3D rebuilt in worn paint: racker, fingers, catwalk machine and one shared pipe model, with every trip, connection and casing run in its real order (docs/RIG.md)
+
+## A mud hose that hangs in a round loop (1.2.43.0)
+
+- The mud hose bends every 0.27 m instead of 0.55 m, so its loop looks round next to the top drive. Same triangles, no extra draw call.
+
+## The floorhand walks round the pipe in the table (1.2.43.0)
+
+- [x] The floorhand keeps clear of the pipe in the slips on trips and casing by hand (docs/RIG.md)
