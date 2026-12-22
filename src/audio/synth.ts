@@ -429,7 +429,7 @@ function start(): Engine | null {
     music: createMusicPlayer(ctx, buses.music),
     ambience: createAmbience(ctx, hum.duck, hum.muffle),
     blowout: createBlowoutSound(ctx, hum.duck, noise),
-    move: createMoveSound(ctx, hum.duck, noise, (level) => thump(e, ctx.currentTime, 'machinery', level)),
+    move: createMoveSound(ctx, hum.duck),
   };
   loadMachinery(e);
   return e;
@@ -825,21 +825,21 @@ function thunderClap(e: Engine, clap: Thunder): void {
   if (near > T.crackNear) hiss(e, at, 'machinery', 0.12, level * 0.8, 'bandpass', T.crackHz, 0.8);
 }
 
-/** The BOP rams closing, or a rig set down: a low note dropping fast, with a dull knock of noise. */
-function thump(e: Engine, at: number, bus: Bus = 'alarms', level = t.bop.thumpLevel): void {
+/** The BOP rams closing: a low note dropping fast, with a dull knock of noise. */
+function thump(e: Engine, at: number): void {
   const b = t.bop;
   const osc = e.ctx.createOscillator();
   osc.type = 'sine';
   osc.frequency.setValueAtTime(b.thumpStartHz, at);
   osc.frequency.exponentialRampToValueAtTime(b.thumpEndHz, at + b.thumpSeconds);
   const g = e.ctx.createGain();
-  g.gain.setValueAtTime(level, at);
+  g.gain.setValueAtTime(b.thumpLevel, at);
   g.gain.exponentialRampToValueAtTime(0.001, at + b.thumpSeconds);
-  osc.connect(g).connect(e.buses[bus]);
+  osc.connect(g).connect(e.buses.alarms);
   osc.start(at);
   osc.stop(at + b.thumpSeconds + 0.05);
   window.setTimeout(() => g.disconnect(), (b.thumpSeconds + 0.3) * 1000);
-  hiss(e, at, bus, 0.12, level * 0.5, 'lowpass', 300);
+  hiss(e, at, 'alarms', 0.12, b.thumpLevel * 0.5, 'lowpass', 300);
 }
 
 // ------------------------------------------------------------- the voices

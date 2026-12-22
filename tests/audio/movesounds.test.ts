@@ -1,6 +1,6 @@
 // Rig move day's sounds: they follow what the scene shows (the motor works
-// only while something moves, a thud lands as the mast does), and every
-// recording they name is one the rig has, with its credit.
+// only while something moves, the clang lands as the mast does), and every
+// recording they name is there, with its credit.
 
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +26,7 @@ describe('the sound of a rig move', () => {
     }
   });
 
-  it('works the motor while the mast turns, and rests it once the mast is home', () => {
+  it('works the hydraulics while the mast turns, and rests it once the mast is home', () => {
     expect(workAt('lower', 4)).toBeGreaterThan(0.5);
     expect(workAt('land', 2)).toBeGreaterThan(0.3);
     expect(workAt('stand', 2)).toBeGreaterThan(0.3);
@@ -43,16 +43,16 @@ describe('the sound of a rig move', () => {
     }
   });
 
-  it('lands each thud as the picture does', () => {
-    const hit = (name: keyof typeof S.hits): number => (S.hits[name] as [number, string, number][]).find(([, sound]) => sound === 'thud')![0];
+  it('lands the mast, the hull and the feet as the picture does', () => {
+    const hit = (name: keyof typeof S.hits): number => (S.hits[name] as [number, string, number][]).find(([, sound]) => sound === 'mast')![0];
     // Within a frame or two of where the mast or the hull comes to rest.
     expect(mastDeg('land', hit('land') - 0.05)).toBeGreaterThan(89.5);
     expect(mastDeg('land', hit('land') - 0.5)).toBeLessThan(89.9);
     expect(mastDeg('stand', hit('stand') - 0.05)).toBeLessThan(0.5);
     expect(mastDeg('stand', hit('stand') - 0.5)).toBeGreaterThan(0.1);
     expect(seaRun('jackUp', tuning.sea.upM, hit('jackUp'))).toBeCloseTo(0, 1);
-    // A pad rig is back on its mats as its thud plays, and wasn't just before.
-    const down = (S.stride as [number, string, number][]).find(([, sound]) => sound === 'thud')![0];
+    // A pad rig is back on its mats as its foot lands, and wasn't just before.
+    const down = (S.stride as [number, string, number][]).find(([, sound]) => sound === 'foot')![0];
     expect(walkAt(down).rigUp).toBeLessThan(0.05);
     expect(walkAt(down - 0.08).rigUp).toBeGreaterThan(0.2);
   });
@@ -71,7 +71,7 @@ describe('the sound of a rig move', () => {
 
   it('only names recordings that are there and credited', () => {
     const credited = new Set(ledger.rows.map((r) => r.file));
-    const files = [...Object.values(S.layers).flatMap((l) => ('file' in l ? [l.file] : [])), ...Object.values(S.hitFiles)];
+    const files = [...Object.values(S.layers).map((l) => l.file), ...Object.values(S.hitFiles)];
     for (const file of files) {
       expect(existsSync(`public/${file}`), file).toBe(true);
       expect(credited.has(file), file).toBe(true);

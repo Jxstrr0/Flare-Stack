@@ -162,6 +162,13 @@ The scene between wells has its own sounds, timed by its own clock:
 `src/audio/movesounds.ts`, told in `docs/MOVE.md`. It shares the recordings
 above through `loadSound` (`src/audio/ambience.ts`), which fetches each once.
 
+Its own seven, `DOG-SFX-MOV-0001` to `0007` in `public/packs/move/`, are
+ElevenLabs sound effects (eleven_text_to_sound_v3, one take each, 395 credits,
+Kelbo's yes on 22 Dec 2026), recorded with the voice recorder in
+Jxstrr0/longlight-assets (`voice-jobs/flarestack-move-*.json` has the prompts).
+Prepared like the rig floor's; the five loops had their ends crossfaded over a
+quarter second, and the sea, the truck and the tug had their slow swings evened.
+
 ## The phone buzz (milestone 12)
 
 Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the

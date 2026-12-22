@@ -1,8 +1,7 @@
 // Rig move day's sounds (docs/MOVE.md): the power pack and its rams, trucks on
 // gravel, tugs, jacks and the sea. They come from the scene's own clock, so
-// each lands on what you see: a motor labours only while the mast turns, and
-// the thud is the mast touching its stand. Most are recordings the rig already
-// has; the sea and the gravel are the game's own noise.
+// each lands on what you see: the hydraulics labour only while the mast
+// turns, and the clang is the mast touching its stand.
 //
 // moveMix and moveHits are pure (the tests check them); createMoveSound plays
 // them on the machinery bus. Numbers: src/data/tuning/move.json `sound`.
@@ -14,7 +13,7 @@ import { loadSound, playShot } from './ambience';
 const S = tuning.sound;
 
 export type MoveLayer = keyof typeof S.layers;
-export type MoveHit = keyof typeof S.hitFiles | 'thud';
+export type MoveHit = keyof typeof S.hitFiles;
 
 /** A move as it plays: which one, and how far in, s. Still `loading`, it only fetches its sounds. */
 export interface MoveClock {
@@ -24,9 +23,7 @@ export interface MoveClock {
   loading: boolean;
 }
 
-/** A layer that is a recording, or one that is filtered noise. */
-type LayerDef = { file: string; seconds: number; midsDb?: number } | { filter: BiquadFilterType; hz: number; q: number; swellHz: number; swell: number };
-const LAYERS = S.layers as Record<MoveLayer, LayerDef>;
+const LAYERS = S.layers as Record<MoveLayer, { file: string; seconds: number; midsDb?: number }>;
 /** Level, rate, and the share of the level that is there with nothing moving. */
 const SHOTS = S.shots as unknown as Record<ShotName, Partial<Record<MoveLayer, [number, number, number]>>>;
 const HITS = S.hits as unknown as Partial<Record<ShotName, [number, MoveHit, number][]>>;
@@ -107,31 +104,29 @@ export interface MoveSound {
   set(now: MoveClock | null): void;
 }
 
-/** `out` is the machinery bus; `thud` plays the game's own thump at a level. */
-export function createMoveSound(ctx: AudioContext, out: AudioNode, noise: AudioBuffer, thud: (level: number) => void): MoveSound {
+/** `out` is the machinery bus. */
+export function createMoveSound(ctx: AudioContext, out: AudioNode): MoveSound {
   /** The move being heard; null in between, so ordinary drilling pays nothing. */
-  let on: { t: number; gain: GainNode; layers: Map<MoveLayer, { gain: GainNode; rate: AudioParam | null }>; hits: Map<MoveHit, AudioBuffer>; stop: () => void } | null = null;
+  let on: { t: number; gain: GainNode; layers: Map<MoveLayer, { gain: GainNode; rate: AudioParam }>; hits: Map<MoveHit, AudioBuffer>; stop: () => void } | null = null;
 
   /** The loading move has asked for its recordings: once, not every frame it waits. */
   let asked = false;
 
-  /** The recordings a move wants, fetched (or already had: the rig plays most of them too). */
-  function fetchAll(way: MoveWay, kind: MoveKind, have: { layer(layer: MoveLayer, buffer: AudioBuffer | null): void; hit(sound: MoveHit, buffer: AudioBuffer): void }): void {
+  /** The recordings a move wants, fetched (or already had: the rig plays some of them too). */
+  function fetchAll(way: MoveWay, kind: MoveKind, have: { layer(layer: MoveLayer, buffer: AudioBuffer): void; hit(sound: MoveHit, buffer: AudioBuffer): void }): void {
     const names = tuning.runs[way][kind] as ShotName[];
     for (const layer of new Set(names.flatMap((n) => Object.keys(SHOTS[n]) as MoveLayer[]))) {
-      const def = LAYERS[layer];
-      if ('file' in def) loadSound(ctx, def.file).then((b) => have.layer(layer, b)).catch(() => undefined);
-      else have.layer(layer, null);
+      loadSound(ctx, LAYERS[layer].file).then((b) => have.layer(layer, b)).catch(() => undefined);
     }
     for (const sound of new Set(moveHits(way, kind, 0, Infinity).map((h) => h.sound))) {
-      if (sound !== 'thud') loadSound(ctx, S.hitFiles[sound]).then((b) => have.hit(sound, b)).catch(() => undefined);
+      loadSound(ctx, S.hitFiles[sound]).then((b) => have.hit(sound, b)).catch(() => undefined);
     }
   }
 
   function start({ way, kind, t }: MoveClock): NonNullable<typeof on> {
     const gain = ctx.createGain();
     gain.connect(out);
-    const sources: AudioScheduledSourceNode[] = [];
+    const sources: AudioBufferSourceNode[] = [];
     let over = false;
     const run: NonNullable<typeof on> = {
       t,
@@ -150,39 +145,21 @@ export function createMoveSound(ctx: AudioContext, out: AudioNode, noise: AudioB
         if (over) return;
         const def = LAYERS[layer];
         const src = ctx.createBufferSource();
-        src.buffer = buffer ?? noise;
+        src.buffer = buffer;
         src.loop = true;
         const shape = ctx.createBiquadFilter();
         const level = ctx.createGain();
         level.gain.value = 0;
         src.connect(shape).connect(level).connect(gain);
         sources.push(src);
-        if ('file' in def) {
-          src.loopStart = S.loopPadSeconds;
-          src.loopEnd = S.loopPadSeconds + def.seconds;
-          shape.type = 'peaking';
-          shape.frequency.value = S.midsHz;
-          shape.Q.value = 0.6;
-          shape.gain.value = def.midsDb ?? 0;
-          src.start(0, S.loopPadSeconds);
-        } else {
-          shape.type = def.filter;
-          shape.frequency.value = def.hz;
-          shape.Q.value = def.q;
-          // Waves, or ruts, come and go.
-          const breath = ctx.createGain();
-          shape.disconnect();
-          shape.connect(breath).connect(level);
-          const swell = ctx.createOscillator();
-          const depth = ctx.createGain();
-          swell.frequency.value = def.swellHz;
-          depth.gain.value = def.swell;
-          swell.connect(depth).connect(breath.gain);
-          swell.start();
-          sources.push(swell);
-          src.start(0, Math.random());
-        }
-        run.layers.set(layer, { gain: level, rate: 'file' in def ? src.playbackRate : null });
+        src.loopStart = S.loopPadSeconds;
+        src.loopEnd = S.loopPadSeconds + def.seconds;
+        shape.type = 'peaking';
+        shape.frequency.value = S.midsHz;
+        shape.Q.value = 0.6;
+        shape.gain.value = def.midsDb ?? 0;
+        src.start(0, S.loopPadSeconds);
+        run.layers.set(layer, { gain: level, rate: src.playbackRate });
       },
     });
     return run;
@@ -209,14 +186,11 @@ export function createMoveSound(ctx: AudioContext, out: AudioNode, noise: AudioB
       for (const [layer, l] of on.layers) {
         const m = mix[layer];
         l.gain.gain.setTargetAtTime(m?.level ?? 0, ctx.currentTime, S.smoothS);
-        if (m && l.rate) l.rate.setTargetAtTime(m.rate, ctx.currentTime, S.smoothS);
+        if (m) l.rate.setTargetAtTime(m.rate, ctx.currentTime, S.smoothS);
       }
       for (const { sound, level } of moveHits(now.way, now.kind, on.t, now.t)) {
-        if (sound === 'thud') thud(level);
-        else {
-          const buffer = on.hits.get(sound);
-          if (buffer) playShot(ctx, buffer, level, on.gain);
-        }
+        const buffer = on.hits.get(sound);
+        if (buffer) playShot(ctx, buffer, level, on.gain);
       }
       on.t = now.t;
     },

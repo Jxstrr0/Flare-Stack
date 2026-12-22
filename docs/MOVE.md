@@ -60,17 +60,20 @@ cuts between them.
 ## What it sounds like
 
 `src/audio/movesounds.ts` works the sound out from the same clock as the
-picture, so each noise belongs to something on screen: the motor works only
-while the mast, the feet or the hull moves, trucks get louder as they come to
-the camera, and a thud lands with the mast, the hull or a foot. It plays on the
+picture, so each noise belongs to something on screen: the hydraulics
+work only while the mast or the feet move, the jacking gears while the hull or
+the legs do, trucks get louder as they come to the camera, and a clang or a
+thud lands with the mast, the hull or a foot. It plays on the
 machinery bus, so the Machinery slider and Mute set it, and Skip or a pause
 fades it out at once. The rig's own hum stays off until the cab.
 
-Most of it is recordings the rig already had (the diesel, the rotary's motor,
-the pump, the wind, the flowline, air, clank, groan and latch). The sea, the
-gravel and the thud are made by the game. Levels, rates and the times of the
+Seven recordings are the move's own, in `public/packs/move/` (about 260 kB,
+fetched while the first move loads): hydraulics, jacking gears, a truck on
+gravel, a tug, the sea on a hull, the mast landing and a rig foot coming down.
+The rest are the rig's (the diesel, the pump, the wind, the flowline, air,
+clank, groan and latch). Levels, rates and the times of the
 one-offs are `sound` in `move.json`: a hit's time has to match its shot, and
-`tests/audio/movesounds.test.ts` checks the thuds.
+`tests/audio/movesounds.test.ts` checks the landings.
 
 ## Budget
 
