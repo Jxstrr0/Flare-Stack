@@ -63,6 +63,8 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
   const gloves = pair('display.glovesOn', 'display.glovesOff', (v) => (getSession().settings.gloves = v));
   const shake = pair('display.shakeOn', 'display.shakeOff', (v) => (getSession().settings.shake = v));
 
+  const moves = pair('display.movesOn', 'display.movesOff', (v) => (getSession().settings.rigMoves = v));
+
   const root = el('div', { class: 'graphics' }, [
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
       el('span', { class: 'choices__label' }, [t('graphics.title')]),
@@ -97,6 +99,12 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       shake.off,
     ]),
     el('p', { class: 'overlay__fine' }, [t('display.shakeNote')]),
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.moves') }, [
+      el('span', { class: 'choices__label' }, [t('display.moves')]),
+      moves.on,
+      moves.off,
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.movesNote')]),
   ]);
 
   return {
@@ -114,6 +122,8 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       setAttr(gloves.off, 'aria-pressed', s.gloves ? 'false' : 'true');
       setAttr(shake.on, 'aria-pressed', s.shake ? 'true' : 'false');
       setAttr(shake.off, 'aria-pressed', s.shake ? 'false' : 'true');
+      setAttr(moves.on, 'aria-pressed', s.rigMoves ? 'true' : 'false');
+      setAttr(moves.off, 'aria-pressed', s.rigMoves ? 'false' : 'true');
     },
   };
 }

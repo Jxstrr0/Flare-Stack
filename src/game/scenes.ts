@@ -41,6 +41,10 @@
 //   ?scene=finale      the finale card over the cab, for a made-up career
 //                      with the four land legend wells handed over
 //
+//   ?scene=rigMove     the plan screen of a career well: Spud, and the rig moves
+//                      in (add &well=greybanks-01 or any other well for its
+//                      rig and region, &pad=1 to walk across a pad)
+//
 // A scene is played the honest way: the sim runs from a fixed seed with the
 // controls a driller would use, nothing set by hand. A scene never saves, so
 // it can't overwrite the player's own tour, and it sends no play counts.
@@ -53,7 +57,7 @@ import { riserAnnulusBblPerFt } from '../sim/offshore';
 import { slowRateGpm } from '../sim/kill';
 import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
-import { generateWell, templateById } from '../sim/templates';
+import { generateWell, templateById, type WellTemplate } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { newCareer, type Career, type CareerWell } from './career';
 import { KIT, kitFits, type KitId } from '../sim/kit';
@@ -62,7 +66,7 @@ import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -133,6 +137,12 @@ function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs }
   runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.mode === 'casingPoint');
   act(tour, 'runCasing');
   return { tour, inputs: idle };
+}
+
+/** The well whose rig moves in, by template: the first tour's rig on the prairie unless the address names another. */
+function movingWell(): WellTemplate {
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('well');
+  return templateById(asked ?? '') ?? templateById('esker-01')!;
 }
 
 /** The semi's scenes. */
@@ -215,6 +225,10 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'fleet') return { tour, inputs: still };
   // The finale card covers the cab; the tour under it only has to exist.
   if (id === 'finale') return { tour, inputs: still };
+  if (id === 'rigMove') {
+    useSavedWell({ ...generateWell(movingWell(), 'scene'), id: 'scene-move' });
+    return { tour: createTour('scene-move', 'scene'), inputs: still };
+  }
   if (id === 'eerie') {
     // The light on the horizon at its brightest, set by hand (it is rare);
     // add &at=1 for the small hours.
@@ -340,6 +354,12 @@ function fleetCareer(): Career {
   };
 }
 
+function movingCareer(): Career {
+  const { id, rig } = movingWell();
+  const pad = new URLSearchParams(location.search).get('pad') === '1';
+  return { ...newCareer('scene'), rank: 'manager', rig, reputation: 92, pad: pad ? { templateId: id, seed: 'scene', wells: 3, done: 1 } : null };
+}
+
 export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
@@ -357,15 +377,17 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
           ? { ...newCareer('scene'), rank: semi ? 'manager' : 'toolpush', rig: semi ? 'semi' : 'jackup', reputation: semi ? 92 : 75 }
           : frost
             ? { ...newCareer('scene'), rank: 'manager', rig: 'arctic', reputation: 92 }
-            : id === 'fleet'
+            : id === 'rigMove'
+              ? movingCareer()
+              : id === 'fleet'
               ? fleetCareer()
               : null,
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
-      view: id === 'done' || land || offshore || frost ? settings.view : id === 'blowout' ? 'rig' : 'kill',
+      view: id === 'done' || land || offshore || frost || id === 'rigMove' ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
-    planning: id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan',
+    planning: id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan' || id === 'rigMove',
     // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
     guide: id === 'lesson' ? { seen: GUIDE_ORDER.slice(0, GUIDE_ORDER.indexOf('killHold')), showing: null } : null,
     tips: null,

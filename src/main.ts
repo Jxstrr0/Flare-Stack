@@ -107,6 +107,7 @@ import { board } from './game/board';
 import { createDailyControls } from './ui/daily';
 import { addRun, loadSchoolRecord, saveSchoolRecord, schoolResult, schoolSession, type SchoolId, type SchoolResult } from './game/school';
 import { createSchoolCard } from './ui/school';
+import { moveDue, movesSeen, rememberMove } from './game/rigmove';
 import { finaleSample, sceneFromUrl, sceneSession } from './game/scenes';
 import { startCounts, track } from './game/analytics';
 import { registerServiceWorker } from './pwa/register';
@@ -395,6 +396,7 @@ async function boot(): Promise<void> {
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
     onSkipBlowout: () => stage?.skipBlowout(),
+    onSkipMove: () => stage?.endMove(),
     onAck(): void {
       // Acknowledge the alarms: a soft click and a tick of the phone say it took.
       const tour = session.tour;
@@ -610,11 +612,14 @@ async function boot(): Promise<void> {
       paused = false;
       lastMoment = momentKey(session.tour);
       noteStarted('spud');
-      // The company man introduces himself on a footage or turnkey well.
-      if (careerWell() && session.tour.plan.contract !== 'daywork') sound.event('contractStart');
+      // The company man introduces himself on a footage or turnkey well (once the rig is in).
+      contractStarts = careerWell() && session.tour.plan.contract !== 'daywork';
       saveSession(session);
       storeSlot();
       mount();
+      // Rig move day: the rig moves in first, in 3D (src/game/rigmove.ts). The clock waits.
+      const due = careerWell() || session.scene ? moveDue(session, session.scene ? [] : movesSeen(playerStorage())) : null;
+      if (due && stage?.playMove(session.tour, due.kind, due.pad) && due.kind === 'full' && !session.scene) rememberMove(playerStorage(), due.id);
     },
   };
 
@@ -622,6 +627,8 @@ async function boot(): Promise<void> {
   // into it once it is handed over or lost. A well off the job board is a
   // career well; the guided, lesson and practice wells are free play.
   let careerOpen = false;
+  /** The company man has yet to introduce himself on this well. */
+  let contractStarts = false;
   /** What the last career well did, for the career screen to say. */
   let careerChange: CareerChange | null = null;
   /** The well that earned a promotion, for the report's stinger. */
@@ -1100,7 +1107,7 @@ async function boot(): Promise<void> {
       if (!cardOpen) screen.command(c);
       return;
     }
-    if (paused || cardOpen) return;
+    if (paused || cardOpen || stage?.moving) return;
     if (c.kind === 'look') stage?.look(c.yawDeg, c.pitchDeg);
     else screen.command(c);
   }
@@ -1156,7 +1163,7 @@ async function boot(): Promise<void> {
     // Off the rig floor: the career screen is the menu; the plan screen and
     // the report belong to the well's region. The rest is the cab, the
     // blowout scene included (no music there).
-    const scene: MusicScene = careerOpen || title.shown ? 'menu' : session.planning || reportUp ? 'region' : 'cab';
+    const scene: MusicScene = careerOpen || title.shown ? 'menu' : session.planning || reportUp || stage?.moving ? 'region' : 'cab';
     const inCab = scene === 'cab';
     // In the cab the calm only counts while the clock runs.
     const clockStill = paused || guideStops(session.guide) || incidentOpen;
@@ -1224,8 +1231,13 @@ async function boot(): Promise<void> {
     followLook();
     readPad(dt);
     // The guide card stops the clock while it shows, except a hands-on step.
-    // The clock stands still on the plan screen too, until spud.
-    if (!paused && !session.planning && !guideStops(session.guide) && !incidentOpen && !careerOpen) {
+    // The clock stands still on the plan screen too, until spud, and while the rig moves in.
+    const moving = stage?.moving ?? null;
+    if (contractStarts && !moving && !paused) {
+      contractStarts = false;
+      sound.event('contractStart');
+    }
+    if (!paused && !session.planning && !moving && !guideStops(session.guide) && !incidentOpen && !careerOpen) {
       if (session.settings.speed !== 'skip') skipFrom = null;
       else skipFrom ??= skipMark(session.tour);
       const modeBefore = session.tour.mode;
@@ -1322,10 +1334,11 @@ async function boot(): Promise<void> {
       voicesFrom = { career: session.career, tour: session.tour };
       sound.crew(crewVoicesFor(session));
     }
-    sound.update(session.tour, session.settings.sound, still);
-    haptics.update(session.tour, session.settings.haptics && !session.scene, still, now);
+    // The machinery is shut down while the rig moves.
+    sound.update(session.tour, session.settings.sound, still || moving !== null);
+    haptics.update(session.tour, session.settings.haptics && !session.scene, still || moving !== null, now);
     sound.music(musicInput(dt));
-    screen.render(session, paused, stage?.holdingDone(session.tour) ?? false);
+    screen.render(session, paused, stage?.holdingDone(session.tour) ?? false, moving);
     placeStage(dt);
     // A menu card over the cab (the career screen, a well report, an incident
     // card) covers the 3D window, so the window stops drawing while one is up.

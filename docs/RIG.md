@@ -98,7 +98,7 @@ These are built in code, not baked, because they change while you watch.
   An underground blowout clears the rig with no spray or fire. The
   end-of-tour card waits for the scene while the 3D window shows it.
   Since 21 Dec 2026 a surface blowout fills the whole screen
-  (`data-blowout` on the cab screen, `style.css`), with the radio across the
+  (`data-scene` on the cab screen, `style.css`), with the radio across the
   top and a Skip to the report. The gas, the fire and the smoke are three
   tall sheets shaded with noise; once everyone is off (`wideAt`) the view
   cuts to the edge of the lease, where the fire lights the rig, the trees

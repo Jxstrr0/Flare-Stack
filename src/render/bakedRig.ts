@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../data/rig/materials.json';
+import type { PieceBox } from './move/parts';
 
 export interface RigManifest {
   version: number;
@@ -62,6 +63,14 @@ export interface BakedRig {
   /** Rig v2: how worn the rig looks, 0 (clean) to 1 (rust and grime). */
   setWear?(share: number): void;
   setSeason?(look: { wet: number; driftM: number; windX: number; windZ: number; sky: THREE.Color }): void;
+  /**
+   * Rig v2, rig move day (src/render/move/): takes the bake apart so its parts
+   * can be moved, `which` part each piece is and a matrix for each part in the
+   * rig's frame; null puts it back together. A part with a `keep` shows only
+   * what stands between those two heights (a section of a tall mast). Cheap to
+   * call every frame.
+   */
+  takeApart?(which: ((paint: string, box: PieceBox) => number) | null, matrices?: readonly THREE.Matrix4[], keep?: readonly (THREE.Vector2 | undefined)[]): void;
   dispose(): void;
 }
 

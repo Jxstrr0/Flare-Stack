@@ -231,6 +231,8 @@ export interface LeaseInput {
   settled: boolean;
   /** What lights a surface out in the air this frame (the sky, plus the floods at night). */
   lit: THREE.Color;
+  /** Rig move day: the second light tower, on the V-door side, has been hauled away. */
+  towerGone: boolean;
 }
 
 export interface Lease {
@@ -426,7 +428,7 @@ export function createLease(floorHeight: number, padHalf: number, small = false)
       // Lights: each on its own photocell.
       const offsets = [...L.towers.map((t) => t[3]!), ...L.porches.map((p) => p[3]!)];
       offsets.forEach((off, i) => {
-        const on = lightOn(input.sunDeg, off);
+        const on = lightOn(input.sunDeg, off) && !(input.towerGone && i === 1);
         if (!on) lightSince[i] = null;
         else if (lightSince[i] === null) lightSince[i] = settle ? now - L.strikeS : now;
         const since = lightSince[i] === null ? 0 : now - lightSince[i]!;

@@ -1,0 +1,168 @@
+{
+  "about": "Rig move day (src/render/move/): the scene between wells where the rig is laid down, trucked and stood back up. Looks only: it costs no money and no time in the game. Metres and seconds, real ones. shots are the scene's cuts; runs lists which of them each version plays for each way of moving: by road, walked to the next well on the same pad, a jackup under tow and a semi-submersible under tow. Each has its length, the sky's hour (or a golden sunset), and where the camera is at its start and end for a wide window and a tall one: at (the camera) and look, both x, y over the pad, z in the single's sizes, stretched by grow for a taller rig (offshore as they are: at's y is over the water, look's over the deck; with drifts the camera stays put in the water as the rig sails by), and fovDeg. The derrick's floods come on floodsS before the end.",
+  "runs": {
+    "road": { "full": ["lower", "land", "gate", "road", "lift", "stand"], "short": ["stand"] },
+    "pad": { "full": ["step", "walk"], "short": ["walk"] },
+    "jackup": { "full": ["jackDown", "legsUp", "jackupTow", "jackUp"], "short": ["jackUp"] },
+    "semi": { "full": ["deballast", "semiTow", "ballast"], "short": ["ballast"] }
+  },
+  "shots": {
+    "lower": {
+      "seconds": 6.5,
+      "hour": 9,
+      "wide": { "at": [[30, 2, -23], [29.5, 2, -24]], "look": [[0, 11.5, -6], [0, 11, -9]], "fovDeg": [50, 50] },
+      "tall": { "at": [[28.5, 1.8, -23], [28, 1.8, -24]], "look": [[0, 13.5, -5], [0, 13, -8]], "fovDeg": [60, 60] }
+    },
+    "land": {
+      "seconds": 5.5,
+      "hour": 10,
+      "wide": { "at": [[11, 1.7, -36], [10.5, 1.7, -35.5]], "look": [[0, 7.5, -23], [0, 5, -23]], "fovDeg": [50, 46] },
+      "tall": { "at": [[9, 1.7, -41], [8.5, 1.7, -40.5]], "look": [[0, 7.5, -22], [0, 5, -22]], "fovDeg": [58, 54] }
+    },
+    "gate": {
+      "seconds": 6,
+      "hour": 11,
+      "wide": { "at": [[56, 1.4, 0.5], [56, 1.4, 0.5]], "look": [[26, 4, 6], [46, 3, 6]], "fovDeg": [30, 46] },
+      "tall": { "at": [[60, 1.4, 0], [60, 1.4, 0]], "look": [[26, 5, 6], [48, 4.2, 6]], "fovDeg": [34, 56] }
+    },
+    "road": {
+      "seconds": 6.5,
+      "hour": 14,
+      "wide": { "at": [[18, 1.5, 11], [18, 1.8, 11]], "look": [[-40, 6, 0], [2, 4, 0]], "fovDeg": [30, 52] },
+      "tall": { "at": [[20, 1.5, 11], [20, 1.8, 11]], "look": [[-40, 8, 0], [2, 5.5, 0]], "fovDeg": [36, 66] }
+    },
+    "lift": {
+      "seconds": 5,
+      "hour": 16,
+      "wide": { "at": [[-9, 1.5, -37], [-9, 1.5, -36.5]], "look": [[0, 5.5, -20], [0, 9, -18]], "fovDeg": [52, 52] },
+      "tall": { "at": [[-8, 1.5, -42], [-8, 1.5, -41]], "look": [[0, 6, -18], [0, 11, -16]], "fovDeg": [58, 60] }
+    },
+    "stand": {
+      "seconds": 9,
+      "golden": "sunset",
+      "wide": { "at": [[31, 2.4, -21], [29, 1.8, -23.5]], "look": [[0, 11, -8], [0, 12.5, -2]], "fovDeg": [50, 50] },
+      "tall": { "at": [[30, 2.4, -21], [27.5, 1.8, -23.5]], "look": [[0, 13, -7], [0, 14.5, -2]], "fovDeg": [62, 60] }
+    },
+    "step": {
+      "seconds": 7,
+      "hour": 11,
+      "wide": { "at": [[12, 1.3, 15.5], [11.5, 1.3, 15]], "look": [[3.5, 2, 5], [3.5, 2, 5.5]], "fovDeg": [46, 46] },
+      "tall": { "at": [[12.5, 1.3, 17], [12, 1.3, 16.5]], "look": [[3.2, 3.2, 5], [3.2, 3.2, 5.5]], "fovDeg": [58, 58] }
+    },
+    "walk": {
+      "seconds": 9.5,
+      "golden": "sunset",
+      "wide": { "at": [[17.5, 1.5, -21], [17, 1.5, -21.5]], "look": [[0, 8.5, -5], [0, 9.5, -2.5]], "fovDeg": [60, 60] },
+      "tall": { "at": [[19, 1.5, -23.5], [18.5, 1.5, -24]], "look": [[0, 11, -5], [0, 12, -2.5]], "fovDeg": [70, 70] }
+    },
+    "jackDown": {
+      "seconds": 7,
+      "hour": 11,
+      "wide": { "at": [[-104, 4, -118], [-100, 4, -116]], "look": [[0, 20, -10], [0, 20, -10]], "fovDeg": [46, 46] },
+      "tall": { "at": [[-112, 4, -132], [-108, 4, -130]], "look": [[0, 22, -10], [0, 22, -10]], "fovDeg": [58, 58] }
+    },
+    "legsUp": {
+      "seconds": 5.5,
+      "hour": 12,
+      "wide": { "at": [[56, 3.5, 46], [55, 3.5, 47]], "look": [[27, 10, 24], [27, 15, 24]], "fovDeg": [54, 58] },
+      "tall": { "at": [[58, 3.5, 50], [57, 3.5, 51]], "look": [[27, 12, 24], [27, 18, 24]], "fovDeg": [66, 70] }
+    },
+    "jackupTow": {
+      "seconds": 8.5,
+      "hour": 13,
+      "drifts": true,
+      "wide": { "at": [[-72, 3, -208], [-72, 3, -208]], "look": [[2, 17, -90], [2, 21, -70]], "fovDeg": [42, 46] },
+      "tall": { "at": [[-66, 3, -222], [-66, 3, -222]], "look": [[-8, 22, -90], [-6, 28, -70]], "fovDeg": [58, 62] }
+    },
+    "jackUp": {
+      "seconds": 9.5,
+      "golden": "sunset",
+      "wide": { "at": [[104, 4, -118], [100, 4, -116]], "look": [[0, 18, -10], [0, 18, -10]], "fovDeg": [48, 48] },
+      "tall": { "at": [[112, 4, -132], [108, 4, -130]], "look": [[0, 20, -10], [0, 20, -10]], "fovDeg": [60, 60] }
+    },
+    "deballast": {
+      "seconds": 7,
+      "hour": 11,
+      "wide": { "at": [[-104, 4, -118], [-101, 4, -116]], "look": [[0, 2, -10], [0, 2, -10]], "fovDeg": [50, 50] },
+      "tall": { "at": [[-112, 4, -132], [-108, 4, -130]], "look": [[0, 4, -10], [0, 4, -10]], "fovDeg": [60, 60] }
+    },
+    "semiTow": {
+      "seconds": 8.5,
+      "hour": 13,
+      "drifts": true,
+      "wide": { "at": [[-72, 3, -208], [-72, 3, -208]], "look": [[2, -8, -90], [2, -2, -70]], "fovDeg": [44, 50] },
+      "tall": { "at": [[-66, 3, -222], [-66, 3, -222]], "look": [[-8, -4, -90], [-6, 4, -70]], "fovDeg": [60, 66] }
+    },
+    "ballast": {
+      "seconds": 9.5,
+      "golden": "sunset",
+      "wide": { "at": [[104, 4, -118], [100, 4, -116]], "look": [[0, 10, -10], [0, 14, -10]], "fovDeg": [50, 50] },
+      "tall": { "at": [[112, 4, -132], [108, 4, -130]], "look": [[0, 12, -10], [0, 16, -10]], "fovDeg": [62, 62] }
+    }
+  },
+  "fadeS": 0.35,
+  "floodsS": 1.9,
+  "mast": {
+    "about": "The mast turns on the pins of its V-door legs, pinY over the floor. deg is its lean from upright over each shot: lower and stand cut away at cutDeg and come back at landDeg and liftDeg, so it can move as slowly as the real one. Two telescoping rams stand on the pad and take hold lugShare of the floor's height up the legs. The crown stand is at standShare of the mast's length. shudderDeg is how it rocks as it lands on the stand or on its pins, dying away over shudderS.",
+    "pinY": 0.18,
+    "lowerDeg": [0, 34],
+    "landDeg": [73, 90],
+    "liftDeg": [90, 66],
+    "standDeg": [46, 0],
+    "lugShare": 0.95,
+    "standShare": 0.84,
+    "shudderDeg": 0.35,
+    "shudderHz": 1.3,
+    "shudderS": 0.7
+  },
+  "dust": {
+    "about": "What the wheels raise on the road (a src/render/plume.ts look): dry is a dry road's dust, white snow in winter. drag is how much of the trucks' speed it is left behind by.",
+    "lifeS": 3.2,
+    "riseMps": 0.9,
+    "spreadM": 1.5,
+    "startM": 0.7,
+    "endM": 4.6,
+    "opacity": 0.2,
+    "colour": "#ffffff",
+    "dry": "#b9a88a",
+    "drag": 0.9
+  },
+  "convoy": {
+    "about": "The trucks. gateMps out of the lease and roadMps on the road; The road shot starts with the mast's truck roadFromM along it. gapM from one truck's fifth wheel to the next (a mast's bogie rides bogieShare of its length behind). roadAt is where the road shot's road passes nearest the lease (x, z, metres from the well) and its way is square to that; roadLongM of it is built, halfM wide, standing upM over the ditch. A mast longer than mastM goes in sections and the crown's, about that long, is the one shown; a base taller than boxM goes in two tiers.",
+    "gateMps": 3.6,
+    "roadMps": 9,
+    "roadFromM": -48,
+    "gapM": 26,
+    "bogieShare": 0.66,
+    "mastM": 26,
+    "boxM": 6,
+    "roadAt": [74, 84],
+    "roadLongM": 260,
+    "halfM": 5,
+    "upM": 0.7
+  },
+  "walk": {
+    "about": "A pad rig walks to its next well with the mast up (step, walk): a foot at each end of each base box takes the weight, slides the rig over and swings ahead for the next stride. strideM each, in strideS; liftM is how far the rig comes off its mats and the feet off the ground. The wells stand apartM from each other, plus half the rig's floor. walk ends doneS before its shot does.",
+    "strideM": 1.2,
+    "strideS": 3.4,
+    "liftM": 0.16,
+    "apartM": 3.6,
+    "doneS": 2.7
+  },
+  "sea": {
+    "about": "Offshore. How far the water comes up the rig, metres over where it is at work, at the start and end of each shot (a jackup's hull comes down into it, a semi pumps out its ballast and stands high on its pontoons), and how far a jackup's legs are up over where they stand on the seabed. sailMps under tow. The waves are no higher than calmM, the weather a move waits for. tugs: where the tow's tugs are, x and z of their middles, turned headingDeg from dead ahead (-z); lines run from their sterns to the rig at towTo (x, y over the deck, z), sagging sagM, lineM thick either side. skirtM is how wide the hull's reflection and foam lie on the water round it. smoke is the tugs' exhaust (a src/render/plume.ts look).",
+    "upM": { "jackDown": [9.5, 18.6], "legsUp": [18.6, 18.6], "jackupTow": [18.6, 18.6], "jackUp": [9, 0], "deballast": [-11.5, -21], "semiTow": [-21, -21], "ballast": [-9, 0] },
+    "legsM": { "jackDown": [9.5, 18.6], "legsUp": [24, 32], "jackupTow": [44, 44], "jackUp": [9, 0] },
+    "sailMps": 3.4,
+    "calmM": 1.1,
+    "tugs": [
+      { "x": -24, "z": -150, "headingDeg": 7 },
+      { "x": 24, "z": -156, "headingDeg": -7 }
+    ],
+    "towTo": { "jackup": [30, -1.2, -56], "semi": [28, -36.5, -62] },
+    "sagM": 5,
+    "lineM": 0.11,
+    "skirtM": 9,
+    "smoke": { "lifeS": 4.5, "riseMps": 1.6, "spreadM": 1.6, "startM": 0.7, "endM": 5, "opacity": 0.16, "colour": "#4a4a4c" }
+  }
+}

@@ -705,7 +705,7 @@
     }
   },
   "sea": {
-    "about": "The sea round an offshore rig (src/render/sea.ts, docs/rules/GREYBANKS.md section 10). sizeM is the water plane's width, cells its grid (cellsSmall on phones). The waves are the sim's significant wave height (crest to trough) times heightScale. colour, specular and shininess paint the water; the sky and the floods light it, and skyShare of the horizon's colour comes back off it. heavePeriodS: how long the semi takes to rise and fall once.",
+    "about": "The sea round an offshore rig (src/render/sea.ts, docs/rules/GREYBANKS.md section 10). sizeM is the water plane's width, cells its grid (cellsSmall on phones). The waves are the sim's significant wave height (crest to trough) times heightScale. colour, specular and shininess paint the water; the sky and the floods light it, and skyShare of the horizon's colour comes back off it. ripple: how steep the wind's small ripples are, which break up the sky's reflection. heavePeriodS: how long the semi takes to rise and fall once.",
     "sizeM": 1200,
     "cells": 96,
     "cellsSmall": 56,
@@ -714,6 +714,7 @@
     "shininess": 40,
     "heightScale": 1,
     "skyShare": 0.3,
+    "ripple": 0.42,
     "heavePeriodS": 11
   },
   "seaLife": {
@@ -724,7 +725,7 @@
     "gulls": { "count": 9, "radiusM": [18, 55], "heightM": [8, 34], "lapS": [14, 26], "spanM": 1.3, "flapHz": 2.2, "colour": "#eef0f0" }
   },
   "site": {
-    "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck box and four columns; the Arctic rig's windwalls (windwallM high) round the floor. The deck itself and what stands on it is the offshore kit's (tools/blender/rigkit/afloat.py). hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the same numbers as afloat.py's) and how deep it goes (depthM jackup, semiDepthM semi). heli: where the helicopter lands, the middle of the kit's helideck, upM over the deck. Colours by eye; no green.",
+    "about": "What the rig stands on away from the prairie (src/render/site.ts): the jackup's hull and three lattice legs, the semi-submersible's deck box and four columns, and the pontoons under the sea that they stand on (semiPontoon: topM from the rig floor, seen only when it moves); the Arctic rig's windwalls (windwallM high) round the floor. The deck itself and what stands on it is the offshore kit's (tools/blender/rigkit/afloat.py). hull: the deck's plan in the rig's frame (x across, z from the V-door side to the doghouse side; the same numbers as afloat.py's) and how deep it goes (depthM jackup, semiDepthM semi). heli: where the helicopter lands, the middle of the kit's helideck, upM over the deck. Colours by eye; no green.",
     "hull": { "minX": -38, "maxX": 38, "minZ": -56, "maxZ": 38, "depthM": 7, "semiDepthM": 9 },
     "jackupLegs": [
       { "x": -29, "z": 26 },
@@ -743,6 +744,7 @@
       { "x": -28, "z": -44 }
     ],
     "columnR": 6,
+    "semiPontoon": { "topM": -43.5, "highM": 8, "wideM": 15, "fromZ": -58, "toZ": 38 },
     "heli": { "x": 27, "z": -49, "upM": 16.7 },
     "windwallM": 9,
     "hullColour": "#6f767e",

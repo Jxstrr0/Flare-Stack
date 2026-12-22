@@ -14,6 +14,8 @@
 //     picture included, stay in budget too; it stays off on Lite);
 //   - in a blowout (?scene=blowout) the window fills the screen and the end-of-tour card waits for the
 //     scene (the spray, the crew clearing the floor, the fire), then shows;
+//   - a rig move (?scene=rigMove) starts on Spud, stays in budget, and Skip
+//     goes to the cab;
 //   - rig v2 (the default since 19 Dec 2026) loads its pack from the
 //     studio's assets host, and the first rig still loads with ?rig=v1.
 //
@@ -274,16 +276,42 @@ async function main() {
       const card = page.locator('.overlay[aria-labelledby="done-title"]');
       if (!(await waitForGfx(page, '3d', 20_000))) fail('blowout: the 3D window never drew');
       // The window fills the screen while the scene plays, with a Skip to the report.
-      await page.locator('.screen[data-blowout="on"]').waitFor({ timeout: 20_000 }).catch(() => fail('blowout: the well never blew out'));
+      await page.locator('.screen[data-scene="blowout"]').waitFor({ timeout: 20_000 }).catch(() => fail('blowout: the well never blew out'));
       await page.waitForTimeout(3000);
       if (SHOTS) await page.screenshot({ path: 'layout-shots/3d-blowout.png' });
       if (await card.isVisible()) fail('blowout: the end card showed before the scene played');
       const [box, screen] = [await page.locator('.cab').boundingBox(), page.viewportSize()];
       if (box?.width !== screen.width || box?.height !== screen.height) fail(`blowout: the window is ${box?.width} x ${box?.height}, not the whole screen`);
-      await page.locator('.blowout-skip').click({ timeout: 5000 }).catch(() => fail('blowout: Skip could not be tapped'));
+      await page.locator('.scene-skip').click({ timeout: 5000 }).catch(() => fail('blowout: Skip could not be tapped'));
       await card.waitFor({ timeout: 5000 }).catch(() => fail('blowout: the end card never showed after Skip'));
       if (await card.isVisible()) console.log('blowout: the scene filled the screen, and Skip brought the card');
       for (const e of errors) fail(`blowout: page error: ${e}`);
+      await context.close();
+    }
+
+    {
+      // Rig move day (docs/MOVE.md): the single's, the heaviest of them, up to
+      // the loads rolling out past the camera, then Skip to the cab.
+      const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&scene=rigMove');
+      await waitForRig(page);
+      await page.locator('.plan button:has-text("Spud")').click();
+      const moving = await page.locator('.screen[data-scene="move"]').waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      // With no pack there is no rig to take apart, and the well just starts.
+      if (moving) {
+        let most = { frameCalls: 0, frameTris: 0 };
+        for (let i = 0; i < 16; i++) {
+          await page.waitForTimeout(1000);
+          const r = await readout(page);
+          if (r.frameTris > most.frameTris) most = r;
+        }
+        if (SHOTS) await page.screenshot({ path: 'layout-shots/3d-move.png' });
+        if (!(most.frameCalls > 0 && most.frameCalls <= BUDGET.lite.calls)) fail(`rig move: ${most.frameCalls} draw calls, over ${BUDGET.lite.calls}`);
+        if (!(most.frameTris > 0 && most.frameTris <= BUDGET.lite.tris)) fail(`rig move: ${most.frameTris} triangles, over ${BUDGET.lite.tris}`);
+        await page.locator('.scene-skip').click({ timeout: 5000 }).catch(() => fail('rig move: Skip could not be tapped'));
+        await page.locator('.screen[data-scene="none"]').waitFor({ timeout: 5000 }).catch(() => fail('rig move: Skip did not go to the cab'));
+        console.log(`rig move, lite: ${most.frameCalls} draw calls, ${Math.round(most.frameTris / 1000)}k triangles, and Skip went to the cab`);
+      } else if (!packsUnreachable) fail('rig move: the scene never started');
+      for (const e of errors) fail(`rig move: page error: ${e}`);
       await context.close();
     }
 

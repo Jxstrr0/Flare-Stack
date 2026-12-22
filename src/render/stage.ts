@@ -18,7 +18,7 @@
 // whenever the 3D window can't draw, the cab window still shows the rig.
 
 import * as THREE from 'three';
-import { burnsGas, type TourState } from '../sim/tour';
+import { burnsGas, getWell, type TourState } from '../sim/tour';
 import { blowoutTimes } from './blowout';
 import { isSupporter, onSupporter } from '../game/supporter';
 import { createRigScene, rigStyleFor, type RigScene } from './rig';
@@ -26,6 +26,7 @@ import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import type { Jolt } from './pose';
+import { fadeAt, moveSeconds, moveWay, shotAt, type MoveKind, type MoveWay, type ShotName } from './move/plan';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import { t } from '../data/strings';
 import renderTuning from '../data/tuning/render.json';
@@ -64,6 +65,16 @@ export interface Stage {
   holdingDone(state: TourState): boolean;
   /** The player's Skip on the blowout scene: straight to the end-of-tour card. */
   skipBlowout(): void;
+  /**
+   * Starts rig move day (src/render/move/) for the well in `state`. False, and
+   * nothing plays, unless the window can draw it now: the baked rig is in,
+   * the graphics aren't Flat and motion isn't reduced.
+   */
+  playMove(state: TourState, kind: MoveKind, pad: boolean): boolean;
+  /** The move on screen: which shot, and how dark the cut has it (0 to 1). Null when none is playing. */
+  readonly moving: { shot: ShotName; fade: number } | null;
+  /** The player's Skip on a rig move, or the end of it: back to the driller's seat. */
+  endMove(): void;
   /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
   look(rightDeg: number, upDeg: number): void;
   /**
@@ -106,6 +117,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   let lost = false;
   /** The blowout scene's clock (seconds drawn since the well was lost), or null. */
   let sceneT: number | null = null;
+  /** The rig move on screen and its clock (seconds drawn), or null. */
+  let move: { state: TourState; way: MoveWay; kind: MoveKind; pad: boolean; t: number } | null = null;
   let lastView = '';
   let noGl = false;
   let width = 0;
@@ -190,6 +203,12 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     // A Supporter's crew kit (looks only), kept in step if the answer changes.
     rig.setSupporter(isSupporter());
     rig.setShot(shot);
+    if (move) rig.setMove(move.kind, move.t, move.pad);
+  }
+
+  function endMove(): void {
+    move = null;
+    rig?.setMove('full', null);
   }
 
   /** The part of the window not under the chips (top) and tabs (bottom), as -1 to 1. */
@@ -336,6 +355,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     setShot(next) {
       shot = next;
       rig?.setShot(next);
+      // Behind the pause card and in photo mode the rig stands whole; the move carries on after.
+      if (move) rig?.setMove(move.kind, next ? null : move.t, move.pad);
     },
     view() {
       if (!renderer || !rig || lost || lastDrawMs === null) return null;
@@ -351,6 +372,16 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     skipBlowout() {
       if (sceneT !== null) sceneT = Math.max(sceneT, rig?.cardAt ?? 0);
     },
+    playMove(state, kind, pad) {
+      if (!rig?.ready || rig.rigKind !== 'baked' || lost || tier === 'flat' || noGl || reducedMotion.matches || rigStyleFor(state) !== style) return false;
+      move = { state, way: moveWay(getWell(state.wellId).rig, pad), kind, pad, t: 0 };
+      rig.setMove(kind, 0, pad);
+      return true;
+    },
+    get moving() {
+      return move && { shot: shotAt(move.way, move.kind, move.t).name, fade: fadeAt(move.way, move.kind, move.t) };
+    },
+    endMove,
     attach(next) {
       if (next === host) return;
       listen(host, false);
@@ -374,9 +405,11 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       } else if (!rig) style = wantStyle;
       lastView = input.view;
       if (!input.state.lost) sceneT = null;
+      // Graphics lost or switched to Flat part-way, or another tour loaded: straight on to the well.
+      if (move && (lost || tier === 'flat' || input.state !== move.state)) endMove();
       const visible = document.visibilityState === 'visible';
       // A shot draws whatever the tab and the pause; the seat only on the Rig tab, playing.
-      const wanted = shot !== null || (input.view === 'rig' && !input.paused);
+      const wanted = shot !== null || ((input.view === 'rig' || move !== null) && !input.paused);
       const drawing = renderer !== null && rig !== null && rig.ready && !lost && wanted && visible;
       if (!drawing) {
         // Measuring starts over when drawing resumes (the first frames back are slow).
@@ -396,12 +429,18 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       const dt = Math.min(0.25, since);
       // The blowout scene's clock runs only while it is on screen.
       if (input.state.lost) sceneT = sceneT === null ? 0 : sceneT + dt;
+      if (move && !shot) {
+        // The first frame, still black, sets the scene up: that time isn't the move's.
+        move.t += Math.min(dt, 0.1);
+        if (move.t >= moveSeconds(move.way, move.kind)) endMove();
+        else scene.setMove(move.kind, move.t, move.pad);
+      }
       scene.setShake(input.shake ?? true);
       scene.update(input.state, dt, reducedMotion.matches, sceneT, input.speedUp ?? 1);
       const jolt = scene.takeJolt();
       if (jolt) hooks.onJolt?.(jolt);
       scene.setCabin(input.cabin ?? null);
-      cabinOn = !!input.cabin && shot === null && (input.cabin.whole || lookable);
+      cabinOn = !!input.cabin && shot === null && !move && (input.cabin.whole || lookable);
       if (!cabinOn) Object.assign(gaze, createGaze());
       settleGaze(gaze, dt, held !== null);
       scene.setGaze(gaze);
@@ -427,8 +466,8 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       show('3d');
 
       // A slow shot runs under its cap on purpose: no stepping down for it.
-      // Nor in a blowout: rebuilding the scene would cut it off half way.
-      if (governor && since > 0 && !slow && !input.state.lost) {
+      // Nor in a blowout or a rig move: rebuilding the scene would cut it off half way.
+      if (governor && since > 0 && !slow && !input.state.lost && !move) {
         const down = governor.sample(since, input.graphics.fps);
         if (down) {
           hooks.onAutoTier(down);

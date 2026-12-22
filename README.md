@@ -33,7 +33,8 @@ quality tier, frame rate, draw calls and triangles over the window, and
 `?gfx=full`, `?gfx=lite` or `?gfx=flat` to force a tier for that visit.
 `?weather=snow` (or `cloud`, `clear`) forces the weather, and
 `?scene=blowout` opens a tour a moment before the well blows out, to watch
-the blowout scene (it never saves over your own tour).
+the blowout scene (it never saves over your own tour). `?scene=rigMove`
+opens a plan screen: press Spud to watch the rig move in (`docs/MOVE.md`).
 Players choose on the pause card under Graphics (Auto, Full, Lite, Flat)
 and Frame rate (60, or 30 to save battery).
 

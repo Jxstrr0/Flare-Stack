@@ -64,6 +64,13 @@ export interface Hoist {
    * called with null: then they follow the floor crew's work again.
    */
   setLinks(tiltRad: number | null, closed?: number): void;
+  /**
+   * Rig move day (src/render/move/): where the mast has been moved to, from
+   * standing upright. The block, the crown and the lines in the mast go with
+   * it, the drawworks stays on the floor and the line runs between them, and
+   * no pipe hangs in it. Null puts it back.
+   */
+  setMast(moved: THREE.Matrix4 | null): void;
   update(frame: HoistFrame, dt: number, still: boolean): HoistLook;
 }
 
@@ -151,13 +158,15 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
   const round = small ? 9 : 16; // sides on the big round parts
   const thin = small ? 5 : 8;
   const works = new Works();
+  /** All that hangs in the mast, and what is bolted to the floor. */
   const rig = works.bone();
+  const deck = works.bone();
   const lie = [Math.PI / 2, 0, 0] as const; // stands a turned shape's axis along z
 
   // --- The drawworks: a drum on the floor's right, its disc brake toward the driller
   const [dx, dy] = D.at as [number, number];
   works.add(
-    rig,
+    deck,
     // Gear case and the two motors behind it.
     place(box(1.35, 1.35, 0.5, 0.05), 'blue', { at: [dx, 0.88, D.backZ - 0.32] }),
     place(box(0.9, 0.7, 0.04, 0), 'steel', { at: [dx, 1.0, D.backZ - 0.06] }),
@@ -183,8 +192,8 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
     place(rod(0.1, 0.2, thin), 'steel', { at: [dx - 0.2, 0.64, D.discZ + 0.8] }),
     place(box(0.2, 0.12, 0.2, 0), 'steelDark', { at: [dx + 0.2, 0.6, D.discZ + 0.8] }),
   );
-  const drum = works.bone(rig);
-  const spool = works.bone(rig);
+  const drum = works.bone(deck);
+  const spool = works.bone(deck);
   const drumLong = D.frontZ - D.backZ - 0.28;
   const flange = (z: number): THREE.BufferGeometry[] => [
     place(rod(0.62, 0.05, round), 'steel', { at: [0, 0, z], turn: lie, worn: 0.5 }),
@@ -209,7 +218,7 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
   const discFace = D.discZ - (D.frontZ + D.backZ) / 2 + 0.028;
   const discHoles = works.bone(drum);
   works.add(discHoles, ...holes(7, 0.45, 0.055, discFace));
-  const discBlur = works.bone(rig);
+  const discBlur = works.bone(deck);
   works.add(discBlur, place(ring(0.39, 0.51, discFace), 'steel', { turn: lie }));
   // The line wound on: ridges, so it reads as wraps.
   const wraps = small ? 12 : 24;
@@ -437,6 +446,8 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
   let held: { tilt: number; closed: number } | null = null;
   let tiltNow: number | null = null;
   let grip = 0;
+  /** The way back from where the mast has been moved to (rig move day). */
+  let unmoved: THREE.Matrix4 | null = null;
   // The loop's own length: just clear of the floor with the top drive at the table.
   const loopLong = anchor.y + (tuning.rig.stickUp + plug.y) - 2 * H.loopClearM;
 
@@ -493,6 +504,13 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
     setLinks(tiltRad, closed = 0) {
       held = tiltRad === null ? null : { tilt: tiltRad, closed };
     },
+    setMast(moved) {
+      unmoved = moved ? moved.clone().invert() : null;
+      rig.matrixAutoUpdate = !moved;
+      if (moved) rig.matrix.copy(moved);
+      rig.matrixWorldNeedsUpdate = true;
+      string.scale.setScalar(moved ? 1e-4 : 1);
+    },
     update(f, dt, still) {
       const look = motion.step(f, dt, still);
       const q = f.quillM - look.dipM;
@@ -531,9 +549,11 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
       const lean = Math.atan2(toY, toX) - Math.asin(full / far);
       const reach = Math.sqrt(far * far - full * full);
       b.set(a.x + Math.cos(lean) * reach, a.y + Math.sin(lean) * reach, drumZ + (lineLay(line) * (drumLong - 0.08)) / 2);
+      if (unmoved) b.applyMatrix4(unmoved);
       run(fast, a, b);
       a.set(-r * 0.95, crownY, zOf(0, SHEAVES + 1));
       b.set(...DEAD_ANCHOR);
+      if (unmoved) b.applyMatrix4(unmoved);
       run(dead, a, b);
 
       // The quill and the string, clockwise from above.
