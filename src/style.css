@@ -2774,7 +2774,8 @@ button {
 }
 
 .report__share,
-.report__retry {
+.report__retry,
+.plan__back {
   text-align: center;
   font-weight: 600;
 }

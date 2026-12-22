@@ -2,12 +2,14 @@
 // the finished well in once, the shop, and the career surviving a save.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { jobBoard } from '../../src/game/career';
+import legendTuning from '../../src/data/tuning/legends.json';
+import { jobBoard, newCareer, putBackJob } from '../../src/game/career';
 import { migrate } from '../../src/game/save/migrations';
-import { buyKitFor, buyRigFor, newTour, payCareerWell, sessionFromSave, spud, startCareer, takeOffer, toSave } from '../../src/game/session';
+import { buyKitFor, buyRigFor, canPutBack, newTour, payCareerWell, putBack, sessionFromSave, spud, startCareer, takeOffer, toSave } from '../../src/game/session';
 import { NO_ASSISTS, setAssists } from '../../src/sim/assists';
 import { forgetSavedWells } from '../../src/sim/data';
 import { defaultChoices } from '../../src/sim/plan';
+import { templateById } from '../../src/sim/templates';
 import { getWell } from '../../src/sim/tour';
 
 afterEach(() => forgetSavedWells());
@@ -32,6 +34,34 @@ describe('a career well', () => {
     expect(session.tour.kit).toEqual([{ id: 'ironRoughneck', secondHand: true }]);
     expect(session.tour.assists.slowerKicks).toBe(true);
     expect(session.tour.assistedEver).toBe(true);
+  });
+
+  it('can go back on the board before spud, and the board comes out the same', () => {
+    const session = newTour();
+    const career = startCareer(session, 'back');
+    expect(canPutBack(session)).toBe(false); // free play has no job to put back
+    const board = jobBoard(career);
+    takeOffer(session, board[0]!);
+    expect(canPutBack(session)).toBe(true);
+    const after = putBack(session);
+    expect(after.career).toEqual(career);
+    expect(jobBoard(after.career!)).toEqual(board);
+    expect(canPutBack(after)).toBe(false);
+    takeOffer(session, board[0]!);
+    spud(session, defaultChoices(getWell(session.tour.wellId)));
+    expect(canPutBack(session)).toBe(false);
+    expect(putBack(session)).toBe(session);
+  });
+
+  it('gives a pad and a leased rig back with the job', () => {
+    const career = newCareer('pad');
+    const well = { ...getWell('practice'), template: 'none' };
+    const pad = { templateId: 'x', seed: 's', wells: 3, done: 0 };
+    expect(putBackJob({ ...career, pad }, well).pad).toBeNull();
+    expect(putBackJob({ ...career, pad: { ...pad, done: 1 } }, well).pad).toEqual({ ...pad, done: 1 });
+    const legend = legendTuning.wells.find((id) => templateById(id)!.rig === legendTuning.lease.rig)!;
+    expect(putBackJob(career, { ...well, template: legend, loan: true }).money).toBe(career.money + legendTuning.lease.dollars);
+    expect(putBackJob(career, { ...well, template: legend }).money).toBe(career.money);
   });
 
   it('is paid into the career once, when it ends', () => {

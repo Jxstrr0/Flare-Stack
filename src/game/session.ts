@@ -13,7 +13,7 @@ import { kickReport } from '../sim/killtour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, putBackJob, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
@@ -359,6 +359,20 @@ export function takeOffer(session: Session, offer: Offer): void {
   session.faders = startingFaders(tour);
   session.tips = createTips(tour);
   session.planning = true;
+}
+
+/** True on a career well still on its plan screen: nothing is drilled, so the job can go back. */
+export function canPutBack(session: Session): boolean {
+  const { career, tour } = session;
+  return career !== null && session.planning === true && !tour.practice && !tour.chair && !WELL_CHOICES.includes(tour.wellId as WellChoice) && dailyDateOf(tour.wellId) === null;
+}
+
+/** Puts a job back on the board before spud. The board comes out the same: it's drawn from the career. Free play waits underneath. */
+export function putBack(session: Session): Session {
+  if (!session.career || !canPutBack(session)) return session;
+  // Worked out first: a new tour forgets the job's well.
+  const career = putBackJob(session.career, getWell(session.tour.wellId));
+  return { ...newTour(session.settings), career };
 }
 
 /**

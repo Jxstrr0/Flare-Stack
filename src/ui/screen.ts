@@ -42,6 +42,7 @@ import {
   resumeLevers,
   sheetState,
   WELL_CHOICES,
+  canPutBack,
   canRetry,
   type FaderId,
   type Session,
@@ -76,7 +77,8 @@ import { wellName } from '../game/wellname';
 import type { CareerChange, Offer, ShopRefusal, UpgradeId } from '../game/career';
 import type { FleetRefusal } from '../game/fleet';
 import type { CompanyRefusal, SponsorId } from '../game/company';
-import { createReport, type ReportView, type RunLine } from './report';
+import type { DailyControls } from './daily';
+import { createReport, type NextTour, type ReportView, type RunLine } from './report';
 import type { ExplainerId } from '../game/explainers';
 import { createSaveControls, type BackupState } from './savecode';
 import type { FileResult } from '../game/save/safety';
@@ -107,6 +109,10 @@ export interface ScreenHooks {
   onPause: (paused: boolean) => void;
   /** The player wants a fresh well. */
   onRestart: () => void;
+  /** Where onRestart goes, for its buttons to say. */
+  nextTour: () => NextTour;
+  /** Put a career job back on the board before spud. */
+  onPutBack: () => void;
   /** Try the lost well again, on the same rock (a practice run on the career). */
   onRetry?: () => void;
   /** Your runs on the finished well, for the report (src/ui/report.ts runLines). */
@@ -183,7 +189,7 @@ export interface PauseExtras {
   /** On the Saves page, after Backups (cloud backup). */
   saves?: HTMLElement[];
   /** The Daily tour page; no Daily tour row without it. */
-  daily?: HTMLElement;
+  daily?: DailyControls;
   /** On the Settings page's About tab (the Passport, Support Longlight). */
   about?: HTMLElement[];
 }
@@ -226,8 +232,19 @@ export interface Screen {
   /** Takes the incident card down (a new tour, or a loaded one). */
   hideIncident(): void;
   /** Shows or hides the career screen; `change` is what the last career well did, if one was just paid. */
-  showCareer(open: boolean, change: CareerChange | null): void;
+  showCareer(open: boolean, change: CareerChange | null, onJobs?: boolean): void;
 }
+
+/** What the New tour page says about where its button goes. */
+const NEXT_NOTE: Record<NextTour, StringKey> = {
+  again: 'menu.newTourNote',
+  myTour: 'menu.newTourMine',
+  jobs: 'menu.newTourJobs',
+  school: 'menu.newTourSchool',
+};
+
+/** How often an open Daily tour page looks for a new day or a new result, ms. */
+const DAILY_SYNC_MS = 1000;
 
 const FADERS: { id: FaderId; label: StringKey; long: StringKey }[] = [
   { id: 'wob', label: 'fader.wob', long: 'fader.wobLong' },
@@ -740,7 +757,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   });
   const restart = actionButton('restart', () => hooks.onRestart());
   restart.dataset.hold = 'true';
-  setText(restart.querySelector('.action__label') as HTMLElement, t('pause.restartConfirm'));
+  const restartLabel = restart.querySelector('.action__label') as HTMLElement;
   const saveCode = createSaveControls(
     getSession,
     { onLoad: hooks.onLoadSave, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
@@ -764,7 +781,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ...keyList('keys.keyboard', ['keys.k.brake', 'keys.k.setBrake', 'keys.k.faders', 'keys.k.buttons', 'keys.k.views']),
     ...keyList('keys.gamepad', ['keys.g.brake', 'keys.g.faders', 'keys.g.buttons', 'keys.g.look']),
   ]);
-  const restartNote = el('p', { class: 'overlay__fine' }, [t('menu.newTourNote')]);
+  const wellGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
+    el('span', { class: 'choices__label' }, [t('pause.next')]),
+    ...wellChoices,
+  ]);
+  const restartNote = el('p', { class: 'overlay__note' });
+  // Part-way through a career well there's no starting over: the page says so, with the ways out there are.
+  const putBackButton = el('button', { class: 'choice', type: 'button' }, [t('plan.putBack')]);
+  putBackButton.addEventListener('click', () => hooks.onPutBack());
+  const dailyInstead = menuItem(t('daily.title'), () => menu.show('daily'), 'daily');
   const pauseWell = el('p', { class: 'overlay__note menu-well' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
@@ -831,16 +856,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ]),
       ],
       pages: {
-        newTour: [
-          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
-            el('span', { class: 'choices__label' }, [t('pause.next')]),
-            ...wellChoices,
-          ]),
-          restart,
-          restartNote,
-        ],
+        newTour: [wellGroup, restart, restartNote, putBackButton, dailyInstead.button],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
-        daily: extras.daily ? [extras.daily] : [],
+        daily: extras.daily ? [extras.daily.root] : [],
         plan: [planPage.root],
         help: helpPage,
       },
@@ -889,6 +907,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // The end-of-well report covers the cab once the well is handed over or lost.
   const report = createReport({
     onAgain: () => hooks.onRestart(),
+    next: () => hooks.nextTour(),
+    // The Daily tour page over the report, and back to it.
+    onBoard: extras.daily
+      ? () => {
+          hooks.onPause(true);
+          menu.openFrom('daily', () => hooks.onPause(false));
+        }
+      : undefined,
     onCareer: () => hooks.onCareerStart(),
     offerCareer: () => {
       const { career: started, tour } = getSession();
@@ -901,7 +927,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   });
 
   // The plan screen covers the cab before spud; the pause card opens over it from Menu.
-  const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true) });
+  const plan = createPlanScreen({ onSpud: hooks.onSpud, onMenu: () => hooks.onPause(true), onPutBack: () => hooks.onPutBack() });
 
   // The kill sheet opens over the top of the panel, under the cab window.
   const panel = el('div', { class: 'panel' }, [cab.sheet, lampRow, guideBox, radioBox, gaugesBox, faderRow, actionBar]);
@@ -1053,6 +1079,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   let radioAtMs = -Infinity;
   let cabinNow: CabinInput | null = null;
   let wasPaused = false;
+  let dailySyncedAt = -Infinity;
   let doneShown = false;
 
   return {
@@ -1074,7 +1101,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       });
     },
     hideIncident: () => incident.hide(),
-    showCareer: (open, change) => career.show(getSession(), open, change),
+    showCareer: (open, change, onJobs) => career.show(getSession(), open, change, onJobs),
     setElsewhere(on) {
       elsewhere.hidden = !on;
       resume.hidden = on;
@@ -1429,7 +1456,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
-      newTourItem.detail(tDynamic(`pause.next.${settings.well}`));
       for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
       for (const b of paceChoices) setAttr(b, 'aria-pressed', b.dataset.pace === settings.pace ? 'true' : 'false');
       for (const c of autoSlowChoices) setAttr(c.button, 'aria-pressed', c.on === settings.autoSlow ? 'true' : 'false');
@@ -1449,19 +1475,33 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         if (menu.current() === 'plan') planPage.sync(session);
         // No starting again part-way through a career well (no rewinding, Kelbo, 17 Dec 2026).
         const tour = session.tour;
-        restart.hidden =
+        const busy =
           session.career !== null &&
           !session.scene &&
           !WELL_CHOICES.includes(tour.wellId as WellChoice) &&
           !tour.practice &&
           tour.mode !== 'done' &&
           tour.mode !== 'lost';
-        restartNote.hidden = restart.hidden;
+        const next = hooks.nextTour();
+        const back = canPutBack(session);
+        restart.hidden = busy;
+        setText(restartLabel, tDynamic(`pause.restart.${next}`));
+        // The list of wells is for free play: anywhere else the button leads somewhere already set.
+        wellGroup.hidden = busy || next !== 'again';
+        newTourItem.detail(wellGroup.hidden ? '' : tDynamic(`pause.next.${settings.well}`));
+        setText(restartNote, t(back ? 'menu.newTourPlan' : busy ? 'menu.newTourBusy' : NEXT_NOTE[next]));
+        putBackButton.hidden = !back;
+        dailyInstead.button.hidden = !busy || back || !extras.daily;
+        if (menu.current() === 'daily' && performance.now() - dailySyncedAt > DAILY_SYNC_MS) {
+          dailySyncedAt = performance.now();
+          extras.daily?.sync();
+        }
       }
 
       // Once the card is up it stays up, even if the 3D window starts the scene late.
       const done = holdDone && !doneShown ? null : view.done;
-      report.root.hidden = !done;
+      // It steps aside for a menu page opened from it (the leaderboard).
+      report.root.hidden = !done || (paused && menu.current() !== null);
       // The window fills the screen while the scene plays (not underground: nothing comes up to see).
       const scene = !!tour.lost && !done;
       setData(root, 'scene', moving ? 'move' : scene && tour.lost?.reason !== 'underground' ? 'blowout' : 'none');
