@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import lease from '../../src/data/tuning/lease.json';
 import * as THREE from 'three';
-import { createShakerCam, monitorBox, pictureDue } from '../../src/render/shakercam';
+import { CAMERAS, autoCamera, createShakerCam, monitorBox, nextCamera, pictureDue } from '../../src/render/shakercam';
 
 const S = lease.shakerCam;
 const whole = { bottom: -1, top: 1 };
@@ -75,10 +75,33 @@ describe('the camera', () => {
     const cam = createShakerCam(4.2);
     const home = cam.camera.position.clone();
     const cellar = { at: new THREE.Vector3(2.7, -1, 2.9), look: new THREE.Vector3(0, -3, 0) };
-    cam.look(cellar);
+    cam.look('bop', cellar);
     expect(cam.camera.position.distanceTo(cellar.at)).toBeCloseTo(0);
-    cam.look(null);
+    cam.look('shakers', cellar);
     expect(cam.camera.position.distanceTo(home)).toBeCloseTo(0);
     cam.dispose();
+  });
+});
+
+describe('which machine the camera shows', () => {
+  it('turns by itself, and never before the lamps', () => {
+    expect(autoCamera({ closing: false, shutIn: false, lamp: false })).toBe('shakers');
+    expect(autoCamera({ closing: false, shutIn: false, lamp: true })).toBe('pits');
+    expect(autoCamera({ closing: true, shutIn: true, lamp: true })).toBe('bop');
+    expect(autoCamera({ closing: false, shutIn: true, lamp: true })).toBe('choke');
+  });
+
+  it('goes round every machine by hand, but for the BOP offshore', () => {
+    const round = (bop: boolean): string[] => {
+      const seen = [CAMERAS[0] as (typeof CAMERAS)[number]];
+      while (seen.length < 9) {
+        const next = nextCamera(seen[seen.length - 1]!, bop);
+        if (next === seen[0]) break;
+        seen.push(next);
+      }
+      return seen;
+    };
+    expect(round(true)).toEqual([...CAMERAS]);
+    expect(round(false)).toEqual(CAMERAS.filter((c) => c !== 'bop'));
   });
 });

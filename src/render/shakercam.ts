@@ -11,6 +11,10 @@
 //   - it hides when the clear part of the window (between the chips and the
 //     tabs) is too short for it, as on a small phone held upright.
 //
+// It has other posts too (Kelbo, 21 Dec 2026): it turns to the pits, the BOP
+// or the choke manifold when that is where things are happening, and a tap
+// on the picture goes through them by hand (autoCamera, nextCamera).
+//
 // The picture is graded like an old security camera: a little washed out,
 // grainy, with scan lines, a dark bezel and a blinking red recording dot. All
 // of it stands still with reduced motion.
@@ -65,6 +69,34 @@ export function pictureDue(since: number | null, fps: number): boolean {
   return since === null || since >= 1 / Math.max(1, fps) - 1e-6;
 }
 
+/** Where the camera can look, in the order a tap goes through them. */
+export const CAMERAS = ['shakers', 'pits', 'pumps', 'bop', 'choke'] as const;
+export type CameraName = (typeof CAMERAS)[number];
+
+/**
+ * Where the camera looks by itself. It turns to the pits only once the KICK
+ * or LOSS lamp is lit (`lamp`), never before: spotting a kick stays the
+ * driller's job. `closing` is the BOP working just after a shut-in.
+ */
+export function autoCamera(now: { closing: boolean; shutIn: boolean; lamp: boolean }): CameraName {
+  if (now.closing) return 'bop';
+  if (now.shutIn) return 'choke';
+  return now.lamp ? 'pits' : 'shakers';
+}
+
+/** The next camera after `from`; `bop` is false where the stack is out of sight (offshore). */
+export function nextCamera(from: CameraName, bop: boolean): CameraName {
+  const next = CAMERAS[(CAMERAS.indexOf(from) + 1) % CAMERAS.length]!;
+  return next === 'bop' && !bop ? nextCamera(next, bop) : next;
+}
+
+/** Somewhere to stand and look; `fovDeg` left out means the shakers' own. */
+export interface CameraPost {
+  at: THREE.Vector3;
+  look: THREE.Vector3;
+  fovDeg?: number;
+}
+
 export interface ShakerCam {
   /** The security camera itself, on a post over the shakers. */
   camera: THREE.PerspectiveCamera;
@@ -83,11 +115,11 @@ export interface ShakerCam {
   /** Forget the last picture (the camera is hidden or the scene changed): the next draw takes a new one first. */
   reset(): void;
   /**
-   * Points the camera somewhere else for a while (the cellar while the BOP
-   * closes, src/render/wellcontrol.ts); null turns it back to the shakers.
-   * A change takes a new picture at the next draw.
+   * Points the camera at a machine; `cellar` is the BOP's post
+   * (src/render/wellcontrol.ts), which goes by the rig. A change takes a new
+   * picture at the next draw.
    */
-  look(view: { at: THREE.Vector3; look: THREE.Vector3 } | null): void;
+  look(name: CameraName, cellar: CameraPost): void;
   dispose(): void;
 }
 
@@ -153,11 +185,14 @@ void main() {
 export function createShakerCam(floorHeight: number): ShakerCam {
   const ground = -floorHeight;
   const camera = new THREE.PerspectiveCamera(S.fovDeg, S.widthPx / S.heightPx, 0.2, 400);
-  const home = {
-    at: new THREE.Vector3(S.at[0]!, ground + S.at[1]!, S.at[2]!),
-    look: new THREE.Vector3(S.look[0]!, ground + S.look[1]!, S.look[2]!),
-  };
-  let viewing: { at: THREE.Vector3; look: THREE.Vector3 } = home;
+  const post = (v: { at: number[]; look: number[]; fovDeg: number }): CameraPost => ({
+    at: new THREE.Vector3(v.at[0]!, ground + v.at[1]!, v.at[2]!),
+    look: new THREE.Vector3(v.look[0]!, ground + v.look[1]!, v.look[2]!),
+    fovDeg: v.fovDeg,
+  });
+  const home = post(S);
+  const posts = { shakers: home, pits: post(S.views.pits), pumps: post(S.views.pumps), choke: post(S.views.choke) };
+  let viewing: CameraName = 'shakers';
   camera.position.copy(home.at);
   camera.lookAt(home.look);
 
@@ -245,12 +280,14 @@ export function createShakerCam(floorHeight: number): ShakerCam {
     reset() {
       last = null;
     },
-    look(view) {
-      const next = view ?? home;
-      if (next === viewing) return;
-      viewing = next;
+    look(name, cellar) {
+      if (name === viewing) return;
+      viewing = name;
+      const next = name === 'bop' ? cellar : posts[name];
       camera.position.copy(next.at);
       camera.lookAt(next.look);
+      camera.fov = next.fovDeg ?? S.fovDeg;
+      camera.updateProjectionMatrix();
       last = null;
     },
     dispose() {
