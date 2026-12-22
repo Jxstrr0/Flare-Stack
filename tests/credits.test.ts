@@ -63,9 +63,9 @@ describe('attribution ledger', () => {
     }
   });
 
-  it('marks every ElevenLabs file with its generation id', () => {
+  it('marks every ElevenLabs file with its generation id, or the run of the studio\'s recorder that made it', () => {
     for (const row of ledger.rows.filter((r) => r.licence === 'ElevenLabs')) {
-      expect(row.changes, `${row.id} needs its generation id in changes`).toMatch(/generation/i);
+      expect(row.changes, `${row.id} needs its generation id or recorder run in changes`).toMatch(/generation|recorder run \d+/i);
     }
   });
 

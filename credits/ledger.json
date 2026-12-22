@@ -2004,6 +2004,83 @@
       "used_in": "weather, mud and flare loops, src/audio/ambience.ts"
     },
     {
+      "id": "sfx-mov-001",
+      "file": "packs/move/dog-sfx-mov-0001-foot-down.mp3",
+      "title": "DOG-SFX-MOV-0001, one-shot: a rig's foot pressed down onto gravel",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126596670 in Jxstrr0/longlight-assets; trimmed and faded, loudness evened to about -18 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: pad moves, each stride, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-002",
+      "file": "packs/move/dog-sfx-mov-0002-mast-land.mp3",
+      "title": "DOG-SFX-MOV-0002, one-shot: the mast landing on its steel stand",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; trimmed and faded, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: the mast laid down or stood up, the hull at rest, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-003",
+      "file": "packs/move/dog-sfx-mov-0003-sea-hull.mp3",
+      "title": "DOG-SFX-MOV-0003, ambience: sea swell against a steel hull (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; ends crossfaded to loop, with 0.1 s of its own sound padded each side, slow swings evened, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: offshore moves, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-004",
+      "file": "packs/move/dog-sfx-mov-0004-hydraulics.mp3",
+      "title": "DOG-SFX-MOV-0004, machinery: a hydraulic power unit under load (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; ends crossfaded to loop, with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: the mast raised or lowered, the feet pushing, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-005",
+      "file": "packs/move/dog-sfx-mov-0005-jacking-gears.mp3",
+      "title": "DOG-SFX-MOV-0005, machinery: rack and pinion jacking gears (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; ends crossfaded to loop, with 0.1 s of its own sound padded each side, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: a jackup's hull or legs moving, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-006",
+      "file": "packs/move/dog-sfx-mov-0006-truck-gravel.mp3",
+      "title": "DOG-SFX-MOV-0006, machinery: a heavy truck on a gravel road (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; ends crossfaded to loop, with 0.1 s of its own sound padded each side, slow swings evened, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: the convoy, src/audio/movesounds.ts"
+    },
+    {
+      "id": "sfx-mov-007",
+      "file": "packs/move/dog-sfx-mov-0007-tug-engine.mp3",
+      "title": "DOG-SFX-MOV-0007, machinery: a tugboat's diesel pulling (loop)",
+      "author": "ElevenLabs sound effects (eleven_text_to_sound_v3), prompt written for Flare Stack",
+      "source_url": "https://elevenlabs.io",
+      "licence": "ElevenLabs",
+      "changes": "recorder run 51126848663 in Jxstrr0/longlight-assets; ends crossfaded to loop, with 0.1 s of its own sound padded each side, slow swings evened, loudness evened to about -16 LUFS, mono 32 kHz 64 kbps",
+      "fetched": "2026-12-22",
+      "used_in": "rig move day: the tows, src/audio/movesounds.ts"
+    },
+    {
       "id": "hand-001",
       "file": "src/ui/pictures/hand-gord.webp",
       "title": "Rocketbox Construction_Male_02",
