@@ -1402,7 +1402,7 @@ async function boot(): Promise<void> {
       voicesFrom = { career: session.career, tour: session.tour };
       sound.crew(crewVoicesFor(session));
     }
-    // The machinery is shut down while the rig moves.
+    // The machinery is shut down while the rig moves; the move has its own sounds (below).
     sound.update(session.tour, session.settings.muted ? SILENT : session.settings.sound, still || moving !== null);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still || moving !== null, now);
     sound.music(musicInput(dt));
@@ -1415,6 +1415,7 @@ async function boot(): Promise<void> {
     // plan screen already stop it (still), and a shot (the start screen, photo
     // mode) still draws.
     const menuUp = document.querySelector('.overlay:not([hidden])') !== null;
+    sound.move(still || menuUp ? null : moving);
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still || menuUp, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed), shake: session.settings.shake }, now);
   }
   requestAnimationFrame(frame);

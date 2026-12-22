@@ -156,6 +156,12 @@ No new recordings: this is all the game's own generator and the files above.
   line heard in the last five minutes is just a click; the strip still shows
   it (`voice.infoRestSeconds`). Warnings always speak.
 
+## Rig move day (22 Dec 2026)
+
+The scene between wells has its own sounds, timed by its own clock:
+`src/audio/movesounds.ts`, told in `docs/MOVE.md`. It shares the recordings
+above through `loadSound` (`src/audio/ambience.ts`), which fetches each once.
+
 ## The phone buzz (milestone 12)
 
 Kelbo added it to 1.0 on 19 Dec 2026. The alarms you can feel come from the

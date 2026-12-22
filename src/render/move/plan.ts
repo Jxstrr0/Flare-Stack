@@ -96,6 +96,21 @@ export function walkAt(s: number): { gone: number; rigUp: number; feetUp: number
   return { gone: n + push, rigUp: part(0, 0.16) - part(0.56, 0.68), feetUp: part(0.68, 0.74) - part(0.95, 1), reach: 0.5 - push + swing };
 }
 
+/** How many strides a pad shot's walk takes, and how many are done `s` seconds in (`arrived` once they all are). The last shot's ends doneS before it does; the close look is from the middle of the walk. */
+export function stridesAt(name: ShotName, s: number): { strides: number; at: number; arrived: boolean } {
+  const W = T.walk;
+  const long = T.shots[name].seconds;
+  if (name !== 'walk') return { strides: long / W.strideS + 1, at: s / W.strideS, arrived: false };
+  const strides = Math.floor((long - W.doneS) / W.strideS);
+  const at = Math.max(0, strides - Math.max(0, (long - W.doneS - s) / W.strideS));
+  return { strides, at, arrived: at >= strides };
+}
+
+/** How far along its road the first truck is `s` seconds into a shot, m. */
+export function leadAt(name: 'gate' | 'road', s: number): number {
+  return name === 'gate' ? 27 + s * T.convoy.gateMps : T.convoy.roadFromM + s * T.convoy.roadMps;
+}
+
 /** A number that runs from one end to the other over a sea shot, setting off or settling slowly. */
 export function seaRun(name: ShotName, table: Record<string, number[]>, s: number): number {
   const [from, to] = table[name] ?? [0, 0];

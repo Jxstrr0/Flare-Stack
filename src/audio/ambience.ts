@@ -50,6 +50,22 @@ export function playShot(ctx: AudioContext, buffer: AudioBuffer, level: number, 
   src.start(at);
 }
 
+/** Every recording fetched so far, by its path: the rig's own sounds and rig move day's share them. */
+const files = new Map<string, Promise<AudioBuffer>>();
+
+/** Fetches and decodes a recording once; one that fails is tried again the next time it's asked for. */
+export function loadSound(ctx: AudioContext, path: string): Promise<AudioBuffer> {
+  let file = files.get(path);
+  if (!file) {
+    file = fetch(path)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+      .then((bytes) => ctx.decodeAudioData(bytes));
+    files.set(path, file);
+    file.catch(() => files.delete(path));
+  }
+  return file;
+}
+
 /**
  * `out` is where everything plays (the machinery bus, under the incident
  * duck); `muffle` is the low-pass over the whole machinery bus that heavy
@@ -66,11 +82,6 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
   let wasStalled = false;
   let lastGroan = -Infinity;
   let lastMixAt = -Infinity;
-
-  const fetchBuffer = (path: string): Promise<AudioBuffer> =>
-    fetch(path)
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
-      .then((bytes) => ctx.decodeAudioData(bytes));
 
   // The kick's hiss: the flowline loop again, high-passed and pitched up.
   function startHiss(buffer: AudioBuffer): void {
@@ -109,7 +120,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
   function load(): void {
     loaded = true;
     for (const sound of FLOOR_SOUNDS) {
-      fetchBuffer(floorFile(sound))
+      loadSound(ctx, floorFile(sound))
         .then((buffer) => {
           shots.set(sound, buffer);
           for (let i = waiting.length - 1; i >= 0; i--) {
@@ -125,7 +136,7 @@ export function createAmbience(ctx: AudioContext, out: AudioNode, muffle: Biquad
     // before and after, so looping the middle stays seamless.
     const pad = t.loopPadSeconds;
     AMBIENT_LOOPS.forEach((name, i) => {
-      fetchBuffer(floorFile(name))
+      loadSound(ctx, floorFile(name))
         .then((buffer) => {
           const src = ctx.createBufferSource();
           src.buffer = buffer;
