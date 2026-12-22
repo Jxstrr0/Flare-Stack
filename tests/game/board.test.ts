@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { Board, BOARD_KEY, BOARD_URL, dayBefore, readBoardState, readDayBoard, type BoardWorld } from '../../src/game/board';
-import type { DailyRecord } from '../../src/game/daily';
+import { Board, BOARD_KEY, BOARD_URL, readBoardState, readDayBoard, type BoardWorld } from '../../src/game/board';
+import { dayBefore, type DailyRecord } from '../../src/game/daily';
 
 const TODAY = '2026-12-22';
 const YESTERDAY = '2026-12-21';
 
 /** A pretend phone and a pretend server that keeps the first score of each day. */
-function setUp(results: { date: string; score: number; assisted?: boolean }[] = []) {
+function setUp(results: { date: string; score: number; assisted?: boolean }[] = [], allowed = true) {
   const kept = new Map<string, string>();
   const calls: { path: string; body: Record<string, unknown> | null }[] = [];
   const scores = new Map<string, { name: string; score: number }>();
   const world = {
+    allowed,
     online: true,
     status: 200,
     now: new Date('2026-12-22T15:00:00Z'),
     record: { results: results.map((r) => ({ template: 'esker-01', verdict: 'clean', assisted: false, ...r })) } as DailyRecord,
   };
   const page: BoardWorld = {
+    allowed: world.allowed,
     storage: () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) }),
     now: () => world.now,
     record: () => world.record,
@@ -43,14 +45,14 @@ describe('the leaderboard on this phone', () => {
     const { board, kept, calls } = setUp([{ date: TODAY, score: 1200 }]);
     await board.send();
     expect(calls).toEqual([]);
-    await board.load(TODAY);
+    await board.refresh(TODAY);
     expect(calls).toEqual([{ path: TODAY, body: null }]);
     expect(kept.size).toBe(0);
   });
 
   it('joins under the name the server tidied, and sends the open days only', async () => {
     const { board, calls, kept } = setUp([{ date: '2026-12-19', score: 900 }, { date: YESTERDAY, score: 1100 }, { date: TODAY, score: 1200, assisted: true }]);
-    expect(await board.join(' Dusty ')).toBe(true);
+    expect(await board.join(' Dusty ')).toBe('');
     expect(board.name).toBe('Dusty');
     const sent = calls.filter((c) => c.body && 'score' in c.body);
     expect(sent.map((c) => c.path)).toEqual([YESTERDAY, TODAY]);
@@ -75,7 +77,6 @@ describe('the leaderboard on this phone', () => {
     world.online = false;
     world.record = { results: [{ date: TODAY, template: 'esker-01', score: 700, verdict: 'handedOver', assisted: false }] };
     await board.send();
-    expect(board.trouble).toBe('offline');
     expect(board.waiting(TODAY)).toBe(true);
     world.online = true;
     world.now = new Date('2026-12-23T15:00:00Z');
@@ -95,17 +96,44 @@ describe('the leaderboard on this phone', () => {
     world.status = 410;
     await board.send();
     expect(board.waiting(TODAY)).toBe(false);
-    expect(board.trouble).toBe('');
   });
 
   it('refuses a name the server refuses, and stays as it was', async () => {
     const { board } = setUp();
-    expect(await board.join('Rude')).toBe(false);
-    expect(board.trouble).toBe('name');
+    expect(await board.join('Rude')).toBe('name');
     expect(board.joined).toBe(false);
     await board.join('Dusty');
-    expect(await board.join('Rude')).toBe(false);
+    expect(await board.join('Rude')).toBe('name');
     expect(board.name).toBe('Dusty');
+  });
+
+  it('says so when the server turns the name down as a score goes up, until it is changed', async () => {
+    const { board, world } = setUp();
+    await board.join('Dusty');
+    world.record = { results: [{ date: TODAY, template: 'esker-01', score: 700, verdict: 'handedOver', assisted: false }] };
+    world.status = 422;
+    await board.send();
+    expect(board.refused).toBe(true);
+    expect(board.waiting(TODAY)).toBe(true);
+    world.status = 200;
+    await board.join('Slim');
+    expect(board.refused).toBe(false);
+    expect(board.waiting(TODAY)).toBe(false);
+  });
+
+  it('does nothing in a copy without a leaderboard, whatever is in storage there', async () => {
+    const { board, calls, kept } = setUp([{ date: TODAY, score: 1200 }], false);
+    kept.set(BOARD_KEY, JSON.stringify({ key: '23456789ABCDEFGH', name: 'Dusty', sent: [] }));
+    expect(board.joined).toBe(false);
+    await board.send();
+    await board.refresh(TODAY);
+    expect(calls).toEqual([]);
+  });
+
+  it('asks once when a board is wanted twice at the same moment', async () => {
+    const { board, calls } = setUp();
+    await Promise.all([board.refresh(TODAY), board.refresh(TODAY)]);
+    expect(calls).toHaveLength(1);
   });
 
   it('changes the name on a score that is already up, under the same key', async () => {
@@ -122,10 +150,10 @@ describe('the leaderboard on this phone', () => {
     const { board, world, kept, calls } = setUp([{ date: TODAY, score: 1200 }]);
     await board.join('Dusty');
     world.online = false;
-    expect(await board.leave()).toBe(false);
+    expect(await board.leave()).toBe('offline');
     expect(board.joined).toBe(true);
     world.online = true;
-    expect(await board.leave()).toBe(true);
+    expect(await board.leave()).toBe('');
     expect(calls.at(-1)!.path).toBe('forget');
     expect(board.joined).toBe(false);
     expect(kept.has(BOARD_KEY)).toBe(false);
@@ -133,11 +161,11 @@ describe('the leaderboard on this phone', () => {
 
   it('asks for a board at most once a minute', async () => {
     const { board, calls, world } = setUp();
-    await board.load(TODAY);
-    await board.load(TODAY);
+    await board.refresh(TODAY);
+    await board.refresh(TODAY);
     expect(calls).toHaveLength(1);
     world.now = new Date(world.now.getTime() + 61_000);
-    await board.load(TODAY);
+    await board.refresh(TODAY);
     expect(calls).toHaveLength(2);
   });
 

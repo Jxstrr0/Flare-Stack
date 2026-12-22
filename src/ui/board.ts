@@ -3,32 +3,37 @@
 // are in src/game/board.ts.
 
 import { t } from '../data/strings';
-import { board, dayBefore, NAME_MAX, type BoardRow } from '../game/board';
-import { resultFor, loadRecord, type DailyDate } from '../game/daily';
-import { el, setText } from './dom';
+import { board, NAME_MAX, type BoardRow, type Trouble } from '../game/board';
+import { dayBefore, type DailyDate } from '../game/daily';
+import { el, setData, setText } from './dom';
 import { num } from './format';
 import { createTabs } from './menu';
 
 /** One line on where the player stands that day: for the board, and for the report's score box. */
 export function placeLine(date: DailyDate): string {
   if (!board.joined) return t('board.notJoined');
+  if (board.refused) return t('board.trouble.name');
   const seen = board.seen(date);
   if (seen?.place != null) return t('board.place', { place: num(seen.place), players: num(seen.players) });
   return board.waiting(date) ? t('board.waiting') : t('board.noScore');
 }
 
-/** Your own row: the server never says which one it is, so it's matched here by name and score. */
-function isMine(row: BoardRow, date: DailyDate): boolean {
-  return board.joined && row.name === board.name && row.score === resultFor(loadRecord(), date)?.score;
+/** What it says under a day's list. */
+function underLine(date: DailyDate): string {
+  const seen = board.seen(date);
+  if (!seen) return board.trouble ? '' : t('board.loading');
+  if (seen.players === 0) return t(date === board.today() ? 'board.empty' : 'board.emptyBefore');
+  return board.joined ? placeLine(date) : t('board.players', { players: num(seen.players) });
 }
 
-function rowItem(row: BoardRow, date: DailyDate): HTMLElement {
-  const mine = isMine(row, date);
+/** One row. The server never says whose a row is, so your own is matched by your place and name. */
+function rowItem(row: BoardRow, place: number | null): HTMLElement {
+  const mine = row.rank === place && row.name === board.name;
   const marks = [mine ? t('board.you') : '', row.assisted ? t('report.assisted') : ''].filter(Boolean).join(' · ');
   return el('li', { class: 'board__row', 'data-mine': mine }, [
     el('span', { class: 'board__rank' }, [num(row.rank)]),
     el('span', { class: 'board__name' }, [row.name || t('board.nameless'), ...(marks ? [' ', el('small', {}, [marks])] : [])]),
-    el('span', { class: 'board__score' }, [num(row.score)]),
+    el('span', {}, [num(row.score)]),
   ]);
 }
 
@@ -36,18 +41,13 @@ function rowItem(row: BoardRow, date: DailyDate): HTMLElement {
 function dayPanel(date: DailyDate): { root: HTMLElement; sync(): void } {
   const list = el('ol', { class: 'board__rows' });
   const place = el('p', { class: 'overlay__fine' });
-  let drawn: unknown = null;
   return {
     root: el('div', { class: 'choices' }, [list, place]),
     sync() {
       const seen = board.seen(date);
-      if (seen !== drawn) {
-        drawn = seen;
-        list.replaceChildren(...(seen?.rows ?? []).map((r) => rowItem(r, date)));
-      }
-      list.hidden = !seen || seen.rows.length === 0;
-      const none = seen?.players === 0 ? t(date === board.today() ? 'board.empty' : 'board.emptyBefore') : '';
-      setText(place, seen ? none || (board.joined ? placeLine(date) : t('board.players', { players: num(seen.players) })) : board.trouble ? '' : t('board.loading'));
+      list.replaceChildren(...(seen?.rows ?? []).map((r) => rowItem(r, seen?.place ?? null)));
+      list.hidden = !list.firstChild;
+      setText(place, underLine(date));
       place.hidden = !place.textContent;
     },
   };
@@ -64,8 +64,9 @@ export function createBoardControls(): HTMLElement {
       { id: 'today', label: t('board.today'), content: [panels.today.root] },
       { id: 'yesterday', label: t('board.yesterday'), content: [panels.yesterday.root] },
     ],
-    (id) => void board.load(days[id as keyof typeof days]),
+    (id) => void board.refresh(days[id]),
   );
+  const refresh = (): void => void board.refresh(days[tabs.current()]);
 
   // Joining, or changing the name: one box for both.
   const about = el('p', { class: 'overlay__fine' }, [t('board.about')]);
@@ -88,6 +89,8 @@ export function createBoardControls(): HTMLElement {
 
   let renaming = false;
   let busy = false;
+  /** Why the name wasn't taken, or leaving didn't work. */
+  let refusal: Trouble = '';
   function sync(): void {
     panels.today.sync();
     panels.yesterday.sync();
@@ -98,20 +101,23 @@ export function createBoardControls(): HTMLElement {
     setText(as, t('board.as', { name: board.name }));
     setText(save, t(joined ? 'board.save' : 'board.join'));
     for (const button of [save, rename, leave]) button.disabled = busy;
-    setText(status, busy ? t('board.busy') : board.trouble ? t(`board.trouble.${board.trouble}`) : '');
-    status.dataset.tone = board.trouble && !busy ? 'warn' : 'ok';
+    const trouble = refusal || board.trouble;
+    setText(status, busy ? t('board.busy') : trouble ? t(`board.trouble.${trouble}`) : '');
+    setData(status, 'tone', trouble && !busy ? 'warn' : 'ok');
   }
   /** Runs a call with the buttons off; afterwards focus goes somewhere still on the page. */
-  async function run(call: () => Promise<boolean>, next: () => HTMLElement): Promise<void> {
+  async function run(call: () => Promise<Trouble>, next: () => HTMLElement): Promise<void> {
     if (busy) return;
     busy = true;
     sync();
-    const ok = await call();
+    refusal = await call();
     busy = false;
-    if (ok) renaming = false;
+    if (!refusal) renaming = false;
     sync();
-    (ok ? next() : box).focus({ preventScroll: true });
-    if (ok) void board.load(days[tabs.current() as keyof typeof days]);
+    if (!refusal) refresh();
+    const to = refusal ? box : next();
+    // On a failed Leave the box isn't showing: focus stays with the button.
+    (to.offsetParent ? to : leave).focus({ preventScroll: true });
   }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -138,11 +144,11 @@ export function createBoardControls(): HTMLElement {
     leave,
     status,
   ]);
-  board.listen(root, sync);
+  board.listen('page', sync);
   sync();
   // Nothing is fetched until the page with the board on it is opened.
   new IntersectionObserver((seen) => {
-    if (seen.some((s) => s.isIntersecting)) void board.send().then(() => board.load(days[tabs.current() as keyof typeof days]));
+    if (seen.some((s) => s.isIntersecting)) refresh();
   }).observe(root);
   return root;
 }

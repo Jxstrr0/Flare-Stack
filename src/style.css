@@ -3670,10 +3670,6 @@ button {
   overflow-wrap: anywhere;
 }
 
-.board__score {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Text under 16 px makes an iPhone zoom in on the box. */
 .board__box {
   font-size: 1rem;

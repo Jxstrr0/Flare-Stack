@@ -11,7 +11,8 @@
 // checks the name for rude words. The itch.io copy has no leaderboard, because
 // every itch game shares one storage area, where the key could be read.
 
-import { dailyDate, loadRecord, type DailyDate, type DailyRecord } from './daily';
+import { dailyDate, dayBefore, loadRecord, resultFor, type DailyDate, type DailyRecord } from './daily';
+import { ON_ITCH } from './onItch';
 import { newCloudCode, cleanCloudCode } from './save/cloud';
 
 /** The Worker's address for Flare Stack's boards (also in vite.config.ts's page policy). */
@@ -74,13 +75,10 @@ export function readDayBoard(data: unknown): DayBoard | null {
   return { players: d.players, rows, place: whole(d.place) ? d.place : null };
 }
 
-/** The day before a daily date. */
-export function dayBefore(date: DailyDate): DailyDate {
-  return new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-}
-
 /** What the class needs from the page, so the tests can stand in for it. */
 export interface BoardWorld {
+  /** False in the itch.io copy: no key is read there and nothing is sent. */
+  allowed: boolean;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   now: () => Date;
@@ -89,6 +87,7 @@ export interface BoardWorld {
 }
 
 const PAGE: BoardWorld = {
+  allowed: !ON_ITCH,
   fetch: (url, init) => fetch(url, init),
   storage: () => localStorage,
   now: () => new Date(),
@@ -99,18 +98,33 @@ const PAGE: BoardWorld = {
 export class Board {
   private state: BoardState | null = null;
   private readonly boards = new Map<DailyDate, { at: number; board: DayBoard }>();
-  private readonly listeners = new Map<() => void, Node>();
+  private readonly loading = new Map<DailyDate, Promise<void>>();
+  private readonly listeners = new Map<string, () => void>();
   private sending: Promise<void> | null = null;
-  /** Why the last call didn't work; '' when it did. */
+  /** Why the last board didn't load; '' when it did. */
   trouble: Trouble = '';
+  /** The server turned the name down when a score went up (its word list can grow): it needs changing. */
+  refused = false;
 
   constructor(private readonly world: BoardWorld = PAGE) {}
+
+  /** Whether this copy of the game has a leaderboard at all. */
+  get available(): boolean {
+    return this.world.allowed;
+  }
+
+  /** At the start of a visit: sends a score finished offline, now and whenever the connection comes back. */
+  start(): void {
+    if (!this.available) return;
+    void this.send();
+    window.addEventListener('online', () => void this.send());
+  }
 
   private get kept(): BoardState {
     if (!this.state) {
       let raw: string | null = null;
       try {
-        raw = this.world.storage().getItem(BOARD_KEY);
+        if (this.available) raw = this.world.storage().getItem(BOARD_KEY);
       } catch {
         // Storage blocked: not joined, as far as this visit knows.
       }
@@ -151,20 +165,17 @@ export class Board {
     return this.joined && this.pending().some((r) => r.date === date);
   }
 
-  /** Calls fn after every change, for as long as `node` is on the page. */
-  listen(node: Node, fn: () => void): void {
-    this.listeners.set(fn, node);
+  /** Calls fn after every change. One listener per place: a rebuilt screen's takes over from the old one's. */
+  listen(place: 'page' | 'report', fn: () => void): void {
+    this.listeners.set(place, fn);
   }
 
   private tell(): void {
-    for (const [fn, node] of this.listeners) {
-      if (node.isConnected) fn();
-      else this.listeners.delete(fn);
-    }
+    for (const fn of this.listeners.values()) fn();
   }
 
-  /** One call to the server. Sets `trouble`; null when there's no usable answer. */
-  private async call(path: string, body?: object): Promise<{ status: number; data: unknown } | null> {
+  /** One call to the server: its status (0 when it didn't answer) and what went wrong, if anything. */
+  private async call(path: string, body?: object): Promise<{ status: number; data: unknown; trouble: Trouble }> {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), WAIT_MS);
     try {
@@ -175,29 +186,35 @@ export class Board {
         referrerPolicy: 'no-referrer',
         signal: stop.signal,
       });
-      this.trouble = r.ok ? '' : r.status === 422 ? 'name' : 'failed';
-      return { status: r.status, data: r.ok ? await r.json() : null };
+      return { status: r.status, data: r.ok ? await r.json() : null, trouble: r.ok ? '' : r.status === 422 ? 'name' : 'failed' };
     } catch {
-      this.trouble = this.world.online() ? 'failed' : 'offline';
-      return null;
+      return { status: 0, data: null, trouble: this.world.online() ? 'failed' : 'offline' };
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private take(date: DailyDate, data: unknown): void {
+  private take(date: DailyDate, data: unknown): boolean {
     const board = readDayBoard(data);
     if (board) this.boards.set(date, { at: this.world.now().getTime(), board });
-    else this.trouble = 'failed';
+    return board !== null;
+  }
+
+  /** Sends anything waiting, then brings a day's board up to date. In that order: the server can only place a score it has. */
+  async refresh(date: DailyDate): Promise<void> {
+    if (!this.available) return;
+    await this.send();
+    if (!this.loading.has(date)) this.loading.set(date, this.load(date).finally(() => this.loading.delete(date)));
+    await this.loading.get(date);
   }
 
   /** Fetches a day's board unless it was read in the last minute. Asking sends this player's score, once it is on the board, and nothing else. */
-  async load(date: DailyDate): Promise<void> {
+  private async load(date: DailyDate): Promise<void> {
     const had = this.boards.get(date);
     if (had && this.world.now().getTime() - had.at < FRESH_MS) return;
-    const mine = this.kept.sent.includes(date) ? this.world.record().results.find((r) => r.date === date) : undefined;
+    const mine = this.kept.sent.includes(date) ? resultFor(this.world.record(), date) : null;
     const r = await this.call(date + (mine ? `?score=${mine.score}` : ''));
-    if (r?.status === 200) this.take(date, r.data);
+    this.trouble = r.trouble || (this.take(date, r.data) ? '' : 'failed');
     this.tell();
   }
 
@@ -225,46 +242,42 @@ export class Board {
       const r = await this.call(date, { key, name, score, assisted });
       // Left, or changed name, while the call was out: that call sorts it out.
       if (this.kept.key !== key) return;
-      if (!r) break;
+      this.refused = r.trouble === 'name';
       if (r.status === 200) this.take(date, r.data);
-      // 410: the server says that day is over, so there's nothing left to send.
-      else if (r.status === 410) this.trouble = '';
-      else break;
+      // 410: the server says that day is over, so there's nothing left to send. Anything else is tried again later.
+      else if (r.status !== 410) break;
       this.keep({ ...this.kept, sent: [...this.kept.sent, date].slice(-3) });
     }
     this.tell();
   }
 
-  /** Joins under a name, or changes it. False (see `trouble`) if the server didn't take it. */
-  async join(typed: string): Promise<boolean> {
+  /** Joins under a name, or changes it. Says what went wrong, or '' when the server took it. */
+  async join(typed: string): Promise<Trouble> {
     const r = await this.call('name', { name: typed });
-    const name = r?.status === 200 ? (r.data as { name?: unknown } | null)?.name : null;
-    if (typeof name !== 'string') {
-      this.tell();
-      return false;
-    }
+    if (r.trouble) return r.trouble;
+    const name = (r.data as { name?: unknown } | null)?.name;
+    if (typeof name !== 'string') return 'failed';
     // A score already up is sent again: the server keeps the score and takes the new name.
     await this.sending;
     this.keep({ key: this.kept.key ?? newCloudCode(), name, sent: [] });
     this.boards.clear();
+    this.refused = false;
     await this.send();
     this.tell();
-    return true;
+    return '';
   }
 
-  /** Leaves: the server deletes this player's scores, then the key goes. False if it couldn't. */
-  async leave(): Promise<boolean> {
+  /** Leaves: the server deletes this player's scores, then the key goes. Says what went wrong, or ''. */
+  async leave(): Promise<Trouble> {
     const { key } = this.kept;
-    if (!key) return true;
+    if (!key) return '';
     await this.sending;
     const r = await this.call('forget', { key });
-    const gone = r?.status === 200;
-    if (gone) {
-      this.keep({ key: null, name: '', sent: [] });
-      this.boards.clear();
-    }
+    if (r.trouble) return r.trouble;
+    this.keep({ key: null, name: '', sent: [] });
+    this.boards.clear();
     this.tell();
-    return gone;
+    return '';
   }
 }
 

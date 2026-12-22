@@ -740,7 +740,7 @@ async function boot(): Promise<void> {
       }),
     );
     count('daily_finished', { verdict: report.verdict, score });
-    if (!ON_ITCH) void board.send();
+    void board.send();
   }
 
   // --- Kill school (src/game/school.ts) ----------------------------------------
@@ -1052,11 +1052,8 @@ async function boot(): Promise<void> {
   registerServiceWorker();
   // Longlight Supporter: a yes or no from the account service (src/game/supporter.ts).
   if (!scene) startSupporter();
-  // A daily score finished offline goes up now, or when the connection comes back.
-  if (!scene && !ON_ITCH) {
-    void board.send();
-    window.addEventListener('online', () => void board.send());
-  }
+  // The daily tour's leaderboard: a score finished offline goes up (src/game/board.ts).
+  if (!scene) board.start();
   if (!paused && !session.planning && !title.shown) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.

@@ -12,7 +12,6 @@ import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport, type WellRun } from '../game/report';
 import { board } from '../game/board';
-import { ON_ITCH } from '../game/onItch';
 import { dailyDateOf, dailyScore, hoursOf, lineToBeat, resultFor, type DailyDate, type DailyRecord } from '../game/daily';
 import { placeLine } from './board';
 import { dayLabel, streakLine } from './daily';
@@ -403,12 +402,11 @@ export function createReport(hooks: {
   const dailyList = el('dl', { class: 'summary report__money' });
   const dailyStreak = el('p', { class: 'overlay__fine' });
   // Where the score stands on the leaderboard: it arrives after the report has opened, so it redraws by itself.
-  const dailyPlace = el('p', { class: 'overlay__fine', role: 'status', hidden: ON_ITCH });
-  let dailyShown: DailyDate | null = null;
+  const dailyPlace = el('p', { class: 'overlay__fine', role: 'status', hidden: !board.available });
   const syncPlace = (): void => {
-    if (dailyShown) setText(dailyPlace, placeLine(dailyShown));
+    if (shown?.daily) setText(dailyPlace, placeLine(shown.daily.date));
   };
-  board.listen(dailyPlace, syncPlace);
+  board.listen('report', syncPlace);
   const dailyBox = el('div', { class: 'report__daily', hidden: true }, [dailyTitle, dailyList, dailyPlace, dailyStreak]);
   const moneyTitle = el('h3', { class: 'overlay__subtitle' });
   const moneyList = el('dl', { class: 'summary report__money' });
@@ -534,7 +532,6 @@ export function createReport(hooks: {
       }
 
       dailyBox.hidden = !view.daily;
-      dailyShown = view.daily?.date ?? null;
       syncPlace();
       if (view.daily) {
         setText(dailyTitle, view.daily.title);
