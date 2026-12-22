@@ -19,6 +19,8 @@ import { newCloudCode, cleanCloudCode } from './save/cloud';
 export const BOARD_URL = 'https://scores.longlight.games/v1/flarestack/';
 export const BOARD_KEY = 'flarestack.board.v1';
 export const NAME_MAX = 12;
+/** More rows than the server ever sends (10): a broken answer can't fill the screen. */
+const ROWS_MAX = 50;
 const FRESH_MS = 60_000; // the server reads a board about once a minute too
 const WAIT_MS = 8000;
 
@@ -68,7 +70,7 @@ export function readDayBoard(data: unknown): DayBoard | null {
   const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   if (!whole(d.players) || !Array.isArray(d.rows)) return null;
   const rows: BoardRow[] = [];
-  for (const x of d.rows as Record<string, unknown>[]) {
+  for (const x of (d.rows as Record<string, unknown>[]).slice(0, ROWS_MAX)) {
     if (!x || !whole(x.rank) || !whole(x.score) || typeof x.name !== 'string') return null;
     rows.push({ rank: x.rank, name: x.name.slice(0, NAME_MAX), score: x.score, assisted: x.assisted === true });
   }
@@ -259,7 +261,7 @@ export class Board {
     if (typeof name !== 'string') return 'failed';
     // A score already up is sent again: the server keeps the score and takes the new name.
     await this.sending;
-    this.keep({ key: this.kept.key ?? newCloudCode(), name, sent: [] });
+    this.keep({ key: this.kept.key ?? newCloudCode(), name: name.slice(0, NAME_MAX), sent: [] });
     this.boards.clear();
     this.refused = false;
     await this.send();

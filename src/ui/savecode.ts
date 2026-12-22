@@ -15,7 +15,8 @@
 import { t } from '../data/strings';
 import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
-import { decodeSaveCode, encodeSaveCode, SaveCodeError } from '../game/save/code';
+import { encodeSaveCode, SaveCodeError } from '../game/save/code';
+import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
 import { appleMayClear, backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
 import type { SlotNo } from '../game/save/slots';
@@ -114,7 +115,7 @@ export function createSaveControls(
   const load = holdButton('loadCode', () => {
     let save: SaveData;
     try {
-      save = decodeSaveCode(box.value);
+      save = readSaveCode(box.value);
     } catch (err) {
       say(err instanceof SaveCodeError ? err.message : t('save.error.invalid'), 'warn');
       return;
@@ -204,7 +205,7 @@ export function createSaveControls(
         for (const { slot, code } of found) {
           if (slot === null || saves.some((s) => s.slot === slot)) continue;
           try {
-            saves.push({ slot, save: decodeSaveCode(code) });
+            saves.push({ slot, save: readSaveCode(code) });
           } catch (err) {
             const why = err instanceof SaveCodeError ? err.message : t('save.error.invalid');
             return tell(t('backup.fileBad', { n: slot, why }), 'warn');

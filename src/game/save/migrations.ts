@@ -508,6 +508,17 @@ function isGelBreak(gel: unknown): boolean {
   return gel === null || (isRecord(gel) && isNumber(gel.fullPsi) && isNumber(gel.pumpedBbl) && typeof gel.slow === 'boolean' && isNumber(gel.startedAt));
 }
 
+/** No number in a tour comes near this; a bent one this big can keep the clock busy for good. */
+const BIGGEST = 1e12;
+const inRange = (v: unknown, lo: number, hi: number): boolean => isNumber(v) && v >= lo && v <= hi;
+
+/** True if every number in a save is one the game could have reached. */
+function saneNumbers(v: unknown): boolean {
+  if (typeof v === 'number') return Math.abs(v) <= BIGGEST;
+  if (Array.isArray(v)) return v.every(saneNumbers);
+  return v === null || typeof v !== 'object' || Object.values(v).every(saneNumbers);
+}
+
 /** Brings any kept save up to the current version and checks its shape. Throws SaveFormatError. */
 export function migrate(input: unknown): SaveData {
   if (!isRecord(input)) throw new SaveFormatError('not an object');
@@ -533,6 +544,7 @@ export function migrate(input: unknown): SaveData {
  */
 function check(raw: Raw): SaveData {
   const { tour, faders, guide, well, career } = raw;
+  if (!saneNumbers(raw)) throw new SaveFormatError('a number out of range');
   if (!isRecord(tour) || tour.version !== CURRENT_VERSION) throw new SaveFormatError('tour version');
   if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string' || typeof tour.mode !== 'string') {
     throw new SaveFormatError('tour basics');
@@ -710,6 +722,11 @@ function check(raw: Raw): SaveData {
   }
   if (!isRecord(well) || well.id !== tour.wellId || !Array.isArray(well.layers) || well.layers.length === 0) {
     throw new SaveFormatError('well');
+  }
+  // The deepest well in the game is under 40,000 ft; the calendar is walked day by day.
+  const start = well.start;
+  if (!inRange(well.tdFt, 1, 100_000) || !isRecord(start) || !inRange(start.month, 1, 12) || !inRange(start.day, 1, 31) || !inRange(start.minute, 0, 1440)) {
+    throw new SaveFormatError('well numbers');
   }
   if (!isRecord(faders)) throw new SaveFormatError('faders');
   const kept: SavedFaders = { wob: 0, rotary: 0, pumps: 0, mud: 0, choke: 0 };

@@ -60,7 +60,9 @@ import {
   holdSaves,
   inputsFrom,
   loadSettings,
+  comeBack,
   loadWorkingSave,
+  setWorkingAside,
   newTour,
   payCareerWell,
   waitBreakupFor,
@@ -105,6 +107,8 @@ import { lamps } from './sim/alarms';
 import { getWell, type TourState } from './sim/tour';
 import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
+import { dropAside, putAside, readAside } from './game/save/aside';
+import { opens } from './ui/trial';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, lineOf, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { board } from './game/board';
 import { createDailyControls, dailyLine, runWaiting } from './ui/daily';
@@ -199,14 +203,34 @@ async function boot(): Promise<void> {
   let store: SlotStore | null = null;
   let slot: SlotNo = activeSlot();
   let session: Session;
+  /** A stored tour that wouldn't open waits to one side: the start screen and Saves say so. */
+  let aside = false;
   if (scene) session = sceneSession(scene, loadSettings());
   else {
     // The working copy in localStorage is the newest. Only without one (a
     // first visit, or a browser that kept IndexedDB but not localStorage)
     // does the boot wait for the slot.
-    const working = loadWorkingSave();
+    // Each has its trial run first (src/ui/trial.ts): one that wouldn't run
+    // is put aside, never written over, and the game starts without it.
+    let working = loadWorkingSave();
+    if (working && !opens(working)) {
+      setWorkingAside();
+      working = null;
+    }
     const record = working ? null : await (await storeReady)?.get(slot);
-    const save = working ?? record?.save ?? null;
+    const slotOpens = record !== null && record !== undefined && opens(record.save);
+    if (record && !slotOpens) putAside('tour', JSON.stringify(record.save));
+    let save = working ?? (slotOpens ? record.save : null);
+    // A tour put aside before an update that can open it comes back, if nothing has been played since.
+    if (!save || !hasProgress(save.tour.seconds)) {
+      const back = comeBack();
+      if (back && opens(back)) {
+        save = back;
+        dropAside('tour');
+      }
+    }
+    // Said only until the player has a tour going again.
+    aside = readAside('tour') !== null && !hasProgress(save?.tour.seconds ?? 0);
     session = save ? sessionFromSave(save, loadSettings()) : newTour(loadSettings());
   }
   // A resumed tour starts paused, so the player isn't dropped into it mid-kick.
@@ -461,6 +485,10 @@ async function boot(): Promise<void> {
       const result = await switchSlot(store, { slot, save: snapshot(session) }, target, Date.now());
       if (!result.ok) {
         screen.slotNote(t('slots.switchFailed'));
+        return;
+      }
+      if (result.save && !opens(result.save)) {
+        screen.slotNote(t('slots.wontOpen'));
         return;
       }
       slot = target;
@@ -718,7 +746,8 @@ async function boot(): Promise<void> {
     const raw = loadKept(key);
     if (raw === null) return null;
     try {
-      return migrate(raw);
+      const save = migrate(raw);
+      return opens(save) ? save : null;
     } catch {
       return null;
     }
@@ -921,6 +950,7 @@ async function boot(): Promise<void> {
     onSaves() {
       hideTitle();
       screen.openPage('saves', showTitle);
+      if (aside) screen.slotNote(t('slots.setAside'));
     },
     onSettings() {
       hideTitle();
@@ -981,7 +1011,7 @@ async function boot(): Promise<void> {
         : t('title.careerNew'),
       daily: !session.scene,
       dailyDetail: dailyDetail(),
-      savesDetail: t('slots.slot', { n: slot }),
+      savesDetail: aside ? t('slots.setAsideShort') : t('slots.slot', { n: slot }),
       news: newsFor(fresh),
     };
   }
@@ -1262,6 +1292,8 @@ async function boot(): Promise<void> {
   }
 
   function frame(now: number): void {
+    // Asked for first: one bad frame must not stop the ones after it.
+    requestAnimationFrame(frame);
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
     followLook();
@@ -1384,7 +1416,6 @@ async function boot(): Promise<void> {
     // mode) still draws.
     const menuUp = document.querySelector('.overlay:not([hidden])') !== null;
     stage?.frame({ state: session.tour, view: session.settings.view, paused: still || menuUp, graphics: session.settings.graphics, cabin: screen.cabin(), speedUp: speedUp(session.settings.speed), shake: session.settings.shake }, now);
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
@@ -1411,4 +1442,9 @@ async function boot(): Promise<void> {
   });
 }
 
-void boot();
+// The last net under a tour that stops the game from starting: put it aside
+// and start once more without it. With nothing left to move it stays stopped.
+boot().catch((err: unknown) => {
+  console.error(err);
+  if (sceneFromUrl(location.search) === null && setWorkingAside()) location.reload();
+});

@@ -5,6 +5,7 @@
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
 // it autosaves as it runs, so reloading can't undo a bad call.
 
+import { putAside, readAside } from './save/aside';
 import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
@@ -625,7 +626,6 @@ export function retryWell(session: Session): void {
   session.planning = needsPlan(tour, guide);
 }
 
-/** The saved session if there is one that still fits this version, or a new one. */
 /** The tour being played, from this browser's last autosave, or null if there's none that loads. */
 export function loadWorkingSave(): SaveData | null {
   const saved = read<unknown>(TOUR_KEY);
@@ -636,10 +636,34 @@ export function loadWorkingSave(): SaveData | null {
     return migrate(raw);
   } catch (err) {
     console.warn('Flare Stack: the saved tour could not be read; starting a new one', err);
+    setWorkingAside();
     return null;
   }
 }
 
+/** Puts the stored tour aside, so a new one never lands on top of it. True if there was one to move. */
+export function setWorkingAside(): boolean {
+  try {
+    const text = localStorage.getItem(TOUR_KEY);
+    if (text === null || !putAside('tour', text)) return false;
+    localStorage.removeItem(TOUR_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A tour put aside earlier that this version can read (an update came), or null. */
+export function comeBack(): SaveData | null {
+  try {
+    const text = readAside('tour');
+    return text === null ? null : migrate(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+/** The saved session if there is one that still fits this version, or a new one. */
 export function loadSession(): Session {
   const settings = loadSettings();
   const save = loadWorkingSave();

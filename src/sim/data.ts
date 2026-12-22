@@ -332,6 +332,17 @@ export function useSavedWell(well: WellSpec): void {
   savedWells.set(well.id, well);
 }
 
+/** Runs something that may load another save's well, then puts the well being played back. */
+export function keepingWells<T>(run: () => T): T {
+  const before = [...savedWells];
+  try {
+    return run();
+  } finally {
+    savedWells.clear();
+    for (const [id, well] of before) savedWells.set(id, well);
+  }
+}
+
 /** Back to the well files (a new tour starts). */
 export function forgetSavedWells(): void {
   savedWells.clear();

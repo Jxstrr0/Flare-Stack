@@ -77,7 +77,8 @@ export function dailySeed(date: DailyDate): string {
 
 /** The daily date a well id belongs to, or null for any other well. */
 export function dailyDateOf(wellId: string): DailyDate | null {
-  return WELL.exec(wellId)?.[1] ?? null;
+  const date = WELL.exec(wellId)?.[1];
+  return isDate(date) ? date : null;
 }
 
 export function isDailyWell(wellId: string): boolean {
@@ -143,6 +144,9 @@ export interface DailyRecord {
   longest?: number;
 }
 
+/** A real day, not only the shape of one: the streak counts back day by day. */
+const isDate = (v: unknown): v is DailyDate => typeof v === 'string' && DATE.test(v) && !Number.isNaN(dayNumber(v));
+
 /** Keeps a record sane: junk entries are dropped, old days trimmed. */
 export function cleanRecord(raw: unknown): DailyRecord {
   if (!raw || typeof raw !== 'object') return { results: [] };
@@ -150,7 +154,7 @@ export function cleanRecord(raw: unknown): DailyRecord {
   const results = Array.isArray(r.results)
     ? r.results.filter(
         (x): x is DailyResult =>
-          !!x && typeof x === 'object' && DATE.test(String(x.date)) && typeof x.score === 'number' && typeof x.template === 'string',
+          !!x && typeof x === 'object' && isDate(x.date) && Number.isFinite(x.score) && typeof x.template === 'string' && (x.verdict === undefined || typeof x.verdict === 'string'),
       )
     : [];
   for (const x of results) if (x.line && !isLine(x.line)) delete x.line;
