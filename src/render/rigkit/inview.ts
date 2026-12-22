@@ -93,7 +93,8 @@ const viewOf = (camera: THREE.Camera, out: THREE.Frustum): THREE.Frustum => out.
 /**
  * Makes every mesh under `root` draw only what the camera can see. `usual` is
  * the camera most looks are from (the driller's), which picks the best way to
- * cut each one. The meshes must not move.
+ * cut each one. The meshes must not move, but while `root.userData.drawAll`
+ * is set (the rig is in pieces: kitRig.ts takeApart) all of them is drawn.
  */
 export function drawInView(root: THREE.Object3D, usual: THREE.Camera): void {
   root.updateMatrixWorld(true);
@@ -109,6 +110,7 @@ export function drawInView(root: THREE.Object3D, usual: THREE.Camera): void {
     let cut: Slices | null = null;
     mesh.onBeforeRender = (_renderer, _scene, camera) => {
       const g = mesh.geometry;
+      if (root.userData.drawAll) return g.setDrawRange(0, Infinity);
       if (!cut || g.index !== cut.index) {
         // Not cut yet, or parts were hidden or brought back since: draw it all for now.
         g.setDrawRange(0, Infinity);

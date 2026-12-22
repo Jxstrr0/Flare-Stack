@@ -28,6 +28,7 @@ import render from '../../data/tuning/render.json';
 import type { BakedRig, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
+import { PARTS, sortCorners, type PieceBox } from '../move/parts';
 
 export interface KitManifest extends RigManifest {
   rig: string;
@@ -78,6 +79,7 @@ uniform vec3 uPuddle;
 uniform vec3 uPuddleSky;
 uniform float uWear;
 uniform vec3 uRustColour;
+uniform vec3 uOpen;
 varying float vUp;
 varying float vHeight;
 varying vec3 vWorld;
@@ -135,6 +137,36 @@ const SURFACE = `
 const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
 
+/**
+ * While the rig is taken apart (takeApart), every corner moves with its part.
+ * Only where it is drawn changes: the light, the dirt and the snow stay as
+ * they lie on it standing, so a mast on a truck looks like the same mast.
+ */
+const PART_HEAD = `#ifdef USE_PARTS
+attribute float aPart;
+uniform mat4 uParts[ ${PARTS.length} ];
+uniform vec2 uKeep[ ${PARTS.length} ];
+varying vec2 vKeep;
+#endif
+void main() {`;
+const PART_MOVE = `#ifdef USE_PARTS
+\tvec4 atRest = modelMatrix * vec4( transformed, 1.0 );
+\tvec2 keep = uKeep[ int( aPart + 0.5 ) ];
+\tvKeep = vec2( atRest.y - keep.x, keep.y - atRest.y );
+\tvec4 mvPosition = viewMatrix * ( uParts[ int( aPart + 0.5 ) ] * atRest );
+\tgl_Position = projectionMatrix * mvPosition;
+#else
+\t#include <project_vertex>
+#endif`;
+/** All of a part, from its lowest to its highest in the rig's frame, metres. */
+const WHOLE = new THREE.Vector2(-1e3, 1e3);
+
+/** Makes a shader's rig movable in parts, each cut off above and below what is kept of it (a tall mast rides in sections). */
+function movable(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader.replace('void main() {', PART_HEAD).replace('#include <project_vertex>', PART_MOVE);
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', '#ifdef USE_PARTS\nvarying vec2 vKeep;\n#endif\nvoid main() {\n#ifdef USE_PARTS\n\tif ( min( vKeep.x, vKeep.y ) < 0.0 ) discard;\n#endif');
+}
+
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
 export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): Promise<BakedRig> {
   const pack = packUrl(style);
@@ -190,6 +222,9 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     uPuddleSky: { value: new THREE.Color() },
     uWear: { value: 0 },
     uRustColour: { value: new THREE.Color(render.wear.rustColour) },
+    uParts: { value: PARTS.map(() => new THREE.Matrix4()) },
+    uKeep: { value: PARTS.map(() => WHOLE.clone()) },
+    uOpen: { value: new THREE.Color(0, 0, 0) },
   };
   const grey = new THREE.Color().setScalar(materials.textureGrey).convertSRGBToLinear().r;
   const specs = materials.materials as Record<string, Spec>;
@@ -205,6 +240,12 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
       m.userData.on = new THREE.Color(spec.colour);
       // The flare's pilot burns day and night; the rest follow the floods.
       m.userData.always = name === 'flare';
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uParts = shared.uParts;
+        shader.uniforms.uKeep = shared.uKeep;
+        movable(shader);
+      };
+      m.customProgramCacheKey = () => 'flarestack-kit-lamp';
       lampMaterials.push(m);
       return m;
     }
@@ -221,6 +262,7 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     const perMaterial = { uSnowable: { value: spec.snow }, uGrime: { value: spec.grime } };
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, shared, perMaterial);
+      movable(shader);
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', `varying float vUp;\nvarying float vHeight;\nvarying vec3 vWorld;\nvarying vec3 vNormalW;\nvoid main() {`)
         .replace(
@@ -240,7 +282,12 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
       } else {
         frag = frag.replace('#include <color_fragment>', `#include <color_fragment>${SURFACE}`).replace(
           'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );\n\t\treflectedLight.indirectDiffuse += lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;',
-          `vec3 lmDay = texture2D( lightMap, vLightMapUv ).rgb * uDay;
+          `vec3 lmDay = texture2D( lightMap, vLightMapUv ).rgb;
+\t\t#ifdef USE_PARTS
+\t\t\t// Ground that something stood on till the rig moved was baked in the dark: light it like the open pad.
+\t\t\tlmDay = mix( lmDay, max( lmDay, uOpen * 0.85 ), padSurface * ( 1.0 - smoothstep( 0.02, 0.4, lmDay.g / max( 0.01, uOpen.g ) ) ) );
+\t\t#endif
+\t\tlmDay *= uDay;
 \t\tvec3 lmNight = texture2D( uNightMap, vLightMapUv ).rgb * uNightTint * uNight * ${nightOverDay.toFixed(4)};
 \t\treflectedLight.indirectDiffuse += ( lmDay + lmNight ) * lightMapIntensity * RECIPROCAL_PI;`,
         );
@@ -274,9 +321,73 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     owned.push(mesh.geometry);
   });
   group.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  group.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+
+  /** The day light on open pad, well clear of everything: what the ground under a part takes once it has gone. */
+  function openLight(): void {
+    const pad = meshes.find((m) => (m.material as THREE.Material).name === 'pad');
+    const g = pad?.geometry;
+    const uv = g?.getAttribute('uv1');
+    if (!pad || !g?.index || !uv) return;
+    const at = g.getAttribute('position');
+    const want = new THREE.Vector3(kitSizes(style).padHalf * 0.25, ground, kitSizes(style).padHalf * 0.9);
+    const [mid, v] = [new THREE.Vector3(), new THREE.Vector3()];
+    let near = Infinity;
+    let spot: [number, number] = [0, 0];
+    for (let i = 0; i < g.index.count; i += 3) {
+      const three = [0, 1, 2].map((k) => g.index!.getX(i + k));
+      mid.set(0, 0, 0);
+      for (const c of three) mid.add(v.fromBufferAttribute(at, c));
+      const far = mid.divideScalar(3).applyMatrix4(pad.matrixWorld).distanceTo(want);
+      if (far >= near) continue;
+      near = far;
+      spot = [three.reduce((s, c) => s + uv.getX(c) / 3, 0), three.reduce((s, c) => s + uv.getY(c) / 3, 0)];
+    }
+    const one = document.createElement('canvas');
+    one.width = one.height = 1;
+    const draw = one.getContext('2d');
+    const image = day.image as HTMLImageElement;
+    draw?.drawImage(image, -Math.floor(spot[0] * image.width), -Math.floor(spot[1] * image.height));
+    const [r = 0, gr = 0, b = 0] = draw?.getImageData(0, 0, 1, 1).data ?? [];
+    shared.uOpen.value.setRGB(r / 255, gr / 255, b / 255, THREE.SRGBColorSpace);
+  }
+
+  /** Sorts every corner into its part, once, the first time the rig moves. */
+  let sorted = false;
+  function takeApart(which: ((paint: string, box: PieceBox) => number) | null, matrices: readonly THREE.Matrix4[] = [], keep: readonly (THREE.Vector2 | undefined)[] = []): void {
+    if (which && !sorted) {
+      sorted = true;
+      openLight();
+      for (const mesh of meshes) {
+        const g = mesh.geometry;
+        const paint = (mesh.material as THREE.Material).name;
+        const index = g.index!;
+        g.setAttribute('aPart', new THREE.BufferAttribute(sortCorners(g.getAttribute('position'), index.array, mesh.matrixWorld, (box) => which(paint, box)), 1));
+      }
+    }
+    matrices.forEach((m, i) => {
+      shared.uParts.value[i]?.copy(m);
+      shared.uKeep.value[i]?.copy(keep[i] ?? WHOLE);
+    });
+    if (apart === !!which) return;
+    apart = !!which;
+    // In pieces it can be anywhere: no leaving out what stands out of view (inview.ts).
+    group.userData.drawAll = apart;
+    for (const mesh of meshes) mesh.frustumCulled = !apart;
+    for (const m of made.values()) {
+      m.defines = apart ? { ...m.defines, USE_PARTS: '' } : {};
+      m.needsUpdate = true;
+    }
+  }
+  let apart = false;
+
   return {
     group,
     manifest,
+    takeApart,
     setLight(dayColour, nightLevel, snow, nightTint) {
       shared.uDay.value.copy(dayColour);
       if (nightTint) shared.uNightTint.value.copy(nightTint);

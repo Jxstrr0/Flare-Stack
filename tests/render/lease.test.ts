@@ -53,7 +53,7 @@ describe('crew change', () => {
 });
 
 function input(over: Partial<LeaseInput>): LeaseInput {
-  return { sunDeg: 30, hourOfDay: 12, dark: 0, time: 0, dt: 0.1, settled: false, lit: new THREE.Color(1, 1, 1), ...over };
+  return { sunDeg: 30, hourOfDay: 12, dark: 0, time: 0, dt: 0.1, towerGone: false, settled: false, lit: new THREE.Color(1, 1, 1), ...over };
 }
 
 describe('the lease', () => {

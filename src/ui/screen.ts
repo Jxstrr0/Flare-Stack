@@ -25,6 +25,7 @@ import { speedNow, type HeldBy, type KickSign, type SkipStop } from '../sim/cloc
 import { ackFor } from '../game/alarmack';
 import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
+import type { Stage } from '../render/stage';
 import type { Command } from './controls';
 import { act, getWell, type Action } from '../sim/tour';
 import { checkKillSheet, killedAndDead } from '../sim/killtour';
@@ -121,6 +122,8 @@ export interface ScreenHooks {
   onAck: () => void;
   /** Skip, on the blowout scene: straight to the report. */
   onSkipBlowout?: () => void;
+  /** Skip, on a rig move: straight to the well. */
+  onSkipMove?: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
   /** Save a backup file of every slot. */
@@ -188,9 +191,9 @@ export interface Screen {
   root: HTMLElement;
   /**
    * Draws the cab. `holdDone` keeps the end-of-tour card back while the 3D
-   * window plays the blowout scene.
+   * window plays the blowout scene; `moving` is the rig move it is playing.
    */
-  render(session: Session, paused: boolean, holdDone?: boolean): void;
+  render(session: Session, paused: boolean, holdDone?: boolean, moving?: Stage['moving']): void;
   /**
    * The landscape cab's controls as the last render left them, for the 3D
    * doghouse (src/render/cabin.ts); null in portrait.
@@ -946,11 +949,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBuildYard: () => hooks.onBuildYard(),
     onSponsor: (id, keep) => hooks.onSponsor(id, keep),
   });
-  // A blowout takes over the whole screen until the report (style.css, "The
-  // blowout scene"); this is the way past it. Hidden the rest of the time.
-  const skipBlowout = el('button', { class: 'blowout-skip', type: 'button', hidden: true }, [t('window.skipBlowout')]);
-  skipBlowout.addEventListener('click', () => hooks.onSkipBlowout?.());
-  cab.root.append(skipBlowout);
+  // A blowout and a rig move take over the whole screen (style.css, "Scenes");
+  // this is the way past them. Hidden the rest of the time.
+  const skipScene = el('button', { class: 'scene-skip', type: 'button', hidden: true });
+  skipScene.addEventListener('click', () => (root.dataset.scene === 'move' ? hooks.onSkipMove?.() : hooks.onSkipBlowout?.()));
+  // A rig move's cuts to black, and a line on what is going on.
+  const sceneFade = el('div', { class: 'scene-fade', hidden: true });
+  const sceneCaption = el('p', { class: 'scene-caption', role: 'status', hidden: true });
+  cab.root.append(sceneFade, sceneCaption, skipScene);
 
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),
@@ -1129,7 +1135,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           return;
       }
     },
-    render(session, paused, holdDone = false) {
+    render(session, paused, holdDone = false, moving = null) {
       const { tour, settings } = session;
       // The layout follows the phone's shape; the brake takes over in the cab.
       arrange(currentLayout(), isDesk());
@@ -1166,9 +1172,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       const { held } = speedNow(tour, settings.speed, ackFor(tour));
       const stopped = session.skipStopped;
       const heldText = held !== null ? heldLabel(held, view.mode) : stopped ? stoppedLabel(stopped.stop, view.mode, tour.mode === 'connection') : null;
-      cab.update(tour, settings.view, heldText === null ? view : { ...view, mode: heldText, held: true });
+      // A rig move plays in the window whichever view was up.
+      const showView = moving ? 'rig' : settings.view;
+      cab.update(tour, showView, heldText === null ? view : { ...view, mode: heldText, held: true });
       // Watching the Hole or Kill screen: the panel goes digital (style.css, "Digital screens").
-      setData(root, 'screens', settings.view === 'rig' ? 'false' : 'true');
+      setData(root, 'screens', showView === 'rig' ? 'false' : 'true');
       // The kill console up with a kick to kill: on a short phone it takes the gauges' room (style.css).
       setData(root, 'killing', settings.view === 'kill' && tour.mode === 'shutIn' && tour.killSheet !== null ? 'true' : 'false');
 
@@ -1396,7 +1404,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;
       plan.show(session, planning && !paused);
-      for (const part of [panel, cabLeft, cabCentre, cabRight]) setAttr(part, 'inert', paused || planning ? '' : null);
+      for (const part of [panel, cabLeft, cabCentre, cabRight]) setAttr(part, 'inert', paused || planning || (moving && part !== cabCentre) ? '' : null);
       if (paused && !wasPaused) resume.focus();
       wasPaused = paused;
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
@@ -1431,8 +1439,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       report.root.hidden = !done;
       // The window fills the screen while the scene plays (not underground: nothing comes up to see).
       const scene = !!tour.lost && !done;
-      skipBlowout.hidden = !scene;
-      setData(root, 'blowout', scene && tour.lost?.reason !== 'underground' ? 'on' : 'off');
+      setData(root, 'scene', moving ? 'move' : scene && tour.lost?.reason !== 'underground' ? 'blowout' : 'none');
+      skipScene.hidden = !scene && !moving;
+      sceneFade.hidden = sceneCaption.hidden = !moving;
+      if (moving) sceneFade.style.opacity = moving.fade.toFixed(2);
+      if (moving) setText(sceneCaption, t(`move.${moving.shot}`, { well: wellName(getWell(tour.wellId)) }));
+      if (scene || moving) setText(skipScene, t(moving ? 'window.skipMove' : 'window.skipBlowout'));
       if (done && !doneShown) report.show(devMarked(done, session));
       doneShown = !!done;
     },

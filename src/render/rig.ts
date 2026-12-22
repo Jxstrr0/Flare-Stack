@@ -77,6 +77,8 @@ import { drawInView } from './rigkit/inview';
 import { createRigPaint } from './paint';
 import { onShownLook } from '../game/rigLook';
 import { aimShot, shotHour, type Shot } from './shot';
+import { createRigMove, type MoveLook, type RigMove } from './move/move';
+import { moveWay, type MoveKind, type MoveWay } from './move/plan';
 
 /** The single's sizes (render.json), used before a scene picks its rig style. */
 const R0 = tuning.rig;
@@ -158,6 +160,12 @@ export interface RigScene {
    * it back in the seat. Cheap to call every frame.
    */
   setShot(shot: Shot | null): void;
+  /**
+   * Rig move day (src/render/move/): plays the move `t` seconds in, from its
+   * own cameras, until it is called with null: to the `pad`'s next well, or
+   * to another lease. Call it before update.
+   */
+  setMove(kind: MoveKind, t: number | null, pad?: boolean): void;
   /**
    * Draws the shaker camera's picture over the window just drawn
    * (src/render/shakercam.ts), when it shows: in the driller's seat, on rig
@@ -407,6 +415,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   let shot: Shot | null = null;
   /** The blowout's outside view while it plays (blowout.ts wideAt); a shot wins over it. */
   let wide: Shot | null = null;
+  /** Rig move day, while it plays: which version, how far in, and what this frame of it shows. */
+  let moveOn: { kind: MoveKind; pad: boolean; t: number; look: MoveLook | null } | null = null;
+  let mover: { move: RigMove; region: string | null; way: MoveWay } | null = null;
+  /** The shot or the rig move the scene is set for. */
+  const staged = (): Shot | null => shot ?? moveOn?.look?.shot ?? null;
+  /** The camera away from the seat, whoever has moved it there. */
+  const away = (): Shot | null => staged() ?? wide;
   /** The view from the edge of the lease, `t` seconds after the cut. */
   function wideShot(t: number): Shot {
     const V = tuning.blowout.wide;
@@ -959,15 +974,19 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const n = dayOfYear(clock.month, clock.day);
     // A shot's hour (the start screen's dusk, photo mode) wins over ?at=;
     // photo mode's Sunrise and Sunset find the hour from the tour's date and latitude.
-    const golden = shot?.golden;
-    const pinnedHour = golden ? hourAtSunDeg(n, tuning.sky.golden.photoSunDeg, golden === 'sunset', latitudeDeg) : (shotHour(shot) ?? atPin);
+    const view = staged();
+    const golden = view?.golden;
+    const pinnedHour = golden ? hourAtSunDeg(n, tuning.sky.golden.photoSunDeg, golden === 'sunset', latitudeDeg) : (shotHour(view) ?? atPin);
     const hour = pinnedHour ?? clock.hour + clock.minute / 60;
     skyHour = hour;
     // At the region's latitude: Grey Banks' short winter days, Frostbank's polar night.
     const elev = sunElevationDeg(n, hour, latitudeDeg);
     const look = skyAt(elev);
+    // With the derrick lying down or on the road its floods are off, till it stands again.
+    if (moveOn?.look && !moveOn.look.floods) look.floods = false;
     skyLight = Math.min(1, look.hemi / tuning.cabin.dayHemi);
-    const drawn = weatherAt(state.seed, clock.month, clock.day, hour, weatherPin);
+    // (A rig move's shots are hours apart; the weather holds so that the snow doesn't come and go between them.)
+    const drawn = weatherAt(state.seed, clock.month, clock.day, moveOn ? clock.hour : hour, weatherPin);
     // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
     const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
     // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
@@ -986,6 +1005,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // Nothing lies on a deck at sea to blow about.
       blow: offshoreSite ? 0 : base.blow,
     };
+    // A rig moves in a fair spell: no rain or fog, a light snow at most.
+    if (moveOn) Object.assign(w, { rain: 0, storm: 0, fog: 0, blow: 0, snowfall: Math.min(w.snowfall, 0.25), cloud: Math.min(w.cloud, 0.7) });
     // Cloud greys the sky toward an overcast as bright as the sky was, and
     // hides the sun and stars.
     if (w.cloud > 0) {
@@ -1066,6 +1087,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // the sky's glow, so dusk and dawn don't leave it black.
     const groundGlow = Math.max(0, 1 - look.sun / 1.6);
     groundMaterial.emissive.copy(groundMaterial.color).multiplyScalar(groundGlow);
+    if (moveOn) mover?.move.setGround?.(groundMaterial.color, groundGlow, w.cover, lit.copy(hemi.color).multiplyScalar(look.hemi * 1.6));
     landscape?.update({
       ground: groundMaterial.color,
       glow: groundGlow,
@@ -1104,7 +1126,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       snowfall: w.snowfall,
       // A helium well's gas doesn't burn: the flare stays at its pilot (ESKER.md, section 8).
       ventedBbl: state.pit.ventedBbl,
-      gasUnits: shot?.gasUnits ?? gasUnits(state),
+      gasUnits: staged()?.gasUnits ?? gasUnits(state),
       burn: shot?.flareBurn,
       farLight: farLight(state),
       lit,
@@ -1112,7 +1134,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       flicker: flickerClock,
       dt,
       wind,
-      settled: pinnedHour !== null,
+      settled: pinnedHour !== null && !moveOn,
     });
     // A lease under sodium reads cream, not orange, once the eye settles (as the bake has it).
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
@@ -1121,11 +1143,11 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud);
     if (gearUp) {
       mudPumps.update(state.live.spm, dt, stillNow);
-      pits.update({ gainBbl: pitGain(state), gasUnits: shot?.gasUnits ?? gasUnits(state), mud: mudNow, lit, floods: leaseFloods, dt, still: stillNow });
+      pits.update({ gainBbl: pitGain(state), gasUnits: staged()?.gasUnits ?? gasUnits(state), mud: mudNow, lit, floods: leaseFloods, dt, still: stillNow });
       mudFlow.update({
         flowOutBblMin: state.live.flowOutBblMin,
         returnsPct: state.live.returnsPct,
-        gasUnits: shot?.gasUnits ?? gasUnits(state),
+        gasUnits: staged()?.gasUnits ?? gasUnits(state),
         ropFtHr: state.live.ropFtHr,
         holeFt: state.holeDepthFt,
         oilMud: oilMud(state),
@@ -1139,7 +1161,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     lease.group.visible = useKit() && rigKind === 'baked';
     if (lease.group.visible) {
       lease.resize(pixelHeight, camera.fov);
-      lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit });
+      lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit, towerGone: !!moveOn?.look?.towerGone });
     }
     engines.group.visible = lease.group.visible;
     if (engines.group.visible) engines.update({ kw: state.lost ? 0 : powerKw(state.live, travel?.v ?? 0), lit, time: flickerClock, dt, still: stillNow });
@@ -1262,13 +1284,18 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     stillNow = still;
 
     placeSite(state);
+    playMove();
     light(state, dt);
     if (sea && siteWell && siteRegion) {
       // The waves the sim is drawing now; on the semi the water rises and
       // falls past the rig with the heave (still with reduced motion).
-      const hsM = seaNowFt(state, siteWell, siteRegion) * FT;
-      const heaveM = still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
-      sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value);
+      // A rig on the move waits for a calm sea, and floats higher or lower in it.
+      const moving = moveOn?.look?.sea;
+      const hsM = Math.min(seaNowFt(state, siteWell, siteRegion) * FT, moving?.calmM ?? Infinity);
+      const heaveM = moving ? -moving.upM : still ? 0 : (heaveNowFt(state, siteWell, siteRegion) * FT) * Math.sin((realClock * 2 * Math.PI) / tuning.sea.heavePeriodS);
+      sea.update(hsM, heaveM, still ? 0 : realClock, skyUniforms.uHorizon.value, moving?.sailedM, skyUniforms.uTop.value);
+      site?.raiseLegs(moving?.legsM ?? 0);
+      if (moving) mover?.move.float?.(sea, lit);
       seaLife?.update({ hourOfDay: skyHour, hsM, sea, dark: 1 - skyLight, lit, time: flickerClock, dt, still });
     }
     // On a trip the top drive runs to the floor work's own clock, which waits for the crew at the table.
@@ -1382,7 +1409,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         shutIn: modeShown !== null && state.mode === 'shutIn' && modeShown !== 'shutIn',
       },
       dt,
-      shakeOn && !still && !shot,
+      shakeOn && !still && !shot && !moveOn,
     );
     slipsSeated = work.slips === 1;
     modeShown = state.mode;
@@ -1403,7 +1430,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     wellControl.update({
       flowOutBblMin: state.live.flowOutBblMin,
       gpm: state.live.gpm,
-      gasUnits: shot?.gasUnits ?? gasUnits(state),
+      gasUnits: staged()?.gasUnits ?? gasUnits(state),
       shutIn: state.mode === 'shutIn',
       oilMud: oilMud(state),
       lit,
@@ -1456,19 +1483,69 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const cut = blow && lost && !shot ? wideAt(lost.times) : null;
     const was = wide;
     wide = cut !== null && sceneT >= cut ? wideShot(still ? 0 : sceneT - cut) : null;
-    if (was && !wide && !shot) sitDown();
-    if (shot || wide) applyShot();
+    if (was && !away()) sitDown();
+    if (away()) applyShot();
     else {
       fitZoom();
       aim();
     }
-    showGear(shot || wide ? camera : null);
+    showGear(away() ? camera : null);
+    dressForMove();
   }
+
+  const AT_REST = new THREE.Matrix4();
+  const alongside = new THREE.Vector3();
+  /** Rig move day: puts the rig's parts where the move has them, before anything is lit or drawn. */
+  function playMove(): void {
+    if (!moveOn || !baked) return;
+    const region = siteWell?.region ?? null;
+    const way = moveWay(siteKind, moveOn.pad);
+    if (!mover || mover.region !== region || mover.way !== way) {
+      if (mover) scene.remove(mover.move.group);
+      mover?.move.dispose();
+      mover = { move: createRigMove(yard, way, style, region, siteWell ? -airGapM(siteWell) : 0, small), region, way };
+      scene.add(mover.move.group);
+    }
+    const look = (moveOn.look = mover.move.update(moveOn.kind, moveOn.t, camera.aspect));
+    if (mover.move.which) baked.takeApart?.(mover.move.which, look.parts, look.keep);
+    // On a pad walk the drawworks and the name board go along with the mast.
+    const goes = look.whole ? alongside.setFromMatrixPosition(look.mast) : alongside.set(0, 0, 0);
+    hoist.setMast(look.whole ? AT_REST : look.mast);
+    hoist.group.position.copy(goes);
+  }
+  /** Nobody is on the floor and no pipe is in the hole while the rig moves; on the road none of the lease shows. */
+  function dressForMove(): void {
+    const look = moveOn?.look ?? null;
+    if (!look && !dressed) return;
+    dressed = !!look;
+    const { mast, floor, lease: onLease } = look?.shows ?? { mast: true, floor: true, lease: true };
+    if (mover) mover.move.group.visible = !!look;
+    hoist.group.visible = mast;
+    painter.board.visible = floor && !look?.whole;
+    if (seaLife) seaLife.group.visible = !look;
+    night.group.visible = onLease;
+    // The Arctic rig's windwalls are the first off and the last back on.
+    if (site && siteKind === 'arctic') site.group.visible = !look;
+    for (const o of [crew.group, tools.group, rotary.group, wellControl.group, ...(handler ? [handler.group] : [])]) o.visible = !look;
+    if (!look) return;
+    for (const o of [mudHose.mesh, loader.group, pennant, lampGroup]) o.visible = false;
+    // The shakers' work is too small to see from a move's cameras, and offshore so is all the mud gear under the deck.
+    mudFlow.group.visible = false;
+    if (look.sea) for (const g of gear) g.what.visible = false;
+    // On a pad walk the choke manifold is out of the rig's way.
+    if (look.whole) closing.mesh.visible = false;
+    if (!onLease) for (const o of [lease.group, engines.group, exhaust.group, ...gear.map((g) => g.what)]) o.visible = false;
+  }
+  let dressed = false;
 
   /** Lays this frame's shadows: the floor crew (not anyone up the derrick), the machines, the block and the trucks. `off`: who has left the rig in a blowout. */
   function castShadows(quillM: number, off: boolean[] | null): void {
     const S = tuning.shadows;
     shadows.begin(sunThrough);
+    if (moveOn?.look && mover) {
+      mover.move.shadows(shadows.add);
+      return shadows.end();
+    }
     crew.positions().forEach(([x, y, z], i) => {
       if (!off?.[i]) shadows.stand(x, y, z, S.handRadius, S.handHighM);
     });
@@ -1495,7 +1572,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     camera.updateProjectionMatrix();
     viewPx = { height, pixelRatio };
     shakerCam.resize(width, height, clearBand);
-    if (shot || wide) applyShot();
+    if (away()) applyShot();
     scaleParticles();
     // The frame bars sit on the window's edges whatever its shape.
     const halfH = Math.tan((baseFov / 2) * DEG) * 0.5;
@@ -1522,14 +1599,18 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     landscape?.setScale(pxPerM);
   }
   function applyShot(): void {
-    const view = shot ?? wide;
+    const view = away();
     if (!view) return;
     const fov = camera.fov;
     aimShot(camera, view);
+    // A move's cameras stand far out, some just over the sea: the sky's horizon goes with them.
+    if (moveOn) sky.position.copy(camera.position);
+    else sky.position.set(0, 0, 0);
     if (camera.fov !== fov) scaleParticles();
   }
   /** Back in the driller's seat after a shot. */
   function sitDown(): void {
+    sky.position.set(0, 0, 0);
     camera.position.set(cam.x, cam.y, cam.z);
     camera.up.set(0, 1, 0);
     camera.fov = baseFov;
@@ -1565,7 +1646,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       gazeYaw = on ? gaze.yawDeg : 0;
       gazePitch = on ? gaze.pitchDeg : 0;
       gazeZoom = on ? gaze.zoom : 1;
-      if (shot || wide) return;
+      if (away()) return;
       fitZoom();
       aim();
     },
@@ -1580,7 +1661,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     setCabin(input) {
       if (input) chokeOpen = input.knobs[2];
       // A shot stands outside the doghouse: no inside, no window frame (or its frost).
-      const seated = shot === null && wide === null;
+      const seated = away() === null;
       // Under the portrait window the console is out of sight until the head turns down to it: nothing drawn at rest.
       const lowest = pitch / DEG + gazePitch - camera.fov / 2;
       const seen = lowest < tuning.cabin.desk.seenDeg;
@@ -1603,9 +1684,24 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         frame.visible = true;
       }
     },
+    setMove(kind, t, pad = false) {
+      const was = moveOn;
+      moveOn = t === null ? null : { kind, pad, t, look: was?.look ?? null };
+      if (moveOn) {
+        cabin.group.visible = false;
+        frame.visible = false;
+      } else if (was) {
+        baked?.takeApart?.(null);
+        hoist.setMast(null);
+        hoist.group.position.set(0, 0, 0);
+        site?.raiseLegs(0);
+        frame.visible = true;
+        if (!shot) sitDown();
+      }
+    },
     drawMonitor(r, lite) {
       const fps = lite ? leaseTuning.shakerCam.liteFps : shakersBusy ? leaseTuning.shakerCam.fps : leaseTuning.shakerCam.quietFps;
-      if (shot || wide || !useKit() || rigKind !== 'baked' || fps <= 0) {
+      if (away() || !useKit() || rigKind !== 'baked' || fps <= 0) {
         shakerCam.reset();
         monitorOn = false;
         return false;
@@ -1647,6 +1743,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     dispose() {
       disposed = true;
       handler?.dispose();
+      mover?.move.dispose();
       for (const o of owned) o.dispose();
       site?.dispose();
       sea?.dispose();

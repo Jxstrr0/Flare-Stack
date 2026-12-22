@@ -3136,9 +3136,10 @@ button {
   display: none;
 }
 
-/* The blowout scene (src/render/blowout.ts): the window takes over the whole
-   screen, with the radio across the top like a subtitle, until the report. */
-.screen[data-blowout='on'] .cab {
+/* Scenes: the window takes over the whole screen. In a blowout
+   (src/render/blowout.ts) the radio runs across the top like a subtitle until
+   the report; a rig move (src/render/move/) has its own line at the bottom. */
+.screen:is([data-scene='blowout'], [data-scene='move']) .cab {
   position: fixed;
   inset: 0;
   z-index: 8; /* over the panel, under the cards (.overlay is 10) */
@@ -3147,11 +3148,11 @@ button {
 }
 
 /* Still laid out, so the view keeps the crew clear of the radio and Skip. */
-.screen[data-blowout='on'] :is(.cab__top, .cab__bottom) {
+.screen:is([data-scene='blowout'], [data-scene='move']) :is(.cab__top, .cab__bottom) {
   visibility: hidden;
 }
 
-.screen[data-blowout='on'] .radio-box {
+.screen[data-scene='blowout'] .radio-box {
   position: fixed;
   z-index: 8;
   top: calc(8px + env(safe-area-inset-top));
@@ -3160,7 +3161,36 @@ button {
   transform: translateX(-50%);
 }
 
-.blowout-skip {
+.scene-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+.scene-caption {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(var(--tap) + 24px + env(safe-area-inset-bottom));
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9), 0 0 12px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+/* Room beside Skip on a wide window. */
+@media (min-width: 44rem) {
+  .scene-caption {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    padding: 0 7rem;
+  }
+}
+
+.scene-skip {
   position: absolute;
   right: calc(8px + env(safe-area-inset-right));
   bottom: calc(8px + env(safe-area-inset-bottom));
@@ -3172,10 +3202,10 @@ button {
   background: var(--glass);
   font-weight: 600;
   /* A moment's wait, so a last tap on the controls can't skip the scene. */
-  animation: blowout-skip-in 0.3s 2s both;
+  animation: scene-skip-in 0.3s 2s both;
 }
 
-@keyframes blowout-skip-in {
+@keyframes scene-skip-in {
   from {
     visibility: hidden;
     opacity: 0;

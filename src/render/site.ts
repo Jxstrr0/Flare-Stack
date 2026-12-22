@@ -21,6 +21,8 @@ export type SiteKind = 'land' | 'jackup' | 'semi' | 'arctic';
 
 export interface SiteView {
   group: THREE.Group;
+  /** Rig move day: raises the jackup's legs through its hull, this many metres over where they stand on the seabed. */
+  raiseLegs(m: number): void;
   dispose(): void;
 }
 
@@ -83,14 +85,16 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
   group.name = `site-${kind}`;
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const add = (parts: THREE.BufferGeometry[], hex: string): void => {
+  const legsGroup = new THREE.Group();
+  group.add(legsGroup);
+  const add = (parts: THREE.BufferGeometry[], hex: string, to = group): void => {
     if (parts.length === 0) return;
     const g = mergeGeometries(parts);
     for (const p of parts) p.dispose();
     const m = paint(hex);
     geometries.push(g);
     materials.push(m);
-    group.add(new THREE.Mesh(g, m));
+    to.add(new THREE.Mesh(g, m));
   };
   // The hull's plan: x across, z from the V-door side to the doghouse side.
   const H = S.hull;
@@ -104,17 +108,24 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
     add([box(w, H.depthM, d, cx, DECK - 0.15 - H.depthM / 2, cz)], S.hullColour);
     // Three legs through the hull, from under the sea to high above the deck.
     const legs = S.jackupLegs.flatMap((p) => lattice(p.x, p.z, S.legSideM, seaM - 30, DECK + S.legAboveDeckM, S.bayM));
-    add(legs, S.legColour);
+    add(legs, S.legColour, legsGroup);
     add(S.jackupLegs.map((p) => box(S.legSideM + 2, 3, S.legSideM + 2, p.x, DECK + 1.5, p.z)), S.trimColour);
   } else if (kind === 'semi') {
     // The deck box, then four columns down into the sea and the braces
-    // between them above the water. The pontoons are under the surface.
+    // between them above the water, and the two pontoons it all floats on,
+    // which only show when it moves (src/render/move/afloat.ts).
     add([box(w, H.semiDepthM, d, cx, DECK - 0.15 - H.semiDepthM / 2, cz)], S.hullColour);
     const under = DECK - H.semiDepthM;
     const cols = S.semiColumns.map((p) => column(S.columnR, seaM - 25, under, p.x, p.z));
     const [a, b, c, e] = S.semiColumns.map((p) => new THREE.Vector3(p.x, (seaM + under) / 2 + 2, p.z));
+    const P = S.semiPontoon;
+    const pontoons = [...new Set(S.semiColumns.map((p) => p.x))].flatMap((x) => [
+      box(P.wideM, P.highM, P.toZ - P.fromZ, x, P.topM - P.highM / 2, (P.fromZ + P.toZ) / 2),
+      // Rounded ends.
+      ...[P.fromZ, P.toZ].map((z) => column(P.wideM / 2, P.topM - P.highM, P.topM, x, z)),
+    ]);
     const braces = [tube(a!, b!, 1.1), tube(c!, e!, 1.1), tube(a!, e!, 1.1), tube(b!, c!, 1.1)];
-    add([...cols, ...braces], S.columnColour);
+    add([...cols, ...braces, ...pontoons], S.columnColour);
   } else if (kind === 'arctic') {
     // Windwalls: tarped panels on the floor's two sides and the V-door end
     // up the lower derrick, with the V-door open, and skirts round the
@@ -147,6 +158,9 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
   }
   return {
     group,
+    raiseLegs(m) {
+      legsGroup.position.y = m;
+    },
     dispose() {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
