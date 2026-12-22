@@ -51,7 +51,8 @@ function gaugesNearZero(state: TourState): boolean {
 }
 
 /**
- * Both gauges read nothing and the mud is holding the well. An open choke
+ * Both gauges read nothing (or only the drillpipe does, on heavier mud
+ * outside it) and the mud is holding the well. An open choke
  * with the pumps off bleeds both gauges to zero while the well flows out
  * through it, so the open rock mustn't be pushing in by more than the
  * gauges could hide either (the first tour called that "Well's dead" with
@@ -59,8 +60,15 @@ function gaugesNearZero(state: TourState): boolean {
  */
 export function gaugesDead(state: TourState): boolean {
   const { poreMarginPpg, tvdFt } = state.live;
+  const near = drill.shutIn.deadWithinPsi;
   const pushingInPsi = -poreMarginPpg * wellTuning.psiPerFtPerPpg * tvdFt;
-  return gaugesNearZero(state) && pushingInPsi <= drill.shutIn.deadWithinPsi;
+  if (pushingInPsi > near) return false;
+  // Nothing on the casing but the drillpipe still reads: the mud outside the
+  // pipe is a touch heavier than the mud in it and pushes back up the string.
+  // No choke can bleed that off, so with mud in the pipe that holds the rock
+  // it counts as dead (balance run, 22 Dec 2026: a Grey Banks well sat at
+  // 54 psi for two hours, was opened up as live, and kicked on every trip).
+  return gaugesNearZero(state) || (state.live.casingPsi <= near && stringMarginPpg(state) >= -wellTuning.kill.trappedMarginPpg);
 }
 
 /**

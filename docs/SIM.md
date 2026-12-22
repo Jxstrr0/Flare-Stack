@@ -160,7 +160,9 @@ When kill mud is round the toolpush says to stop and read. Both gauges under
 read but the drillpipe's mud already holds the heaviest open rock that can
 flow (within `kill.trappedMarginPpg`), the choke was shut on the pumps' friction:
 the toolpush calls it trapped pressure and says to bleed it off, and once
-bled it stays off. Otherwise the formation is still winning: a new kill
+bled it stays off. If only the drillpipe reads, that is heavier mud outside the
+pipe pushing back up it, which no choke can bleed: that counts as dead too, as
+long as the mud in the pipe holds the rock. Otherwise the formation is still winning: a new kill
 sheet goes up and the kill runs again.
 
 **Coaching.** The toolpush watches the casing as the pumps come up (it
@@ -211,8 +213,8 @@ holds. Push takes about 0.3 ppg or more in heavy mud, and lighter mud has less
 to give (Kelbo, 21 Dec 2026: "Fair: careless trips bite"). The plan screen
 says which sections are too thin at the crew's pace, the toolpush says it
 again before the pipe moves, and the mud logger calls it at 2 bbl, when the
-hole stops taking its fill. For a day after a kick is killed the crew pumps
-the pipe out, which doesn't swab: kill mud only just balances the rock, and
+hole stops taking its fill. For a day after a kick is killed, and
+until new hole is drilled, the crew pumps the pipe out, which doesn't swab: kill mud only just balances the rock, and
 the same trip would kick again and again. Numbers in `trip.json`.
 
 ## Hook load and the brake (`hookload.ts`)

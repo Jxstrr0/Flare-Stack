@@ -14,7 +14,7 @@ import {
   type KillSheet,
 } from '../../src/sim/kill';
 import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
-import { kickReport, killedAndDead } from '../../src/sim/killtour';
+import { gaugesDead, kickReport, killedAndDead } from '../../src/sim/killtour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -440,5 +440,20 @@ describe('a zone barely over the mud', () => {
     expect(s.killSheet!.mixPpg).toBeCloseTo(11.1, 9);
     const read = s.radio.calls.find((c) => c.key === 'radio.shutInRead');
     expect(read?.params?.kmw).toBeCloseTo(11.1, 9);
+  });
+});
+
+describe('pressure left on the drillpipe alone', () => {
+  it('is only heavier mud outside the pipe, so a well its mud holds counts as dead', () => {
+    // A Grey Banks well: 12.8 in the pipe, 12.87 outside, rock at 12.7. No choke bleeds the 54 psi off.
+    const s = createTour('practice', 'u-tube');
+    s.column.string = [{ ...s.column.string[0]!, ppg: 12.8 }];
+    Object.assign(s.live, { tvdFt: 15_000, annulusPpg: 12.87, staticMarginPpg: 0.17, poreMarginPpg: 0.17, sidppPsi: 54, casingPsi: 0 });
+    expect(gaugesDead(s)).toBe(true);
+    // Casing pressure can still be bled: not yet.
+    expect(gaugesDead({ ...s, live: { ...s.live, casingPsi: 40 } })).toBe(false);
+    // Mud in the pipe too light for the rock: the kill isn't done.
+    s.column.string[0]!.ppg = 12.5;
+    expect(gaugesDead(s)).toBe(false);
   });
 });
