@@ -97,6 +97,17 @@ const floor = (up: boolean): Ground => (x, z, yaw) => {
 
 export const FLOOR = floor(true);
 
+/** Where the slips' hand stands from a pipe they walk (x, z): beside it at the table, so the pipe in the slips is never in their way, then behind it. */
+export function besidePipe(at: readonly [number, number, number]): [number, number] {
+  const [near, far] = W.pipeRoundM as [number, number];
+  const k = smooth((Math.hypot(at[0], at[2]) - near) / (far - near));
+  const [ax, az] = W.pipeBeside as [number, number];
+  const [bx, bz] = W.pipeFrom as [number, number];
+  const turn = Math.atan2(az, ax) * (1 - k) + Math.atan2(bz, bx) * k;
+  const out = Math.hypot(ax, az) * (1 - k) + Math.hypot(bx, bz) * k;
+  return [Math.cos(turn) * out, Math.sin(turn) * out];
+}
+
 /** Facing the well from (x, z), radians. */
 const facing = (x: number, z: number): number => Math.atan2(-x, -z);
 
@@ -407,7 +418,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         const atWork = h.idleFor < W.leaveAfterS;
         const bar = job === 'slips' ? null : atTong(job, work.reach, work.torque);
         const [slipsX, slipsZ] = W.slipsAt as [number, number];
-        const [pipeX, pipeZ] = W.pipeFrom as [number, number];
+        const [pipeX, pipeZ] = pipe ? besidePipe(pipe.at) : [0, 0];
         const goal: GaitGoal = pipe
           ? { x: pipe.at[0] + pipeX, z: pipe.at[2] + pipeZ, heading: facing(pipeX, pipeZ) }
           : !atWork ? { x: spot[0], z: spot[2], heading: facing(spot[0], spot[2]) } : (bar ?? { x: slipsX, z: slipsZ, heading: facing(slipsX, slipsZ) });

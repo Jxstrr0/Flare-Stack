@@ -276,6 +276,25 @@ describe('the floor crew at work', () => {
     expect(jolt(at)).toBeLessThan(0.008);
     crew.dispose();
   });
+
+  it.each(['out', 'in', 'casing'] as const)('goes round the pipe standing in the slips, never through it (%s)', (job) => {
+    const crew = createCrew();
+    const work = createPipeWork('triple', true);
+    const i = jobs.indexOf('slips');
+    let nearest = Infinity;
+    let carried = 0;
+    for (let t = 0; t < 260; t += dt) {
+      const { floor } = work.step({ simQuillM: 19, connection: false, drilling: false, job, rpm: 0, roughneck: false, holding: crew.holding() }, dt, false);
+      crew.update(dt, t, floor, null, false);
+      const { gait, hold } = crew.hands()[i]!;
+      if (floor.crew.pipe && hold > 0.9) carried++;
+      nearest = Math.min(nearest, Math.hypot(gait.x, gait.z), ...gait.feet.map((f) => Math.hypot(f.x, f.z) + 0.1));
+    }
+    expect(carried).toBeGreaterThan(300);
+    // Half a pair of shoulders, the slips and room to spare.
+    expect(nearest).toBeGreaterThan(0.5);
+    crew.dispose();
+  });
 });
 
 describe('running from a blowout', () => {
