@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.44.0 (a leaderboard for the daily tour; a fairer Frostbank legend; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.45.0 (the rigs' steel makes way for the pipe; rig move day; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1067,3 +1067,11 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## A fairer Frostbank legend (1.2.44.0)
 
 - [x] The Frostbank legend's window is 20% narrower than the ordinary rock instead of 30% (balance run, 16 seeds a driver: careful, steady and skilled get home 12 or 13 times in 16, up from 6 or 7; reckless 5, up from 0)
+
+## The rigs' steel makes way for the pipe (1.2.45.0)
+
+- All five rigs are rebaked: no girts across the V-door face below the board, the ladder cage the right way round, a plank for the derrickhand, and no fixed drawworks or crown sheaves (the game builds moving ones). Racked pipe and the offshore deck are lighter for phones.
+
+## Rig move day (1.2.45.0)
+
+- [x] Rig move day (`docs/MOVE.md`): a skippable 3D scene as a career well spuds, by road, on foot across a pad, or under tow; whole the first time a rig works in a region, about ten seconds after that

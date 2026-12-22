@@ -1,6 +1,7 @@
 {
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
+    { "version": "1.2.45.0", "lines": ["news.rigMoveDay", "news.rigMoveDay2", "news.clearPipePath"] },
     { "version": "1.2.44.0", "lines": ["news.dailyLeaderboard", "news.dailyLeaderboard2", "news.frostbankLegend"] },
     { "version": "1.2.43.0", "lines": ["news.casingAfterKill", "news.pipeHandlerRebuilt", "news.pipeByHand"] },
     { "version": "1.2.42.0", "lines": ["news.sweetSpot", "news.ironRoughneck", "news.cabConsole"] },
