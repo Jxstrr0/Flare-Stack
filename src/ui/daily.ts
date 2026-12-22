@@ -85,8 +85,29 @@ function runWaiting(today: DailyDate): boolean {
   return typeof id === 'string' && dailyDateOf(id) === today;
 }
 
-export function createDailyControls(getSession: () => Session, hooks: DailyHooks): HTMLElement {
-  const today = dailyDate(new Date());
+export interface DailyControls {
+  root: HTMLElement;
+  /** Redraws the page if the day, today's result or the tour being played has changed since it was drawn. */
+  sync(): void;
+}
+
+export function createDailyControls(getSession: () => Session, hooks: DailyHooks): DailyControls {
+  const root = el('div', { class: 'choices', role: 'group', 'aria-label': t('daily.title') });
+  let drawn = '';
+  const sync = (): void => {
+    const today = dailyDate(new Date());
+    const mine = resultFor(loadRecord(), today);
+    const key = [today, mine?.score, getSession().tour.wellId, runWaiting(today)].join('|');
+    if (key === drawn) return;
+    drawn = key;
+    root.replaceChildren(...dailyPage(today, getSession, hooks));
+  };
+  sync();
+  return { root, sync };
+}
+
+/** The page's groups for one day. */
+function dailyPage(today: DailyDate, getSession: () => Session, hooks: DailyHooks): HTMLElement[] {
   const well = generateWell(dailyTemplate(today), dailySeed(today));
   const record = loadRecord();
   const mine = resultFor(record, today);
@@ -131,5 +152,5 @@ export function createDailyControls(getSession: () => Session, hooks: DailyHooks
   }
   children.push(el('p', { class: 'overlay__fine' }, [t('daily.rules')]));
   if (board.available) children.push(createBoardControls());
-  return el('div', { class: 'choices', role: 'group', 'aria-label': t('daily.title') }, children);
+  return children;
 }

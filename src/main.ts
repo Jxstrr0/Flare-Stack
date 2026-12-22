@@ -41,7 +41,7 @@ import type { FleetRefusal } from './game/fleet';
 import type { CompanyRefusal, SponsorId } from './game/company';
 import type { RigId } from './sim/data';
 import { buildReport, recordRun, runId, runOf, runsOn } from './game/report';
-import { runLines } from './ui/report';
+import { runLines, type NextTour } from './ui/report';
 import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
@@ -75,6 +75,8 @@ import {
   toSave,
   WELL_CHOICES,
   canRetry,
+  canPutBack,
+  putBack,
   retryWell,
   type WellChoice,
   TOUR_KEY,
@@ -126,7 +128,7 @@ import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createMenuBackdrop, createTitleScreen, newsSince, type TitleView } from './ui/title';
 import { startTier } from './render/tiers';
 import { wellName } from './game/wellname';
-import { createSound, type Bus } from './audio/synth';
+import { createSound, SILENT, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
 import { quietGestures } from './ui/gestures';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
@@ -334,20 +336,23 @@ async function boot(): Promise<void> {
       if (!session.planning) noteStarted('continue');
       saveSession(session);
     },
-    onRestart(): void {
+    nextTour(): NextTour {
       // On a daily tour, New tour goes back to the player's own tour (the
       // daily can't be started over: it waits, part-way, if unfinished).
-      if (isDaily() && !session.scene) {
-        leaveDaily();
-        return;
-      }
+      if (isDaily() && !session.scene) return 'myTour';
       // At Kill school it goes back to the list of kicks.
-      if (school) return openSchool();
+      if (school) return 'school';
       // A finished career well goes back to the job board, not to free play,
       // and so does a practice run of one.
-      if ((careerWell() && (session.tour.mode === 'done' || session.tour.mode === 'lost')) || (session.tour.practice && session.career)) {
+      return (careerWell() && ended(session.tour)) || (session.tour.practice && session.career) ? 'jobs' : 'again';
+    },
+    onRestart(): void {
+      const next = hooks.nextTour();
+      if (next === 'myTour') return leaveDaily();
+      if (next === 'school') return openSchool();
+      if (next === 'jobs') {
         payCareer();
-        openCareer(true);
+        openCareer(true, true);
         return;
       }
       // Free play keeps the career (it waits on the career screen).
@@ -605,6 +610,12 @@ async function boot(): Promise<void> {
       storeSlot();
       screen.showCareer(careerOpen, careerChange);
     },
+    onPutBack(): void {
+      if (!canPutBack(session)) return;
+      careerChange = null;
+      replaceTour(putBack(session));
+      openCareer(true, true);
+    },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
       sound.reset();
@@ -637,9 +648,9 @@ async function boot(): Promise<void> {
     // A practice run (retryWell) is on the career's rig but pays nothing into it.
     return session.career !== null && !session.scene && !session.tour.practice && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
   }
-  function openCareer(open: boolean): void {
+  function openCareer(open: boolean, onJobs = false): void {
     careerOpen = open;
-    screen.showCareer(open, careerChange);
+    screen.showCareer(open, careerChange, onJobs);
     if (open && session.career) sound.event('jobBoard', session.career.log.length);
     // The last legend well handed over: the finale plays once, over the career screen.
     if (open && session.career && !session.scene && finaleDue(session.career)) openFinale();
@@ -1335,7 +1346,7 @@ async function boot(): Promise<void> {
       sound.crew(crewVoicesFor(session));
     }
     // The machinery is shut down while the rig moves.
-    sound.update(session.tour, session.settings.sound, still || moving !== null);
+    sound.update(session.tour, session.settings.muted ? SILENT : session.settings.sound, still || moving !== null);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still || moving !== null, now);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false, moving);

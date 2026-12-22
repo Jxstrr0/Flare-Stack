@@ -26,6 +26,17 @@ function levelText(v: number): string {
   return v <= 0 ? t('sound.off') : t('sound.level', { pct: Math.round(v * 100) });
 }
 
+/** One tap for silence, and back to the sliders' own levels. Used on the pause card's front and on the Sound tab. */
+export function createMuteButton(getSession: () => Session, onChange: () => void): { button: HTMLButtonElement; sync(session: Session): void } {
+  const button = el('button', { class: 'choice', type: 'button' });
+  button.addEventListener('click', () => {
+    const s = getSession().settings;
+    s.muted = !s.muted;
+    onChange();
+  });
+  return { button, sync: (session) => setText(button, t(session.settings.muted ? 'sound.unmute' : 'sound.mute')) };
+}
+
 export function createSoundControls(
   getSession: () => Session,
   onChange: () => void,
@@ -37,7 +48,9 @@ export function createSoundControls(
     const input = el('input', { class: 'sound__slider', id, type: 'range', min: 0, max: 100, step: 10 });
     input.addEventListener('input', () => {
       const v = Number(input.value) / 100;
-      getSession().settings.sound[bus] = v;
+      const s = getSession().settings;
+      s.sound[bus] = v;
+      s.muted = false; // moving a slider is asking to hear it
       setText(value, levelText(v));
       input.setAttribute('aria-valuetext', levelText(v));
     });
@@ -65,15 +78,18 @@ export function createSoundControls(
     if (s.haptics) navigator.vibrate?.(70);
   });
 
+  const mute = createMuteButton(getSession, onChange);
   const root = el('div', { class: 'choices sound', role: 'group', 'aria-label': t('sound.title') }, [
     el('span', { class: 'choices__label' }, [t('sound.title')]),
     ...rows.map((r) => r.row),
+    mute.button,
     buzz,
   ]);
 
   return {
     root,
     sync(session) {
+      mute.sync(session);
       for (const r of rows) {
         const v = session.settings.sound[r.bus];
         // Don't fight a finger that is mid-drag.

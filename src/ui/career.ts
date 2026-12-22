@@ -29,7 +29,8 @@ type CareerTab = 'overview' | 'shop' | 'rigs' | 'crew' | 'job';
 export interface CareerScreen {
   root: HTMLElement;
   /** Shows the screen (open) or hides it. Cheap to call every frame: it redraws only on a change. */
-  show(session: Session, open: boolean, change: CareerChange | null): void;
+  /** `onJobs`: opens on the Jobs tab, for the way there from a finished well. */
+  show(session: Session, open: boolean, change: CareerChange | null, onJobs?: boolean): void;
 }
 
 export interface CareerHooks {
@@ -636,7 +637,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
 
   const screen: CareerScreen = {
     root,
-    show(session, open, last) {
+    show(session, open, last, onJobs = false) {
       shown = [session, open, last];
       const wasHidden = root.hidden;
       root.hidden = !open;
@@ -671,8 +672,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         else setText(title, t('career.start.title'));
       }
       if (wasHidden) {
-        // Each visit opens on the Overview, at the top.
-        tabs.select('overview', false);
+        // Each visit opens on the Overview (or the board, when that's what was asked for), at the top.
+        tabs.select(onJobs ? 'job' : 'overview', false);
         sheet.scrollTop = 0;
         title.focus({ preventScroll: true });
       }

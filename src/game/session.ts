@@ -13,7 +13,7 @@ import { kickReport } from '../sim/killtour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, putBackJob, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
@@ -58,6 +58,8 @@ export interface Settings {
   gauge: GaugeId;
   /** Volume sliders on the pause card: alarms, radio, machinery (0 off to 1 full). */
   sound: Volumes;
+  /** Everything silent, with the sliders left where they are (the pause card's Mute). */
+  muted: boolean;
   /** How the cab window draws the rig, and how often (pause card). */
   graphics: Graphics;
   /** The well the next tour starts on (the pause card's Next well choice). */
@@ -162,6 +164,7 @@ const DEFAULT_SETTINGS: Settings = {
   view: 'rig',
   gauge: 'ecd',
   sound: { ...DEFAULT_VOLUMES },
+  muted: false,
   graphics: { ...DEFAULT_GRAPHICS },
   // A new player starts on the guided first tour (plan v2).
   well: 'first',
@@ -356,6 +359,20 @@ export function takeOffer(session: Session, offer: Offer): void {
   session.faders = startingFaders(tour);
   session.tips = createTips(tour);
   session.planning = true;
+}
+
+/** True on a career well still on its plan screen: nothing is drilled, so the job can go back. */
+export function canPutBack(session: Session): boolean {
+  const { career, tour } = session;
+  return career !== null && session.planning === true && !tour.practice && !tour.chair && !WELL_CHOICES.includes(tour.wellId as WellChoice) && dailyDateOf(tour.wellId) === null;
+}
+
+/** Puts a job back on the board before spud. The board comes out the same: it's drawn from the career. Free play waits underneath. */
+export function putBack(session: Session): Session {
+  if (!session.career || !canPutBack(session)) return session;
+  // Worked out first: a new tour forgets the job's well.
+  const career = putBackJob(session.career, getWell(session.tour.wellId));
+  return { ...newTour(session.settings), career };
 }
 
 /**
@@ -705,7 +722,8 @@ export function loadSettings(): Settings {
   // Steady unless the player picked another pace (junk is Steady too).
   const pace: Pace = PACES.includes(saved.pace as Pace) ? (saved.pace as Pace) : 'steady';
   const rigMoves = saved.rigMoves !== false;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, pace };
+  const muted = saved.muted === true;
+  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

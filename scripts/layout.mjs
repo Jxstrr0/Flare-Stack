@@ -249,6 +249,18 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => pausePage(page, row),
   })),
+  {
+    // A career job on the plan screen: it can go back, and the New tour page says so.
+    name: 'job not spudded, new tour',
+    query: '?scene=seaPlan',
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => {
+      await page.click('.plan__menu');
+      await page.click('.overlay--cover .menu-item:has-text("New tour")');
+    },
+  },
+  // Part-way through a career well: why there's no starting again.
+  { name: 'career well, new tour', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'New tour') },
   // The plan to look back at part-way down a well (src/ui/planpage.ts).
   { name: 'pause card, well plan', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },
   { name: 'pause card, well plan, metric', query: '?scene=lateral', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },

@@ -830,6 +830,20 @@ export function payRent(career: Career, offer: Offer): Career {
   return offer.rentDollars ? { ...career, money: career.money - offer.rentDollars } : career;
 }
 
+/**
+ * A job put back before spud: what taking it changed is undone. A pad none of
+ * whose wells is drilled is off again, and a leased rig's rent comes back
+ * (only a legend's loan has one).
+ */
+export function putBackJob(career: Career, well: WellSpec): Career {
+  const legend = templateById(well.template ?? '')?.legend ?? false;
+  return {
+    ...career,
+    pad: career.pad?.done === 0 ? null : career.pad,
+    money: career.money + (legend && well.loan ? legendTuning.lease.dollars : 0),
+  };
+}
+
 /** Walks away from the pad part-way: the rest of its wells go, and so does some reputation. */
 export function quitPad(career: Career): Career {
   if (!career.pad) return career;

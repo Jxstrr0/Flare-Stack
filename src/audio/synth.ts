@@ -46,6 +46,9 @@ export const DEFAULT_VOLUMES: Volumes = {
   music: musicTuning.defaultVolume,
 };
 
+/** Every slider at zero: the pause card's Mute. */
+export const SILENT: Volumes = { alarms: 0, radio: 0, machinery: 0, music: 0 };
+
 export interface Sound {
   /** Call once a frame with the tour as it now stands. */
   update(state: TourState, volumes: Volumes, paused: boolean): void;
@@ -262,8 +265,8 @@ export function createSound(): Sound {
       // Thunder after the scene's lightning (render weather.ts lightningAt).
       const nowS = performance.now() / 1000;
       for (const clap of takeThunder()) rolling.push({ clap, due: nowS + clap.delayS });
-      // The music plays on the menus and plan screen too, where the rest is still.
-      if (engine) engine.buses.music.gain.setTargetAtTime(loudness(volumes.music), engine.ctx.currentTime, 0.05);
+      // Paused too: the music plays on the menus and the plan screen, and the office calls on the career screen.
+      if (engine) setVolumes(engine, volumes);
       if (paused) {
         // Nothing from the rig sounds under the pause cover, and the hum fades
         // out. The snapshot isn't kept, so whatever changed shows up on
@@ -292,7 +295,6 @@ export function createSound(): Sound {
       }
       const e = engine;
       if (e.ctx.state === 'suspended') void e.ctx.resume().catch(() => undefined);
-      setVolumes(e, volumes);
       const scene = sceneAmbient(performance.now() / 1000);
       sceneDrawing = scene !== null;
       // A repeat of a warning the driller acknowledged comes in quietly: no click, no voice.

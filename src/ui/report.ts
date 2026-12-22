@@ -346,6 +346,9 @@ function rows(report: WellReport, f: Formatter): [string, string][] {
   return out;
 }
 
+/** Where "another tour" leads from here (main.ts nextTour): a fresh well, the player's own tour after a daily, the job board or Kill school. */
+export type NextTour = 'again' | 'myTour' | 'jobs' | 'school';
+
 export interface ReportCard {
   root: HTMLElement;
   /** Fills the card for a finished well. */
@@ -355,6 +358,10 @@ export interface ReportCard {
 /** The end-of-well card: it covers the cab once the well is handed over or lost. */
 export function createReport(hooks: {
   onAgain: () => void;
+  /** Where onAgain goes, for the button to say. */
+  next?: () => NextTour;
+  /** The daily tour's leaderboard (a daily well only, where there is a board). */
+  onBoard?: (() => void) | undefined;
   /** Start the career. Offered ahead of another lesson when offerCareer says so (a lesson well handed over, no career yet). */
   onCareer?: () => void;
   offerCareer?: () => boolean;
@@ -427,8 +434,10 @@ export function createReport(hooks: {
   const explainNote = el('p', { class: 'overlay__fine' }, [t('explain.note')]);
   const explainList = el('div', { class: 'report__explain' });
   const explainBox = el('section', { class: 'report__explain-box', hidden: true }, [explainTitle, explainNote, explainList]);
-  const again = el('button', { class: 'big-button', type: 'button' }, [t('done.again')]);
+  const again = el('button', { class: 'big-button', type: 'button' }, [t('done.next.again')]);
   again.addEventListener('click', () => hooks.onAgain());
+  const toBoard = el('button', { class: 'choice report__retry', type: 'button', hidden: true }, [t('board.title')]);
+  toBoard.addEventListener('click', () => hooks.onBoard?.());
   // Try again: the same well and rock, for a lost well (a practice run on the career).
   const retry = el('button', { class: 'choice report__retry', type: 'button', hidden: true }, [t('report.retry')]);
   retry.addEventListener('click', () => hooks.onRetry?.());
@@ -479,7 +488,7 @@ export function createReport(hooks: {
           runsTitle,
           runsList,
           explainBox,
-          el('div', { class: 'report__actions' }, [careerBox, share, retry, again]),
+          el('div', { class: 'report__actions' }, [careerBox, share, toBoard, retry, again]),
           shareNote,
         ]),
       ]),
@@ -497,7 +506,8 @@ export function createReport(hooks: {
       const offer = hooks.offerCareer?.() ?? false;
       careerBox.hidden = !offer;
       again.className = offer ? 'choice report__retry' : 'big-button';
-      setText(again, t(offer ? 'done.lesson' : 'done.again'));
+      setText(again, offer ? t('done.lesson') : tDynamic(`done.next.${hooks.next?.() ?? 'again'}`));
+      toBoard.hidden = !view.daily || !board.available || !hooks.onBoard;
       setText(shareNote, '');
       setText(kicker, view.kicker);
       assisted.hidden = !view.assisted;

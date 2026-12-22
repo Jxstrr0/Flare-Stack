@@ -6,6 +6,7 @@ import drilling from '../data/tuning/drilling.json';
 import { annularVelocityFtMin } from '../sim/drilling';
 import { getWell, holeNow, type TourState } from '../sim/tour';
 import { showingTip, type TipState, type TipTarget } from '../game/tips';
+import type { Urgency } from '../sim/radio';
 import { formatter, type Units } from './format';
 
 export interface TipView {
@@ -14,6 +15,20 @@ export interface TipView {
   text: string;
   /** The control to ring (full tips only). */
   target: TipTarget | null;
+}
+
+/** How long a crew warning keeps the radio strip before a tip or a routine call may have it, ms. */
+const WARNING_HOLD_MS = 12_000;
+
+/**
+ * True while the crew's last warning keeps the radio strip (Kelbo, 22 Dec
+ * 2026: tips hid gas and pressure warnings): every warning for its first
+ * seconds, and danger for as long as it is the newest call. `sinceMs` is how
+ * long ago it came in.
+ */
+export function crewFirst(urgency: Urgency, sinceMs: number, newest: boolean): boolean {
+  if (urgency === 'info') return false;
+  return sinceMs < WARNING_HOLD_MS || (urgency === 'danger' && newest);
 }
 
 export function tipView(tips: TipState | null, tour: TourState, units: Units): TipView | null {

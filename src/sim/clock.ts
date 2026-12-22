@@ -308,10 +308,10 @@ export function advance(state: TourState, inputs: Inputs, realSeconds: number, s
   return ran;
 }
 
-/** The wall clock in the cab: month, day and time of day. */
-export function wallClock(state: TourState): { month: number; day: number; hour: number; minute: number } {
+/** The wall clock in the cab: month, day and time of day, now or at another second of the tour. */
+export function wallClock(state: TourState, seconds = state.seconds): { month: number; day: number; hour: number; minute: number } {
   const start = getWell(state.wellId).start;
-  const total = start.minute + Math.floor(state.seconds / 60);
+  const total = start.minute + Math.floor(seconds / 60);
   const days = Math.floor(total / 1440);
   const inDay = total - days * 1440;
   return {

@@ -22,7 +22,7 @@ import { REGIONS, chartDepthFt, tvdOfMd, type BitType, type WellSpec } from '../
 import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import { loadRecord } from '../game/daily';
-import type { Session } from '../game/session';
+import { canPutBack, type Session } from '../game/session';
 import { dailyPlan } from './daily';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { axisTicks, formatter } from './format';
@@ -37,7 +37,7 @@ export interface PlanScreen {
 const W = 200; // chart width in view-box units; height is the well's TD in feet
 const COLUMN = 30; // the rock column on the left
 
-export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void; onMenu: () => void }): PlanScreen {
+export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void; onMenu: () => void; onPutBack: () => void }): PlanScreen {
   let well: WellSpec | null = null;
   let choices: PlanChoices | null = null;
   let builtFor = '';
@@ -55,6 +55,9 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
   const title = el('h2', { id: 'plan-title', class: 'overlay__title', tabindex: -1 }, [t('plan.title')]);
   const menu = el('button', { class: 'choice plan__menu', type: 'button' }, [t('plan.menu')]);
   menu.addEventListener('click', () => hooks.onMenu());
+  // A career job not spudded yet can go back on the board.
+  const back = el('button', { class: 'choice plan__back', type: 'button', hidden: true }, [t('plan.putBack')]);
+  back.addEventListener('click', () => hooks.onPutBack());
   const wellLine = el('p', { class: 'plan__well' });
   // On a daily tour: what counts, and the time to beat (docs/DAILY.md).
   const daily = el('p', { class: 'overlay__note plan__daily', hidden: true });
@@ -301,6 +304,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
           el('h3', { class: 'overlay__subtitle' }, [t('plan.numbers')]),
           rows,
           budgetNote,
+          back,
         ]),
         ]),
         el('div', { class: 'plan__foot' }, [spud]),
@@ -499,6 +503,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       root.hidden = !open;
       if (!open) return;
       const { tour } = session;
+      back.hidden = !canPutBack(session);
       const key = `${tour.wellId}:${tour.seed}`;
       if (key !== builtFor) {
         builtFor = key;
