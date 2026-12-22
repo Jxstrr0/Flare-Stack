@@ -23,12 +23,13 @@
     ]
   },
   "mudHose": {
-    "about": "The mud hose (gear/mudhose.ts) from the gooseneck at the top of the standpipe to the top drive, on every rig v2 mast. It hangs from both ends in a loop, as long as leaves dropM of straight hose under the top drive's end with the top drive on the floor. gooseneck: where the pipe on the mast ends, off the front right leg at the standpipe's top (x and z from the leg, y over standpipeTop; tools/blender/rigkit/land.py). It meets the top drive at render.json rig.mudHoseAt. A stiff hose bellies out bellyShare wider at the bottom. It bends every linkM metres. It swings like a spring (swingHz, settling by swingDamp a second) when the top drive starts and stops (swingPerMps metres for each m/s) and by up to windM in a full wind. Each pump stroke sends three pulses down it, up to pulseM at fullPsi; pumps coming on straighten it by kickM.",
+    "about": "The mud hose (gear/mudhose.ts) from the gooseneck at the top of the standpipe to the top drive, on every rig v2 mast. It hangs from both ends in a loop, as long as leaves dropM of straight hose under the top drive's end with the top drive on the floor. gooseneck: where the pipe on the mast ends, off the front right leg at the standpipe's top (x and z from the leg, y over standpipeTop; tools/blender/rigkit/land.py). It meets the top drive at render.json rig.mudHoseAt. A stiff hose bellies out bellyShare wider at the bottom. It bends every linkM metres, short enough that the loop looks round. The red safety clamps sit clampM from each end. It swings like a spring (swingHz, settling by swingDamp a second) when the top drive starts and stops (swingPerMps metres for each m/s) and by up to windM in a full wind. Each pump stroke sends three pulses down it, up to pulseM at fullPsi; pumps coming on straighten it by kickM.",
     "radius": 0.078,
     "gooseneck": [-0.12, 0.35, -0.55],
     "dropM": 0.35,
     "bellyShare": 0.18,
-    "linkM": 0.55,
+    "linkM": 0.27,
+    "clampM": 0.55,
     "swingHz": 0.32,
     "swingDamp": 0.55,
     "swingPerMps": 0.16,
