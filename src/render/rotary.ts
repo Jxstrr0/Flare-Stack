@@ -157,7 +157,7 @@ export function createRotary(kit: MachineKit): Rotary {
   const pin = (angle: number): THREE.Vector3 => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(T.slipsRadius * 0.97);
   const hinge = pin(SEGMENTS[1]! + Math.PI / 3);
   for (const at of [hinge, pin((SEGMENTS[0]! + SEGMENTS[1]!) / 2)]) work.add(0, place(rod(0.014, 0.1, 6), 'bright', { at: [at.x, T.slipsHeight - 0.09, at.z], worn: 0.5 }));
-  const slips = work.build(kit.material);
+  const slips = work.build(kit.skinned);
   group.add(slips.mesh);
 
   return {
@@ -275,7 +275,7 @@ export function createFloorTools(
   const [parkX, parkZ] = TOOLS.tongPark as [number, number];
   const work = new Steelwork(ids.length * TONG_PARTS);
   ids.forEach((_, i) => addTong(work, i * TONG_PARTS));
-  const tongs = work.build(kit.material);
+  const tongs = work.build(kit.skinned);
   group.add(tongs.mesh);
   const partsOf = ids.map((_, i) => tongs.parts.slice(i * TONG_PARTS, (i + 1) * TONG_PARTS) as [THREE.Matrix4, THREE.Matrix4, THREE.Matrix4, THREE.Matrix4]);
   const at = ids.map(() => ({ x: 0, z: 0, angle: 0 }));

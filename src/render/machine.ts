@@ -384,8 +384,16 @@ export interface MachineLight {
 }
 
 export interface MachineKit {
-  /** The material; it works on plain, instanced and skinned meshes. */
+  /**
+   * The material, for plain meshes. `skinned`, `instanced` and `tinted`
+   * (instanced, each with a colour) are the same one for the other kinds of
+   * mesh: three.js sets a material up again each time it moves from one kind
+   * to another, many times a frame when they all shared this one.
+   */
   readonly material: THREE.MeshLambertMaterial;
+  readonly skinned: THREE.MeshLambertMaterial;
+  readonly instanced: THREE.MeshLambertMaterial;
+  readonly tinted: THREE.MeshLambertMaterial;
   /** Each surface's colour, live: the rig's paint writes these (paint.ts adoptColour). */
   readonly colours: Record<Surface, THREE.Color>;
   /** Placed parts merged into one mesh (one draw call). The kit frees it. */
@@ -434,8 +442,7 @@ export function createMachineKit(small = false, floorHalf = render.rig.floorHalf
     uFloorHalf: { value: floorHalf },
     uMud: { value: new THREE.Color() },
   };
-  const material = new THREE.MeshLambertMaterial({ name: 'machine' });
-  material.onBeforeCompile = (shader) => {
+  const compile: THREE.Material['onBeforeCompile'] = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `varying vec2 vMachineUv;\n${VERTEX_HEAD}\n\tvMachineUv = uv;`)
@@ -445,10 +452,21 @@ export function createMachineKit(small = false, floorHalf = render.rig.floorHalf
       .replace('#include <map_fragment>', SURFACE)
       .replace('#include <opaque_fragment>', SHINE);
   };
+  const material = new THREE.MeshLambertMaterial({ name: 'machine' });
+  const [skinned, instanced, tinted] = [0, 1, 2].map(() => {
+    const twin = new THREE.MeshLambertMaterial({ name: 'machine' });
+    twin.color = material.color; // the one colour object, so a change shows on all four
+    return twin;
+  }) as [THREE.MeshLambertMaterial, THREE.MeshLambertMaterial, THREE.MeshLambertMaterial];
+  const all = [material, skinned, instanced, tinted];
+  for (const one of all) one.onBeforeCompile = compile;
   const made: THREE.BufferGeometry[] = [];
 
   return {
     material,
+    skinned,
+    instanced,
+    tinted,
     colours,
     mesh(parts) {
       return new THREE.Mesh(this.keep(merge(parts)), material);
@@ -471,7 +489,7 @@ export function createMachineKit(small = false, floorHalf = render.rig.floorHalf
     },
     dispose() {
       for (const g of made) g.dispose();
-      material.dispose();
+      for (const one of all) one.dispose();
       picture.dispose();
     },
   };

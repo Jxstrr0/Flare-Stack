@@ -54,6 +54,20 @@ export class TrendRecorder {
 }
 
 /**
+ * How far along the box each sample of a full track sits, as text. It's the
+ * same for every reading and every redraw, so it's worked out once a width.
+ */
+const steps = new Map<number, readonly string[]>();
+function stepsAcross(width: number): readonly string[] {
+  let at = steps.get(width);
+  if (!at) {
+    at = Array.from({ length: TREND_SAMPLES }, (_, i) => (width - (width / (TREND_SAMPLES - 1)) * (TREND_SAMPLES - 1 - i)).toFixed(1));
+    steps.set(width, at);
+  }
+  return at;
+}
+
+/**
  * SVG polyline points for samples drawn left to right in a `width` x `height`
  * box, scaled between `min` (bottom) and `max` (top) and clamped to the box.
  * A full track spans the whole width; a short one sits at the right-hand end,
@@ -67,12 +81,12 @@ export function trendPoints(
   height: number,
 ): string {
   if (samples.length < 2 || max <= min) return '';
-  const step = width / (TREND_SAMPLES - 1);
-  const x0 = width - step * (samples.length - 1);
+  const across = stepsAcross(width);
+  const first = TREND_SAMPLES - samples.length;
   return samples
     .map((v, i) => {
       const f = Math.min(1, Math.max(0, (v - min) / (max - min)));
-      return `${(x0 + i * step).toFixed(1)},${(height - f * height).toFixed(1)}`;
+      return `${across[first + i]},${(height - f * height).toFixed(1)}`;
     })
     .join(' ');
 }
