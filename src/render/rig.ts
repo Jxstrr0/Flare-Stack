@@ -49,6 +49,7 @@ import { createClosing } from './gear/closing';
 import { createMudHose } from './gear/mudhose';
 import { createPits } from './gear/pits';
 import { createPumps } from './gear/pumps';
+import { floorHides } from './gear/hidden';
 import { createExhaust } from './exhaust';
 import { createLease } from './lease';
 import { createLoader } from './loader';
@@ -760,17 +761,30 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(closing.mesh);
   /** The mud gear is in the scene: rig v2's bake has loaded, with its stand-ins hidden. */
   let gearUp = false;
+  // Each machine and the box it moves in, measured once the bake is in.
+  const gear = [mudFlow.group, mudPumps.mesh, pits.group, closing.mesh].map((what) => ({ what, box: new THREE.Box3() }));
+  const inPicture = new THREE.Frustum();
+  const toPicture = new THREE.Matrix4();
+  const stackBox = new THREE.Box3(new THREE.Vector3(-2.5, -R.floorHeight, -1), new THREE.Vector3(2.5, -0.5, 1));
   /**
-   * What gets drawn: from the seat the floor hides all of it, but for a sliver
-   * of the pits on a rig with a low floor (Lite saves the triangles), so the
-   * rest waits for a shot from outside or for the shaker camera.
+   * What gets drawn. From the seat (null) the floor hides all of it, but for
+   * a sliver of the pits on a rig with a low floor (Lite saves the
+   * triangles). For a shot from outside or the shaker camera (`from`), only
+   * what is out of its picture or behind the rig floor is left out.
    */
-  function showGear(outside: boolean): void {
-    pits.group.visible = gearUp && (outside || (!small && R.floorHeight < gearTuning.pits.seenBelowFloorM));
-    mudFlow.group.visible = mudPumps.mesh.visible = closing.mesh.visible = gearUp && outside;
-    wellControl.showStack(outside);
+  function showGear(from: THREE.PerspectiveCamera | null): void {
+    if (from) {
+      from.updateMatrixWorld();
+      inPicture.setFromProjectionMatrix(toPicture.multiplyMatrices(from.projectionMatrix, from.matrixWorldInverse));
+    }
+    const seen = (box: THREE.Box3): boolean => from !== null && inPicture.intersectsBox(box) && !floorHides(from.position, box, R.floorHalf);
+    for (const { what, box } of gear) {
+      if (gearUp && box.isEmpty()) box.setFromObject(what).expandByScalar(0.3);
+      what.visible = gearUp && (from ? seen(box) : what === pits.group && !small && R.floorHeight < gearTuning.pits.seenBelowFloorM);
+    }
+    wellControl.showStack(seen(stackBox));
   }
-  showGear(false);
+  showGear(null);
   /** The driller's choke, 0 shut to 1 open (the cab's knob). */
   let chokeOpen = 0;
   // The mud hose up the mast to the top drive (its gooseneck is part of rig v2's bake).
@@ -1407,12 +1421,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const was = wide;
     wide = cut !== null && sceneT >= cut ? wideShot(still ? 0 : sceneT - cut) : null;
     if (was && !wide && !shot) sitDown();
-    showGear(!!(shot || wide));
     if (shot || wide) applyShot();
     else {
       fitZoom();
       aim();
     }
+    showGear(shot || wide ? camera : null);
   }
 
   /** Lays this frame's shadows: the floor crew (not anyone up the derrick), the machines, the block and the trucks. `off`: who has left the rig in a blowout. */
@@ -1566,7 +1580,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // Every post looks down on the lease: the country is out of the picture, and the stack too but from its own.
       const hidden = [cabin.group, frame, painter.board, ...(cellar ? [] : [wellControl.group]), ...(landscape ? [landscape.group] : [])].filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
-      showGear(true);
+      showGear(shakerCam.camera);
       const camFov = shakerCam.camera.fov;
       const pxPerM = leaseTuning.shakerCam.heightPx / (2 * Math.tan((camFov / 2) * DEG));
       snow.uniforms.uScale!.value = pxPerM;
@@ -1575,7 +1589,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       lease.resize(leaseTuning.shakerCam.heightPx, camFov);
       shakerCam.draw(r, scene, realClock, flickerClock, fps, shakersBusy);
       for (const o of hidden) o.visible = true;
-      showGear(!!(shot || wide));
+      showGear(null);
       scaleParticles();
       lease.resize(pixelHeight, camera.fov);
       monitorOn = shakerCam.box !== null;
