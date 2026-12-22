@@ -94,7 +94,9 @@ Pages on this public repo are free.
   Kelbo's OK. Allowed so far: the studio's assets host, this game's folder
   only (`https://assets.longlight.games/flarestack/`, Kelbo, 18 Dec 2026; files
   go in Jxstrr0/longlight-assets `files/flarestack/`, never deleted, a new name
-  per change, each with its credits row). The region music streams from it (`music/`, milestone 11).
+  per change, each with its credits row). The region music streams from it (`music/`, milestone 11). Also the daily
+  tour's leaderboard, this game's boards only
+  (`https://scores.longlight.games/v1/flarestack/`, Kelbo, 22 Dec 2026).
 
 ## Names, storage and versions
 
