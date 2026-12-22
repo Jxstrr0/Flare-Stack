@@ -4,92 +4,92 @@ Written by `BALANCE_REGION=superdeep npm run balance`: 6 seeds a template for ea
 
 | Well | Driver | Handed over | Lost returns (wells) | MWD dark (wells) | Kicks, median | Real minutes, median | Profit, median |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ossara-09 | Careful, water-based mud | 6 of 6 | 0 | 0 | 1 | 45 | $912k |
-| ossara-09 | Careful, oil-based mud | 6 of 6 | 2 | 0 | 1 | 42 | $915k |
-| ossara-09 | Greedy, water-based mud | 5 of 6 | 5 | 0 | 4 | 66 | $908k |
-| ossara-10 | Careful, water-based mud | 6 of 6 | 2 | 6 | 1.5 | 62 | $1,076k |
-| ossara-10 | Careful, oil-based mud | 6 of 6 | 1 | 6 | 1.5 | 53 | $1,294k |
-| ossara-10 | Greedy, water-based mud | 5 of 6 | 4 | 0 | 2.5 | 51 | $1,232k |
-| ossara-11 | Careful, water-based mud | 6 of 6 | 1 | 6 | 1 | 65 | $1,610k |
-| ossara-11 | Careful, oil-based mud | 6 of 6 | 0 | 6 | 1 | 51 | $1,609k |
-| ossara-11 | Greedy, water-based mud | 4 of 6 | 3 | 1 | 2 | 55 | $1,158k |
-| ossara-12 | Careful, water-based mud | 6 of 6 | 3 | 6 | 2.5 | 73 | $1,138k |
-| ossara-12 | Careful, oil-based mud | 6 of 6 | 2 | 6 | 2.5 | 56 | $1,138k |
-| ossara-12 | Greedy, water-based mud | 6 of 6 | 6 | 6 | 3 | 77 | $1,140k |
+| ossara-09 | Careful, water-based mud | 6 of 6 | 2 | 0 | 1.5 | 34 | $1,026k |
+| ossara-09 | Careful, oil-based mud | 6 of 6 | 2 | 0 | 1.5 | 32 | $1,029k |
+| ossara-09 | Greedy, water-based mud | 4 of 6 | 4 | 0 | 4 | 57 | $1,050k |
+| ossara-10 | Careful, water-based mud | 6 of 6 | 1 | 0 | 1.5 | 40 | $1,064k |
+| ossara-10 | Careful, oil-based mud | 6 of 6 | 2 | 0 | 2 | 44 | $1,057k |
+| ossara-10 | Greedy, water-based mud | 4 of 6 | 4 | 0 | 4.5 | 56 | $883k |
+| ossara-11 | Careful, water-based mud | 6 of 6 | 3 | 0 | 1.5 | 40 | $1,105k |
+| ossara-11 | Careful, oil-based mud | 6 of 6 | 2 | 0 | 2 | 42 | $1,105k |
+| ossara-11 | Greedy, water-based mud | 6 of 6 | 4 | 0 | 4 | 71 | $1,105k |
+| ossara-12 | Careful, water-based mud | 6 of 6 | 1 | 6 | 2.5 | 52 | $1,140k |
+| ossara-12 | Careful, oil-based mud | 6 of 6 | 1 | 6 | 2.5 | 46 | $1,140k |
+| ossara-12 | Greedy, water-based mud | 3 of 6 | 2 | 5 | 3 | 44 | $1,159k |
 
 ## Every run
 
 | Well | Driver | Outcome | Real min | Rig hours | Par hours | Kicks | Lost, bbl | MWD dark | Profit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ossara-09~bal-0 | Careful, water-based mud | handedOver | 48 | 228 | 170 | 1 | 0 | no | $918k |
-| ossara-09~bal-1 | Careful, water-based mud | handedOver | 38 | 210 | 166 | 0 | 0 | no | $898k |
-| ossara-09~bal-2 | Careful, water-based mud | handedOver | 39 | 213 | 168 | 0 | 0 | no | $908k |
-| ossara-09~bal-3 | Careful, water-based mud | handedOver | 46 | 223 | 165 | 1 | 0 | no | $893k |
-| ossara-09~bal-4 | Careful, water-based mud | handedOver | 70 | 466 | 169 | 1 | 0 | no | $915k |
-| ossara-09~bal-5 | Careful, water-based mud | handedOver | 44 | 221 | 170 | 1 | 0 | no | $916k |
-| ossara-10~bal-0 | Careful, water-based mud | handedOver | 87 | 258 | 199 | 2 | 9 | yes | $1,077k |
-| ossara-10~bal-1 | Careful, water-based mud | handedOver | 60 | 235 | 173 | 1 | 0 | yes | $933k |
-| ossara-10~bal-2 | Careful, water-based mud | handedOver | 64 | 252 | 198 | 2 | 0 | yes | $1,071k |
-| ossara-10~bal-3 | Careful, water-based mud | handedOver | 47 | 226 | 197 | 1 | 0 | yes | $1,524k |
-| ossara-10~bal-4 | Careful, water-based mud | handedOver | 113 | 347 | 199 | 5 | 242 | yes | $1,074k |
-| ossara-10~bal-5 | Careful, water-based mud | handedOver | 53 | 225 | 197 | 1 | 0 | yes | $1,517k |
-| ossara-11~bal-0 | Careful, water-based mud | handedOver | 69 | 248 | 205 | 1 | 0 | yes | $1,667k |
-| ossara-11~bal-1 | Careful, water-based mud | handedOver | 62 | 246 | 204 | 1 | 0 | yes | $1,657k |
-| ossara-11~bal-2 | Careful, water-based mud | handedOver | 129 | 311 | 205 | 4 | 17 | yes | $1,108k |
-| ossara-11~bal-3 | Careful, water-based mud | handedOver | 48 | 231 | 204 | 0 | 0 | yes | $1,557k |
-| ossara-11~bal-4 | Careful, water-based mud | handedOver | 68 | 253 | 204 | 2 | 0 | yes | $1,667k |
-| ossara-11~bal-5 | Careful, water-based mud | handedOver | 43 | 232 | 207 | 0 | 0 | yes | $1,564k |
-| ossara-12~bal-0 | Careful, water-based mud | handedOver | 71 | 289 | 211 | 3 | 30 | yes | $1,139k |
-| ossara-12~bal-1 | Careful, water-based mud | handedOver | 93 | 306 | 210 | 4 | 13 | yes | $1,136k |
-| ossara-12~bal-2 | Careful, water-based mud | handedOver | 75 | 288 | 210 | 2 | 125 | yes | $1,132k |
-| ossara-12~bal-3 | Careful, water-based mud | handedOver | 67 | 260 | 209 | 1 | 0 | yes | $1,711k |
-| ossara-12~bal-4 | Careful, water-based mud | handedOver | 51 | 245 | 212 | 1 | 0 | yes | $1,654k |
-| ossara-12~bal-5 | Careful, water-based mud | handedOver | 85 | 334 | 210 | 3 | 0 | yes | $1,134k |
-| ossara-09~bal-0 | Careful, oil-based mud | handedOver | 64 | 254 | 170 | 2 | 21 | no | $918k |
-| ossara-09~bal-1 | Careful, oil-based mud | handedOver | 35 | 210 | 166 | 0 | 0 | no | $1,366k |
-| ossara-09~bal-2 | Careful, oil-based mud | handedOver | 36 | 213 | 168 | 0 | 0 | no | $908k |
-| ossara-09~bal-3 | Careful, oil-based mud | handedOver | 44 | 223 | 165 | 1 | 0 | no | $893k |
-| ossara-09~bal-4 | Careful, oil-based mud | handedOver | 59 | 246 | 169 | 2 | 91 | no | $915k |
-| ossara-09~bal-5 | Careful, oil-based mud | handedOver | 40 | 221 | 170 | 1 | 0 | no | $916k |
-| ossara-10~bal-0 | Careful, oil-based mud | handedOver | 54 | 246 | 199 | 1 | 0 | yes | $1,628k |
-| ossara-10~bal-1 | Careful, oil-based mud | handedOver | 59 | 250 | 173 | 2 | 7 | yes | $933k |
-| ossara-10~bal-2 | Careful, oil-based mud | handedOver | 53 | 251 | 198 | 2 | 0 | yes | $1,071k |
-| ossara-10~bal-3 | Careful, oil-based mud | handedOver | 43 | 226 | 197 | 1 | 0 | yes | $1,523k |
-| ossara-10~bal-4 | Careful, oil-based mud | handedOver | 61 | 266 | 199 | 3 | 0 | yes | $1,074k |
-| ossara-10~bal-5 | Careful, oil-based mud | handedOver | 47 | 224 | 197 | 1 | 0 | yes | $1,514k |
-| ossara-11~bal-0 | Careful, oil-based mud | handedOver | 54 | 246 | 205 | 1 | 0 | yes | $1,661k |
-| ossara-11~bal-1 | Careful, oil-based mud | handedOver | 49 | 253 | 204 | 1 | 0 | yes | $1,669k |
-| ossara-11~bal-2 | Careful, oil-based mud | handedOver | 69 | 276 | 205 | 2 | 0 | yes | $1,108k |
-| ossara-11~bal-3 | Careful, oil-based mud | handedOver | 41 | 230 | 204 | 0 | 0 | yes | $1,554k |
-| ossara-11~bal-4 | Careful, oil-based mud | handedOver | 53 | 251 | 204 | 2 | 0 | yes | $1,664k |
-| ossara-11~bal-5 | Careful, oil-based mud | handedOver | 36 | 230 | 207 | 0 | 0 | yes | $1,556k |
-| ossara-12~bal-0 | Careful, oil-based mud | handedOver | 57 | 286 | 211 | 3 | 0 | yes | $1,139k |
-| ossara-12~bal-1 | Careful, oil-based mud | handedOver | 66 | 300 | 210 | 4 | 7 | yes | $1,136k |
-| ossara-12~bal-2 | Careful, oil-based mud | handedOver | 46 | 252 | 210 | 1 | 0 | yes | $1,698k |
-| ossara-12~bal-3 | Careful, oil-based mud | handedOver | 63 | 268 | 209 | 2 | 12 | yes | $1,130k |
-| ossara-12~bal-4 | Careful, oil-based mud | handedOver | 44 | 244 | 212 | 1 | 0 | yes | $1,649k |
-| ossara-12~bal-5 | Careful, oil-based mud | handedOver | 56 | 271 | 210 | 3 | 0 | yes | $1,134k |
-| ossara-09~bal-0 | Greedy, water-based mud | handedOver | 92 | 216 | 170 | 5 | 186 | no | $918k |
-| ossara-09~bal-1 | Greedy, water-based mud | handedOver | 19 | 117 | 166 | 0 | 0 | no | $790k |
-| ossara-09~bal-2 | Greedy, water-based mud | handedOver | 95 | 224 | 168 | 6 | 21 | no | $908k |
-| ossara-09~bal-3 | Greedy, water-based mud | handedOver | 85 | 211 | 165 | 5 | 231 | no | $893k |
-| ossara-09~bal-4 | Greedy, water-based mud | handedOver | 34 | 145 | 169 | 1 | 44 | no | $981k |
-| ossara-09~bal-5 | Greedy, water-based mud | lost | 48 | 110 | 170 | 3 | 135 | no | -$306k |
-| ossara-10~bal-0 | Greedy, water-based mud | handedOver | 42 | 159 | 199 | 2 | 24 | no | $715k |
-| ossara-10~bal-1 | Greedy, water-based mud | handedOver | 60 | 183 | 173 | 3 | 5 | no | $1,232k |
-| ossara-10~bal-2 | Greedy, water-based mud | lost | 41 | 153 | 198 | 2 | 4 | no | -$109k |
-| ossara-10~bal-3 | Greedy, water-based mud | handedOver | 33 | 131 | 197 | 1 | 0 | no | $881k |
-| ossara-10~bal-4 | Greedy, water-based mud | handedOver | 97 | 222 | 199 | 5 | 298 | no | $1,499k |
-| ossara-10~bal-5 | Greedy, water-based mud | handedOver | 66 | 195 | 197 | 4 | 0 | no | $1,313k |
-| ossara-11~bal-0 | Greedy, water-based mud | handedOver | 55 | 181 | 205 | 2 | 170 | no | $1,222k |
-| ossara-11~bal-1 | Greedy, water-based mud | handedOver | 56 | 180 | 204 | 2 | 201 | no | $1,214k |
-| ossara-11~bal-2 | Greedy, water-based mud | lost | 14 | 68 | 205 | 0 | 0 | no | -$495k |
-| ossara-11~bal-3 | Greedy, water-based mud | handedOver | 92 | 281 | 204 | 5 | 5 | no | $1,103k |
-| ossara-11~bal-4 | Greedy, water-based mud | lost | 42 | 153 | 204 | 2 | 0 | no | -$112k |
-| ossara-11~bal-5 | Greedy, water-based mud | handedOver | 59 | 193 | 207 | 3 | 0 | yes | $868k |
-| ossara-12~bal-0 | Greedy, water-based mud | handedOver | 70 | 213 | 211 | 3 | 7 | yes | $1,441k |
-| ossara-12~bal-1 | Greedy, water-based mud | handedOver | 137 | 325 | 210 | 7 | 15 | yes | $1,136k |
-| ossara-12~bal-2 | Greedy, water-based mud | handedOver | 79 | 222 | 210 | 3 | 105 | yes | $998k |
-| ossara-12~bal-3 | Greedy, water-based mud | handedOver | 75 | 203 | 209 | 2 | 16 | yes | $1,369k |
-| ossara-12~bal-4 | Greedy, water-based mud | handedOver | 185 | 301 | 212 | 3 | 28 | yes | $1,144k |
-| ossara-12~bal-5 | Greedy, water-based mud | handedOver | 50 | 194 | 210 | 3 | 3 | yes | $873k |
+| ossara-09~bal-0 | Careful, water-based mud | handedOver | 63 | 210 | 153 | 4 | 21 | no | $689k |
+| ossara-09~bal-1 | Careful, water-based mud | handedOver | 23 | 147 | 150 | 0 | 0 | no | $1,032k |
+| ossara-09~bal-2 | Careful, water-based mud | handedOver | 42 | 179 | 151 | 3 | 6 | no | $1,022k |
+| ossara-09~bal-3 | Careful, water-based mud | handedOver | 30 | 159 | 149 | 1 | 0 | no | $1,005k |
+| ossara-09~bal-4 | Careful, water-based mud | handedOver | 34 | 166 | 153 | 1 | 0 | no | $1,030k |
+| ossara-09~bal-5 | Careful, water-based mud | handedOver | 34 | 171 | 153 | 2 | 0 | no | $1,032k |
+| ossara-10~bal-0 | Careful, water-based mud | handedOver | 41 | 181 | 160 | 1 | 0 | no | $1,078k |
+| ossara-10~bal-1 | Careful, water-based mud | handedOver | 42 | 186 | 156 | 2 | 0 | no | $1,051k |
+| ossara-10~bal-2 | Careful, water-based mud | handedOver | 36 | 178 | 159 | 2 | 0 | no | $1,073k |
+| ossara-10~bal-3 | Careful, water-based mud | handedOver | 32 | 161 | 158 | 1 | 0 | no | $1,065k |
+| ossara-10~bal-4 | Careful, water-based mud | handedOver | 74 | 231 | 159 | 5 | 335 | no | $717k |
+| ossara-10~bal-5 | Careful, water-based mud | handedOver | 39 | 159 | 157 | 1 | 0 | no | $1,063k |
+| ossara-11~bal-0 | Careful, water-based mud | handedOver | 62 | 212 | 165 | 2 | 96 | no | $742k |
+| ossara-11~bal-1 | Careful, water-based mud | handedOver | 38 | 185 | 164 | 1 | 0 | no | $1,105k |
+| ossara-11~bal-2 | Careful, water-based mud | handedOver | 51 | 200 | 165 | 2 | 12 | no | $1,112k |
+| ossara-11~bal-3 | Careful, water-based mud | handedOver | 31 | 170 | 164 | 1 | 0 | no | $1,106k |
+| ossara-11~bal-4 | Careful, water-based mud | handedOver | 41 | 184 | 163 | 2 | 0 | no | $1,103k |
+| ossara-11~bal-5 | Careful, water-based mud | handedOver | 31 | 176 | 167 | 1 | 15 | no | $1,127k |
+| ossara-12~bal-0 | Careful, water-based mud | handedOver | 55 | 227 | 170 | 3 | 0 | yes | $766k |
+| ossara-12~bal-1 | Careful, water-based mud | handedOver | 58 | 230 | 170 | 3 | 0 | yes | $765k |
+| ossara-12~bal-2 | Careful, water-based mud | handedOver | 32 | 183 | 169 | 1 | 0 | yes | $1,142k |
+| ossara-12~bal-3 | Careful, water-based mud | handedOver | 59 | 210 | 169 | 2 | 37 | yes | $1,139k |
+| ossara-12~bal-4 | Careful, water-based mud | handedOver | 33 | 176 | 172 | 1 | 0 | yes | $1,159k |
+| ossara-12~bal-5 | Careful, water-based mud | handedOver | 49 | 210 | 170 | 3 | 0 | yes | $1,150k |
+| ossara-09~bal-0 | Careful, oil-based mud | handedOver | 36 | 176 | 153 | 2 | 50 | no | $1,033k |
+| ossara-09~bal-1 | Careful, oil-based mud | handedOver | 22 | 147 | 150 | 0 | 0 | no | $1,028k |
+| ossara-09~bal-2 | Careful, oil-based mud | handedOver | 35 | 171 | 151 | 2 | 65 | no | $1,022k |
+| ossara-09~bal-3 | Careful, oil-based mud | handedOver | 26 | 153 | 149 | 1 | 0 | no | $1,005k |
+| ossara-09~bal-4 | Careful, oil-based mud | handedOver | 32 | 166 | 153 | 1 | 0 | no | $1,030k |
+| ossara-09~bal-5 | Careful, oil-based mud | handedOver | 32 | 171 | 153 | 2 | 0 | no | $1,032k |
+| ossara-10~bal-0 | Careful, oil-based mud | handedOver | 43 | 189 | 160 | 2 | 0 | no | $1,078k |
+| ossara-10~bal-1 | Careful, oil-based mud | handedOver | 45 | 193 | 156 | 2 | 5 | no | $1,051k |
+| ossara-10~bal-2 | Careful, oil-based mud | handedOver | 45 | 202 | 159 | 3 | 0 | no | $715k |
+| ossara-10~bal-3 | Careful, oil-based mud | handedOver | 30 | 160 | 158 | 1 | 0 | no | $1,065k |
+| ossara-10~bal-4 | Careful, oil-based mud | handedOver | 70 | 222 | 159 | 5 | 143 | no | $717k |
+| ossara-10~bal-5 | Careful, oil-based mud | handedOver | 35 | 160 | 157 | 1 | 0 | no | $1,063k |
+| ossara-11~bal-0 | Careful, oil-based mud | handedOver | 49 | 196 | 165 | 2 | 435 | no | $1,114k |
+| ossara-11~bal-1 | Careful, oil-based mud | handedOver | 48 | 203 | 164 | 2 | 11 | no | $1,105k |
+| ossara-11~bal-2 | Careful, oil-based mud | handedOver | 57 | 214 | 165 | 3 | 0 | no | $742k |
+| ossara-11~bal-3 | Careful, oil-based mud | handedOver | 36 | 182 | 164 | 2 | 0 | no | $1,106k |
+| ossara-11~bal-4 | Careful, oil-based mud | handedOver | 37 | 184 | 163 | 2 | 0 | no | $1,103k |
+| ossara-11~bal-5 | Careful, oil-based mud | handedOver | 22 | 164 | 167 | 0 | 0 | no | $1,148k |
+| ossara-12~bal-0 | Careful, oil-based mud | handedOver | 48 | 236 | 170 | 4 | 0 | yes | $766k |
+| ossara-12~bal-1 | Careful, oil-based mud | handedOver | 79 | 289 | 170 | 5 | 2 | yes | $765k |
+| ossara-12~bal-2 | Careful, oil-based mud | handedOver | 30 | 184 | 169 | 1 | 0 | yes | $1,142k |
+| ossara-12~bal-3 | Careful, oil-based mud | handedOver | 51 | 210 | 169 | 2 | 0 | yes | $1,139k |
+| ossara-12~bal-4 | Careful, oil-based mud | handedOver | 29 | 176 | 172 | 1 | 0 | yes | $1,159k |
+| ossara-12~bal-5 | Careful, oil-based mud | handedOver | 44 | 210 | 170 | 3 | 0 | yes | $1,150k |
+| ossara-09~bal-0 | Greedy, water-based mud | lost | 13 | 58 | 153 | 2 | 0 | no | -$540k |
+| ossara-09~bal-1 | Greedy, water-based mud | handedOver | 67 | 136 | 150 | 3 | 0 | no | $1,103k |
+| ossara-09~bal-2 | Greedy, water-based mud | handedOver | 64 | 184 | 151 | 5 | 275 | no | $1,022k |
+| ossara-09~bal-3 | Greedy, water-based mud | lost | 51 | 164 | 149 | 6 | 2 | no | -$130k |
+| ossara-09~bal-4 | Greedy, water-based mud | handedOver | 70 | 204 | 153 | 5 | 123 | no | $687k |
+| ossara-09~bal-5 | Greedy, water-based mud | handedOver | 39 | 146 | 153 | 3 | 87 | no | $1,077k |
+| ossara-10~bal-0 | Greedy, water-based mud | lost | 52 | 104 | 160 | 1 | 0 | no | -$333k |
+| ossara-10~bal-1 | Greedy, water-based mud | handedOver | 41 | 171 | 156 | 4 | 0 | no | $1,051k |
+| ossara-10~bal-2 | Greedy, water-based mud | handedOver | 96 | 236 | 159 | 6 | 263 | no | $715k |
+| ossara-10~bal-3 | Greedy, water-based mud | handedOver | 77 | 217 | 158 | 9 | 1 | no | $710k |
+| ossara-10~bal-4 | Greedy, water-based mud | lost | 40 | 141 | 159 | 4 | 27 | no | -$166k |
+| ossara-10~bal-5 | Greedy, water-based mud | handedOver | 59 | 193 | 157 | 5 | 170 | no | $1,063k |
+| ossara-11~bal-0 | Greedy, water-based mud | handedOver | 94 | 183 | 165 | 5 | 423 | no | $1,114k |
+| ossara-11~bal-1 | Greedy, water-based mud | handedOver | 50 | 172 | 164 | 3 | 55 | no | $1,105k |
+| ossara-11~bal-2 | Greedy, water-based mud | handedOver | 72 | 199 | 165 | 4 | 155 | no | $1,112k |
+| ossara-11~bal-3 | Greedy, water-based mud | handedOver | 94 | 188 | 164 | 4 | 1 | no | $1,106k |
+| ossara-11~bal-4 | Greedy, water-based mud | handedOver | 49 | 175 | 163 | 4 | 0 | no | $1,103k |
+| ossara-11~bal-5 | Greedy, water-based mud | handedOver | 70 | 140 | 167 | 2 | 0 | no | $631k |
+| ossara-12~bal-0 | Greedy, water-based mud | lost | 16 | 122 | 170 | 2 | 0 | yes | -$251k |
+| ossara-12~bal-1 | Greedy, water-based mud | handedOver | 73 | 222 | 170 | 5 | 6 | yes | $765k |
+| ossara-12~bal-2 | Greedy, water-based mud | lost | 40 | 167 | 169 | 4 | 0 | yes | -$46k |
+| ossara-12~bal-3 | Greedy, water-based mud | handedOver | 47 | 161 | 169 | 2 | 1 | yes | $1,191k |
+| ossara-12~bal-4 | Greedy, water-based mud | handedOver | 86 | 193 | 172 | 5 | 169 | yes | $1,159k |
+| ossara-12~bal-5 | Greedy, water-based mud | lost | 15 | 67 | 170 | 2 | 0 | no | -$499k |
