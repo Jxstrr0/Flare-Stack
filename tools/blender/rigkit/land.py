@@ -78,7 +78,9 @@ def mast(r: Rig, lm: Builder, vl: Builder) -> None:
         y0, y1 = ys[k - 1], ys[k]
         for i in range(4):
             j = (i + 1) % 4
-            vl.angle(r.corner(i, y1), r.corner(j, y1), 0.1, "derrick")
+            # Below the board, a stand comes in through the V-door face.
+            if i != 2 or y1 > r.board_y + 1:
+                vl.angle(r.corner(i, y1), r.corner(j, y1), 0.1, "derrick")
             front = i == 0  # the face toward the doghouse stays open for the driller's view
             vdoor = i == 2 and y1 <= r.board_y - 1.5  # the V-door side is open where pipe comes in
             if front or vdoor:
@@ -99,16 +101,21 @@ def mast(r: Rig, lm: Builder, vl: Builder) -> None:
         vl.angle(b, mid, 0.075, "derrick")
     # Plan bracing across the mast every other panel (keeps the rails clear).
     for y in ys[2::2]:
-        if y > H - 0.5:
+        if y > H - 0.5 or y < r.board_y + 1:
             continue
         vl.angle(r.corner(3, y), (0.0, y, r.corner(3, y)[2] * 0.3), 0.06, "derrick")
         vl.angle(r.corner(2, y), (0.0, y, r.corner(2, y)[2] * 0.3), 0.06, "derrick")
 
-    # Top drive guide rails (the game's top drive rides on them), braced back to the V-door legs.
+    # Top drive guide rails (the game's top drive rides on them), braced back to
+    # the V-door legs; below the board each to its own side, clear of a stand's way in.
     for x in (-0.42, 0.42):
         vl.sweep([(-0.06, -0.09), (0.06, -0.09), (0.06, 0.09), (-0.06, 0.09)], (x, 2.2, r.rail_z), (x, H - 1.6, r.rail_z), "steel")
     for y in ys[1:]:
         if y > H - 1.6 or y < 2.2:
+            continue
+        if y < r.board_y + 1:
+            for x in (-1, 1):
+                vl.tube((x * 0.42, y, r.rail_z - 0.09), (x * r.half_at(y), y, r.rail_z - 0.09), 0.06, "steel")
             continue
         c = r.corner(3, y)
         d = r.corner(2, y)
@@ -120,8 +127,10 @@ def mast(r: Rig, lm: Builder, vl: Builder) -> None:
     racking_board(r, lm, vl)
     # Ladder with its safety cage up the left (V-door side) leg, a rest
     # platform every 9 m, up to the racking board and on to the crown.
-    lx, lz = r.corner(3, 0)[0] - 0.55, r.corner(3, 0)[2] + 0.2
-    vl.ladder(lx, 0.0, r.board_y + 1.2, lz, math.pi / 2, "rail")
+    # The derrickhand (src/render/rigkit/kitCrew.ts) climbs inside the cage and
+    # steps off at the board, where the cage ends.
+    lx, lz = r.corner(3, 0)[0] - 0.65, r.corner(3, 0)[2] + 0.2
+    vl.ladder(lx, 0.0, r.board_y + 1.2, lz, math.pi / 2, "rail", cage_r=0.4, cage_top=r.board_y)
     # The upper ladder follows the leg's lean in short straight flights.
     y = r.board_y + 1.2
     while y < H - 0.3:
@@ -172,15 +181,7 @@ def crown(r: Rig, lm: Builder, vl: Builder) -> None:
     # Water table: the deck on top of the mast.
     lm.box(t * 2, 0.22, t * 2, 0, H + 0.11, 0, "derrick")
     lm.box(t * 2 + 0.6, 0.05, t * 2 + 0.6, 0, H + 0.245, 0, "grating")
-    # Crown block: a frame with five sheaves side by side, and the fast-line sheave.
-    lm.box(1.6, 0.35, 1.1, 0, H + 0.45, 0, "steel")
-    for k in range(5):
-        x = -0.6 + k * 0.3
-        lm.cylinder(0.42, 0.12, x, H + 0.95, 0, "steel", axis="x", n=20)
-        vl.torus(0.42, 0.02, x, H + 0.95, 0, "steelDark", axis="x", n=20, m=4)
-    vl.pipe((-0.8, H + 0.95, 0), (0.8, H + 0.95, 0), 0.06, "chrome")
-    for x in (-0.82, 0.82):
-        lm.box(0.08, 0.95, 1.0, x, H + 0.85, 0, "steel")
+    # The crown block and its turning sheaves are the game's (src/render/hoist.ts).
     # Sheave guards and the gin pole (an A-frame for lifting the crown).
     for x in (-0.9, 0.9):
         vl.ibeam((x, H + 0.25, -0.9), (x * 0.3, H + 3.2, 0.0), 0.12, 0.1, "derrick")
@@ -219,7 +220,9 @@ def racking_board(r: Rig, lm: Builder, vl: Builder) -> None:
     lm.box(0.75, 0.06, out - 0.4, 0, y, (z0 + z1) / 2 - 0.2, "grating")
     vl.handrail([(-h - 0.6, y, z1), (-0.4, y, z1)], "rail", heights=(0.55, 1.1))
     vl.handrail([(0.4, y, z1), (h + 0.6, y, z1)], "rail", heights=(0.55, 1.1))
-    vl.handrail([(-0.38, y, z0 - 0.2), (-0.38, y, z1 + 0.25)], "rail", heights=(0.55, 1.1))
+    # The derrickhand's step from the ladder, outside the mast, onto the walkway to the well centre.
+    lm.slab(r.corner(3, 0)[0] + 0.15, -0.35, y - 0.06, y, z0 - 0.9, z0 - 0.3, "grating")
+    vl.handrail([(-0.38, y, z0 - 1.0), (-0.38, y, z1 + 0.25)], "rail", heights=(0.55, 1.1))
     vl.handrail([(0.38, y, z0 - 0.2), (0.38, y, z1 + 0.25)], "rail", heights=(0.55, 1.1))
     # Struts from the board back up to the mast.
     for x in (-h - 0.6, h + 0.6):
@@ -241,7 +244,8 @@ def racked_stands(r: Rig, lm: Builder, vl: Builder, y: float, h: float, z0: floa
                 z_top = top_z - 0.85 + row * 0.34
                 foot = (side * (1.05 + col * 0.26), 0.06, -2.4 + row * 0.26)
                 topp = (x_top, y + 0.4, z_top)
-                vl.pipe(foot, topp, 0.06, "pipe", n=6)
+                # Long, so cut for its light half as often as the rest.
+                vl.pipe(foot, topp, 0.06, "pipe", n=6, caps=False, segments=math.ceil(y / (vl.seg_len * 2)))
                 vl.pipe((topp[0], topp[1] - 0.35, topp[2]), topp, 0.085, "chrome", n=6)
 
 
@@ -277,25 +281,12 @@ def floor(r: Rig, lm: Builder, vl: Builder) -> None:
     for (x, z) in ((-3.6, -3.4), (3.4, -3.6)):
         lm.box(0.7, 0.55, 0.5, x, 0.28, z, "red")
         lm.cylinder(0.18, 0.45, x, 0.4, z, "steelDark", axis="x")
-        vl.pipe((x, 0.58, z), (x * 0.15, r.board_y + 1.0, -r.half_at(r.board_y)), 0.008, "dark")
-    # Drawworks on the right of the floor: skid, drum and guard, the AC
-    # motors with their blowers, the disc brake.
+        if x < 0:  # the right-hand one's line would cross the stands' way to the setback
+            vl.pipe((x, 0.58, z), (x * 0.15, r.board_y + 1.0, -r.half_at(r.board_y)), 0.008, "dark")
+    # The drawworks' skid on the right of the floor. The drum, motors, brakes and
+    # lines on it turn, so they are the game's (src/render/hoist.ts).
     dx, dz = 3.95, 1.0
     lm.slab(dx - 0.95, dx + 0.95, 0.0, 0.18, dz - 1.8, dz + 2.1, "steelDark")
-    lm.cylinder(0.48, 1.7, dx, 0.95, dz, "dark", axis="z", n=24)
-    vl.torus(0.62, 0.05, dx, 0.95, dz - 0.86, "steel", axis="z", n=24, m=5)
-    vl.torus(0.62, 0.05, dx, 0.95, dz + 0.86, "steel", axis="z", n=24, m=5)
-    lm.slab(dx - 0.85, dx + 0.85, 0.18, 1.75, dz - 1.6, dz - 0.95, "blue")
-    lm.slab(dx - 0.85, dx + 0.85, 0.18, 1.75, dz + 0.95, dz + 1.6, "blue")
-    lm.slab(dx - 0.2, dx + 0.85, 1.4, 1.55, dz - 0.95, dz + 0.95, "blue")  # drum guard top, open toward the well
-    lm.cylinder(0.42, 1.1, dx + 0.1, 0.65, dz + 2.15, "blue", axis="z", n=20)
-    lm.box(0.5, 0.55, 0.5, dx + 0.1, 1.25, dz + 2.15, "blue")
-    lm.box(0.4, 0.3, 0.4, dx + 0.1, 1.65, dz + 2.15, "steelDark")
-    vl.torus(0.45, 0.04, dx, 0.95, dz - 1.68, "steelDark", axis="z", n=20, m=4)
-    lm.box(0.3, 0.5, 0.18, dx - 0.35, 1.2, dz - 1.72, "red")  # brake caliper
-    # The fast line from the drum up to the crown, the dead line down to its anchor.
-    vl.pipe((dx - 0.45, 1.3, dz), (0.72, r.mast_h + 0.95, 0.0), 0.016, "dark", n=5)
-    vl.pipe((-0.72, r.mast_h + 0.95, 0.0), (-3.85, -0.6, -0.4), 0.016, "dark", n=5)
     # Doghouse walkway from the floor to the driller's cabin (the cabin itself is the game's).
     # 1.4 m wide, under the driller's seat (x 1.0), rails on both sides.
     lm.slab(0.3, 1.7, -0.3, 0.0, h, h + r.s["doghouseGap"], "grating")
@@ -481,8 +472,8 @@ def pipe_racks(r: Rig, lm: Builder, vl: Builder, zc: float) -> None:
                 for k in range(per - row):
                     x = sx * (1.5 + (k + row * 0.5) * rr * 2.05)
                     yy = y0 + rr + row * rr * 1.75
-                    vl.pipe((x, yy, zc - 4.9), (x, yy, zc + 4.9), rr, mat, n=8)
-                    vl.pipe((x, yy, zc + 4.3), (x, yy, zc + 4.9), rr * 1.3, "chrome", n=8)
+                    vl.pipe((x, yy, zc - 4.9), (x, yy, zc + 4.9), rr, mat, n=6, segments=3)
+                    vl.pipe((x, yy, zc + 4.3), (x, yy, zc + 4.9), rr * 1.3, "chrome", n=6, segments=1)
             y0 += rows * rr * 1.75 + rr * 0.6
 
 

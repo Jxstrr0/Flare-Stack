@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { HANDLER_SOUNDS, handlerFile } from '../../src/audio/handlersounds';
 import kit from '../../src/data/rig/kit.json';
 import { createMachineKit } from '../../src/render/machine';
-import { createHandler, createHandPipe, inTheWay } from '../../src/render/rigkit/handler';
-import { createPipeWork, layoutOf, type PipeWorkInput } from '../../src/render/rigkit/pipework';
+import { createHandler, createHandPipe } from '../../src/render/rigkit/handler';
+import { createPipeWork, type PipeWorkInput } from '../../src/render/rigkit/pipework';
 import type { KitStyle } from '../../src/render/rigkit/style';
 
 const STYLES = Object.keys(kit.rigs) as KitStyle[];
@@ -56,17 +56,6 @@ describe('pipe handler in 3D', () => {
     expect(mesh.geometry.getAttribute('position').count / 3).toBeLessThan(600);
     hands.dispose();
     machines.dispose();
-  });
-
-  it('takes the ties across the front of the mast and leaves the legs, the rails and the ground', () => {
-    const gone = inTheWay('single');
-    expect(gone('derrick', 0, 5, -2.5)).toBe(true);
-    expect(gone('steel', 0, 5, -0.84)).toBe(true);
-    expect(gone('steel', 0.42, 5, -0.75)).toBe(false);
-    expect(gone('derrick', 2.5, 5, -2.5)).toBe(false);
-    expect(gone('derrick', 0, 5, 2.5)).toBe(false);
-    expect(gone('derrick', 0, layoutOf('single').topY + 4, -2)).toBe(false);
-    expect(gone('pipe', 0, 5, -2.5)).toBe(false);
   });
 
   it('has every sound file in public/packs/handler/', () => {

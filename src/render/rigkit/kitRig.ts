@@ -25,9 +25,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
-import type { BakedRig, LeaveOut, RigManifest } from '../bakedRig';
-import { hideBaked } from './hide';
-import { derrickPath } from './kitCrew';
+import type { BakedRig, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
 
@@ -137,74 +135,7 @@ const SURFACE = `
 const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
 
-/**
- * The triangles of a mesh whose middle passes `keep` (the middle in the rig's
- * frame): a new index over the same vertices, or the whole one if they all do.
- */
-function sift(mesh: THREE.Mesh, index: THREE.BufferAttribute, keep: (x: number, y: number, z: number) => boolean): THREE.BufferAttribute {
-  const at = mesh.geometry.getAttribute('position');
-  const v = new THREE.Vector3();
-  const mid = new THREE.Vector3();
-  const kept = index.array.slice();
-  let n = 0;
-  for (let i = 0; i < index.count; i += 3) {
-    mid.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) mid.add(v.fromBufferAttribute(at, index.getX(i + k)));
-    mid.multiplyScalar(1 / 3).applyMatrix4(mesh.matrixWorld);
-    if (keep(mid.x, mid.y, mid.z)) for (let k = 0; k < 3; k++) kept[n++] = index.getX(i + k);
-  }
-  return n === index.count ? index : new THREE.BufferAttribute(kept.slice(0, n), 1);
-}
-
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
-/**
- * Makes way for the derrickhand (kitCrew.ts), until the next bake does
- * (tools/blender/rigkit/): turns the ladder's safety cage round to go behind
- * them, opens the handrail beside their stand, and lays a plank of `grating`
- * outside the mast from the ladder to it.
- */
-function openBoard(group: THREE.Group, style: KitStyle, grating: THREE.Material): THREE.BufferGeometry {
-  const { points, ladder: foot, boardY, half } = derrickPath(style);
-  const [ladderX, , ladderZ] = points[foot]!;
-  const plankZ = points[foot + 2]![2];
-  hideBaked(group, ['rail'], (_, x, y, z) => Math.abs(x + 0.38) < 0.06 && y > boardY && y < boardY + 1.3 && z < -half && z > -half - 0.85);
-  // The bake drew each hoop from the rungs outward the wrong way: mirror it in its own depth (cageM), and end it at the board.
-  const { cageM, reachM } = render.crew.derrickhand;
-  const rungs = ladderX - reachM;
-  const v = new THREE.Vector3();
-  const back = new THREE.Matrix4();
-  group.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || (mesh.material as THREE.Material).name !== 'rail') return;
-    const at = mesh.geometry.getAttribute('position');
-    back.copy(mesh.matrixWorld).invert();
-    for (let i = 0; i < at.count; i++) {
-      v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
-      const aside = Math.abs(v.z - ladderZ);
-      const depth = v.x - rungs;
-      const ladder = aside > 0.215 && depth < 0.035;
-      if (ladder || aside > 0.4 || depth < -0.03 || depth > cageM / 2 + 0.05 || v.y < 2 || v.y > boardY + 1.25) continue;
-      v.x = rungs + cageM - depth;
-      v.y = Math.min(v.y, boardY);
-      v.applyMatrix4(back);
-      at.setXYZ(i, v.x, v.y, v.z);
-    }
-    at.needsUpdate = true;
-  });
-  const from = ladderX - reachM + cageM;
-  const to = -0.36;
-  const plank = new THREE.BoxGeometry(to - from, 0.04, 0.6);
-  const uv = plank.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (to - from) * 2, uv.getY(i) * 1.2);
-  // Lit like the thin steel round it: day in the colour, the floods in its alpha.
-  plank.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(uv.count * 4).fill(0.6), 4));
-  const mesh = new THREE.Mesh(plank, grating);
-  mesh.position.set((from + to) / 2, boardY + 0.01, plankZ);
-  group.add(mesh);
-  mesh.updateMatrixWorld(true);
-  return plank;
-}
-
 export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): Promise<BakedRig> {
   const pack = packUrl(style);
   const res = await fetch(`${pack}rig.json`, { mode: 'cors' });
@@ -343,34 +274,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     owned.push(mesh.geometry);
   });
   group.updateMatrixWorld(true);
-  const plankPaint = made.get('grating|vl') ?? build('grating', true);
-  owned.push(plankPaint, openBoard(group, style, plankPaint));
-  const meshes: THREE.Mesh[] = [];
-  group.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-  });
-
-  // Baked parts the game leaves out for now, by who asked: each test says
-  // which triangles go. Every mesh keeps its whole index, so a part comes
-  // back when nobody leaves it out any more.
-  const whole = new Map<THREE.Mesh, THREE.BufferAttribute>();
-  const leftOut = new Map<string, LeaveOut>();
-  function leaveOut(who: string, out: LeaveOut | null): void {
-    if (out) leftOut.set(who, out);
-    else if (!leftOut.delete(who)) return;
-    const tests = [...leftOut.values()];
-    for (const mesh of meshes) {
-      // Thin steel only: the legs, the floor and the rest are most of the triangles.
-      let thin = false;
-      for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
-      const index = whole.get(mesh) ?? mesh.geometry.index;
-      if (!index || !thin) continue;
-      whole.set(mesh, index);
-      const name = (mesh.material as THREE.Material).name;
-      mesh.geometry.setIndex(tests.length > 0 ? sift(mesh, index, (x, y, z) => !tests.some((t) => t(name, x, y, z))) : index);
-    }
-  }
-
   return {
     group,
     manifest,
@@ -386,7 +289,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
         m.color.copy(m.userData.on as THREE.Color).multiplyScalar(level);
       }
     },
-    leaveOut,
     setWear(share) {
       shared.uWear.value = Math.min(1, Math.max(0, share));
     },

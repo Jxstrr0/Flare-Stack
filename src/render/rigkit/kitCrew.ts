@@ -148,7 +148,7 @@ export function derrickPath(style: KitStyle): DerrickPath {
     [lx, 0, leg + 1],
     [lx, 0, lz], // the ladder's foot
     [lx, y, lz], // off the ladder onto the board
-    [-half - 0.3, y, -half - 0.6], // along the plank outside the mast (kitRig.ts openBoard)
+    [-half - 0.3, y, -half - 0.6], // along the plank outside the mast (land.py racking_board)
     [-0.38, y, -half - 0.6], // through the gap in the handrail
     [0, y, -half - D.standOut], // the derrickhand's stand
   ];

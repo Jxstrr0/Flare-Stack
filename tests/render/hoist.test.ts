@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import tuning from '../../src/data/tuning/render.json';
-import { TWIN_PAINTS, bakedTwins, createHoist, type HoistFrame } from '../../src/render/hoist';
+import { createHoist, type HoistFrame } from '../../src/render/hoist';
 import { createMachineKit } from '../../src/render/machine';
 import { hideBaked } from '../../src/render/rigkit/hide';
 
@@ -44,7 +44,7 @@ describe('the hoist', () => {
 });
 
 describe('hiding baked parts', () => {
-  it('takes out the baked drum and keeps its skid and everything else', () => {
+  it('takes out the parts it is asked to and keeps everything else', () => {
     const paint = (name: string) => new THREE.MeshBasicMaterial({ name });
     const root = new THREE.Group();
     const part = (name: string, x: number, y: number, z: number): THREE.Mesh => {
@@ -56,7 +56,7 @@ describe('hiding baked parts', () => {
     const drum = part('blue', 3.95, 1, 1);
     const skid = part('steelDark', 3.95, 0.09, 1);
     const rail = part('rail', 3.95, 1, 1);
-    const gone = hideBaked(root, TWIN_PAINTS, bakedTwins(R.mastHeight));
+    const gone = hideBaked(root, ['blue', 'steelDark'], (_, _x, y) => y > 0.19);
     expect(gone).toBe(12);
     expect(drum.geometry.index!.count).toBe(0);
     expect(skid.geometry.index!.count).toBe(36);

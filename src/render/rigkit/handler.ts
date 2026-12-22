@@ -19,11 +19,10 @@
 
 import * as THREE from 'three';
 import tuning from '../../data/tuning/handler.json';
-import type { LeaveOut } from '../bakedRig';
 import { box, merge, place, rod, tube, type MachineKit, type Placing, type Surface } from '../machine';
 import { createPipes, JOINT_M } from '../pipe';
 import { layoutOf, onRails, troughAt, type Grip, type Layout, type PipeScene, type V3 } from './pipework';
-import { kitSizes, mastHalfAt, type KitStyle } from './style';
+import { kitSizes, type KitStyle } from './style';
 
 const K = tuning.racker;
 const C = tuning.catwalk;
@@ -359,42 +358,6 @@ function buildCatwalk(p: Parts, l: Layout, small: boolean): Catwalk {
   return { trough, skate, kicker, kickerAt: [-0.52, y - 0.14, z] };
 }
 
-// --- The braces the rails need ---------------------------------------------------------------
-
-/**
- * The baked mast ties the top drive's rails together across the front, right
- * where a stand comes through. Those ties are left out while the handler works
- * (inTheWay, below), and these hold each rail to its own side instead.
- */
-function buildBraces(p: Parts, style: KitStyle): void {
-  const k = kitSizes(style);
-  const z = k.guideRailZ - 0.09;
-  for (let y = k.mastPanel; y < k.rackingBoardY; y += k.mastPanel) {
-    const half = mastHalfAt(style, y);
-    for (const x of [-1, 1]) p.add(0, rod(0.05, half - 0.42, 5), 'yellow', { at: [x * (0.42 + (half - 0.42) / 2), y, z], turn: [0, 0, Math.PI / 2] });
-  }
-}
-
-/**
- * The baked steel in the way of a stand between the well and the fingers: the
- * ties and girts across the front of the mast below the racking board, and one
- * winch line that crosses the catwalk's way in.
- */
-export function inTheWay(style: KitStyle): LeaveOut {
-  const k = kitSizes(style);
-  const from = new THREE.Vector3(3.4, 0.58, -3.6);
-  const line = new THREE.Line3(from, new THREE.Vector3(3.4 * 0.15, k.rackingBoardY + 1, -mastHalfAt(style, k.rackingBoardY)));
-  const at = new THREE.Vector3();
-  return (name, x, y, z) => {
-    if (name === 'dark') return line.closestPointToPoint(at.set(x, y, z), true, P).distanceTo(at) < 0.05;
-    if (name !== 'derrick' && name !== 'steel') return false;
-    const half = mastHalfAt(style, y);
-    if (y < 2.3 || y > k.rackingBoardY + 0.3 || Math.abs(x) > half - 0.12 || z < -half - 0.15) return false;
-    // The rails themselves stay: they are the only steel here beside the well.
-    return z < (Math.abs(x) < 0.34 ? k.guideRailZ + 0.06 : k.guideRailZ - 0.095);
-  };
-}
-
 /** Makes one mesh of the machine's parts, and another of all the pipe on the rig; `pose` places the parts each frame. */
 function finish(name: string, p: Parts, l: Layout, kit: MachineKit, small: boolean, pose: (bones: THREE.Matrix4[], scene: PipeScene) => void): Handler {
   const group = new THREE.Group();
@@ -424,7 +387,6 @@ export function createHandler(style: KitStyle, kit: MachineKit, small = false): 
   const lower = buildArm(p, K.parkFootM + K.lowGripM, small);
   const latches = buildColumn(p, l, style, small);
   const catwalk = buildCatwalk(p, l, small);
-  buildBraces(p, style);
   return finish('pipe-handler', p, l, kit, small, (bones, scene) => {
     poseArm(upper, bones, scene.upper);
     poseArm(lower, bones, scene.lower);
@@ -448,7 +410,6 @@ export function createHandPipe(style: KitStyle, kit: MachineKit, small = false):
   const p = createParts();
   p.bone(); // 0: whatever never moves
   buildFingers(p, l, style, small ? 0 : 0.012);
-  buildBraces(p, style);
   // The line is a metre long at rest, hanging from its bone, which stretches it.
   const line = p.bone();
   p.add(line, rod(0.011, 1, 4), 'steelDark', { at: [0, -0.5, 0] });

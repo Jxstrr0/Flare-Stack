@@ -209,10 +209,6 @@ it moves (pure, tested). Numbers are in render.json `hoist`.
 - **Strain.** From `strainFrom` of the torque limit the turning drags and
   surges (stick-slip), the top drive shudders and it twists on its rails. A
   stall winds the pipe up until it lets go.
-- **The baked ones are hidden.** The rig packs still hold a fixed drawworks,
-  crown sheaves and lines. `bakedTwins` says which, and `hideBaked`
-  (`src/render/rigkit/hide.ts`) leaves them out as the rig loads. The next
-  bake can drop them.
 
 For other machines: `setLinks(tilt, closed)` holds the links out for the pipe
 handler, `elevatorAt` says where a pipe is held, and `mudHoseAt` where the mud
@@ -468,9 +464,8 @@ jumpy"). Now the feet and hands come first and the body follows:
   while, and one at a time they stand with hands on hips. A gesture and a
   hold never share a hand: whoever is needed puts their hands down first.
 - **The derrickhand** walks round the outside of the mast on a plank to the
-  ladder. Until the rig packs are baked again, `openBoard` in `kitRig.ts` lays
-  that plank and turns the ladder's cage the right way round; delete it, and
-  set `crew.derrickhand` `ladder` and `cageM` to suit, with the new packs.
+  ladder. The plank, the ladder and its cage are `land.py`'s; `crew.derrickhand`
+  `ladder` repeats where they are.
 - **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
   the table housing (the slips hand only) or clear of its edge, and round the
   rathole and the mousehole (`crew.holes`). New things that stand on the floor
@@ -514,10 +509,9 @@ times and risk don't change.
   tilt out and pick the joint up, and the racker's lower arm walks the pin end
   in, so it never swings. The single's connections and every rig's casing come
   this way.
-- **Steel in the way.** The baked mast has ties across its front where a stand
-  comes through. `inTheWay` (handler.ts) leaves
-  them out through `BakedRig.leaveOut`, and side braces hold the rails
-  instead. A machine that replaces other baked parts can use `leaveOut` too.
+- **Steel in the way.** `land.py` leaves the front of the mast open below
+  the racking board, where a stand comes through, and braces the top drive's
+  rails to the sides instead.
 - **Speeds and places** are in `src/data/tuning/handler.json`. Fast and Skip
   hurry it by up to `rig.hurryMax`. With reduced motion the machines hold
   still. `tests/render/pipework.test.ts` checks that pipe never jumps and never
