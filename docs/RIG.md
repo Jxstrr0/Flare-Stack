@@ -249,7 +249,7 @@ three files (Kelbo, 21 Dec 2026):
   sent home from any point, and it looks the same at any frame rate.
 - `src/render/roughneck.ts` draws it: pedestal, folding arm with levelling
   rods and cylinder, head, jaws, wrench and its two cylinders, spinner,
-  panel and hoses. About 7,000 triangles in one draw call.
+  panel and hoses. About 5,500 triangles in one draw call.
 - `src/render/steelwork.ts` is how any machine with moving parts is drawn in
   one go: every piece rides on a numbered part, all merged into one skinned
   mesh, and a hose blends from one part to the next. The slips and the hand
@@ -279,7 +279,14 @@ points, rust, grease and grime running down the sides, and snow on top.
   triangles instead of 12. Pass a bevel of 0 for small or far things: phones
   on Lite are close to the scene's limit.
 
-Finishes are in render.json `machine`.
+Finishes are in render.json `machine`. `mud` on a placed part splashes it with
+dried drilling mud, and what stands off the rig floor also takes the lease
+floods at night.
+
+A machine with moving parts and springs or hoses between them is built with
+`GearBuilder` (`src/render/gear/kit.ts`): still one mesh and one draw call,
+each part a bone whose matrix is set each frame. `gear.json` `replaces` lists
+the baked pieces it stands in for, which `kitRig.ts` leaves out as it loads.
 
 ## Changing the rig
 
@@ -520,9 +527,10 @@ people near moving pipe. Each move posts its recorded sound
 kick you can see. When the well gives back more than the pumps put in (a
 flow check that keeps flowing, gas unloading), gas cut mud wells up into the
 master bushing's bore, boiling with gas, and spills across the bushing on a
-strong flow. A shut-in closes the top pipe ram (game-built tail rods slide
-back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
-squeezes the annular; the shaker camera turns to a cellar camera for
+strong flow. A shut-in closes the top pipe ram on the
+game-built stack (`gear/bop.ts`: the tail rods slide back into the bonnets,
+the hoses shudder and the choke line's hydraulic valve opens) and squeezes
+the annular; the shaker camera turns to a cellar camera for
 `cellarSeconds` to show it (land rigs only; offshore the stack is out of
 sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
 

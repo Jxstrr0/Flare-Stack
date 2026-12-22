@@ -61,9 +61,9 @@ describe('the camera', () => {
     expect(cam.camera.position.y).toBeCloseTo(-5.5 + S.at[1]!);
     const ahead = cam.camera.getWorldDirection(cam.camera.position.clone());
     expect(ahead.y).toBeLessThan(0);
-    // Toward the screens (x about -10.6, z about 7) from its post.
-    expect(ahead.x).toBeLessThan(0);
-    expect(ahead.z).toBeGreaterThan(0);
+    // Back up the screens (x about -10.6, z about 7) from past the end the cuttings fall off.
+    expect(ahead.x).toBeGreaterThan(0);
+    expect(ahead.z).toBeLessThan(0);
     cam.resize(450, 210, whole);
     expect(cam.box).not.toBeNull();
     cam.resize(360, 60, whole);

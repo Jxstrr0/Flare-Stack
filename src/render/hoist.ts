@@ -155,7 +155,7 @@ class Works {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(out, 3));
-    g.setAttribute('aLook', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [SURFACES.indexOf('rubber'), 0, 0]).flat(), 3));
+    g.setAttribute('aLook', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [SURFACES.indexOf('rubber'), 0, 0, 0]).flat(), 4));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(to, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(to.map((_, i) => (i % 4 ? 0 : 1)), 4));

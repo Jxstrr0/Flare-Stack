@@ -92,6 +92,9 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // The tests that drill hundreds of wells take 3 to 5 s here, and a busy
+    // check runner can be twice as slow: vitest's own 5 s limit failed them.
+    testTimeout: 20_000,
     environment: 'node',
   },
 });
