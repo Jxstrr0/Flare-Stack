@@ -1433,14 +1433,21 @@ function pipeSwingPsi(state: TourState, tvdFt: number): number {
 }
 
 /**
- * True for a while after a kick is killed: the crew pumps the pipe out of the
- * hole, so it doesn't swab. Kill mud only just balances the rock, and without
- * this the same trip would swab in kick after kick.
+ * True for a while after a kick is killed, and for as long as no new hole has
+ * been drilled since: the crew pumps the pipe out of the hole, so it doesn't
+ * swab. Kill mud only just balances the rock, and without this the same trip
+ * would swab in kick after kick (waiting two days on weather to run casing
+ * used to outlast it; balance run, 21 Dec 2026).
  */
 function pumpingOut(state: TourState): boolean {
   const kick = state.kicks.at(-1);
   if (!kick || kick.openedAt === null || kick.openedLive || kick.ignored) return false;
-  return state.seconds - kick.openedAt < tripTuning.pumpOutHours * 3600;
+  if (state.seconds - kick.openedAt < tripTuning.pumpOutHours * 3600) return true;
+  // The hole's depth when the well was opened up, from the report's depth log.
+  const { seconds, depthFt } = state.log;
+  const opened = kick.openedAt;
+  const depthThen = depthFt[Math.max(0, seconds.filter((at) => at <= opened).length - 1)];
+  return depthThen !== undefined && state.holeDepthFt - depthThen < 1;
 }
 
 /** The toolpush's word before the pipe moves: too thin to pull at this pace and what would help, or pumping it out after a kill. */

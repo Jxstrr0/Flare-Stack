@@ -33,7 +33,7 @@ describe('swab and surge', () => {
  * Pulls out of the bottom section of a deep Coldspring well and back in, on
  * the plan's own mud less `lighter`, with rock exactly as forecast.
  */
-function trip(pace: Pace, lighter = 0, kicks: KickRecord[] = []): TourState {
+function trip(pace: Pace, lighter = 0, kicks: KickRecord[] = [], drilledFt = 0): TourState {
   const made = generateWell(TEMPLATES.coldspring![2]!, 'trip');
   const section = sectionsOf(made, made.casingPoints).at(-1)!;
   const mud = section.mudPpg - lighter;
@@ -43,6 +43,7 @@ function trip(pace: Pace, lighter = 0, kicks: KickRecord[] = []): TourState {
   const inputs = { wobKlb: 0, rpm: 0, gpm: 0, mudTargetPpg: mud, chokeOpen: 0, pace };
   step(s, inputs, 1);
   s.kicks.push(...kicks);
+  s.log.depthFt[0]! -= drilledFt;
   act(s, 'bitTrip');
   for (let i = 0; s.mode === 'trip' && !('radio.tripFill' in s.radio.quietUntil) && i < 5000; i++) advance(s, inputs, 0.5, 'normal');
   return s;
@@ -77,6 +78,10 @@ describe('a trip', () => {
     const s = trip('push', 0.1, [killed]);
     expect(s.pit.influxBbl).toBe(0);
     expect('radio.tripPumpOut' in s.radio.quietUntil).toBe(true);
+    // Two days waiting on weather to run casing, with no new hole: still pumped out. Drilled on since: not any more.
+    const old = { ...killed, openedAt: -48 * 3600 };
+    expect(trip('push', 0.1, [old]).pit.influxBbl).toBe(0);
+    expect(trip('push', 0.1, [old], 200).pit.influxBbl).toBeGreaterThan(0);
     // Opened up with pressure still on it is no kill.
     expect(trip('push', 0.1, [{ ...killed, openedLive: true }]).pit.influxBbl).toBeGreaterThan(0);
   });

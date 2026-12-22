@@ -6,74 +6,74 @@ Written by `BALANCE_REGION=legends npm run balance`: 5 seeds a driver, turnkey, 
 
 | Well | Careful handed over (target 3 of 5 or better) | Greedy handed over (target under 1 in 5) | Careful real minutes, median (target 30 to 50) | Pays, legend vs normal (target 2x or more) |
 | --- | --- | --- | --- | --- |
-| legend-esker | 5 of 5 | 2 of 5 | 45 | $254k vs $16k |
-| legend-coldspring | 5 of 5 | 5 of 5 | 49 | $1,376k vs $181k |
-| legend-fireweed | 5 of 5 | 5 of 5 | 26 | $1,196k vs $438k |
-| legend-ossara | 4 of 5 | 3 of 5 | 50 | $1,640k vs $709k |
-| legend-greybanks | 5 of 5 | 5 of 5 | 45 | $8,560k vs $2,467k |
-| legend-frostbank | 5 of 5 | 5 of 5 | 38 | $1,799k vs $727k |
+| legend-esker | 5 of 5 | 3 of 5 | 37 | $279k vs $82k |
+| legend-coldspring | 5 of 5 | 5 of 5 | 48 | $1,319k vs $27k |
+| legend-fireweed | 5 of 5 | 5 of 5 | 28 | $1,151k vs $367k |
+| legend-ossara | 4 of 5 | 3 of 5 | 38 | $1,428k vs $985k |
+| legend-greybanks | 5 of 5 | 5 of 5 | 46 | $4,701k vs $2,170k |
+| legend-frostbank | 2 of 5 | 0 of 5 | 21 | $1,485k vs $452k |
 
 ## Every run
 
 | Well | Driver | Seed | Outcome | Real min | Rig hours | Kicks | Biggest kick, bbl | Near miss / recordable / lost time | Profit, legend fee included |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| legend-esker | careful | bal-0 | handedOver | 46 | 44 | 2 | 9.6 | 1 / 0 / 0 | $256k |
-| legend-esker | careful | bal-1 | handedOver | 45 | 46 | 2 | 4.9 | 2 / 0 / 0 | $246k |
-| legend-esker | careful | bal-2 | handedOver | 22 | 39 | 1 | 3.4 | 1 / 0 / 0 | $282k |
-| legend-esker | careful | bal-3 | handedOver | 77 | 60 | 3 | 21.5 | 3 / 0 / 0 | $173k |
-| legend-esker | careful | bal-4 | handedOver | 44 | 44 | 2 | 6.4 | 0 / 0 / 0 | $254k |
-| legend-esker | greedy | bal-0 | lost | 41 | 34 | 2 | 12.9 | 1 / 0 / 0 | -$397k |
-| legend-esker | greedy | bal-1 | lost | 7 | 31 | 0 | - | 3 / 0 / 0 | -$384k |
-| legend-esker | greedy | bal-2 | lost | 28 | 39 | 1 | 14.1 | 0 / 0 / 0 | -$422k |
-| legend-esker | greedy | bal-3 | handedOver | 93 | 51 | 3 | 13.9 | 2 / 1 / 0 | $215k |
-| legend-esker | greedy | bal-4 | handedOver | 46 | 44 | 4 | 13.0 | 1 / 0 / 0 | $257k |
-| legend-coldspring | careful | bal-0 | handedOver | 61 | 191 | 3 | 3.0 | 2 / 0 / 1 | $1,187k |
-| legend-coldspring | careful | bal-1 | handedOver | 41 | 164 | 2 | 2.7 | 1 / 1 / 0 | $1,511k |
-| legend-coldspring | careful | bal-2 | handedOver | 73 | 199 | 4 | 3.0 | 8 / 1 / 0 | $1,087k |
-| legend-coldspring | careful | bal-3 | handedOver | 49 | 175 | 3 | 2.6 | 3 / 1 / 1 | $1,376k |
-| legend-coldspring | careful | bal-4 | handedOver | 46 | 169 | 2 | 2.6 | 2 / 0 / 0 | $1,454k |
-| legend-coldspring | greedy | bal-0 | handedOver | 54 | 178 | 3 | 11.0 | 7 / 1 / 1 | $1,331k |
-| legend-coldspring | greedy | bal-1 | handedOver | 45 | 173 | 3 | 9.6 | 1 / 3 / 0 | $1,393k |
-| legend-coldspring | greedy | bal-2 | handedOver | 51 | 183 | 4 | 12.1 | 10 / 2 / 0 | $1,272k |
-| legend-coldspring | greedy | bal-3 | handedOver | 54 | 186 | 5 | 9.5 | 7 / 1 / 1 | $1,232k |
-| legend-coldspring | greedy | bal-4 | handedOver | 45 | 176 | 3 | 9.7 | 5 / 0 / 0 | $1,358k |
-| legend-fireweed | careful | bal-0 | handedOver | 26 | 65 | 0 | - | 3 / 0 / 0 | $1,197k |
-| legend-fireweed | careful | bal-1 | handedOver | 26 | 65 | 0 | - | 1 / 1 / 0 | $1,197k |
-| legend-fireweed | careful | bal-2 | handedOver | 27 | 66 | 0 | - | 0 / 0 / 0 | $1,192k |
-| legend-fireweed | careful | bal-3 | handedOver | 26 | 65 | 0 | - | 3 / 0 / 0 | $1,196k |
-| legend-fireweed | careful | bal-4 | handedOver | 26 | 66 | 0 | - | 2 / 2 / 0 | $1,194k |
-| legend-fireweed | greedy | bal-0 | handedOver | 6 | 61 | 0 | - | 5 / 1 / 0 | $1,251k |
-| legend-fireweed | greedy | bal-1 | handedOver | 8 | 61 | 0 | - | 3 / 1 / 0 | $1,255k |
-| legend-fireweed | greedy | bal-2 | handedOver | 6 | 60 | 0 | - | 1 / 0 / 0 | $1,257k |
-| legend-fireweed | greedy | bal-3 | handedOver | 8 | 61 | 0 | - | 6 / 0 / 0 | $1,249k |
-| legend-fireweed | greedy | bal-4 | handedOver | 22 | 69 | 1 | 1.4 | 5 / 2 / 0 | $1,155k |
-| legend-ossara | careful | bal-0 | handedOver | 48 | 126 | 2 | 4.0 | 3 / 1 / 0 | $1,656k |
-| legend-ossara | careful | bal-1 | handedOver | 54 | 133 | 2 | 3.9 | 5 / 2 / 0 | $1,539k |
-| legend-ossara | careful | bal-2 | handedOver | 50 | 126 | 2 | 5.5 | 3 / 1 / 0 | $1,624k |
-| legend-ossara | careful | bal-3 | lost | 63 | 135 | 4 | 5.0 | 3 / 0 / 0 | -$3,715k |
-| legend-ossara | careful | bal-4 | handedOver | 49 | 124 | 2 | 23.4 | 1 / 0 / 0 | $1,669k |
-| legend-ossara | greedy | bal-0 | handedOver | 32 | 115 | 2 | 11.0 | 8 / 1 / 0 | $1,861k |
-| legend-ossara | greedy | bal-1 | handedOver | 39 | 122 | 2 | 11.3 | 9 / 2 / 1 | $1,732k |
-| legend-ossara | greedy | bal-2 | handedOver | 42 | 123 | 2 | 11.6 | 3 / 2 / 0 | $1,710k |
-| legend-ossara | greedy | bal-3 | lost | 40 | 111 | 2 | 12.0 | 8 / 0 / 0 | -$3,257k |
-| legend-ossara | greedy | bal-4 | lost | 44 | 123 | 2 | 12.4 | 4 / 0 / 0 | -$3,484k |
-| legend-greybanks | careful | bal-0 | handedOver | 45 | 202 | 3 | 3.4 | 4 / 0 / 0 | $7,762k |
-| legend-greybanks | careful | bal-1 | handedOver | 46 | 212 | 3 | 3.4 | 5 / 0 / 0 | $6,443k |
-| legend-greybanks | careful | bal-2 | handedOver | 37 | 196 | 3 | 6.2 | 5 / 0 / 0 | $8,560k |
-| legend-greybanks | careful | bal-3 | handedOver | 46 | 188 | 3 | 5.8 | 1 / 0 / 0 | $9,658k |
-| legend-greybanks | careful | bal-4 | handedOver | 29 | 166 | 2 | 3.4 | 6 / 1 / 0 | $12,485k |
-| legend-greybanks | greedy | bal-0 | handedOver | 51 | 213 | 4 | 12.1 | 6 / 0 / 0 | $6,252k |
-| legend-greybanks | greedy | bal-1 | handedOver | 35 | 207 | 3 | 12.7 | 7 / 2 / 0 | $7,153k |
-| legend-greybanks | greedy | bal-2 | handedOver | 69 | 237 | 5 | 12.8 | 12 / 0 / 0 | $3,178k |
-| legend-greybanks | greedy | bal-3 | handedOver | 38 | 175 | 3 | 12.9 | 8 / 0 / 0 | $11,333k |
-| legend-greybanks | greedy | bal-4 | handedOver | 46 | 191 | 4 | 12.5 | 9 / 1 / 0 | $9,219k |
-| legend-frostbank | careful | bal-0 | handedOver | 34 | 112 | 1 | 8.0 | 6 / 0 / 0 | $1,870k |
-| legend-frostbank | careful | bal-1 | handedOver | 38 | 116 | 1 | 19.1 | 4 / 0 / 1 | $1,799k |
-| legend-frostbank | careful | bal-2 | handedOver | 35 | 112 | 1 | 4.5 | 5 / 2 / 0 | $1,871k |
-| legend-frostbank | careful | bal-3 | handedOver | 53 | 123 | 2 | 26.7 | 6 / 0 / 0 | $1,226k |
-| legend-frostbank | careful | bal-4 | handedOver | 38 | 117 | 2 | 8.2 | 5 / 0 / 0 | $1,706k |
-| legend-frostbank | greedy | bal-0 | handedOver | 27 | 110 | 1 | 25.6 | 9 / 1 / 0 | $1,849k |
-| legend-frostbank | greedy | bal-1 | handedOver | 64 | 143 | 3 | 66.4 | 10 / 0 / 1 | $727k |
-| legend-frostbank | greedy | bal-2 | handedOver | 28 | 110 | 1 | 35.1 | 8 / 4 / 0 | $1,889k |
-| legend-frostbank | greedy | bal-3 | handedOver | 49 | 121 | 2 | 40.0 | 11 / 3 / 0 | $1,388k |
-| legend-frostbank | greedy | bal-4 | handedOver | 52 | 125 | 3 | 23.2 | 8 / 1 / 0 | $1,333k |
+| legend-esker | careful | bal-0 | handedOver | 44 | 42 | 2 | 6.2 | 0 / 1 / 0 | $278k |
+| legend-esker | careful | bal-1 | handedOver | 27 | 41 | 1 | 15.2 | 1 / 0 / 0 | $285k |
+| legend-esker | careful | bal-2 | handedOver | 20 | 41 | 1 | 1.8 | 1 / 0 / 0 | $289k |
+| legend-esker | careful | bal-3 | handedOver | 64 | 54 | 3 | 28.5 | 1 / 0 / 0 | $214k |
+| legend-esker | careful | bal-4 | handedOver | 37 | 43 | 2 | 5.4 | 0 / 0 / 0 | $279k |
+| legend-esker | greedy | bal-0 | handedOver | 37 | 35 | 2 | 8.4 | 1 / 1 / 0 | $311k |
+| legend-esker | greedy | bal-1 | lost | 5 | 26 | 0 | - | 3 / 0 / 0 | -$380k |
+| legend-esker | greedy | bal-2 | handedOver | 30 | 38 | 2 | 15.3 | 1 / 0 / 0 | $299k |
+| legend-esker | greedy | bal-3 | lost | 26 | 35 | 2 | 10.6 | 0 / 1 / 0 | -$427k |
+| legend-esker | greedy | bal-4 | handedOver | 50 | 47 | 4 | 11.1 | 1 / 0 / 0 | $259k |
+| legend-coldspring | careful | bal-0 | handedOver | 50 | 185 | 3 | 3.1 | 1 / 0 / 1 | $1,210k |
+| legend-coldspring | careful | bal-1 | handedOver | 41 | 172 | 2 | 2.8 | 1 / 1 / 0 | $1,377k |
+| legend-coldspring | careful | bal-2 | handedOver | 67 | 195 | 4 | 3.0 | 3 / 1 / 0 | $1,082k |
+| legend-coldspring | careful | bal-3 | handedOver | 46 | 176 | 2 | 2.7 | 2 / 1 / 0 | $1,322k |
+| legend-coldspring | careful | bal-4 | handedOver | 48 | 177 | 2 | 2.7 | 1 / 0 / 0 | $1,319k |
+| legend-coldspring | greedy | bal-0 | handedOver | 37 | 139 | 5 | 12.8 | 6 / 0 / 1 | $1,777k |
+| legend-coldspring | greedy | bal-1 | handedOver | 54 | 175 | 6 | 11.8 | 1 / 1 / 1 | $1,335k |
+| legend-coldspring | greedy | bal-2 | handedOver | 46 | 160 | 5 | 12.2 | 5 / 0 / 0 | $1,524k |
+| legend-coldspring | greedy | bal-3 | handedOver | 55 | 165 | 4 | 9.8 | 3 / 1 / 0 | $1,442k |
+| legend-coldspring | greedy | bal-4 | handedOver | 43 | 145 | 4 | 9.8 | 3 / 1 / 0 | $1,695k |
+| legend-fireweed | careful | bal-0 | handedOver | 28 | 76 | 0 | - | 2 / 0 / 0 | $1,151k |
+| legend-fireweed | careful | bal-1 | handedOver | 29 | 121 | 0 | - | 1 / 0 / 0 | $575k |
+| legend-fireweed | careful | bal-2 | handedOver | 28 | 76 | 0 | - | 0 / 0 / 0 | $1,148k |
+| legend-fireweed | careful | bal-3 | handedOver | 27 | 75 | 0 | - | 3 / 0 / 0 | $1,156k |
+| legend-fireweed | careful | bal-4 | handedOver | 27 | 75 | 0 | - | 3 / 0 / 0 | $1,161k |
+| legend-fireweed | greedy | bal-0 | handedOver | 11 | 67 | 1 | 12.1 | 6 / 1 / 0 | $1,257k |
+| legend-fireweed | greedy | bal-1 | handedOver | 6 | 52 | 0 | - | 4 / 1 / 0 | $1,440k |
+| legend-fireweed | greedy | bal-2 | handedOver | 5 | 52 | 0 | - | 2 / 0 / 0 | $1,437k |
+| legend-fireweed | greedy | bal-3 | handedOver | 6 | 53 | 0 | - | 10 / 0 / 0 | $1,430k |
+| legend-fireweed | greedy | bal-4 | handedOver | 7 | 52 | 0 | - | 6 / 2 / 0 | $1,438k |
+| legend-ossara | careful | bal-0 | handedOver | 45 | 120 | 2 | 5.0 | 1 / 0 / 0 | $1,255k |
+| legend-ossara | careful | bal-1 | handedOver | 38 | 113 | 2 | 3.6 | 2 / 1 / 0 | $1,371k |
+| legend-ossara | careful | bal-2 | handedOver | 33 | 106 | 2 | 5.0 | 1 / 0 / 0 | $1,484k |
+| legend-ossara | careful | bal-3 | lost | 47 | 125 | 4 | 5.7 | 0 / 0 / 0 | -$3,536k |
+| legend-ossara | careful | bal-4 | handedOver | 31 | 98 | 1 | 3.2 | 0 / 0 / 0 | $1,628k |
+| legend-ossara | greedy | bal-0 | handedOver | 29 | 91 | 2 | 11.6 | 5 / 1 / 0 | $1,770k |
+| legend-ossara | greedy | bal-1 | handedOver | 43 | 111 | 3 | 10.8 | 5 / 2 / 1 | $1,407k |
+| legend-ossara | greedy | bal-2 | handedOver | 31 | 91 | 2 | 12.0 | 1 / 1 / 0 | $1,759k |
+| legend-ossara | greedy | bal-3 | lost | 29 | 89 | 2 | 12.0 | 5 / 0 / 0 | -$2,860k |
+| legend-ossara | greedy | bal-4 | lost | 47 | 118 | 6 | 74.0 | 2 / 0 / 0 | -$3,418k |
+| legend-greybanks | careful | bal-0 | handedOver | 55 | 320 | 5 | 6.6 | 1 / 0 / 0 | $1,170k |
+| legend-greybanks | careful | bal-1 | handedOver | 48 | 286 | 5 | 7.2 | 1 / 0 / 0 | $1,638k |
+| legend-greybanks | careful | bal-2 | handedOver | 40 | 198 | 3 | 7.7 | 1 / 0 / 0 | $4,701k |
+| legend-greybanks | careful | bal-3 | handedOver | 46 | 172 | 3 | 6.9 | 0 / 0 / 0 | $7,774k |
+| legend-greybanks | careful | bal-4 | handedOver | 24 | 168 | 2 | 6.5 | 3 / 0 / 0 | $8,408k |
+| legend-greybanks | greedy | bal-0 | handedOver | 60 | 341 | 9 | 13.2 | 5 / 0 / 0 | -$1,268k |
+| legend-greybanks | greedy | bal-1 | handedOver | 50 | 296 | 7 | 12.8 | 5 / 1 / 0 | $2,668k |
+| legend-greybanks | greedy | bal-2 | handedOver | 43 | 180 | 7 | 13.9 | 7 / 0 / 0 | $6,782k |
+| legend-greybanks | greedy | bal-3 | handedOver | 35 | 145 | 3 | 13.0 | 4 / 0 / 0 | $11,409k |
+| legend-greybanks | greedy | bal-4 | handedOver | 55 | 223 | 6 | 8.9 | 8 / 1 / 0 | $1,040k |
+| legend-frostbank | careful | bal-0 | handedOver | 32 | 103 | 1 | 5.9 | 0 / 0 / 0 | $1,480k |
+| legend-frostbank | careful | bal-1 | lost | 21 | 91 | 1 | 7.5 | 0 / 0 / 1 | -$3,592k |
+| legend-frostbank | careful | bal-2 | lost | 20 | 88 | 2 | 45.0 | 3 / 0 / 0 | -$3,529k |
+| legend-frostbank | careful | bal-3 | lost | 19 | 86 | 1 | 14.9 | 2 / 0 / 0 | -$3,480k |
+| legend-frostbank | careful | bal-4 | handedOver | 31 | 103 | 1 | 4.8 | 1 / 0 / 0 | $1,489k |
+| legend-frostbank | greedy | bal-0 | lost | 28 | 77 | 1 | 44.0 | 6 / 0 / 0 | -$3,586k |
+| legend-frostbank | greedy | bal-1 | lost | 13 | 62 | 1 | 20.6 | 5 / 0 / 1 | -$2,948k |
+| legend-frostbank | greedy | bal-2 | lost | 7 | 60 | 0 | - | 6 / 2 / 0 | -$2,888k |
+| legend-frostbank | greedy | bal-3 | lost | 40 | 71 | 3 | 32.4 | 6 / 1 / 0 | -$3,302k |
+| legend-frostbank | greedy | bal-4 | lost | 71 | 99 | 3 | 46.4 | 6 / 1 / 0 | -$4,391k |

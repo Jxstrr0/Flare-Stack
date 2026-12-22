@@ -296,8 +296,9 @@ export function playWell(
         killMud = kill(tour, style, mudFor(tour, well, style, killMud), clock, floor);
         continue;
       }
-      killMud = null;
     }
+    // The kill mud stays in the hole until the casing is in.
+    if (tour.mode === 'leakOff') killMud = null;
     const warned = freezeWarning(tour);
     if (warned && !wasWarned) freezeWarnings += 1;
     wasWarned = warned;

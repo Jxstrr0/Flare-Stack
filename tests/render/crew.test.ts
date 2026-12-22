@@ -3,10 +3,11 @@
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import handler from '../../src/data/tuning/handler.json';
 import tuning from '../../src/data/tuning/render.json';
 import { CREW } from '../../src/render/blowout';
 import { createPipeWork, type V3 } from '../../src/render/rigkit/pipework';
-import { createCrew, FLOOR, Runner } from '../../src/render/crew';
+import { createCrew, FLOOR, roundHoles, Runner } from '../../src/render/crew';
 import { Gait, type GaitGoal } from '../../src/render/gait';
 import { createFloorWork, type FloorWork, type FloorWorkInput } from '../../src/render/pose';
 
@@ -131,6 +132,42 @@ describe('the steps', () => {
       const [l, r] = gait.feet;
       const across = (l.x - r.x) * Math.cos(gait.heading) - (l.z - r.z) * Math.sin(gait.heading);
       if (l.swing === null && r.swing === null) expect(across).toBeGreaterThan(0.08);
+    }
+  });
+
+  it('sidesteps past the mousehole without crossing its feet, at the pace a pipe is walked', () => {
+    const [hx, hz] = tuning.crew.holes.at[0] as [number, number, number];
+    const mps = handler.byHand.walkMps;
+    for (const back of [0.25, 0.45, 0.65]) {
+      for (const way of [1, -1]) {
+        const gait = new Gait(hx - way, hz + back, Math.PI, FLOOR);
+        for (let k = 0; k < 60 * 6; k++) {
+          const t = Math.min(1, (k * mps) / 120);
+          gait.step({ x: hx - way + 2 * way * t, z: hz + back, heading: Math.PI, vx: t < 1 ? mps * way : 0 }, 1 / 60);
+          const [l, r] = gait.feet;
+          const across = (l.x - r.x) * Math.cos(gait.heading) - (l.z - r.z) * Math.sin(gait.heading);
+          const along = Math.abs((l.x - r.x) * Math.sin(gait.heading) + (l.z - r.z) * Math.cos(gait.heading));
+          if (l.swing === null && r.swing === null && along < 0.3) expect(across).toBeGreaterThan(0);
+          for (const f of gait.feet) expect(Math.hypot(f.x - gait.x, f.z - gait.z)).toBeLessThan(0.8);
+        }
+        expect(gait.x).toBeCloseTo(hx + way, 2);
+      }
+    }
+  });
+
+  it('walks round the holes in the floor with empty hands, and gets there', () => {
+    for (const [hx, hz, r] of tuning.crew.holes.at as [number, number, number][]) {
+      for (let a = 0; a < 6; a++) {
+        const [ux, uz] = [Math.cos(a), Math.sin(a)];
+        const gait = new Gait(hx - ux, hz - uz + 0.05, 0);
+        const goal = { x: hx + ux, z: hz + uz, heading: 0 };
+        for (let k = 0; k < 60 * 8; k++) {
+          gait.step(roundHoles(gait, goal), 1 / 60);
+          // Never over the hole or its rim.
+          expect(Math.hypot(gait.x - hx, gait.z - hz)).toBeGreaterThan(r);
+        }
+        expect(Math.hypot(gait.x - goal.x, gait.z - goal.z)).toBeLessThan(0.02);
+      }
     }
   });
 
@@ -274,6 +311,25 @@ describe('the floor crew at work', () => {
     }
     expect(walked).toBeGreaterThan(300);
     expect(jolt(at)).toBeLessThan(0.008);
+    crew.dispose();
+  });
+
+  it.each(['out', 'in', 'casing'] as const)('goes round the pipe standing in the slips, never through it (%s)', (job) => {
+    const crew = createCrew();
+    const work = createPipeWork('triple', true);
+    const i = jobs.indexOf('slips');
+    let nearest = Infinity;
+    let carried = 0;
+    for (let t = 0; t < 260; t += dt) {
+      const { floor } = work.step({ simQuillM: 19, connection: false, drilling: false, job, rpm: 0, roughneck: false, holding: crew.holding() }, dt, false);
+      crew.update(dt, t, floor, null, false);
+      const { gait, hold } = crew.hands()[i]!;
+      if (floor.crew.pipe && hold > 0.9) carried++;
+      nearest = Math.min(nearest, Math.hypot(gait.x, gait.z), ...gait.feet.map((f) => Math.hypot(f.x, f.z) + 0.1));
+    }
+    expect(carried).toBeGreaterThan(300);
+    // Half a pair of shoulders, the slips and room to spare.
+    expect(nearest).toBeGreaterThan(0.5);
     crew.dispose();
   });
 });

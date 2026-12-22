@@ -455,10 +455,10 @@ export function createBody(root: THREE.Object3D, mixer: THREE.AnimationMixer, { 
           side.set(cos * s * out - sin * 0.35, -0.75 * (1 - low * 0.6), -sin * s * out - cos * 0.35);
         }
         pole.lerp(side.normalize(), w);
-        // The wrist, back from the middle of the palm. A free hand goes round in front of them, not through them.
+        // The wrist, back from the middle of the palm. A hand goes round in front of them on its way, not through them.
         target.copy(g.at).addScaledVector(g.fingers, -P.palmM).addScaledVector(g.palm, -P.palmThickM);
         end.lerp(target, w);
-        if (doing) end.addScaledVector(inBody(side, doing.round, s, h), 4 * w * (1 - w));
+        end.addScaledVector(inBody(side, doing?.round ?? P.roundM, s, h), 4 * w * (1 - w));
         reach(l, end, pole);
         // Half of the hand's turn is in the forearm, as in a real one.
         turnOf(q2, l.lower).invert().multiply(handQ);

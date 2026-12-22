@@ -12,6 +12,10 @@
 //                      moment after the scene opens (the 3D blowout scene)
 //   ?scene=lateral     a Fireweed horizontal, sliding round the curve on the
 //                      directional driller's call (the section gauges)
+//   ?scene=fitted      the same with every upgrade that fits the rig: the
+//                      most machinery to draw (scripts/render-check.mjs)
+//   ?scene=handTrip    the same with no upgrades, tripping by hand: the most
+//                      crew at work to draw
 //   ?scene=seaPlan     the plan screen for a Grey Banks well on the jackup
 //                      in December (the sea, the outlook, the jack-up wait)
 //   ?scene=weather     the same well at its casing point, waiting on weather
@@ -52,13 +56,13 @@ import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById } from '../sim/templates';
 import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
 import { newCareer, type Career, type CareerWell } from './career';
-import type { KitId } from '../sim/kit';
+import { KIT, kitFits, type KitId } from '../sim/kit';
 import { GUIDE_ORDER } from './guide';
 import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -78,9 +82,10 @@ function runUntil(tour: TourState, inputs: () => Inputs, done: () => boolean): v
 /**
  * Fireweed's first horizontal, picked up below the intermediate casing just
  * above the kickoff (so the scene opens in a few seconds), then drilled with
- * "DD slides for you" until a slide is under way round the curve.
+ * "DD slides for you" until a slide is under way round the curve. Fitted, it
+ * has every upgrade; the hand trip has none, and pulls out from there.
  */
-function playLateral(): { tour: TourState; inputs: Inputs } {
+function playLateral(id: 'lateral' | 'fitted' | 'handTrip'): { tour: TourState; inputs: Inputs } {
   const well = generateWell(templateById('fireweed-01')!, 'scene');
   const kop = well.path!.kopFt;
   const mud = sectionsOf(well, well.casingPoints).at(-1)!.mudPpg;
@@ -93,12 +98,14 @@ function playLateral(): { tour: TourState; inputs: Inputs } {
     startMudPpg: mud,
     truthIsForecast: true,
   });
-  const tour = createTour('scene-lateral', 'scene');
+  const kit = id === 'lateral' ? undefined : KIT.filter((k) => id === 'fitted' && kitFits(k, well.rig)).map((k) => ({ id: k, secondHand: false }));
+  const tour = createTour('scene-lateral', 'scene', undefined, kit);
   setAssists(tour, { ...tour.assists, ddSlides: true });
   const drill: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: mud, chokeOpen: 0 };
   const idle: Inputs = { ...drill, wobKlb: 0, rpm: 0, gpm: 0 };
   const inputs = (): Inputs => (tour.mode === 'connection' ? idle : drill);
   runUntil(tour, inputs, () => tour.holeDepthFt >= kop + 150 && (tour.path?.call?.leftFt ?? 0) > 5);
+  if (id === 'handTrip') act(tour, 'bitTrip');
   return { tour, inputs: drill };
 }
 
@@ -199,7 +206,7 @@ function playFrost(id: 'frostPlan' | 'roadGone'): { tour: TourState; inputs: Inp
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'frostPlan' || id === 'roadGone') return playFrost(id);
-  if (id === 'lateral') return playLateral();
+  if (id === 'lateral' || id === 'fitted' || id === 'handTrip') return playLateral(id);
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
   const tour = createTour('first', 'scene');
@@ -337,6 +344,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
   const frost = id === 'frostPlan' || id === 'roadGone';
+  const land = id === 'lateral' || id === 'fitted' || id === 'handTrip';
   const offshore = semi || id === 'seaPlan' || id === 'weather';
   return {
     tour,
@@ -355,7 +363,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
-      view: id === 'done' || id === 'lateral' || offshore || frost ? settings.view : id === 'blowout' ? 'rig' : 'kill',
+      view: id === 'done' || land || offshore || frost ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
     planning: id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan',
     // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
