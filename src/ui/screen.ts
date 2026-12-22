@@ -1453,7 +1453,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       skipScene.hidden = !scene && !moving;
       sceneFade.hidden = sceneCaption.hidden = !moving;
       if (moving) sceneFade.style.opacity = moving.fade.toFixed(2);
-      if (moving) setText(sceneCaption, t(`move.${moving.shot}`, { well: wellName(getWell(tour.wellId)) }));
+      if (moving) setText(sceneCaption, t(moving.loading ? 'move.loading' : `move.${moving.shot}`, { well: wellName(getWell(tour.wellId)) }));
       if (scene || moving) setText(skipScene, t(moving ? 'window.skipMove' : 'window.skipBlowout'));
       if (done && !doneShown) report.show(devMarked(done, session));
       doneShown = !!done;

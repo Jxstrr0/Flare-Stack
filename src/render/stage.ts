@@ -26,7 +26,7 @@ import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import type { Jolt } from './pose';
-import { fadeAt, moveSeconds, moveWay, shotAt, type MoveKind, type MoveWay, type ShotName } from './move/plan';
+import { fadeAt, MOVE_WAIT_S, moveSeconds, moveWay, shotAt, type MoveKind, type MoveWay, type ShotName } from './move/plan';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import { t } from '../data/strings';
 import renderTuning from '../data/tuning/render.json';
@@ -66,13 +66,14 @@ export interface Stage {
   /** The player's Skip on the blowout scene: straight to the end-of-tour card. */
   skipBlowout(): void;
   /**
-   * Starts rig move day (src/render/move/) for the well in `state`. False, and
-   * nothing plays, unless the window can draw it now: the baked rig is in,
-   * the graphics aren't Flat and motion isn't reduced.
+   * Starts rig move day (src/render/move/) for the well in `state`,
+   * unless the graphics are Flat, motion is reduced or the baked rig can't be
+   * had. A rig still loading is waited for on black, up to waitS (move.json);
+   * `onStart` is called when the scene really begins.
    */
-  playMove(state: TourState, kind: MoveKind, pad: boolean): boolean;
-  /** The move on screen: which shot, and how dark the cut has it (0 to 1). Null when none is playing. */
-  readonly moving: { shot: ShotName; fade: number } | null;
+  playMove(state: TourState, kind: MoveKind, pad: boolean, onStart: () => void): void;
+  /** The move on screen: whether it still waits for its rig, which shot, and how dark the cut has it (0 to 1). Null when none is playing. */
+  readonly moving: { loading: boolean; shot: ShotName; fade: number } | null;
   /** The player's Skip on a rig move, or the end of it: back to the driller's seat. */
   endMove(): void;
   /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
@@ -118,7 +119,9 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   /** The blowout scene's clock (seconds drawn since the well was lost), or null. */
   let sceneT: number | null = null;
   /** The rig move on screen and its clock (seconds drawn), or null. */
-  let move: { state: TourState; way: MoveWay; kind: MoveKind; pad: boolean; t: number } | null = null;
+  let move: { state: TourState; way: MoveWay; kind: MoveKind; pad: boolean; t: number; onStart: () => void } | null = null;
+  /** When the rig move began to wait for its rig to load (clock ms), or null. */
+  let moveWaits: number | null = null;
   let lastView = '';
   let noGl = false;
   let width = 0;
@@ -203,11 +206,11 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     // A Supporter's crew kit (looks only), kept in step if the answer changes.
     rig.setSupporter(isSupporter());
     rig.setShot(shot);
-    if (move) rig.setMove(move.kind, move.t, move.pad);
+    if (move && moveWaits === null) rig.setMove(move.kind, move.t, move.pad);
   }
 
   function endMove(): void {
-    move = null;
+    move = moveWaits = null;
     rig?.setMove('full', null);
   }
 
@@ -356,7 +359,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       shot = next;
       rig?.setShot(next);
       // Behind the pause card and in photo mode the rig stands whole; the move carries on after.
-      if (move) rig?.setMove(move.kind, next ? null : move.t, move.pad);
+      if (move && moveWaits === null) rig?.setMove(move.kind, next ? null : move.t, move.pad);
     },
     view() {
       if (!renderer || !rig || lost || lastDrawMs === null) return null;
@@ -372,14 +375,13 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     skipBlowout() {
       if (sceneT !== null) sceneT = Math.max(sceneT, rig?.cardAt ?? 0);
     },
-    playMove(state, kind, pad) {
-      if (!rig?.ready || rig.rigKind !== 'baked' || lost || tier === 'flat' || noGl || reducedMotion.matches || rigStyleFor(state) !== style) return false;
-      move = { state, way: moveWay(getWell(state.wellId).rig, pad), kind, pad, t: 0 };
-      rig.setMove(kind, 0, pad);
-      return true;
+    playMove(state, kind, pad, onStart) {
+      if (!rig || rig.rigKind === 'stand-in' || lost || tier === 'flat' || noGl || reducedMotion.matches) return;
+      move = { state, way: moveWay(getWell(state.wellId).rig, pad), kind, pad, t: 0, onStart };
+      moveWaits = performance.now();
     },
     get moving() {
-      return move && { shot: shotAt(move.way, move.kind, move.t).name, fade: fadeAt(move.way, move.kind, move.t) };
+      return move && { loading: moveWaits !== null, shot: shotAt(move.way, move.kind, move.t).name, fade: fadeAt(move.way, move.kind, move.t) };
     },
     endMove,
     attach(next) {
@@ -407,6 +409,14 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       if (!input.state.lost) sceneT = null;
       // Graphics lost or switched to Flat part-way, or another tour loaded: straight on to the well.
       if (move && (lost || tier === 'flat' || input.state !== move.state)) endMove();
+      // It begins, on black, once the rig has loaded; one that can't be had in time is not waited for.
+      if (move && moveWaits !== null) {
+        if (rig?.ready && rig.rigKind === 'baked') {
+          moveWaits = null;
+          rig.setMove(move.kind, 0, move.pad);
+          move.onStart();
+        } else if (!rig || rig.ready || nowMs - moveWaits > MOVE_WAIT_S * 1000) endMove();
+      }
       const visible = document.visibilityState === 'visible';
       // A shot draws whatever the tab and the pause; the seat only on the Rig tab, playing.
       const wanted = shot !== null || ((input.view === 'rig' || move !== null) && !input.paused);
