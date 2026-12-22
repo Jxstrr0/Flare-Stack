@@ -541,6 +541,9 @@ tuning `byHand` in handler.json), drawn by `createHandPipe` in handler.ts:
 - **Casing, and the single's connections:** a winch line pulls each joint up the
   V-door, the elevators tilt out and pick it up, and floorhand 2 meets its pin
   end at the V-door and walks it in.
+- **Round the table.** Over the table floorhand 2 stands beside the pipe, not
+  behind it (`besidePipe` in crew.ts), so they never walk through the pipe
+  standing in the slips.
 - **Hands first.** The pipe waits for `Crew.holding().pipe`, up to `waitS`. The
   work says where to hold it (`FloorWork.crew.pipe`) and where the
   derrickhand's rope is (`PipeScene.rope`). With Fast or Skip on the crew
