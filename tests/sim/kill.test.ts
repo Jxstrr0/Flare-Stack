@@ -383,6 +383,25 @@ describe('kick pacing and slow rates', () => {
   });
 });
 
+describe('trapped pressure over a high-pressure shale', () => {
+  it('is called trapped, not a kill that needs heavier mud', { timeout: 30_000 }, () => {
+    const { s, sheet, still } = kickAndShutIn('ww');
+    // The bit is just into shale at 13 ppg, under the sand that kicked. Shale
+    // can't flow, so the sand's kill mud is enough.
+    const sand = s.truth.layers.findIndex((l) => l.topFt < 4640 && l.baseFt > 4640);
+    const layer = s.truth.layers[sand]!;
+    s.truth.layers.splice(sand, 1, { ...layer, baseFt: 4648 }, { ...layer, topFt: 4648, porePpg: 13, permeable: false, cPerm: 0, rock: 'shale' });
+    weightUp(s, sheet, still);
+    circulate(s, sheet.mixPpg, () => s.kill?.phase === 'check');
+    // The choke shut a touch early: 30 psi of the pumps' pressure stays on the well.
+    s.surfacePsi += 30;
+    stopAndRead(s, sheet.mixPpg);
+    const keys = s.radio.calls.map((c) => c.key);
+    expect(keys).toContain('radio.trapped');
+    expect(keys).not.toContain('radio.killNotDead');
+  });
+});
+
 describe('a zone barely over the mud', () => {
   it('gets a kill sheet for the kick fluid in the hole, though the gauges read almost nothing', () => {
     const s = createTour('practice', 'balanced');

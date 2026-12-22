@@ -26,7 +26,7 @@ import {
 } from './kill';
 import { say } from './radio';
 import { landingMdFt, tvdAt } from './path';
-import { coachTuning, geometryOf, getWell, NO_MARGIN, profileNow, stringMarginPpg, stringPpgOf, type TourState } from './tour';
+import { coachTuning, geometryOf, getWell, openPorePpg, profileNow, stringMarginPpg, stringPpgOf, type TourState } from './tour';
 
 /**
  * The driller hands their kill sheet to the toolpush to check (Senior
@@ -129,10 +129,9 @@ export function fillKillSheet(state: TourState, sizeBbl: number): void {
   // drillpipe still reads nothing. With the mud already on a mixing step the
   // sheet asked for the same mud again, and the well flowed as soon as it was
   // opened (balance run, 21 Dec 2026: 90 small kicks in a row at one casing point).
-  const { sidppPsi, staticMarginPpg, annulusPpg } = state.live;
-  const hidden = sidppPsi <= drill.shutIn.deadWithinPsi && staticMarginPpg < NO_MARGIN;
+  const hidden = state.live.sidppPsi <= drill.shutIn.deadWithinPsi;
   state.killSheet = makeKillSheet({
-    ...(hidden ? { floorPpg: annulusPpg - staticMarginPpg } : {}),
+    ...(hidden ? { floorPpg: openPorePpg(state) } : {}),
     ...(line ? { clfPsi, rateShare: killRateShare(state.live.sicpPsi, clfPsi) } : {}),
     atSeconds: state.seconds,
     depthFt: state.holeDepthFt,

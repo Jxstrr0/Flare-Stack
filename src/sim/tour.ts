@@ -1830,9 +1830,20 @@ function updateSaltAndHeat(
  * rock at the bit, ppg, whatever the rock. A hidden transition zone thins
  * it even in shale, which can't kick but does give up gas.
  */
-/** How far the mud in the drillpipe sits over the true pore pressure at the bit, ppg. */
+/** The heaviest open rock that can flow, ppg, or 0 with none open. */
+export function openPorePpg(state: TourState): number {
+  const { annulusPpg, staticMarginPpg } = state.live;
+  return staticMarginPpg < NO_MARGIN ? annulusPpg - staticMarginPpg : 0;
+}
+
+/**
+ * How far the mud in the drillpipe sits over the rock that can flow, ppg. Not
+ * the rock at the bit: high-pressure shale there can't push back, but it had
+ * the toolpush asking for heavier mud after a good kill, six circulations in
+ * a row (balance run, 21 Dec 2026).
+ */
 export function stringMarginPpg(state: TourState): number {
-  return averagePpg(state.column.string) - trueLayerAt(state.truth.layers, bitLayerTvd(state.path, state.holeDepthFt)).porePpg;
+  return averagePpg(state.column.string) - openPorePpg(state);
 }
 
 export function bitMarginPpg(state: TourState): number {
@@ -1896,6 +1907,12 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
       if (pipe.sidetrack) {
         newBit(state, state.bit.type);
       }
+      // Washing over the fish opens the hole back up, and a sidetrack is new
+      // hole. Left as tight as it was, the same spot grabbed the string again
+      // straight away (balance run, 21 Dec 2026: 14 times on one trip).
+      state.salt.tightPct = 0;
+      state.hole.cuttingsPct = 0;
+      state.hole.swellPct = 0;
       say(state.radio, t, 'toolpush', pipe.sidetrack ? 'radio.sidetrackDone' : 'radio.fishDone', 'info', {}, 0);
       stuck.pipe = null;
       state.stillSeconds = 0;
