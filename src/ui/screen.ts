@@ -87,6 +87,7 @@ import type { Bus } from '../audio/synth';
 import { kickFeel } from '../audio/floorsounds';
 import type { PlanChoices } from '../sim/plan';
 import { createPlanScreen } from './plan';
+import { createPlanPage } from './planpage';
 import { createMenuPages, menuItem } from './menu';
 
 
@@ -774,6 +775,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   photoItem.button.hidden = !hooks.onPhoto;
   const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'), 'daily');
   dailyItem.button.hidden = !extras.daily;
+  const planPage = createPlanPage();
+  const planItem = menuItem(t('plan.title'), () => menu.show('plan'), 'plan');
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
@@ -809,6 +812,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ]),
         paceNote,
         el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
+          planItem.button,
           careerItem.button,
           photoItem.button,
           dailyItem.button,
@@ -836,6 +840,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily] : [],
+        plan: [planPage.root],
         help: helpPage,
       },
       tabs: {
@@ -1354,6 +1359,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         fader.setDisabled(fv.disabled, fv.readout);
         if (!fv.disabled) fader.show(fv.readout, fv.spoken);
       }
+      const planPpg = view.faders.mud.planPpg ?? null;
+      (faders.get('mud') as Fader).mark(planPpg === null ? null : positionsFor(tour, { ...inputs, mudTargetPpg: planPpg }).mud);
 
       if (layout === 'cab') {
         weightDial.show(view.weight);
@@ -1422,6 +1429,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         graphics.sync(session);
         assists.sync(session);
         dev.sync(session);
+        // The plan you spudded on, while its well is being drilled (the guided tour has none to show).
+        planItem.button.hidden = planning || plain || view.done !== null;
+        if (menu.current() === 'plan') planPage.sync(session);
         // No starting again part-way through a career well (no rewinding, Kelbo, 17 Dec 2026).
         const tour = session.tour;
         restart.hidden =

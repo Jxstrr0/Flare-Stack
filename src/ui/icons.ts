@@ -15,6 +15,8 @@ const PATHS = {
   daily: 'M4 6h16v14H4zM4 10.5h16M9 3.5v4M15 3.5v4M8 14h2M14 14h2M8 17h2',
   // A gauge with its needle: Kill school.
   school: 'M4.5 18a9 9 0 1 1 15 0M12 13l4-5M8 18h8M12 4v2M4.5 12h2M17.5 12h2',
+  // A sheet with a stepped line down it: the well plan.
+  plan: 'M5 3h14v18H5zM9 7v4h3v3h3v3',
   // A survey flag on its stake: a new tour.
   newTour: 'M6 21V4M6 4h11l-2.5 4L17 12H6',
   // A floppy disk: saves.

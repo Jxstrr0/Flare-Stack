@@ -19,6 +19,7 @@ import { crewSliding, slideDue, sectionReading, type SectionReading } from '../s
 import render from '../data/tuning/render.json';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
+import { sectionsOf } from '../sim/plan';
 import { annulusLayout } from '../sim/column';
 import type { KillChart } from './killconsole';
 import { seaNowFt } from '../sim/seatour';
@@ -110,6 +111,8 @@ export interface FaderView {
   readout: string;
   spoken: string;
   disabled: boolean;
+  /** The mud fader's dashed line: the plan's mud for this section, ppg (null for none). */
+  planPpg?: number | null;
 }
 
 export interface ActionView {
@@ -519,8 +522,11 @@ function helperLine(
       return t('help.spp', { spp: full('spp') });
     case 'gas':
       return t('help.gas', { units: gauges.gas.text });
-    case 'mud':
-      return t('help.mud', { mud: full('mud'), target: f.full(f.density, state.mud.targetPpg) });
+    case 'mud': {
+      const line = t('help.mud', { mud: full('mud'), target: f.full(f.density, state.mud.targetPpg) });
+      const plan = planMudNow(state);
+      return plan === null ? line : `${line} ${t('help.mudPlan', { plan: f.full(f.density, plan) })}`;
+    }
     case 'returns':
       return t('help.returns', { pct: `${gauges.returns.text}%` });
     case 'temp':
@@ -739,12 +745,30 @@ function forecastVerdict(state: TourState): StringKey {
   return 'help.verdict.safe';
 }
 
+/** Each plan's mud by section, ppg, worked out once (the cab asks every frame). */
+const planMuds = new WeakMap<TourState['plan'], number[]>();
+
+/**
+ * The mud the plan calls for in the section being drilled, ppg. Null on the
+ * guided tour (it has no plan screen), while shut in, and once a kick needed
+ * heavier mud than the plan: easing back to the plan would let it in again.
+ */
+export function planMudNow(state: TourState): number | null {
+  const well = getWell(state.wellId);
+  if (well.guide || state.mode === 'shutIn') return null;
+  let muds = planMuds.get(state.plan);
+  if (!muds) planMuds.set(state.plan, (muds = sectionsOf(well, state.plan.casingPoints, state.plan.mudPpg).map((s) => s.mudPpg)));
+  const ppg = muds[state.casing.next];
+  return ppg === undefined || ppg < (state.killSheet?.mixPpg ?? 0) ? null : ppg;
+}
+
 function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['faders'] {
   const shut = state.mode === 'shutIn';
   const weight = f.full(f.weight, s.wobKlb);
   const rpm = t('fader.rpm', { rpm: num(s.rpm) });
   const flow = f.full(f.flow, s.gpm);
   const mud = f.full(f.density, s.mudTargetPpg);
+  const planPpg = planMudNow(state);
   const choke = t('fader.pctOpen', { pct: num(s.chokeOpen * 100) });
   return {
     wob: { readout: f.weight.value(s.wobKlb), spoken: weight, disabled: false },
@@ -753,7 +777,12 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
       ? { readout: t('fader.sliding'), spoken: t('fader.sliding'), disabled: true }
       : { readout: num(s.rpm), spoken: rpm, disabled: false },
     pumps: { readout: f.flow.value(s.gpm), spoken: flow, disabled: false },
-    mud: { readout: f.density.value(s.mudTargetPpg), spoken: mud, disabled: false },
+    mud: {
+      readout: f.density.value(s.mudTargetPpg),
+      spoken: planPpg === null ? mud : t('fader.mudPlan', { mud, plan: f.full(f.density, planPpg) }),
+      disabled: false,
+      planPpg,
+    },
     choke: shut
       ? { readout: `${num(s.chokeOpen * 100)}%`, spoken: choke, disabled: false }
       : { readout: t('fader.chokeLocked'), spoken: t('fader.chokeLocked'), disabled: true },

@@ -249,6 +249,9 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => pausePage(page, row),
   })),
+  // The plan to look back at part-way down a well (src/ui/planpage.ts).
+  { name: 'pause card, well plan', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },
+  { name: 'pause card, well plan, metric', query: '?scene=lateral', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },
   // The leaderboard with a full day on it, joined and not (src/ui/board.ts).
   { name: 'leaderboard', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, false) },
   { name: 'leaderboard, joined', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, true) },
