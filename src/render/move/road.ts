@@ -23,7 +23,7 @@ import { box, place, plate, rod, type MachineKit } from '../machine';
 import { kitSizes, mastHalfAt, type KitStyle } from '../rigkit/style';
 import type { MoveLook, RigMove } from './move';
 import { GONE, HERE, PARTS, partOf, type Part } from './parts';
-import { mastDeg, moveCamera, shotAt, type ShotName } from './plan';
+import { leadAt, mastDeg, moveCamera, shotAt, type ShotName } from './plan';
 import { BOGIE, STEP_DECK, createTrucks, type Road, type Truck } from './trucks';
 
 const T = tuning;
@@ -290,7 +290,7 @@ export function createRoadMove(kit: MachineKit, style: KitStyle, region: string 
       } else {
         for (const p of ['mast', 'ladder', 'board', 'floor', 'well', 'baseLeft', 'baseRight'] as const) set(p, GONE);
         if (onRoad) {
-          const lead = V.roadFromM + s * V.roadMps;
+          const lead = leadAt('road', s);
           haul(highway, [{ s: lead, pulls: hauled, load: 'mast' }, ...LOADS.slice(1, 4).map((load, i) => ({ s: lead - bogieM - 22 - i * V.gapM, pulls: 'deck' as const, load }))], t);
           const from = highway(lead, new THREE.Vector3());
           const drag = V.roadMps * T.dust.drag;
@@ -303,7 +303,7 @@ export function createRoadMove(kit: MachineKit, style: KitStyle, region: string 
             p.y += graded(x) + (p === shot.position ? -V.upM : 0);
           }
         } else {
-          const lead = 27 + padMore + s * V.gateMps;
+          const lead = padMore + leadAt('gate', s);
           haul(leaseRoad, LOADS.slice(0, 2).map((load, i) => ({ s: lead - i * V.gapM, pulls: 'deck' as const, load })), t);
         }
       }

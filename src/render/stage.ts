@@ -72,8 +72,8 @@ export interface Stage {
    * `onStart` is called when the scene really begins.
    */
   playMove(state: TourState, kind: MoveKind, pad: boolean, onStart: () => void): void;
-  /** The move on screen: whether it still waits for its rig, which shot, and how dark the cut has it (0 to 1). Null when none is playing. */
-  readonly moving: { loading: boolean; shot: ShotName; fade: number } | null;
+  /** The move on screen: whether it still waits for its rig, how it goes and how far in it is (s), which shot, and how dark the cut has it (0 to 1). Null when none is playing. */
+  readonly moving: { loading: boolean; way: MoveWay; kind: MoveKind; t: number; shot: ShotName; fade: number } | null;
   /** The player's Skip on a rig move, or the end of it: back to the driller's seat. */
   endMove(): void;
   /** A gamepad's right stick: turns the head in the doghouse, degrees right (+) and up (+). */
@@ -381,7 +381,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
       moveWaits = performance.now();
     },
     get moving() {
-      return move && { loading: moveWaits !== null, shot: shotAt(move.way, move.kind, move.t).name, fade: fadeAt(move.way, move.kind, move.t) };
+      return move && { loading: moveWaits !== null, way: move.way, kind: move.kind, t: move.t, shot: shotAt(move.way, move.kind, move.t).name, fade: fadeAt(move.way, move.kind, move.t) };
     },
     endMove,
     attach(next) {

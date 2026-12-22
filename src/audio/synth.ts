@@ -28,7 +28,8 @@ import { handlerFile, handlerLevel, takeHandlerSounds, type HandlerSound } from 
 import handlerTuning from '../data/tuning/handler.json';
 import floorTuning from '../data/tuning/floorsound.json';
 import { sceneAmbient, takeFloorSounds, takeThunder, type Thunder } from './floorsounds';
-import { createAmbience, playShot, type Ambience } from './ambience';
+import { createAmbience, loadSound, playShot, type Ambience } from './ambience';
+import { createMoveSound, type MoveClock, type MoveSound } from './movesounds';
 import { blowoutMix, createBlowoutSound, type BlowoutSound } from './blowoutsound';
 import { FlareMeter } from '../render/flareburn';
 import { gasUnits } from '../sim/tour';
@@ -66,6 +67,8 @@ export interface Sound {
   music(input: MusicInput): void;
   /** A fader's soft click as it steps (src/ui/fader.ts detents). */
   detent(): void;
+  /** Call once a frame: rig move day as it plays (src/audio/movesounds.ts), or null when it isn't, or stands still. */
+  move(now: MoveClock | null): void;
   /** The doghouse rattling on a stall or a torque spike (cab shake). */
   rattle(jolt: 'stall' | 'torque'): void;
   /** Which cast speaks for each crew role on this rig (src/game/session.ts crewVoicesFor); call when the career or tour changes. */
@@ -86,6 +89,8 @@ interface Engine {
   ambience: Ambience;
   /** A lost well's roar and fire (src/audio/blowoutsound.ts). */
   blowout: BlowoutSound;
+  /** Rig move day's trucks, tugs and jacks (src/audio/movesounds.ts). */
+  move: MoveSound;
 }
 
 /** The machinery layers: long-running sources whose pitch and level follow the rig. */
@@ -362,6 +367,9 @@ export function createSound(): Sound {
       const d = t.detent;
       hiss(engine, engine.ctx.currentTime, 'alarms', d.seconds, d.level, 'bandpass', d.hz, d.q);
     },
+    move(now) {
+      engine?.move.set(now);
+    },
     rattle(jolt) {
       if (!engine || engine.ctx.state !== 'running') return;
       const r = t.rattle;
@@ -421,6 +429,7 @@ function start(): Engine | null {
     music: createMusicPlayer(ctx, buses.music),
     ambience: createAmbience(ctx, hum.duck, hum.muffle),
     blowout: createBlowoutSound(ctx, hum.duck, noise),
+    move: createMoveSound(ctx, hum.duck, noise, (level) => thump(e, ctx.currentTime, 'machinery', level)),
   };
   loadMachinery(e);
   return e;
@@ -608,10 +617,7 @@ interface Recorded {
 function loadMachinery(e: Engine): void {
   const r = t.machinery.recorded;
   const get = (name: string): Promise<AudioBuffer | null> =>
-    fetch(`${r.pack}${name}.mp3`)
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
-      .then((bytes) => e.ctx.decodeAudioData(bytes))
-      .catch(() => null);
+    loadSound(e.ctx, `${r.pack}${name}.mp3`).catch(() => null);
   void Promise.all(MACHINERY_FILES.map(get)).then(([engine, pump, rotary, slips, clank]) => {
     if (!engine || !pump || !rotary) return;
     const h = e.hum;
@@ -819,21 +825,21 @@ function thunderClap(e: Engine, clap: Thunder): void {
   if (near > T.crackNear) hiss(e, at, 'machinery', 0.12, level * 0.8, 'bandpass', T.crackHz, 0.8);
 }
 
-/** The BOP rams closing: a low note dropping fast, with a dull knock of noise. */
-function thump(e: Engine, at: number): void {
+/** The BOP rams closing, or a rig set down: a low note dropping fast, with a dull knock of noise. */
+function thump(e: Engine, at: number, bus: Bus = 'alarms', level = t.bop.thumpLevel): void {
   const b = t.bop;
   const osc = e.ctx.createOscillator();
   osc.type = 'sine';
   osc.frequency.setValueAtTime(b.thumpStartHz, at);
   osc.frequency.exponentialRampToValueAtTime(b.thumpEndHz, at + b.thumpSeconds);
   const g = e.ctx.createGain();
-  g.gain.setValueAtTime(b.thumpLevel, at);
+  g.gain.setValueAtTime(level, at);
   g.gain.exponentialRampToValueAtTime(0.001, at + b.thumpSeconds);
-  osc.connect(g).connect(e.buses.alarms);
+  osc.connect(g).connect(e.buses[bus]);
   osc.start(at);
   osc.stop(at + b.thumpSeconds + 0.05);
   window.setTimeout(() => g.disconnect(), (b.thumpSeconds + 0.3) * 1000);
-  hiss(e, at, 'alarms', 0.12, b.thumpLevel * 0.5, 'lowpass', 300);
+  hiss(e, at, bus, 0.12, level * 0.5, 'lowpass', 300);
 }
 
 // ------------------------------------------------------------- the voices

@@ -13,7 +13,7 @@ import { box, place, rod, turned, type MachineKit } from '../machine';
 import { kitSizes, type KitStyle } from '../rigkit/style';
 import type { MoveLook, RigMove } from './move';
 import { GONE, HERE, PARTS, partOf, type Part } from './parts';
-import { moveCamera, shotAt, walkAt } from './plan';
+import { moveCamera, shotAt, stridesAt, walkAt } from './plan';
 
 const W = tuning.walk;
 /** What walks, and what is out of the way: unhooked, or first back when it has arrived. */
@@ -90,13 +90,10 @@ export function createPadWalk(kit: MachineKit, style: KitStyle, small: boolean):
     which: (paint, b) => PARTS.indexOf(partOf(style, paint, b)),
     update(kind, t, aspect): MoveLook {
       const { name, f, s, left } = shotAt('pad', kind, t);
-      const long = s + left;
-      // Whole strides that end where the rig stands; the close look is from the middle of the walk.
+      // Whole strides that end where the rig stands.
       const last = name === 'walk';
-      const strides = last ? Math.floor((long - W.doneS) / W.strideS) : long / W.strideS + 1;
-      const at = last ? Math.max(0, strides - Math.max(0, (long - W.doneS - s) / W.strideS)) : s / W.strideS;
+      const { strides, at, arrived } = stridesAt(name, s);
       const w = walkAt(Math.min(at, strides));
-      const arrived = last && at >= strides;
       off = (w.gone - strides) * W.strideM - (last ? 0 : W.strideM);
       const up = arrived ? 0 : w.rigUp * W.liftM;
       const feetUp = arrived ? W.liftM : Math.max(w.feetUp * W.liftM, 0);

@@ -165,5 +165,61 @@
     "lineM": 0.11,
     "skirtM": 9,
     "smoke": { "lifeS": 4.5, "riseMps": 1.6, "spreadM": 1.6, "startM": 0.7, "endM": 5, "opacity": 0.16, "colour": "#4a4a4c" }
+  },
+  "sound": {
+    "about": "What a move sounds like (src/audio/movesounds.ts), on the machinery bus. layers are its running sounds: a recording the rig already has (seconds of loop between loopPadSeconds of its own sound, played at the shot's rate; midsDb lifts the part a phone speaker can play), or the game's own noise through a filter, its level breathing by swell, swellHz times a second. shots gives each layer's level in a shot, its rate, and how much of the level is there with nothing moving (1: always all of it). The rest follows the work you see: how fast the mast turns (fullDegPerS is flat out), the feet push (fullPush), the hull, legs or water move (fullMps), or how near the trucks are (nearM is as loud as they get). hits are one-offs, seconds into a shot: [s, sound, level]; stride's are shares of a pad stride. thud is the game's own. cutDip is how far the sound ducks as the picture cuts.",
+    "smoothS": 0.12,
+    "stopS": 0.08,
+    "cutDip": 0.6,
+    "loopPadSeconds": 0.1,
+    "midsHz": 700,
+    "fullDegPerS": 9,
+    "fullPush": 3.75,
+    "fullMps": 1.6,
+    "nearM": 9,
+    "layers": {
+      "diesel": { "file": "packs/machinery/engine.mp3", "seconds": 6, "midsDb": 12 },
+      "motor": { "file": "packs/machinery/rotary.mp3", "seconds": 6 },
+      "pump": { "file": "packs/machinery/pump.mp3", "seconds": 3.952125 },
+      "wind": { "file": "packs/floor/dog-sfx-flr-0008-wind-mast.mp3", "seconds": 10 },
+      "water": { "file": "packs/floor/dog-sfx-flr-0012-flowline.mp3", "seconds": 8 },
+      "sea": { "filter": "lowpass", "hz": 520, "q": 0.4, "swellHz": 0.17, "swell": 0.45 },
+      "gravel": { "filter": "bandpass", "hz": 900, "q": 0.5, "swellHz": 2.3, "swell": 0.2 }
+    },
+    "shots": {
+      "lower": { "diesel": [0.8, 0.95, 0.5], "motor": [0.29, 0.8, 0], "wind": [0.1, 1, 1] },
+      "land": { "diesel": [0.8, 0.95, 0.5], "motor": [0.29, 0.75, 0], "wind": [0.09, 1, 1] },
+      "gate": { "diesel": [1.16, 0.85, 0.15], "gravel": [0.43, 1, 0], "wind": [0.07, 1, 1] },
+      "road": { "diesel": [1.45, 1.12, 0], "gravel": [0.72, 1, 0], "wind": [0.12, 1, 1] },
+      "lift": { "diesel": [0.87, 1, 0.5], "motor": [0.35, 0.85, 0], "wind": [0.09, 1, 1] },
+      "stand": { "diesel": [0.8, 0.98, 0.4], "motor": [0.29, 0.85, 0], "wind": [0.1, 1, 1] },
+      "step": { "diesel": [0.72, 0.95, 0.6], "motor": [0.38, 0.7, 0], "wind": [0.07, 1, 1] },
+      "walk": { "diesel": [0.65, 0.95, 0.6], "motor": [0.32, 0.7, 0], "wind": [0.1, 1, 1] },
+      "jackDown": { "diesel": [0.35, 0.85, 0.6], "motor": [0.24, 0.6, 0], "sea": [0.7, 1, 1], "wind": [0.07, 1, 1] },
+      "legsUp": { "diesel": [0.35, 0.85, 0.6], "motor": [0.3, 0.65, 0], "sea": [0.7, 1, 1], "water": [0.12, 0.7, 0] },
+      "jackupTow": { "diesel": [0.65, 0.7, 1], "sea": [0.9, 1, 1], "water": [0.1, 0.8, 1], "wind": [0.08, 1, 1] },
+      "jackUp": { "diesel": [0.35, 0.85, 0.5], "motor": [0.24, 0.6, 0], "sea": [0.7, 1, 1], "wind": [0.07, 1, 1] },
+      "deballast": { "diesel": [0.3, 0.85, 0.6], "pump": [0.1, 0.7, 0], "water": [0.22, 0.8, 0], "sea": [0.7, 1, 1] },
+      "semiTow": { "diesel": [0.65, 0.7, 1], "sea": [0.9, 1, 1], "water": [0.1, 0.8, 1], "wind": [0.08, 1, 1] },
+      "ballast": { "diesel": [0.3, 0.85, 0.5], "pump": [0.1, 0.65, 0], "water": [0.2, 0.7, 0], "sea": [0.7, 1, 1] }
+    },
+    "hitFiles": {
+      "clank": "packs/machinery/clank.mp3",
+      "air": "packs/machinery/slips.mp3",
+      "groan": "packs/floor/dog-sfx-flr-0007-topdrive-groan.mp3",
+      "latch": "packs/floor/dog-sfx-flr-0006-elevator-latch.mp3"
+    },
+    "hits": {
+      "lower": [[0.75, "groan", 0.41]],
+      "land": [[4.2, "thud", 0.81], [4.2, "clank", 0.47]],
+      "gate": [[0.4, "air", 0.27]],
+      "lift": [[0.55, "groan", 0.41]],
+      "stand": [[6.4, "thud", 0.81], [6.4, "clank", 0.47], [7.1, "latch", 0.41], [7.6, "latch", 0.3]],
+      "legsUp": [[0.4, "groan", 0.27]],
+      "jackUp": [[7.1, "thud", 0.68], [7.1, "clank", 0.41]],
+      "deballast": [[0.4, "air", 0.27]],
+      "ballast": [[0.4, "air", 0.27]]
+    },
+    "stride": [[0.14, "groan", 0.19], [0.67, "thud", 0.68], [0.67, "clank", 0.27], [0.97, "clank", 0.16]]
   }
 }
