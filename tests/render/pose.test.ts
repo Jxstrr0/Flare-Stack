@@ -103,7 +103,7 @@ const base: FloorWorkInput = {
   leftM: 5,
   cycleS: 12,
   roughneck: false,
-  handsOff: false, quillM: 2,
+  quillM: 2,
   hurry: false,
   holding: { slips: true, tongs: true },
 };

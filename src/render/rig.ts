@@ -23,13 +23,15 @@ import { burnsGas, gasUnits, oilMud, pitGain, type TourState } from '../sim/tour
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createCabShake, createFloorWork, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
+import { postHandlerSound } from '../audio/handlersounds';
 import { chatterFeel, kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
 import { loadBakedRig, type BakedRig } from './bakedRig';
 import { loadKitRig, useKit } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
-import { createHandler } from './rigkit/handler';
+import { createHandler, inTheWay, type Handler } from './rigkit/handler';
+import { createPipeWork } from './rigkit/pipework';
 import { kitSizes, kitStyle, rampRun, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, crewAt, routeOn, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
@@ -54,12 +56,14 @@ import { createLease } from './lease';
 import { createLoader } from './loader';
 import { countryOf, createLandscape, type Landscape } from './landscape';
 import { createShadows } from './shadows';
+import handlerTuning from '../data/tuning/handler.json';
 import { autoCamera, createShakerCam, nextCamera, type CameraName, type MonitorBox } from './shakercam';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
 import { createSite, type SiteKind, type SiteView } from './site';
 import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
+import { jobDone } from '../sim/crew';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { limitFt } from '../sim/sea';
 import { setSceneAmbient } from '../audio/floorsounds';
@@ -626,6 +630,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       drawInView(rig.group, seat);
       rig.setWear?.(wear);
       scene.add(rig.group);
+      clearTheWay();
       rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
       night.showStack(rig.group.name !== 'kit-rig');
       painter.adopt(rig.group);
@@ -717,9 +722,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const crew = useKit() ? createKitCrew(style) : createCrew();
   scene.add(crew.group);
   // The pipe handler upgrade, on rig v2 (src/render/rigkit/handler.ts).
-  const handler = createHandler(style);
-  scene.add(handler.group);
-  own(handler);
+  // Built when the rig first has one.
+  let handler: Handler | null = null;
+  const pipeWork = createPipeWork(style);
+  /** The rig has the handler: the baked steel in its way is left out. */
+  let handlerFitted = false;
+  function clearTheWay(): void {
+    baked?.leaveOut?.('pipe-handler', handlerFitted ? inTheWay(style) : null);
+  }
   const snow = createSnow(small);
   scene.add(snow.points);
   // Rain and sleet falling, and on the doghouse glass with its wiper (rainglass.ts).
@@ -1265,7 +1275,31 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const shownQuill = travel?.x ?? null;
     const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
     const hurry = speedUp > 1;
-    const work = floorWork.step(
+    // The pipe handler does the whole job by itself, in its own order (pipework.ts).
+    if (pipeHandler !== handlerFitted) {
+      handlerFitted = pipeHandler;
+      if (!handler) {
+        handler = own(createHandler(style, machines, small));
+        scene.add(handler.group);
+      }
+      clearTheWay();
+    }
+    const handled = pipeHandler
+      ? pipeWork.step(
+          {
+            simQuillM: simPose.quillM,
+            connection: state.mode === 'connection',
+            drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
+            job: state.mode === 'casing' ? 'casing' : state.mode === 'trip' ? (jobDone(state) < 0.5 ? 'out' : 'in') : null,
+            rpm: simPose.rpm,
+            roughneck,
+          },
+          // A lost well stops the machines where they are.
+          state.lost ? 0 : dt * Math.min(speedUp, tuning.rig.hurryMax),
+          still,
+        )
+      : null;
+    const work = handled?.floor ?? floorWork.step(
       {
         connection: state.mode === 'connection' || behind,
         drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
@@ -1275,7 +1309,6 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         leftM: state.mode === 'drilling' && shownQuill !== null ? shownQuill - R.stickUp : Infinity,
         cycleS: simPose.cycleS,
         roughneck,
-        handsOff: pipeHandler,
         quillM: shownQuill ?? simPose.quillM,
         hurry,
         holding: crew.holding(),
@@ -1285,7 +1318,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     );
     for (const sound of work.sounds) postFloorSound(sound);
     // Reduced motion, or the first frame: the top drive goes straight to its place.
-    if (!travel || still) travel = new BlockTravel(simPose.quillM);
+    if (handled) {
+      travel ??= new BlockTravel(handled.scene.quillM);
+      const was = travel.x;
+      travel.snap(handled.scene.quillM);
+      if (dt > 0 && !still) travel.v = (travel.x - was) / dt;
+    } else if (!travel || still) travel = new BlockTravel(simPose.quillM);
     else {
       const to = work.quill === 'hold' ? null : work.quill === 'lower' ? R.stickUp : simPose.quillM;
       travel.step(to, dt, tuning.rig.topDriveMps * Math.min(speedUp, tuning.rig.hurryMax));
@@ -1298,7 +1336,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     const q = pose.quillM;
     const rating = RIGS[wellById(state.wellId)?.rig ?? 'single']?.hookLoadKlb ?? RIGS.single!.hookLoadKlb;
-    hoist.update(
+    hoist.setLinks(handled?.scene.linkTilt ?? null, work.elevator);
+    const hung = hoist.update(
       {
         quillM: q,
         blockMps: travel.v,
@@ -1310,11 +1349,14 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         elevator: work.elevator,
         gripping: work.step === 'breakOut',
         // With the slips set and no new joint yet, only the stump stands in the table.
-        pipeTopM: pose.slips && !pose.newJoint ? R.stickUp : q,
+        // The pipe handler draws the string itself.
+        pipeTopM: handled ? 0 : pose.slips && !pose.newJoint ? R.stickUp : q,
       },
       dt,
       still,
     );
+    // The string the handler draws dips with the block that carries it.
+    if (handled && !pose.slips) handled.scene.pipe[0]!.foot[1] -= hung.dipM;
     mudHose.mesh.visible = useKit() && rigKind === 'baked';
     if (mudHose.mesh.visible) mudHose.update({ end: hoist.mudHoseAt(hoseEnd), spm: state.live.spm, psi: state.live.sppPsi, wind: hoseWind, dt, still: stillNow });
     rotary.update(work.slips);
@@ -1367,8 +1409,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
 
     // The crew works the connection, or clears the rig.
-    // The catwalk trough hurries with Fast and Skip too (the racker keeps the trip's stand-by-stand pace).
-    handler.update({ fitted: pipeHandler, mode: pose.catchingUp || work.onSlips ? 'connection' : state.mode }, pose, dt * speedUp, floorWork.tripS, still);
+    handler?.update(handled?.scene ?? null);
+    for (const sound of handled?.scene.sounds ?? []) postHandlerSound(sound);
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.
     const handTrip = tripping && !pipeHandler;
@@ -1423,6 +1465,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       if (!off?.[i]) shadows.stand(x, y, z, S.handRadius, S.handHighM);
     });
     tools.shadows(shadows.add);
+    const [colX, colZ] = handlerTuning.racker.column as [number, number];
+    if (handlerFitted) shadows.add(colX, 0, colZ, 0.3, 0.3, 0.3, 0, S.contactDark);
     const T = S.topDrive;
     shadows.add(0, 0, 0, T.half, T.half, T.radius, 0, T.dark * Math.max(0, 1 - quillM / T.fromM));
     if (lease.group.visible) lease.shadows(shadows.add, sunThrough);

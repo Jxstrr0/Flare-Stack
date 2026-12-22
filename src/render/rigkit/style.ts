@@ -39,3 +39,9 @@ export function kitSizes(style: KitStyle): KitSizes {
 export function rampRun(style: KitStyle): number {
   return kitSizes(style).rampRun ?? 11;
 }
+
+/** How far a mast leg stands from the middle, `y` metres up: the mast tapers. */
+export function mastHalfAt(style: KitStyle, y: number): number {
+  const k = kitSizes(style);
+  return k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
+}

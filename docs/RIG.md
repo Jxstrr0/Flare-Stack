@@ -484,21 +484,42 @@ so `body.ts` puts every bone back as the clip left it before each frame.
 ## The pipe handler in 3D (on rig v2)
 
 A rig with the pipe handler upgrade (`pipeHandler` in `src/sim/kit.ts`)
-shows two machines on rig v2, built in code in
-`src/render/rigkit/handler.ts` because they move:
+does its trips, connections and casing on screen the way an automated rig
+does them, in the real order (Kelbo, 21 Dec 2026). Looks only: the sim's pay,
+times and risk don't change.
 
-- **The catwalk machine:** an orange trough on the catwalk. For a
-  connection it lifts its front end up the V-door ramp with the next joint,
-  then goes back down once the joint hangs in the derrick.
-- **The racker:** a column hung from a bridge at the racking board. On a
-  trip it meets each stand at the top of the derrick and carries it to the
-  setback, one stand per trip-pose cycle (`pose.cycleS`, from
-  `tripCycleSeconds` in `src/render/pose.ts`).
+- **The order of work** is `src/render/rigkit/pipework.ts`: no three.js, so
+  the tests run it. Each job is a script that reads top to bottom (slips in,
+  break out, racker takes hold, top drive lets go, ...), and one machine can
+  wait for another. A job that has started always finishes, so pipe is never
+  dropped or swapped; the sim is far ahead by then, and the top drive catches
+  up afterwards. It hands back a `PipeScene`: where every machine and every
+  length of pipe is.
+- **The drawing** is `src/render/rigkit/handler.ts`, with no timing in it. The
+  machines are one skinned mesh of the shared material (`machine.ts`): a rigid
+  part follows one bone, a hose two, so it flexes. The pipe, stands and string
+  are one instanced mesh (`src/render/pipe.ts`). Two draw calls in all.
+- **The racker** is a column beside the V-door with two scissor arms and
+  gripper heads. It fills and empties its own fingers, in front of the baked
+  stands on the right. A rig that drills with stands (all but the single)
+  makes its connections from there too.
+- **The catwalk machine** runs its trough up the V-door ramp. The elevators
+  tilt out and pick the joint up, and the racker's lower arm walks the pin end
+  in, so it never swings. The single's connections and every rig's casing come
+  this way.
+- **Steel in the way.** The baked mast has ties across its front where a stand
+  comes through. While the handler is fitted `inTheWay` (handler.ts) leaves
+  them out through `BakedRig.leaveOut`, and side braces hold the rails
+  instead. A machine that replaces other baked parts can use `leaveOut` too.
+- **Speeds and places** are in `src/data/tuning/handler.json`. Fast and Skip
+  hurry it by up to `rig.hurryMax`. With reduced motion the machines hold
+  still. `tests/render/pipework.test.ts` checks that pipe never jumps and never
+  touches the rails, the column or another stand, on every rig.
 
 Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
 in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
-(`docs/SOUND.md`). With reduced motion the racker holds still.
+(`docs/SOUND.md`).
 
 ## Well control on screen
 

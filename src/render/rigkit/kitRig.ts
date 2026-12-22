@@ -25,7 +25,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
-import type { BakedRig, RigManifest } from '../bakedRig';
+import type { BakedRig, LeaveOut, RigManifest } from '../bakedRig';
 import { hideBaked } from './hide';
 import { derrickPath } from './kitCrew';
 import { loadModel } from './pack';
@@ -136,6 +136,25 @@ const SURFACE = `
 /** A puddle mirrors the sky a little, whatever light falls on the pad. */
 const PUDDLE_SHINE = `#include <envmap_fragment>
 \toutgoingLight = mix( outgoingLight, uPuddleSky, puddle * 0.35 );`;
+
+/**
+ * The triangles of a mesh whose middle passes `keep` (the middle in the rig's
+ * frame): a new index over the same vertices, or the whole one if they all do.
+ */
+function sift(mesh: THREE.Mesh, index: THREE.BufferAttribute, keep: (x: number, y: number, z: number) => boolean): THREE.BufferAttribute {
+  const at = mesh.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const kept = index.array.slice();
+  let n = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    mid.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) mid.add(v.fromBufferAttribute(at, index.getX(i + k)));
+    mid.multiplyScalar(1 / 3).applyMatrix4(mesh.matrixWorld);
+    if (keep(mid.x, mid.y, mid.z)) for (let k = 0; k < 3; k++) kept[n++] = index.getX(i + k);
+  }
+  return n === index.count ? index : new THREE.BufferAttribute(kept.slice(0, n), 1);
+}
 
 /** Loads a style's bake (src/render/rigkit/style.ts picks the style for a rig). */
 /**
@@ -331,6 +350,26 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
 
+  // Baked parts the game leaves out for now, by who asked: each test says
+  // which triangles go. Every mesh keeps its whole index, so a part comes
+  // back when nobody leaves it out any more.
+  const whole = new Map<THREE.Mesh, THREE.BufferAttribute>();
+  const leftOut = new Map<string, LeaveOut>();
+  function leaveOut(who: string, out: LeaveOut | null): void {
+    if (out) leftOut.set(who, out);
+    else if (!leftOut.delete(who)) return;
+    const tests = [...leftOut.values()];
+    for (const mesh of meshes) {
+      const index = whole.get(mesh) ?? mesh.geometry.index;
+      if (!index) continue;
+      whole.set(mesh, index);
+      const name = (mesh.material as THREE.Material).name;
+      let thin = false;
+      for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
+      mesh.geometry.setIndex(tests.length > 0 ? sift(mesh, index, (x, y, z) => !tests.some((t) => t(name, x, y, z, thin))) : index);
+    }
+  }
+
   return {
     group,
     manifest,
@@ -346,6 +385,7 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
         m.color.copy(m.userData.on as THREE.Color).multiplyScalar(level);
       }
     },
+    leaveOut,
     setWear(share) {
       shared.uWear.value = Math.min(1, Math.max(0, share));
     },

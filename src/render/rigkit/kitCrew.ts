@@ -27,7 +27,7 @@ import { angleTo, FLAT, Gait, newFoot, type Foot } from '../gait';
 import { Glide, smooth } from '../pose';
 import { createBody, type Body } from './body';
 import { loadModel } from './pack';
-import { kitSizes, rampRun, type KitStyle } from './style';
+import { kitSizes, mastHalfAt, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
 const D = K.derrickhand;
@@ -132,7 +132,7 @@ export function derrickPath(style: KitStyle): DerrickPath {
   const k = kitSizes(style);
   const ground = -k.floorHeight;
   const y = k.rackingBoardY;
-  const half = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
+  const half = mastHalfAt(style, y);
   const leg = -k.mastBaseHalf;
   const lx = leg + D.ladder[0]!;
   const lz = leg + D.ladder[1]!;

@@ -151,7 +151,7 @@ describe('the steps', () => {
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false } };
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false } };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
@@ -240,13 +240,12 @@ describe('the floor crew at work', () => {
       const drill = connection();
       const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
       for (const i of who) {
-        const spot = (extra.handsOff && CREW[i]!.clearAt) || CREW[i]!.at;
+        const spot = CREW[i]!.at;
         for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - spot[0], f.hands[i]!.at[2] - spot[2])).toBeLessThan(0.01);
       }
       crew.dispose();
     };
     still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
-    still({ handsOff: true }, [0, 1, 2]);
     still({ hurry: true }, [0, 1, 2]);
   });
 });

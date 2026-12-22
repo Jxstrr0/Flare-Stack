@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import tuning from '../data/tuning/render.json';
 import { SURFACES, box as bevelled, merge, place, plate, rod, tube, turned, type MachineKit } from './machine';
-import { HoistMotion, crownTurn, drumTurn, lineIn, lineLay, travellingTurn, type HoistInput, type HoistLook } from './hoistmotion';
+import { EAR_Y, HoistMotion, LINK_M, crownTurn, drumTurn, lineIn, lineLay, travellingTurn, type HoistInput, type HoistLook } from './hoistmotion';
 import { ease } from './pose';
 
 const H = tuning.hoist;
@@ -26,8 +26,6 @@ const SHEAVES = H.lines / 2;
 /** The travelling block's sheaves: their middle over the quill, m, and how far apart they sit. */
 const BLOCK_Y = tuning.rig.topDriveLength + 1.32;
 const PITCH = 0.16;
-const LINK_M = 1.5;
-const EAR_Y = 0.5;
 const LINK_X = 0.28;
 /** Rings along the service loop. */
 const RINGS = 20;
@@ -588,8 +586,10 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
       const low = 1 - Math.min(1, Math.max(0, (f.quillM - H.linkLowM) / (H.linkClearM - H.linkLowM)));
       const lean0 = H.linkRest + (H.linkTable - H.linkRest) * ease(low);
       const want = held ? held.tilt : -lean0 * (1 - ease(f.elevator));
-      tiltNow = tiltNow === null || still ? want : tiltNow + (want - tiltNow) * (1 - Math.exp(-dt * H.linkEase));
-      const tilt = tiltNow + look.linkSwing * (0.35 + 0.65 * Math.min(1, Math.abs(tiltNow)));
+      // Once they hold a pipe from the V-door they go exactly where it is, with no swing of their own.
+      const holding = held !== null && held.closed > 0;
+      tiltNow = tiltNow === null || still || holding ? want : tiltNow + (want - tiltNow) * (1 - Math.exp(-dt * H.linkEase));
+      const tilt = tiltNow + (holding ? 0 : 1) * look.linkSwing * (0.35 + 0.65 * Math.min(1, Math.abs(tiltNow)));
       links.rotation.x = tilt;
       // The elevators hang from the links' feet, so they stay level (nearly: their pins are stiff).
       elevators.rotation.x = -tilt * 0.85 + look.linkSwing * 0.5;

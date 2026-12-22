@@ -24,6 +24,9 @@ import { spring, substeps } from './pose';
 
 const H = tuning.hoist;
 const TURN = Math.PI * 2;
+/** The elevators' links: their length, and how far over the quill they hang from, m. */
+export const LINK_M = 1.5;
+export const EAR_Y = 0.5;
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 
 /** The top drive's travel on screen: it follows a goal height as something heavy does. */

@@ -35,6 +35,9 @@ export interface RigManifest {
   };
 }
 
+/** Says which of the bake's triangles to leave out: its material, its middle in the rig's frame, and whether it is thin steel (rig_vl). */
+export type LeaveOut = (name: string, x: number, y: number, z: number, thin: boolean) => boolean;
+
 export interface BakedRig {
   group: THREE.Group;
   manifest: RigManifest;
@@ -53,6 +56,11 @@ export interface BakedRig {
    * with a deck.
    */
   setSite?(offshore: boolean): void;
+  /**
+   * Rig v2: leaves out baked parts that a machine the game builds replaces or
+   * needs clear; null puts them back. `who` keeps each machine's own list.
+   */
+  leaveOut?(who: string, out: LeaveOut | null): void;
   /**
    * The ground's season on the rig's own surfaces (rig v2, src/render/season.ts):
    * `wet` breakup's mud and puddles (0 to 1), `driftM` how high snow drifts
