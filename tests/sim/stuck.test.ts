@@ -109,12 +109,15 @@ describe('stuck pipe on a tour', () => {
       const before = spent(t);
       const bits = t.bit.count;
       const depth = t.stuck.pipe!.depthFt;
+      Object.assign(t.hole, { cuttingsPct: 40, swellPct: 20 });
       expect(act(t, 'fish')).toBe(true);
       expect(timeScale(t, 'normal')).toBe(time.crew.casing);
       expect(spent(t) - before).toBeGreaterThanOrEqual(tuning.fish.dollars);
       const start = t.seconds;
       for (let i = 0; i < 200 * 3600 && t.stuck.pipe; i++) step(t, { ...DRILL, wobKlb: 0, rpm: 0 }, 1);
       expect(t.stuck.pipe).toBeNull();
+      // Washed over, or new hole: clean and open, so it doesn't grab the string straight back.
+      expect(t.hole.cuttingsPct + t.hole.swellPct).toBeLessThan(1);
       if (t.stuck.sidetracks > 0) {
         outcomes.add('sidetrack');
         expect(t.seconds - start).toBeCloseTo(fishSeconds(depth) + sidetrackSeconds(), -1);

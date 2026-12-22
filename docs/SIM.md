@@ -157,8 +157,8 @@ method it is when the pumps come on:
 
 When kill mud is round the toolpush says to stop and read. Both gauges under
 5 psi with nothing left in the hole is a dead well. If both gauges still
-read but the drillpipe's mud already holds the true pore pressure at the bit
-(within `kill.trappedMarginPpg`), the choke was shut on the pumps' friction:
+read but the drillpipe's mud already holds the heaviest open rock that can
+flow (within `kill.trappedMarginPpg`), the choke was shut on the pumps' friction:
 the toolpush calls it trapped pressure and says to bleed it off, and once
 bled it stays off. Otherwise the formation is still winning: a new kill
 sheet goes up and the kill runs again.
@@ -453,7 +453,9 @@ becomes **Fish it** (held): back off and fish, 12 hours plus 2 for every
 1,000 ft at the crew's casing pace, $40,000 of tools, and a 65% chance the
 fish comes out. If it doesn't, the crew leaves it, sets a whipstock and
 drills round it: 18 hours plus 400 ft at 25 ft/hr, $180,000 for the string
-left in the hole and the whipstock, and a new bit. These costs go in the
+left in the hole and the whipstock, and a new bit. Either way the hole is
+left clean and open: washing over the fish clears it, and a sidetrack is new
+hole. These costs go in the
 well's Other line. Never on the guided or lesson wells, and not while shut
 in, running casing or at TD. Tour shape: `tour.stuck` (save 16).
 
@@ -495,9 +497,6 @@ Lesson, legend and free-play wells have none.
   friction, stops shale swelling and salt washout, and costs more. It
   doesn't hide gas the way real oil mud can (gas dissolving in the oil and
   coming out near the surface).
-- Tight salt never sticks the string: the game has no stuck pipe yet, so
-  salt closing in costs HOLE % (slower drilling) and drag
-  (docs/rules/OSSARA.md, "As built").
 - Kick fluid comes in at the bit, whichever layer it is from, as one slug of
   whichever fluid most of it is. Gas moves with the mud while pumping (no
   slip) and migrates at a fixed speed with the pumps off.
