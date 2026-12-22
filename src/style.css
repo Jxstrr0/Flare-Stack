@@ -4897,6 +4897,31 @@ a.studio__link {
   }
 }
 
+/* Shorter still (about 360 px high): one line a button, so the whole menu fits. */
+@media (min-width: 40em) and (min-aspect-ratio: 1/1) and (max-height: 24em) {
+  .title__button {
+    min-height: var(--tap);
+    padding: 4px 10px;
+  }
+
+  .title__grid .title__detail {
+    display: none;
+  }
+
+  .title__grid,
+  .title__grid--shared {
+    gap: 6px;
+  }
+
+  .title__grid:not(.title__grid--shared) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .title__grid .title__button--school {
+    grid-column: auto;
+  }
+}
+
 /* --- Sodium night shift (Kelbo, 19 Dec 2026) -----------------------------------
  * The light layer over the driller's chair: the page warms toward the top as if
  * the floods were overhead, panels catch the light on their top edge, readings
