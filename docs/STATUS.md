@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.45.0 (the rigs' steel makes way for the pipe; rig move day; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.46.0 (Continue takes a breath, and the Daily button knows today; crew warnings beat tips; rig move day waits for the rig to load; past wells, and saves an iPhone won't clear; the well plan stays in reach; the title menu fits a small phone held sideways; no dead ends between wells; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1075,3 +1075,42 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## Rig move day (1.2.45.0)
 
 - [x] Rig move day (`docs/MOVE.md`): a skippable 3D scene as a career well spuds, by road, on foot across a pad, or under tow; whole the first time a rig works in a region, about ten seconds after that
+
+## Continue takes a breath, and the Daily button knows today (1.2.46.0)
+
+- [x] Continue (and a daily part-way through) opens on "Where you left off": the well, the hole so far and the last radio call, with the gauges covered and the clock held
+- [x] The pause card shows the hole so far and the last radio call too
+- [x] The start screen's Daily tour line says today's score and streak, or that a run is waiting, and rolls over at midnight; yesterday's daily left open makes way for today's
+
+## Crew warnings beat tips (1.2.46.0)
+
+- [x] The radio strip shows a crew warning for its first 12 seconds, over any toolpush tip or routine call, and danger for as long as it is the newest call; the tip comes back after
+- [x] The radio log shows the cab clock beside each call
+- [x] Mute on the pause card and the Sound tab, kept in settings; moving a slider unmutes
+
+## Rig move day waits for the rig to load (1.2.46.0)
+
+- [x] A rig pack still loading at Spud is waited for on black, up to 20 s, with Skip; before, the scene was left out
+
+## Past wells, and saves an iPhone won't clear (1.2.46.0)
+
+- [x] Past wells on the career Overview: the latest 40 with outcome, contract, profit, reputation, clean kills and incidents, and the career's totals
+- [x] In a browser on an iPhone or iPad (which clears a site's storage after 7 days of browsing without a visit), the Saves page explains the Home Screen way and the backup reminder comes after 5 days, not 14
+- [x] A cloud copy counts as a backup, so the reminder stays away while Cloud backup is working
+
+## The well plan stays in reach (1.2.46.0)
+
+- [x] The plan screen scrolls inside its card with Spud fixed at the foot, and opens to two columns on a phone held sideways
+- [x] The Mud fader marks the plan's mud for the section being drilled (not while shut in, or once a kick needed heavier mud), and the Mud gauge's line says it
+- [x] A Well plan page on the pause card: each section's mud and kick tolerance, where you are, the casing point and the numbers at par
+
+## The title menu fits a small phone held sideways (1.2.46.0)
+
+- On a sideways screen about 360 px high the title's buttons show their name on one line, three across; taller screens are unchanged.
+
+## No dead ends between wells (1.2.46.0)
+
+- [x] "Put this job back" on the well plan before spud: the board comes out the same, an unstarted pad is off again and a leased rig's rent comes back
+- [x] The New tour page says why a career well can't be started over, and where its button goes on a daily, at Kill school and after a career well
+- [x] The end-of-well button names where it leads, and a career well goes straight to the Jobs tab
+- [x] A Leaderboard button on a daily tour's report; the Daily tour page redraws itself on a new result or a new day
