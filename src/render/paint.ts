@@ -1,9 +1,8 @@
 // The rig's paint and name in the 3D window (rig names and paint, Kelbo's
 // visual push, 19 Dec 2026). Looks only.
 //
-// Paint: the baked rigs rebuild every material by name (bakedRig.ts from
-// materials.json, rig v2's kitRig.ts from kit-materials.json), so painting a
-// part means re-colouring the materials src/data/rig/paint.json lists for
+// Paint: the baked rig rebuilds every material by name (kitRig.ts, from
+// kit-materials.json), so painting a part means re-colouring the materials src/data/rig/paint.json lists for
 // it. Each keeps its own brightness (a textured material's colour is scaled
 // up to undo its texture's grey), and takes the swatch's hue. The parts the
 // game builds itself (the travelling block, the stand-in rig) follow too
@@ -14,7 +13,7 @@
 // canvas and redrawn only when the name changes. It is lit like the
 // Supporter pennant: by the sky, plus the floods at night.
 //
-// Nothing here reaches into bakedRig.ts or kitRig.ts: rig.ts hands over the
+// Nothing here reaches into kitRig.ts: rig.ts hands over the
 // scene with adopt(), and the paint is applied to what it finds.
 
 import * as THREE from 'three';
@@ -60,7 +59,7 @@ const luma = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * 
 function partOf(material: THREE.Material): PaintPart | null {
   for (const part of PAINT_PARTS) {
     const spec = paint.parts[part];
-    if (material.name && (spec.baked.includes(material.name) || spec.kit.includes(material.name))) return part;
+    if (material.name && spec.kit.includes(material.name)) return part;
   }
   // The game's own parts carry no name: match render.json's stock colours.
   if (!material.name && material instanceof THREE.MeshLambertMaterial) {
@@ -149,8 +148,6 @@ export function createRigPaint(): RigPaint {
   return {
     board,
     adopt(root) {
-      // Rig v2's stairs cross the right-hand rail: its banner hangs on the left.
-      if (root.name === 'kit-rig') board.position.x = B.kitX;
       root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh || mesh === board) return;

@@ -18,7 +18,6 @@ import type { SeaClimate } from './sea';
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
 export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi' | 'arctic';
-export const RIG_IDS: readonly RigId[] = ['single', 'double', 'triple', 'heavy', 'jackup', 'semi', 'arctic'];
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;

@@ -19,14 +19,6 @@ export function currentLayout(): Layout {
   return window.matchMedia(CAB_QUERY).matches ? 'cab' : 'portrait';
 }
 
-/** Calls `onChange` whenever the phone turns or the window changes shape across the line. */
-export function watchLayout(onChange: (layout: Layout) => void): () => void {
-  const query = window.matchMedia(CAB_QUERY);
-  const listener = (): void => onChange(query.matches ? 'cab' : 'portrait');
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-
 // The computer cab: the same landscape cab, laid out for a big window
 // (at least 68.75 by 40 lines of text, so 1100 x 640 at normal text). The
 // levers stop stretching to the full height, the trend tracks stand beside

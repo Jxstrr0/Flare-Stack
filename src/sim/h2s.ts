@@ -96,11 +96,6 @@ export function sourWell(well: WellSpec): boolean {
   return well.layers.some((l) => (l.sour ?? 0) > 0);
 }
 
-/** True while the crew is on breathing air (slower connections, more risk). */
-export function onAir(state: TourState): boolean {
-  return state.h2s.masks === 'on';
-}
-
 /** True while drilling is stopped for H2S: the bit stays off bottom. */
 export function h2sStopped(state: TourState): boolean {
   return state.h2s.stopped;

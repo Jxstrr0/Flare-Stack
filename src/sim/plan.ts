@@ -188,10 +188,6 @@ export function tidyCasingPoints(well: WellSpec, points: readonly number[]): num
   return [...new Set(tidy)].sort((a, b) => a - b);
 }
 
-function permeable(layer: WellLayer): boolean {
-  return canFlow(layer);
-}
-
 /** The layers that reach into an interval of hole. */
 function layersIn(well: WellSpec, topFt: number, baseFt: number): WellLayer[] {
   return well.layers.filter((l) => l.baseFt > topFt && l.topFt < baseFt);
@@ -203,7 +199,7 @@ function layersIn(well: WellSpec, topFt: number, baseFt: number): WellLayer[] {
  * than the well's starting mud.
  */
 export function plannedMudPpg(well: WellSpec, topFt: number, baseFt: number): number {
-  const pores = layersIn(well, topFt, baseFt).filter(permeable).map((l) => l.porePpg);
+  const pores = layersIn(well, topFt, baseFt).filter(canFlow).map((l) => l.porePpg);
   const need = pores.length > 0 ? Math.max(...pores) + economy.par.mudOverbalancePpg : 0;
   return Math.round(Math.max(well.startMudPpg, need) * 10) / 10;
 }
@@ -239,7 +235,7 @@ export function sectionsOf(well: WellSpec, casingPoints: readonly number[], mudP
     const autoMudPpg = plannedMudPpg(well, shoeFt, baseTvd);
     const pick = picks[i];
     const mudPpg = typeof pick !== 'number' ? autoMudPpg : i === 0 ? Math.max(pick, autoMudPpg) : pick;
-    const pores = layersIn(well, shoeFt, baseTvd).filter(permeable).map((l) => l.porePpg);
+    const pores = layersIn(well, shoeFt, baseTvd).filter(canFlow).map((l) => l.porePpg);
     const overPorePpg = mudPpg - Math.max(...pores);
     const shoeFracPpg = layerAt(well, shoeFt).fracPpg;
     const weakest = Math.min(shoeFracPpg, ...layersIn(well, shoeFt, baseTvd).map((l) => l.fracPpg));
@@ -287,7 +283,7 @@ export function kickToleranceBbl(
   s: { shoeFt: number; baseFt: number; mudPpg: number; shoeFracPpg: number; holeIn?: number },
 ): number {
   const offset = REGIONS[well.region]?.offsetPpg ?? 0;
-  const kickers = layersIn(well, s.shoeFt, s.baseFt).filter(permeable);
+  const kickers = layersIn(well, s.shoeFt, s.baseFt).filter(canFlow);
   if (kickers.length === 0) return Infinity;
   const t = economy.kickTolerance;
   // The worst kick: the highest pore over the mud, taken at the bottom of its

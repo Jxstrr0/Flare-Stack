@@ -49,9 +49,6 @@ export interface SeaState {
 /** The operations the sea can stop (sea.json `limitsFt`). */
 export type SeaOperation = 'drill' | 'casing' | 'crane' | 'jack' | 'latch';
 
-/** Rigs with sea limits; every other rig is on land. */
-export type OffshoreRig = 'jackup' | 'semi';
-
 const BLOCK_MINUTES = tuning.blockHours * 60;
 const BLOCKS_A_DAY = 24 / tuning.blockHours;
 

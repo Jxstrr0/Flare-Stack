@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { recentCrewCall, skipMark, skipStop, speedUp, timeScale } from '../../src/sim/clock';
 import { say } from '../../src/sim/radio';
 import { createTour } from '../../src/sim/tour';
+import handler from '../../src/data/tuning/handler.json';
 import time from '../../src/data/tuning/time.json';
 import render from '../../src/data/tuning/render.json';
 
@@ -114,13 +115,12 @@ describe('the 3D view keeps up with Fast', () => {
   // (rig.hurryMax) so nothing on the floor flies about, and the crew stands
   // by until it ends.
   const FT = 0.3048;
-  const topDriveMps = render.rig.topDriveMps;
   for (const speed of ['normal', 'fast'] as const) {
     for (const standFt of [31, 62, 93]) {
       it(`${speed}, ${standFt} ft stands`, () => {
         const clock = speed === 'fast' ? time.fast : time.played;
         const standRealS = ((standFt / 200) * 3600) / clock;
-        const climbRealS = (standFt * FT) / (topDriveMps * Math.min(speedUp(speed), render.rig.hurryMax));
+        const climbRealS = (standFt * FT) / (handler.hoist.mps * Math.min(speedUp(speed), render.rig.hurryMax));
         expect(climbRealS).toBeLessThan(standRealS);
       });
     }

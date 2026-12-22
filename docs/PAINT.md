@@ -18,7 +18,7 @@ colours never change the well, the money or the rig's limits.
 | File | Job |
 | --- | --- |
 | `src/game/rigLook.ts` | Pure: the look type, default names, tidying a typed name, looks kept per rig number, the save check (`isRigLooks`), and the look on show (`showLook` / `onShownLook`). |
-| `src/render/paint.ts` | Re-colours the baked rig's materials by name (both the first rig and rig v2), the game's own parts that wear the stock colours, and draws the banner. No edits to `bakedRig.ts` or `kitRig.ts`. |
+| `src/render/paint.ts` | Re-colours the baked rig's materials by name, the game's own parts that wear the stock colours, and draws the banner. No edits to `kitRig.ts`. |
 | `src/ui/rigLook.ts` | The "Name and paint" card: name box, colour rows with each colour's name in words, a little rig drawing that takes the colours as you tap, Stock paint, Save and Cancel. |
 | `src/data/rig/paint.json` | Parts, the materials each tints on each rig, the colours, the banner's spot. |
 

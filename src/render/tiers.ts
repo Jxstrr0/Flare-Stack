@@ -51,8 +51,6 @@ export const TIER_SETTINGS: Record<Exclude<Tier, 'flat'>, TierSettings> = {
   lite: { pixelRatioCap: 1.5, antialias: false },
 };
 
-export const TIERS: readonly Tier[] = ['flat', 'lite', 'full'];
-
 export function isTier(v: unknown): v is Tier {
   return v === 'full' || v === 'lite' || v === 'flat';
 }

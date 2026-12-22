@@ -45,8 +45,6 @@ export interface HoistFrame extends HoistInput {
   elevator: number;
   /** The top drive's own wrench grips the pipe (it's breaking out). */
   gripping: boolean;
-  /** Where the drawn pipe ends: at the quill, or a stump in the table. */
-  pipeTopM: number;
 }
 
 export interface Hoist {
@@ -398,22 +396,6 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
   works.add(rig, place(box(0.22, 0.3, 0.2, 0.02), 'steelDark', { at: [anchor.x - 0.02, anchor.y + 0.12, anchor.z] }));
   const plug = new THREE.Vector3(-0.66, 1.56, -0.36);
 
-  // --- The drill string's top: the pipe from the table to the quill (a metre of it, stretched)
-  const string = works.bone(rig);
-  string.rotation.order = 'XZY'; // it turns about itself, then leans
-  const pipe = works.bone(string);
-  works.add(
-    pipe,
-    place(rod(0.057, 1, small ? 8 : 12, 0.057, true).translate(0, 0.5, 0), 'pipe', { worn: 0.3 }),
-    place(box(0.02, 1, 0.012, 0).translate(0, 0.5, 0.054), 'bright'),
-  );
-  const joint = works.bone(string);
-  works.add(
-    joint,
-    place(turned([[0.057, -0.62], [0.08, -0.55], [0.08, 0], [0.05, 0]], small ? 8 : 12), 'bright', { worn: 0.6 }),
-    place(box(0.03, 0.4, 0.012, 0), 'yellow', { at: [0, -0.28, 0.078] }),
-  );
-
   const mesh = works.build(kit);
   const group = new THREE.Group();
   group.name = 'hoist-gear';
@@ -509,7 +491,6 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
       rig.matrixAutoUpdate = !moved;
       if (moved) rig.matrix.copy(moved);
       rig.matrixWorldNeedsUpdate = true;
-      string.scale.setScalar(moved ? 1e-4 : 1);
     },
     update(f, dt, still) {
       const look = motion.step(f, dt, still);
@@ -556,16 +537,8 @@ export function createHoist(kit: MachineKit, size: HoistSize, small: boolean): H
       if (unmoved) b.applyMatrix4(unmoved);
       run(dead, a, b);
 
-      // The quill and the string, clockwise from above.
+      // The quill turns clockwise from above.
       quill.rotation.y = -look.turn;
-      string.rotation.y = -look.turn;
-      const top = f.pipeTopM >= f.quillM - 1e-3 ? q : f.pipeTopM;
-      pipe.scale.y = Math.max(0.01, top);
-      joint.position.y = top;
-      const shake = top === q ? 1 : 0;
-      // The pipe leans with the top drive's shudder, held by the table at its foot.
-      string.rotation.z = shake * -Math.atan2(look.shakeX, Math.max(1, q));
-      string.rotation.x = shake * Math.atan2(look.shakeZ, Math.max(1, q));
 
       // The wrench's jaws.
       grip = still ? 0 : grip + ((f.gripping ? 1 : 0) - grip) * (1 - Math.exp(-dt * 9));

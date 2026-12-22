@@ -39,18 +39,8 @@ describe('the exhaust', () => {
     ...over,
   });
 
-  it('gives rig v2 its gen sets, boiler and shacks, and the first rig only the floor steam', () => {
-    const kit = createExhaust(4.2, 3, true);
-    const first = createExhaust(4.2, 3, false);
-    // diesel, steam, mud steam and the mirage on rig v2; mud steam and the mirage on the first rig.
-    expect(kit.group.children.length).toBe(4);
-    expect(first.group.children.length).toBe(2);
-    kit.dispose();
-    first.dispose();
-  });
-
   it('turns the diesel haze to steam in the cold, and steams the returns', () => {
-    const fx = createExhaust(4.2, 2, true);
+    const fx = createExhaust(4.2, 2);
     fx.update(input({ engines: busy, flowOutBblMin: E.fullBblMin }));
     const mild = fx.state;
     expect(mild.diesel).toBeCloseTo(1);
@@ -68,7 +58,7 @@ describe('the exhaust', () => {
   });
 
   it('gives each stack its own engine’s smoke, black while the turbo lags, none from a stopped one', () => {
-    const fx = createExhaust(4.2, 2, true);
+    const fx = createExhaust(4.2, 2);
     const engines = [
       { load: 0.8, soot: 0.9, turning: 1 },
       { load: 0, soot: 0, turning: 0 },

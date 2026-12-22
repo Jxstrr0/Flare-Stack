@@ -16,10 +16,9 @@
 //     scene (the spray, the crew clearing the floor, the fire), then shows;
 //   - a rig move (?scene=rigMove) starts on Spud, stays in budget, and Skip
 //     goes to the cab;
-//   - rig v2 (the default since 19 Dec 2026) loads its pack from the
-//     studio's assets host, and the first rig still loads with ?rig=v1.
+//   - the rig loads its pack from the studio's assets host.
 //
-// The rig v2 packs live on assets.longlight.games, which only answers the
+// The rig packs live on assets.longlight.games, which only answers the
 // game's own address: this check fetches them itself and hands them to the
 // page. With no network it says so and checks the rest (the game then
 // draws the stand-in, which is what a player offline on a first visit sees).
@@ -254,18 +253,6 @@ async function main() {
       if (!(r.frameCalls <= BUDGET[tier].calls)) fail(`${name}: ${r.frameCalls} draw calls in a whole frame, over ${BUDGET[tier].calls}`);
       console.log(`${name}: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles; whole frame ${r.frameCalls} calls, ${Math.round(r.frameTris / 1000)}k`);
       for (const e of errors) fail(`${name}: page error: ${e}`);
-      await context.close();
-    }
-
-    {
-      // The first rig, kept with ?rig=v1: its pack is in the game's own files.
-      const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&rig=v1');
-      if (!(await waitForGfx(page, '3d', 20_000))) fail('first rig: the 3D window never drew');
-      await waitForRig(page);
-      const r = await readout(page);
-      if (r.rig !== 'baked') fail(`first rig (?rig=v1): the baked rig did not load (readout says "${r.rig}")`);
-      else console.log(`first rig (?rig=v1): ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles`);
-      for (const e of errors) fail(`first rig: page error: ${e}`);
       await context.close();
     }
 

@@ -9,7 +9,7 @@
 // left right and glassy smooth). Two hands stand behind their own tong all
 // the time and walk it in and out of the pipe; the third stands by the table
 // and handles the slips. The tools move with their hands on them, so the
-// floor work (pose.ts createFloorWork) waits for `holding`. Where the rig has
+// floor work (rigkit/pipework.ts) waits for `holding`. Where the rig has
 // bought the machines the hands stand back: the iron roughneck does the
 // tongs' work, and with the pipe handler nobody works at the table.
 //

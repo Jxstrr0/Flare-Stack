@@ -115,7 +115,7 @@
     ]
   },
   "rig": {
-    "about": "The starter single rig. tools/blender/rig.py builds the static parts from these numbers (rebake after changing them, see docs/RIG.md); the game builds the moving parts from them every frame. topDriveMps is the fastest the top drive moves on screen, m/s, about a real rig hoisting fast: the game clock runs 60 to 240 times real time, so the 3D view eases the top drive along at this speed and lets the sim run ahead, at most hurryMax times faster with Fast or Skip on (Kelbo, 19 Dec 2026: it looked too quick on the double and triple). tripSecondsPerMetre sets how long one stand takes up the derrick and back down while tripping: a triple's 93 ft stand takes three times a single's 31 ft one. The well centre is at x 0, z 0, on the rig floor (y 0).",
+    "about": "The starter single rig. kit.json has the same sizes for the baked parts (a test keeps them alike; rebake after changing them, see docs/RIG.md); the game builds the moving parts from them every frame. The game clock runs 60 to 240 times real time, so the 3D view moves the pipe at a real rig's pace (handler.json hoist) and lets the sim run ahead, at most hurryMax times faster with Fast or Skip on (Kelbo, 19 Dec 2026: it looked too quick on the double and triple). The well centre is at x 0, z 0, on the rig floor (y 0).",
     "floorHalf": 5,
     "floorHeight": 4.2,
     "mastHeight": 26,
@@ -126,13 +126,10 @@
     "mudHoseAt": [0.66, 2.35, 0.3],
     "topDriveLength": 2.4,
     "blockLength": 1.6,
-    "topDriveMps": 1.5,
-    "hurryMax": 4,
-    "tripSecondsPerMetre": 2
+    "hurryMax": 4
   },
   "hoist": {
-    "about": "How the top drive, block, lines and drawworks look and move (src/render/hoist.ts, hoistmotion.ts). blockEase: how sharply the block follows (higher starts and stops harder). lines: falls of line between the blocks. The drum takes in that many metres for each metre the block climbs. blurRadS: a wheel turning faster than this shows a smooth band instead of holes. stickSlip: how much the turning drags and surges at the torque limit, stickSlipHz times a second. stretchM: how far the lines stretch under a full hook load, m, as it comes on over loadS seconds; the block bounces at dipHz and is levelled up again over levelS. linkRest and linkTable: how far the links lean back clear of the pipe, radians, up the mast and at the table. shakeM: the shudder at full torque, m. Sizes in metres.",
-    "blockEase": 2.4,
+    "about": "How the top drive, block, lines and drawworks look and move (src/render/hoist.ts, hoistmotion.ts). lines: falls of line between the blocks. The drum takes in that many metres for each metre the block climbs. blurRadS: a wheel turning faster than this shows a smooth band instead of holes. stickSlip: how much the turning drags and surges at the torque limit, stickSlipHz times a second. stretchM: how far the lines stretch under a full hook load, m, as it comes on over loadS seconds; the block bounces at dipHz and is levelled up again over levelS. linkRest and linkTable: how far the links lean back clear of the pipe, radians, up the mast and at the table. shakeM: the shudder at full torque, m. Sizes in metres.",
     "lines": 8,
     "lineRadius": 0.019,
     "sheaveRadius": 0.4,
@@ -196,7 +193,6 @@
     "about": "The rotary table at the well centre (src/render/rotary.ts): the turntable on the rig kit's housing (tableTop, metres above the rig floor), the master bushing with its bowl and the three-piece slips. While drilling the slips stand on the table parkX metres from the pipe, leaning parkTilt radians; at a connection the slips hand lifts them liftM clear and lowers them into the bowl in moveSeconds (Kelbo, 19 Dec 2026). housingHalf is half the baked housing's width. All rigs have a top drive, so the table does not turn.",
     "tableTop": 0.22,
     "tableRadius": 0.68,
-    "tableThick": 0.05,
     "bushingSize": 0.56,
     "bushingHeight": 0.05,
     "bowlRadius": 0.2,
@@ -211,9 +207,8 @@
     "housingHalf": 1
   },
   "wellControl": {
-    "about": "Well control in the 3D window (src/render/wellcontrol.ts). Gas cut mud at the table: when the well gives back more than the pumps put in (a flowing flow check, gas unloading), mud wells up the bell nipple into the master bushing's bore (boreRadius), from belowM under the bushing's top up to the top at fullBblMin over the pumps (bbl a minute), then spills across the bushing out to spillRadius by spillBblMin. It shows from startBblMin, eases at easePerSecond (real seconds) and boils with gas at the shakers, fully at foamUnits. The BOP closing: a shut-in closes the top pipe ram in ramSeconds (its tail rods slide travelM back into the bonnets, rods rodRadius thick and rodM long) and squeezes the annular in annularSeconds, real seconds; the bonnets' hydraulic hoses shudder shakeM while the fluid moves. The shaker camera turns to the cellar for cellarSeconds after a shut-in: the camera at cellarAt looking at cellarLook (x, height over the stack's foot, z), kept at least cellarCeiling under the rig floor.",
+    "about": "Well control in the 3D window (src/render/wellcontrol.ts). Gas cut mud at the table: when the well gives back more than the pumps put in (a flowing flow check, gas unloading), mud wells up the bell nipple into the master bushing's bore (boreRadius), up to its top at fullBblMin over the pumps (bbl a minute), then spills across the bushing out to spillRadius by spillBblMin. It shows from startBblMin, eases at easePerSecond (real seconds) and boils with gas at the shakers, fully at foamUnits. The BOP closing: a shut-in closes the top pipe ram in ramSeconds (its tail rods slide travelM back into the bonnets, rods rodRadius thick and rodM long) and squeezes the annular in annularSeconds, real seconds; the bonnets' hydraulic hoses shudder shakeM while the fluid moves. The shaker camera turns to the cellar for cellarSeconds after a shut-in: the camera at cellarAt looking at cellarLook (x, height over the stack's foot, z), kept at least cellarCeiling under the rig floor.",
     "boreRadius": 0.19,
-    "belowM": 0.14,
     "spillRadius": 0.62,
     "startBblMin": 0.15,
     "fullBblMin": 3,
@@ -232,16 +227,12 @@
     "cellarCeiling": 0.8
   },
   "floorTools": {
-    "about": "The floor crew's work at a connection as the 3D window plays it (src/render/pose.ts createFloorWork, src/render/rotary.ts createFloorTools), in real seconds: the slips go in, the top drive breaks out of the pipe (breakOutS, turning breakOutRpm), climbs, and its elevators swing in and latch the new stand (latchS); then the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the lead tong torques it (torqueS, turning tongTurnRad), lets off (letOffS) and both swing back out, and the slips come out. A rig with the iron roughneck sends it in instead (the roughneck block). The slips and tongs only move with the crew's hands on them, but never wait longer than waitS for them; every move eases in and out over about 4 / toolEase seconds more than its time here. The tongs park at tongPark (x either side of the table, z), pointing away from the pipe, their crossbar handles tongHandleM out from the jaws; the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. jointRadius is a tool joint's, for the jaws. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
-    "breakOutS": 1.2,
-    "breakOutRpm": -30,
-    "latchS": 1.0,
+    "about": "The floor crew's work at a connection as the 3D window plays it (src/render/rigkit/pipework.ts, src/render/rotary.ts createFloorTools), in real seconds; handler.json has the top drive's and the slips' share of it. Once the new pipe stands in the joint, the hand tongs swing in (swingS), the spinner spins the joint up (spinS at spinRpm), the lead tong torques it (torqueS, turning tongTurnRad), lets off (letOffS) and both swing back out, and the slips come out. A rig with the iron roughneck sends it in instead (the roughneck block). The slips and tongs only move with the crew's hands on them, but never wait longer than waitS for them. The tongs park at tongPark (x either side of the table, z), pointing away from the pipe, their crossbar handles tongHandleM out from the jaws; the lead tong works at tongLeadY above the floor, the backup at tongBackupY, each on a line up the mast. jointRadius is a tool joint's, for the jaws. The roughneck parks at roughneckPark (x, z). Kelbo, 19 Dec 2026: floor crew hands-on work.",
     "swingS": 1.6,
     "spinS": 1.4,
     "torqueS": 0.8,
     "letOffS": 0.9,
     "tongTurnRad": 0.22,
-    "toolEase": 7,
     "waitS": 4,
     "spinRpm": 90,
     "tongPark": [0.78, 0.585],
@@ -321,12 +312,11 @@
     }
   },
   "colours": {
-    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/materials.json. derrick is the safety yellow of the flat drawing; machine is the orange of the pipe handler and the iron roughneck.",
+    "about": "Paint of the parts the game builds (the moving parts and the stand-in rig). The baked rig's paint is in src/data/rig/kit-materials.json. derrick is the safety yellow of the flat drawing; machine is the orange of the pipe handler and the iron roughneck.",
     "derrick": "#f2c230",
     "steel": "#59626c",
     "floor": "#3b4148",
     "pipe": "#8b9098",
-    "toolJoint": "#c8ccd1",
     "drawworks": "#2f5d8a",
     "machine": "#d9852b",
     "frame": "#0b121b",

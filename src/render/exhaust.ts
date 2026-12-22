@@ -12,8 +12,6 @@
 //
 // The plumes are src/render/plume.ts: one draw call each (diesel, steam,
 // mud steam), moved by the shader. The mirage is one ring round the lease.
-// The first rig (?rig=v1) has no gen sets, boiler or shaker, so only the
-// rotary's steam and the mirage show there.
 //
 // Presentation only: it reads the tour and never changes it. Numbers are in
 // src/data/tuning/lease.json (exhaust).
@@ -100,26 +98,21 @@ const MIRAGE_FRAGMENT = /* glsl */ `
 
 /**
  * The exhaust, steam and shimmer for a rig whose floor stands `floorHeight`
- * m over the pad, with `genSets` gen sets. `kit` is false on the first rig,
- * which has no gen sets, boiler, shacks or shaker in its bake.
+ * m over the pad, with `genSets` gen sets.
  */
-export function createExhaust(floorHeight: number, genSets: number, kit: boolean): Exhaust {
+export function createExhaust(floorHeight: number, genSets: number): Exhaust {
   const ground = -floorHeight;
   const group = new THREE.Group();
   group.name = 'exhaust';
-  const stacks = kit
-    ? E.genSetX.slice(0, genSets).flatMap((x) => [-1, 1].map((side) => ({ x: x + side * E.stackDx, y: ground + E.stackUpM, z: E.stackZ })))
-    : [];
+  const stacks = E.genSetX.slice(0, genSets).flatMap((x) => [-1, 1].map((side) => ({ x: x + side * E.stackDx, y: ground + E.stackUpM, z: E.stackZ })));
   const [bx, bz, bUp] = E.boiler as [number, number, number];
-  const steamSources = kit
-    ? [...stacks, { x: bx, y: ground + bUp, z: bz }, ...E.heaters.map(([x, z, up]) => ({ x: x!, y: ground + up!, z: z! }))]
-    : [];
+  const steamSources = [...stacks, { x: bx, y: ground + bUp, z: bz }, ...E.heaters.map(([x, z, up]) => ({ x: x!, y: ground + up!, z: z! }))];
   const [mx, mz, mUp] = E.warmMud as [number, number, number];
-  const mudSources = [...(kit ? [{ x: mx, y: ground + mUp, z: mz }] : []), { x: 0, y: E.rotaryUpM, z: 0 }];
+  const mudSources = [{ x: mx, y: ground + mUp, z: mz }, { x: 0, y: E.rotaryUpM, z: 0 }];
 
   const parts: Plume[] = [];
   const diesel = stacks.length ? createPlume(stacks, E.diesel, 7101, { colour: E.sootColour, opacity: E.sootOpacity }) : null;
-  const steam = steamSources.length ? createPlume(steamSources, E.steam, 7102) : null;
+  const steam = createPlume(steamSources, E.steam, 7102);
   const mudSteam = createPlume(mudSources, E.mudSteam, 7103);
   for (const p of [diesel, steam, mudSteam]) {
     if (!p) continue;
@@ -165,14 +158,14 @@ export function createExhaust(floorHeight: number, genSets: number, kit: boolean
       const returns = Math.min(1, Math.max(0, input.flowOutBblMin) / E.fullBblMin);
       // In the cold the exhaust is steam: the grey haze gives way to the white plume.
       state.diesel = diesel ? thickest * (1 - 0.7 * cold) : 0;
-      state.steam = steam ? cold : 0;
+      state.steam = cold;
       state.mudSteam = cold * returns;
       state.shimmer = shimmerAmount(input.airTempF, input.dark);
       const frame = { time: input.time, wind: input.wind, lit: input.lit, glow: noGlow };
       diesel?.update({ ...frame, strength: thickest > 0 ? 1 - 0.7 * cold : 0, sources: stackGives });
       // Steam scatters the light it's in, so it stays white under the floods at night.
       steamLit.copy(input.lit).multiplyScalar(E.steamGain);
-      steam?.update({ ...frame, lit: steamLit, strength: state.steam });
+      steam.update({ ...frame, lit: steamLit, strength: state.steam });
       mudSteam.update({ ...frame, lit: steamLit, strength: state.mudSteam });
       mirage.visible = state.shimmer > 0.01;
       if (mirage.visible) {

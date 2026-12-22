@@ -3,8 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { newTour, setRigLookFor, startCareer } from '../../src/game/session';
 import paint from '../../src/data/rig/paint.json';
-import { existsSync, readFileSync } from 'node:fs';
-import bakedMaterials from '../../src/data/rig/materials.json';
+import kitMaterials from '../../src/data/rig/kit-materials.json';
 import { hasString } from '../../src/data/strings';
 import {
   NAME_MAX,
@@ -106,13 +105,9 @@ describe('paint data', () => {
     for (const part of PAINT_PARTS) expect(hasString(`rigLook.part.${part}`), part).toBe(true);
   });
 
-  it('tints materials that exist on both rigs', () => {
-    // Rig v2's materials arrive with its pull request; check them once they're here.
-    const kitPath = 'src/data/rig/kit-materials.json';
-    const kitMaterials = existsSync(kitPath) ? (JSON.parse(readFileSync(kitPath, 'utf8')) as { materials: Record<string, unknown> }) : null;
+  it('tints materials the baked rig has', () => {
     for (const part of PAINT_PARTS) {
-      for (const m of paint.parts[part].baked) expect(Object.keys(bakedMaterials.materials), `${part}: ${m}`).toContain(m);
-      if (kitMaterials) for (const m of paint.parts[part].kit) expect(Object.keys(kitMaterials.materials), `${part}: ${m}`).toContain(m);
+      for (const m of paint.parts[part].kit) expect(Object.keys(kitMaterials.materials), `${part}: ${m}`).toContain(m);
     }
   });
 });

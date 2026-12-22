@@ -74,12 +74,6 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
   };
 }
 
-/** True if any warning or danger lamp is lit (BOP's white status doesn't count). */
-export function anyLampLit(state: TourState): boolean {
-  const all = lamps(state);
-  return LAMPS.some((id) => all[id] === 'warn' || all[id] === 'danger');
-}
-
 /**
  * What the driller has acknowledged (src/game/alarmack.ts keeps it; the screen
  * sends it in like a fader position). `lamps`: each acknowledged lamp at the

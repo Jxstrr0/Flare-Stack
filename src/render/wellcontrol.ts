@@ -16,7 +16,7 @@
 //     (src/render/flareburn.ts and night.ts).
 //
 // The mud is one mesh drawn by one shader; the cellar parts are a handful of
-// game-built cylinders (rig v2 only: the first rig has no stack). The pure
+// game-built cylinders (not on the stand-in rig, which has no stack). The pure
 // parts (boreLevel, cellarShowing, stackTop) are tested.
 //
 // Presentation only: it reads the tour and never changes it. Numbers are in

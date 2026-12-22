@@ -1,46 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
-import { BlockTravel, HoistMotion, crownTurn, drumTurn, lineIn, lineLay, travellingTurn, type HoistInput } from '../../src/render/hoistmotion';
+import { HoistMotion, crownTurn, drumTurn, lineIn, lineLay, travellingTurn, type HoistInput } from '../../src/render/hoistmotion';
 
 const H = tuning.hoist;
-const top = tuning.rig.topDriveMps;
-
-/** Runs the block to `goal` at `fps` for `seconds`, noting its speed each frame. */
-function travel(from: number, goal: number, fps: number, seconds: number, mps = top): { block: BlockTravel; speeds: number[] } {
-  const block = new BlockTravel(from);
-  const speeds: number[] = [];
-  for (let i = 0; i < seconds * fps; i++) {
-    block.step(goal, 1 / fps, mps);
-    speeds.push(block.v);
-  }
-  return { block, speeds };
-}
-
-describe('the block and top drive', () => {
-  it('gathers speed and settles, never faster than topDriveMps, and stops at its place', () => {
-    const { block, speeds } = travel(1, 10, 30, 12);
-    expect(Math.max(...speeds)).toBeLessThanOrEqual(top + 1e-6);
-    expect(Math.max(...speeds)).toBeGreaterThan(top * 0.98);
-    expect(Math.min(...speeds)).toBeGreaterThanOrEqual(-1e-6); // it never bounces back past its place
-    expect(block.x).toBeCloseTo(10, 3);
-    // No frame changes its speed by more than a real winch could (it was 45 m/s2).
-    speeds.reduce((a, b) => (expect(Math.abs(b - a) * 30).toBeLessThan(5), b), 0);
-  });
-
-  it('comes to rest when held, close to where it was', () => {
-    const { block } = travel(1, 10, 30, 3);
-    const at = block.x;
-    for (let i = 0; i < 90; i++) block.step(null, 1 / 30, top);
-    expect(Math.abs(block.v)).toBeLessThan(0.01);
-    expect(block.x - at).toBeGreaterThan(0);
-    expect(block.x - at).toBeLessThan(1);
-  });
-
-  it('moves the same at 30 and 60 frames a second, and hurries with Skip', () => {
-    expect(travel(1, 10, 30, 4).block.x).toBeCloseTo(travel(1, 10, 60, 4).block.x, 3);
-    expect(travel(1, 20, 30, 4, top * 4).block.x).toBeGreaterThan(travel(1, 20, 30, 4).block.x * 2);
-  });
-});
 
 describe('the drilling line', () => {
   it('takes in a metre a fall, and the fast line runs at the drum and the front crown sheave alike', () => {

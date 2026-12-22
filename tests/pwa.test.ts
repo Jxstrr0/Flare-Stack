@@ -14,7 +14,7 @@ describe('service worker', () => {
       'assets/font-abc.woff2',
       'manifest.webmanifest',
       'icons/icon-192.png',
-      'packs/rig-single/rig.glb',
+      'packs/floor/dog-sfx-flr-0001.mp3',
       'packs/voice-esker/DOG-PUSH-0001.mp3',
       'sw.js',
     ]);

@@ -38,7 +38,7 @@ describe('rig kit styles', () => {
     for (const style of Object.keys(kit.rigs) as (keyof typeof kit.rigs)[]) expect(rampRun(style)).toBeGreaterThanOrEqual(11);
   });
 
-  it('keeps the single exactly as render.json has it, and draws everything as the single without rig v2', () => {
+  it('keeps the single exactly as render.json has it', () => {
     expect(rigSize('single')).toEqual(render.rig);
     for (const k of ['floorHalf', 'floorHeight', 'mastHeight', 'mastBaseHalf', 'mastTopHalf', 'mastPanel'] as const) {
       expect(kit.rigs.single[k]).toBe(render.rig[k]);

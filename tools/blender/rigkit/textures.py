@@ -14,7 +14,7 @@ tools/blender/rigkit/textures/:
   hazard.jpg       yellow and black safety stripes, drawn here (no outside file)
 
 Grey detail maps average to textureGrey (src/data/rig/kit-materials.json), as
-the first rig's do (tools/blender/prepare_textures.py): the paint colour
+those from tools/blender/prepare_textures.py do: the paint colour
 tints them, so they add grain and wear without moving the colour. The
 existing paint, floor and pad maps in tools/blender/textures/ are reused.
 Every outside source has a row in credits/ledger.json. Needs Pillow + numpy.

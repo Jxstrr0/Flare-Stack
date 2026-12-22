@@ -18,7 +18,7 @@ import { isArctic, REGIONS, RIGS, wellById, type RigId, type WellSpec } from '..
 import { jackWaitHours } from '../sim/sea';
 import seaTuning from '../data/tuning/sea.json';
 import { wageDollarsPerDay } from '../sim/crewskill';
-import { KIT, KIT_DATA, kitFits, SECOND_HAND_SHARE, type KitId, type KitItem, type KitKind } from '../sim/kit';
+import { KIT, KIT_DATA, kitFits, SECOND_HAND_SHARE, type KitId, type KitItem } from '../sim/kit';
 import { defaultChoices, parFor, type ContractType } from '../sim/plan';
 import arcticTuning from '../data/tuning/arctic.json';
 import { dayOfYear, deadlineDay, forecastSeason } from '../sim/arctic';
@@ -41,7 +41,6 @@ export type RankId = (typeof RANKS)[number];
 /** Rig upgrades on sale on Esker Plains: the sim's kit list (src/sim/kit.ts). */
 export const UPGRADES = KIT;
 export type UpgradeId = KitId;
-export type UpgradeKind = KitKind;
 /** An upgrade Sundog owns: on the rig it was bought for, or travelling with the player. */
 export type OwnedUpgrade = KitItem;
 

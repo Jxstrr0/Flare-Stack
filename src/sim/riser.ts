@@ -72,7 +72,7 @@ export function riserShape(state: TourState, well: WellSpec, rig: RigSpec): { bo
 }
 
 /** What a barrel of lost mud costs: oil-based is dearer. */
-function mudDollarsPerBbl(state: TourState): number {
+export function mudDollarsPerBbl(state: TourState): number {
   return state.plan.mud === 'oil' ? drilling.mud.oil.dollarsPerBbl : drilling.mud.dollarsPerBbl;
 }
 

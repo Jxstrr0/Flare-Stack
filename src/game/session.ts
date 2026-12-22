@@ -11,7 +11,7 @@ import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
 import { createTour, edgeNow, getWell, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
 import { kickReport } from '../sim/killtour';
-import { feedFtPerSec, releaseFor } from '../sim/hookload';
+import { releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
 import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, putBackJob, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
@@ -218,11 +218,6 @@ export function handleToMatch(session: Session): void {
   const live = session.tour.live;
   const drilling = session.tour.mode === 'drilling' && live.wobKlb > 0 && live.ropFtHr > 0;
   session.brake = drilling ? releaseFor(live.ropFtHr / (edgeNow(session.tour)?.rate ?? 1) / 3600) : 0;
-}
-
-/** The brake handle's feed rate now, ft/hr (0 with the brake set). */
-export function brakeFeedFtHr(session: Session): number {
-  return feedFtPerSec(session.brake ?? 0) * 3600;
 }
 
 /**

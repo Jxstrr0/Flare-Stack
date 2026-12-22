@@ -98,7 +98,7 @@ export function newFreeze(): FreezeState {
 }
 
 /** Minutes since midnight on the well's first day. */
-function clockMinutes(well: WellSpec, seconds: number): number {
+export function clockMinutes(well: WellSpec, seconds: number): number {
   return well.start.minute + seconds / 60;
 }
 

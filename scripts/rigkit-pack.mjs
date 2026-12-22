@@ -9,19 +9,18 @@
 //                          into textures-<hash>/, one folder every rig shares
 //   <in>/rig_bake.json  -> rig.json, the manifest the game reads
 //
-// Unlike the first rig (scripts/rig-pack.mjs), this pack is too big for the
-// game's own folder, so it goes to the assets host
+// The pack is too big for the game's own folder, so it goes to the assets host
 // (https://assets.longlight.games/flarestack/, already in the page security
 // policy). Files there are never replaced, so each folder is named after a
 // hash of what's in it: a new pack is a new folder, and the game's
 // src/data/rig/kit-packs.json says which folders to load (packs, textures
 // and crew; list the textures folder too, so it is kept for offline play).
 //
-// Same formats as the first rig, for the same reason: the page security
-// policy blocks decoders that build code at run time (Draco, KTX2), so the
-// meshes are quantized (KHR_mesh_quantization, read by three.js itself) and
-// the lightmaps are JPEG. The host doesn't zip a glb on its way out, so the
-// models are zipped here (writeModel) and unpacked by src/render/rigkit/pack.ts.
+// The page security policy blocks decoders that build code at run time
+// (Draco, KTX2), so the meshes are quantized (KHR_mesh_quantization, read by
+// three.js itself) and the lightmaps are JPEG. The host doesn't zip a glb on
+// its way out, so the models are zipped here (writeModel) and unpacked by
+// src/render/rigkit/pack.ts.
 //
 //   node scripts/rigkit-pack.mjs [--in tools/blender/rigkit/out/single] [--out <folder>]
 //

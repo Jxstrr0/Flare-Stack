@@ -95,8 +95,7 @@
     "readEverySeconds": 30,
     "rezeroLossBbl": 2,
     "rezeroMinutes": 5,
-    "steadyWithinBbl": 0.1,
-    "flowCheckFlowPct": 1
+    "steadyWithinBbl": 0.1
   },
   "temperature": {
     "surfaceF": 50

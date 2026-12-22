@@ -87,7 +87,7 @@ import {
   updateGround,
   type ArcticTour,
 } from './arctictour';
-import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
+import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, mudDollarsPerBbl, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
 import {
   annularVelocityFtMin,
   annulusBbl,
@@ -1540,11 +1540,6 @@ function mixMud(state: TourState, target: number, pumps: number, minutes: number
 /** The tour runs oil-based mud (the plan screen's pick). */
 export function oilMud(state: TourState): boolean {
   return state.plan.mud === 'oil';
-}
-
-/** What a barrel of lost mud costs: oil-based is dearer. */
-function mudDollarsPerBbl(state: TourState): number {
-  return oilMud(state) ? drill.mud.oil.dollarsPerBbl : drill.mud.dollarsPerBbl;
 }
 
 /**

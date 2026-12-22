@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/handler.json';
+import render from '../../src/data/tuning/render.json';
 import { JOINT_M } from '../../src/render/pipe';
 import { createPipeWork, elevatorAt, layoutOf, pinOnTrough, roundedPath, travel, troughAt, type PipeScene, type PipeWorkInput, type V3 } from '../../src/render/rigkit/pipework';
 import type { PipeLength } from '../../src/render/pipe';
@@ -184,6 +185,19 @@ describe.each(STYLES.flatMap((style) => [{ style, how: 'with the handler' }, { s
       if (!(scene.quillM > 0)) longest = Infinity;
     }
     expect(longest).toBeLessThan(45);
+  });
+
+  it.runIf(byHand)('waits for hands on the slips, but never for good', () => {
+    const work = createPipeWork(style, byHand);
+    const nobody = { slips: false, tongs: false, pipe: false };
+    let seated = Infinity;
+    for (let t = 0; t < 12; t += 1 / 60) {
+      const { floor } = work.step({ simQuillM: STICK, connection: true, drilling: true, job: null, rpm: 100, roughneck: false, holding: nobody }, 1 / 60, false);
+      if (floor.slips === 0) expect(seated).toBe(Infinity);
+      else seated = Math.min(seated, t);
+    }
+    expect(seated).toBeGreaterThan(render.floorTools.waitS);
+    expect(seated).toBeLessThan(12);
   });
 
   it('stands still with reduced motion', () => {

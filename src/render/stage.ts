@@ -197,7 +197,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     sizeTo(width, height);
   }
 
-  /** Builds the rig scene for a rig style (rig v2 gives each rig its own; otherwise the single). */
+  /** Builds the rig scene for a rig style (src/render/rigkit/style.ts). */
   function makeRig(next: KitStyle): void {
     if (!renderer) return;
     rig?.dispose();
