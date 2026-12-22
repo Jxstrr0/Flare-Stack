@@ -69,7 +69,7 @@ import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { limitFt } from '../sim/sea';
 import { setSceneAmbient } from '../audio/floorsounds';
 import { createMachineKit } from './machine';
-import { TWIN_PAINTS, bakedTwins, createHoist } from './hoist';
+import { createHoist } from './hoist';
 import { BlockTravel } from './hoistmotion';
 import { GEAR_PAINTS, replacedIn } from './gear/replaces';
 import { hideBaked } from './rigkit/hide';
@@ -618,12 +618,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
       baked = rig;
-      // The game's own moving drawworks and sheaves stand where the bake's did.
-      if (useKit()) {
-        hideBaked(rig.group, TWIN_PAINTS, bakedTwins(R.mastHeight));
-        // So does the moving mud gear (src/render/gear/).
-        hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
-      }
+      // The moving mud gear (src/render/gear/) stands where the bake's did.
+      if (useKit()) hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
       // Only what's in the window is drawn, cut to suit the view from the driller's seat.
       const seat = new THREE.PerspectiveCamera(baseFov, camera.aspect, camera.near, camera.far);
       seat.position.set(cam.x, cam.y, cam.z);

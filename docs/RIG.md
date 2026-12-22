@@ -209,10 +209,6 @@ it moves (pure, tested). Numbers are in render.json `hoist`.
 - **Strain.** From `strainFrom` of the torque limit the turning drags and
   surges (stick-slip), the top drive shudders and it twists on its rails. A
   stall winds the pipe up until it lets go.
-- **The baked ones are hidden.** The rig packs still hold a fixed drawworks,
-  crown sheaves and lines. `bakedTwins` says which, and `hideBaked`
-  (`src/render/rigkit/hide.ts`) leaves them out as the rig loads. The next
-  bake can drop them.
 
 For other machines: `setLinks(tilt, closed)` holds the links out for the pipe
 handler, `elevatorAt` says where a pipe is held, and `mudHoseAt` where the mud

@@ -30,36 +30,6 @@ const LINK_X = 0.28;
 /** Rings along the service loop. */
 const RINGS = 20;
 
-/** The only baked paints those parts use, so the rest of the rig needn't be searched. */
-export const TWIN_PAINTS = ['steel', 'steelDark', 'chrome', 'dark', 'blue', 'red'];
-
-/**
- * The baked rig's own drawworks, crown sheaves and lines, which this moving
- * set takes the place of (rigkit/hide.ts). Its skid stays.
- */
-export function bakedTwins(mastHeight: number): (paint: string, x: number, y: number, z: number) => boolean {
-  const [dx] = D.at as [number, number];
-  const crown = mastHeight + 0.95;
-  const from = new THREE.Vector3();
-  const line = new THREE.Vector3();
-  const p = new THREE.Vector3();
-  /** Within a hand of the straight line between two points. */
-  const along = (x: number, y: number, z: number, a: V3, b: V3): boolean => {
-    from.set(...a);
-    line.set(...b).sub(from);
-    p.set(x, y, z).sub(from);
-    const t = p.dot(line) / line.lengthSq();
-    return t > -0.01 && t < 1.01 && p.addScaledVector(line, -t).length() < 0.08;
-  };
-  const steel = ['steel', 'steelDark', 'chrome'];
-  const works = TWIN_PAINTS.filter((p) => p !== 'chrome');
-  return (paint, x, y, z) => {
-    if (steel.includes(paint) && Math.abs(x) < 0.9 && Math.abs(z) < 0.6 && y > mastHeight + 0.26 && y < mastHeight + 1.6) return true;
-    if (works.includes(paint) && Math.abs(x - dx) < 0.93 && y > 0.19 && y < 2 && z > -1 && z < 3.8) return true;
-    return paint === 'dark' && (along(x, y, z, [dx - 0.45, 1.3, 1], [0.72, crown, 0]) || along(x, y, z, [-0.72, crown, 0], DEAD_ANCHOR));
-  };
-}
-
 export interface HoistSize {
   mastHeight: number;
   /** Half the mast's width at a height (it narrows to the crown). */
