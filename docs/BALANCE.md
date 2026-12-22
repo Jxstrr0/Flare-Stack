@@ -1,6 +1,6 @@
 # Balance bot report
 
-Written by `npm run balance` for version 1.2.11.0: four drivers play every Esker Plains template on many seeds (200 wells), then 6 careers each of 15 wells. The drivers are in `tests/balance/bot.ts`; the targets come from docs/rules/ESKER.md section 6. Every run is seeded, so the same code always writes the same report.
+Written by `npm run balance` for version 1.2.41.0: four drivers play every Esker Plains template on many seeds (275 wells), then 6 careers each of 15 wells. The drivers are in `tests/balance/bot.ts`; the targets come from docs/rules/ESKER.md section 6. Every run is seeded, so the same code always writes the same report.
 
 - **careful**: the plan's mud, a flow check on every drilling break, shuts in on the first gain or the KICK lamp, steams the lines at the first freeze warning, normal speed, Careful crew pace.
 - **greedy**: fast mode everywhere on Push crew pace, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, steams only once the lines freeze.
@@ -11,28 +11,28 @@ Written by `npm run balance` for version 1.2.11.0: four drivers play every Esker
 
 | Target | Wanted | Bot | Met |
 | --- | --- | --- | --- |
-| Careful driver, recordables | under 1 in 5 wells | 0.050 a well | yes |
-| Careful driver, lost-time incidents | under 1 in 20 wells | 0.000 a well | yes |
-| Greedy driver incidents | at least 3× careful's | 3.2× over careers (0.14 against 0.04 a well, near misses included); 4.5× on the same bare rig | yes |
-| Careful driver, every template | no blowout | 1 lost of 80 | **no** |
+| Careful driver, recordables | under 1 in 5 wells | 0.045 a well | yes |
+| Careful driver, lost-time incidents | under 1 in 20 wells | 0.009 a well | yes |
+| Greedy driver incidents | at least 3× careful's | 1.8× over careers (0.16 against 0.09 a well, near misses included); 4.4× on the same bare rig | **no** |
+| Careful driver, every template | no blowout | 1 lost of 110 | **no** |
 | Beginner meets a warning sign | on every well | 98% | **no** |
-| Kicks, first sign to 10 bbl | 30 to 90 real seconds | 43% of 49 in the band, median 53 s | **no** |
+| Kicks, first sign to 10 bbl | 30 to 90 real seconds | 30% of 70 in the band, median 31 s | **no** |
 | First upgrade affordable | after 2 to 3 wells | careful can buy its first after well 2, 2, 2, 2, 2, 2 | yes |
-| Upgrade payback | 2 to 4 wells each | pvt 1.3, gasDetector 2.0, ironRoughneck 3.9, pipeHandler 4.3, heatedFloor 2.3, extraPump 3.6, shakers 2.6, autodriller 4.6, hiTempMwd 3.9, mpd 49.3 wells of median careful profit ($30k) | **no** |
+| Upgrade payback | 2 to 4 wells each | pvt 0.7, gasDetector 1.1, ironRoughneck 2.2, pipeHandler 2.4, heatedFloor 1.3, extraPump 2.1, shakers 1.5, autodriller 2.6, hiTempMwd 2.2, mpd 28.0 wells of median careful profit ($54k) | **no** |
 | Driller (rank 2) | after 3 wells, no LTI | careful promoted at well 3, 3, 3, 3, 3, 3 | yes |
 | Senior driller's bar, careful | by well 8 | met at 8, 8, 8, 8, 8, 8 | yes |
-| Senior driller's bar, beginner | by well 15 | met at not by 15, not by 15, not by 15, 11, 15, not by 15 | **no** |
+| Senior driller's bar, beginner | by well 15 | met at not by 15, not by 15, not by 15, not by 15, not by 15, not by 15 | **no** |
 
 ## Wells, by driver
 
 | Driver | Wells | Handed over | Lost | Timed out | Hours / par | Kicks a well | Median kick | Biggest kick | Near misses a well | Recordables /100 | LTI /100 | Freeze warnings a well | Mean profit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| careful | 80 | 99% | 1 | 0 | 1.27 | 0.35 | 2.5 bbl | 28.3 bbl | 0.23 | 5.0 | 0.0 | 0.03 | $58k |
-| greedy | 40 | 98% | 1 | 0 | 0.84 | 0.45 | 12.8 bbl | 42.7 bbl | 1.15 | 10.0 | 0.0 | 0.07 | $43k |
-| beginner | 40 | 85% | 6 | 0 | 1.47 | 1.95 | 7.9 bbl | 39.5 bbl | 0.60 | 2.5 | 0.0 | 0.15 | $26k |
-| killer | 40 | 100% | 0 | 0 | 1.20 | 1.15 | 2.7 bbl | 9.5 bbl | 0.60 | 2.5 | 0.0 | 0.03 | $60k |
+| careful | 110 | 99% | 1 | 0 | 1.12 | 0.25 | 2.8 bbl | 28.1 bbl | 0.25 | 4.5 | 0.9 | 0.02 | $54k |
+| greedy | 55 | 95% | 3 | 0 | 0.88 | 0.49 | 10.8 bbl | 81.6 bbl | 1.20 | 7.3 | 3.6 | 0.04 | $54k |
+| beginner | 55 | 64% | 20 | 0 | 1.27 | 1.38 | 10.1 bbl | 92.3 bbl | 0.56 | 5.5 | 1.8 | 0.05 | $2k |
+| killer | 55 | 96% | 2 | 0 | 1.13 | 1.16 | 3.2 bbl | 65.0 bbl | 0.56 | 5.5 | 1.8 | 0.07 | $51k |
 
-Real minutes to play a well (mean): careful 14, greedy 10, beginner 34, killer 20.
+Real minutes to play a well (mean): careful 12, greedy 6, beginner 23, killer 17.
 
 ## Kick speed
 
@@ -40,10 +40,10 @@ Real seconds from the first warning sign of a kick to 10 bbl in, for every kick 
 
 | Driver | Kicks timed | 10th pct | Median | 90th pct | In 30 to 90 s |
 | --- | --- | --- | --- | --- | --- |
-| careful | 6 | 23 | 53 | 148 | 50% |
-| greedy | 13 | 24 | 144 | 987 | 31% |
-| beginner | 30 | 22 | 55 | 236 | 47% |
-| killer | 0 | – | – | – | – |
+| careful | 6 | 12 | 19 | 24 | 0% |
+| greedy | 11 | 14 | 37 | 945 | 36% |
+| beginner | 47 | 10 | 36 | 314 | 30% |
+| killer | 6 | 11 | 33 | 39 | 50% |
 
 ## Wells, by template
 
@@ -51,14 +51,17 @@ Handed over, hours over par and mean profit for each driver.
 
 | Template | careful | greedy | beginner | killer |
 | --- | --- | --- | --- | --- |
-| esker-01 | 100%, ×1.23, $13k | 100%, ×0.79, $9k | 100%, ×1.17, $13k | 100%, ×1.06, $12k |
-| esker-02 | 100%, ×1.23, $21k | 100%, ×0.79, $14k | 100%, ×2.01, $14k | 100%, ×1.18, $18k |
-| esker-03 | 100%, ×1.23, $29k | 100%, ×0.80, $19k | 100%, ×1.35, $21k | 100%, ×1.16, $28k |
-| esker-04 | 100%, ×1.35, $54k | 100%, ×0.96, $52k | 80%, ×1.52, $28k | 100%, ×1.26, $66k |
-| esker-05 | 100%, ×1.25, $77k | 100%, ×0.81, $52k | 100%, ×1.37, $80k | 100%, ×1.19, $75k |
-| esker-06 | 100%, ×1.28, $120k | 100%, ×0.79, $79k | 60%, ×1.33, $16k | 100%, ×1.19, $117k |
-| esker-07 | 90%, ×1.37, $128k | 80%, ×1.01, $104k | 40%, ×1.34, $21k | 100%, ×1.33, $146k |
-| esker-08 | 100%, ×1.23, $18k | 100%, ×0.79, $12k | 100%, ×1.63, $13k | 100%, ×1.22, $15k |
+| esker-01 | 100%, ×1.07, $11k | 100%, ×0.90, $13k | 100%, ×1.37, $11k | 100%, ×1.10, $11k |
+| esker-02 | 100%, ×1.07, $18k | 100%, ×0.91, $19k | 100%, ×1.48, $12k | 100%, ×1.07, $18k |
+| esker-03 | 100%, ×1.10, $24k | 100%, ×0.94, $26k | 100%, ×1.34, $18k | 100%, ×1.18, $21k |
+| esker-04 | 100%, ×1.17, $54k | 80%, ×0.86, $39k | 40%, ×1.22, −$5k | 80%, ×1.10, $35k |
+| esker-05 | 100%, ×1.10, $63k | 100%, ×0.87, $73k | 20%, ×1.06, −$13k | 100%, ×1.12, $64k |
+| esker-06 | 100%, ×1.15, $96k | 100%, ×0.90, $107k | 40%, ×1.23, −$25k | 100%, ×1.20, $97k |
+| esker-07 | 90%, ×1.19, $119k | 80%, ×0.89, $101k | 0%, ×1.14, −$59k | 100%, ×1.26, $128k |
+| esker-08 | 100%, ×1.08, $15k | 100%, ×0.90, $17k | 100%, ×1.27, $13k | 100%, ×1.10, $15k |
+| esker-09 | 100%, ×1.09, $51k | 100%, ×0.83, $56k | 100%, ×1.27, $50k | 100%, ×1.07, $50k |
+| esker-10 | 100%, ×1.13, $73k | 100%, ×0.83, $78k | 80%, ×1.40, $40k | 100%, ×1.13, $72k |
+| esker-11 | 100%, ×1.21, $67k | 80%, ×0.82, $62k | 20%, ×1.22, −$22k | 80%, ×1.11, $52k |
 
 ## Careers
 
@@ -66,27 +69,27 @@ Each driver runs Sundog from a new career for 15 wells, 6 times: careful and kil
 
 | Driver | Money, well 1 | Money, well 3 | Money, well 5 | Money, well 8 | Money, well 10 | Money, well 15 | Reputation at the end | Driller at well | Wells lost | LTI | Kit at the end |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| careful | $31k | $81k | $103k | $115k | $107k | $117k | 65 | 3, 3, 3, 3, 3, 3 | 0 | 1 | pvt, gasDetector, heatedFloor, ironRoughneck |
-| greedy | $27k | $24k | $83k | $213k | $312k | $544k | 65 | 6, 4, 3, 3, 3, 3 | 3 | 1 | extraPump(2nd), autodriller(2nd), ironRoughneck(2nd) |
-| beginner | $28k | $21k | $52k | $120k | $166k | $275k | 38 | 3, 3, 3, 3, 3, 3 | 0 | 1 | pvt |
-| killer | $29k | $70k | $83k | $97k | $107k | $135k | 54 | 3, 3, 3, 3, 3, 3 | 0 | 2 | pvt, gasDetector, heatedFloor, ironRoughneck |
+| careful | $29k | $68k | $104k | $123k | $123k | $293k | 65 | 3, 3, 3, 3, 3, 3 | 0 | 2 | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller, shakers |
+| greedy | $31k | $29k | $16k | $119k | $172k | $312k | 46 | 3, 3, 3, 3, 3, 3 | 5 | 1 | extraPump(2nd), autodriller(2nd) |
+| beginner | $27k | $13k | $34k | $70k | $93k | $149k | 15 | 3, 3, 3, 3, 3, 3 | 0 | 2 | pvt |
+| killer | $27k | $60k | $69k | $103k | $88k | $174k | 43 | 3, 3, 3, 3, 3, 3 | 0 | 2 | pvt, gasDetector, heatedFloor |
 
 ### One careful career, well by well
 
 | Well | Job | Contract | Outcome | Profit | Money | Reputation | Rank | Kit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | esker-02 | daywork | handedOver | $20k | $35k | 24 | relief | – |
-| 2 | esker-03 | daywork | handedOver | $31k | $65k | 28 | relief | – |
-| 3 | esker-04 | daywork | handedOver | $68k | $93k | 32 | driller | pvt |
-| 4 | esker-01 | daywork | handedOver | $13k | $106k | 35 | driller | pvt |
-| 5 | esker-04 | daywork | handedOver | $62k | $109k | 38 | driller | pvt, gasDetector |
-| 6 | esker-02 | daywork | handedOver | $20k | $58k | 41 | driller | pvt, gasDetector, heatedFloor |
-| 7 | esker-04 | daywork | handedOver | $67k | $125k | 44 | driller | pvt, gasDetector, heatedFloor |
-| 8 | esker-02 | daywork | handedOver | $20k | $145k | 47 | senior | pvt, gasDetector, heatedFloor |
-| 9 | esker-02 | daywork | handedOver | $22k | $166k | 50 | senior | pvt, gasDetector, heatedFloor |
-| 10 | esker-04 | daywork | handedOver | $66k | $113k | 53 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
-| 11 | esker-02 | daywork | handedOver | $15k | $128k | 57 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
-| 12 | esker-02 | daywork | handedOver | $14k | $142k | 60 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
-| 13 | esker-08 | daywork | handedOver | $13k | $154k | 63 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
-| 14 | esker-02 | daywork | handedOver | $15k | $169k | 66 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
-| 15 | esker-08 | daywork | handedOver | $12k | $181k | 69 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
+| 1 | esker-02 | daywork | handedOver | $17k | $32k | 24 | relief | – |
+| 2 | esker-03 | daywork | handedOver | $26k | $57k | 28 | relief | – |
+| 3 | esker-04 | daywork | handedOver | $56k | $73k | 32 | driller | pvt |
+| 4 | esker-01 | daywork | handedOver | $11k | $84k | 35 | driller | pvt |
+| 5 | esker-05 | daywork | handedOver | $95k | $119k | 38 | driller | pvt, gasDetector |
+| 6 | esker-04 | daywork | handedOver | $53k | $102k | 41 | driller | pvt, gasDetector, heatedFloor |
+| 7 | esker-02 | daywork | handedOver | $18k | $120k | 42 | driller | pvt, gasDetector, heatedFloor |
+| 8 | coldspring-02 | daywork | handedOver | $130k | $130k | 45 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
+| 9 | esker-01 | daywork | handedOver | $14k | $144k | 49 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
+| 10 | esker-08 | daywork | handedOver | $19k | $163k | 55 | senior | pvt, gasDetector, heatedFloor, ironRoughneck |
+| 11 | coldspring-03 | daywork | handedOver | $131k | $154k | 58 | senior | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller |
+| 12 | esker-02 | daywork | handedOver | $22k | $96k | 61 | senior | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller, shakers |
+| 13 | esker-08 | daywork | handedOver | $23k | $118k | 65 | senior | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller, shakers |
+| 14 | coldspring-06 | daywork | handedOver | $208k | $326k | 68 | senior | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller, shakers |
+| 15 | esker-04 | daywork | handedOver | $79k | $405k | 72 | toolpush | pvt, gasDetector, heatedFloor, ironRoughneck, autodriller, shakers |
