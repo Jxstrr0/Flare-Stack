@@ -335,14 +335,16 @@
   "crew": {
     "about": "The floor crew in the 3D window (src/render/crew.ts): where each hand stands while drilling (x, y, z in metres on the rig's coordinates), where two of them stand instead on a rig with the pipe handler, well away from its racker (clearAt), the one job they have at a connection or on a trip (leadTong and backupTong: at the handle of their own hand tong; slips: beside the rotary table), and their way off the rig if the well blows out, on the single's floor (to the V-door and down the catwalk, or down the stairs at the front right; blowout.ts routeOn fits it to bigger rigs). reactS is how long they take to move after the alarm. Coverall and hard hat colours are in crew.colours. The crew never moves faster than a person: with Fast or Skip on they stand by.",
     "gait": {
-      "about": "How the crew step (src/render/gait.ts; Kelbo, 21 Dec 2026: right and glassy smooth). The body glides toward its spot at up to walkMps, eased by bodyEase, turning at up to turnRadS eased by turnEase (bigger is tighter). Going further than faceAwayM they face the way they walk; closer than that they sidestep or step back, facing the work. Feet stand halfStanceM either side (never nearer than apartM to each other, so they don't cross), braceWideM wider and braceStepM one ahead of the other to put their weight into a tool, ankleAheadM ahead of the body's middle (less than 0: behind it), toes out toeOutRad. A foot steps when it will be stepOffM off its place while going (settleM once standing) or stepTurnRad turned from it; a step takes about stepS, both feet stay down bothDownS between steps (restS once standing), and a foot aims for where the body will be standS after it lands. A full stride is strideM; a foot lifts liftM plus strideLiftM for a full stride. aimEase is how tightly a swinging foot follows a change of plan.",
+      "about": "How the crew step (src/render/gait.ts; Kelbo, 21 Dec 2026: right and glassy smooth). The body glides toward its spot at up to walkMps, eased by bodyEase, turning at up to turnRadS eased by turnEase (bigger is tighter). Going further than faceAwayM they face the way they walk; closer than that they sidestep or step back, facing the work, at sideShare of the pace. Feet stand halfStanceM either side (never nearer than apartM to each other while they are within levelM of level, so they don't cross), braceWideM wider and braceStepM one ahead of the other to put their weight into a tool, ankleAheadM ahead of the body's middle (less than 0: behind it), toes out toeOutRad. A foot steps when it will be stepOffM off its place while going (settleM once standing) or stepTurnRad turned from it; a step takes about stepS, both feet stay down bothDownS between steps (restS once standing), and a foot aims for where the body will be standS after it lands. A full stride is strideM; a foot lifts liftM plus strideLiftM for a full stride. aimEase is how tightly a swinging foot follows a change of plan.",
       "walkMps": 1.05,
       "bodyEase": 6.5,
       "turnRadS": 2.6,
       "turnEase": 7,
       "faceAwayM": 1.4,
+      "sideShare": 0.6,
       "halfStanceM": 0.125,
       "apartM": 0.17,
+      "levelM": 0.36,
       "braceWideM": 0.05,
       "braceStepM": 0.1,
       "ankleAheadM": -0.04,
@@ -360,11 +362,12 @@
       "aimEase": 10
     },
     "holes": {
-      "about": "Pipes that stand up out of the floor, for the crew to step round: x, z and the radius over the rim, m (the mousehole and the rathole in tools/blender/rigkit/land.py).",
+      "about": "Pipes that stand up out of the floor, for the crew to step round: x, z and the radius over the rim, m (the mousehole and the rathole in tools/blender/rigkit/land.py). With empty hands they pass roundM clear of them.",
+      "roundM": 0.25,
       "at": [[1.3, -1.2, 0.24], [-1.5, 1.6, 0.27]]
     },
     "posture": {
-      "about": "How the crew people hold themselves (src/render/rigkit/body.ts), on the Rocketbox skeleton. toeThickM: sole under the ball of the foot. Work lower than uprightAboveM over their feet bends the back, fully (bendRad) once it is bendOverM lower still, and the knees give up to crouchM. easyKneesM: how far short of locked the knees stay. torsoM: hips to shoulders. armUse: how much of the arm's length they like to work at. shiftM: how far the hips may move over the feet to suit, back when the work is nearer the shoulders than elbowRoomM. swayM and hipDrop: the hips going over the standing foot with each step; restSwayM: over the leg they rest on. effortCrouchM: how much more the knees give when the work is hard. hipHalfM: hip joints from the middle. heelMaxRad: the most a heel lifts; toesUpRad: toes up as the heel lands. The head turns lookSideRad, lookUpRad and lookDownRad at most, and not at all to something further round than lookBehindRad. elbowOut: elbows out from the sides. palmM, palmThickM: the middle of the palm from the wrist. fingersRad: how far each finger joint closes. They breathe breathsPerS times a second, windedPerS more out of breath, the back moving breathRad and windedRad more.",
+      "about": "How the crew people hold themselves (src/render/rigkit/body.ts), on the Rocketbox skeleton. toeThickM: sole under the ball of the foot. Work lower than uprightAboveM over their feet bends the back, fully (bendRad) once it is bendOverM lower still, and the knees give up to crouchM. easyKneesM: how far short of locked the knees stay. torsoM: hips to shoulders. armUse: how much of the arm's length they like to work at. shiftM: how far the hips may move over the feet to suit, back when the work is nearer the shoulders than elbowRoomM. swayM and hipDrop: the hips going over the standing foot with each step; restSwayM: over the leg they rest on. effortCrouchM: how much more the knees give when the work is hard. hipHalfM: hip joints from the middle. heelMaxRad: the most a heel lifts; toesUpRad: toes up as the heel lands. The head turns lookSideRad, lookUpRad and lookDownRad at most, and not at all to something further round than lookBehindRad. elbowOut: elbows out from the sides. palmM, palmThickM: the middle of the palm from the wrist. roundM: how far out and ahead a hand swings on its way to a tool and back, round the body. fingersRad: how far each finger joint closes. They breathe breathsPerS times a second, windedPerS more out of breath, the back moving breathRad and windedRad more.",
       "toeThickM": 0.003,
       "uprightAboveM": 1.0,
       "bendOverM": 0.6,
@@ -390,6 +393,7 @@
       "elbowOut": 0.35,
       "palmM": 0.085,
       "palmThickM": 0.03,
+      "roundM": [0.12, 0, 0.16],
       "fingersRad": 0.8,
       "breathsPerS": 0.24,
       "windedPerS": 0.4,
@@ -447,9 +451,9 @@
     "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"},
     "derrickhand": {
       "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand between the elevators and the fingers, and comes down when the trip ends. They walk on from offAt (x, and z past the foot of the V-door ramp; on the catwalk) up the V-door ramp (rampX to the side of its middle, where the pipe lies; slower by rampSlows for each metre up or down per metre along), climb the ladder on the V-door leg (ladder: where they stand on it, x, z from that leg's foot, reachM from its rungs, rungM apart, knees bent kneesM, hands never higher than handsTopM over the board, where it ends, inside a safety cage cageM deep; they face it toward -x; tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. They pull each stand's top into the fingers, or let it out to the elevators, with a rope (ropeColour). In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
-      "offAt": [-0.6, -5.8],
+      "offAt": [-0.45, -5.8],
       "ladder": [-0.14, 0.2],
-      "rampX": -0.6,
+      "rampX": -0.45,
       "walkMPerS": 1.1,
       "rampSlows": 1.1,
       "climbMPerS": 0.45,

@@ -444,7 +444,9 @@ jumpy"). Now the feet and hands come first and the body follows:
   `crew.gait`). The body glides to its spot. A foot on the ground never
   moves; when the body gets ahead of it, the foot lifts, swings to where the
   body will be and lands. Walking, turning, side steps and stepping up onto
-  the table housing all come from that one rule.
+  the table housing all come from that one rule. Going sideways or backwards
+  is slower than ahead, a foot never lands across the other, and with empty
+  hands they walk round the mousehole and rathole (`roundHoles` in crew.ts).
 - **The body** (`src/render/rigkit/body.ts`; numbers in `crew.posture`). The
   legs bend to reach the planted feet, heels lifting as the body moves on;
   the hips ride as high as both legs allow, seeing a long step coming; the

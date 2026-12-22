@@ -98,7 +98,10 @@ function glideRoot(r: Root, goal: GaitGoal, dt: number): void {
   const dx = goal.x + (goal.vx ?? 0) * (2 / G.bodyEase) - r.lx;
   const dz = goal.z + (goal.vz ?? 0) * (2 / G.bodyEase) - r.lz;
   const left = Math.hypot(dx, dz);
-  const go = Math.min(left, (goal.speed ?? G.walkMps) * dt);
+  // Nobody goes as fast sideways or backwards as ahead (unless the work they hold does).
+  const ahead = left > 1e-9 ? (dx * Math.sin(r.h) + dz * Math.cos(r.h)) / left : 1;
+  const share = goal.vx || goal.vz ? 1 : G.sideShare + (1 - G.sideShare) * smooth(ahead);
+  const go = Math.min(left, (goal.speed ?? G.walkMps) * share * dt);
   if (left > 1e-9) {
     r.lx += (dx / left) * go;
     r.lz += (dz / left) * go;
@@ -181,14 +184,17 @@ export class Gait {
   place(x: number, z: number, heading: number): void {
     this.rest = null;
     Object.assign(this.r, { x, z, vx: 0, vz: 0, lx: x, lz: z, h: heading, vh: 0, lh: heading });
+    // Wherever the feet were doesn't matter.
+    for (const f of this.f) f.swing = 1;
     for (const f of this.f) {
-      const at = this.home(this.r, f.side);
+      const at = this.home(this.r, f);
       Object.assign(f, at, { floor: at.y, swing: null, landsIn: 0, since: 9, stride: 0 });
     }
   }
 
   /** Where a foot belongs with the body at `r`: on its own side of the other one, wherever that stands. */
-  private home(r: Root, side: number): { x: number; y: number; z: number; yaw: number } {
+  private home(r: Root, foot: FootState): { x: number; y: number; z: number; yaw: number } {
+    const { side } = foot;
     const sin = Math.sin(r.h);
     const cos = Math.cos(r.h);
     const across = side * (G.halfStanceM + G.braceWideM * this.brace.x);
@@ -197,12 +203,22 @@ export class Gait {
     let x = r.x + across * cos + along * sin;
     let z = r.z - across * sin + along * cos;
     const other = this.f[side === 1 ? 1 : 0];
-    const apart = ((x - other.x) * cos - (z - other.z) * sin) * side;
-    if (other.swing === null && apart < G.apartM && Math.hypot(x - other.x, z - other.z) < G.strideM / 2) {
-      x += side * (G.apartM - apart) * cos;
-      z -= side * (G.apartM - apart) * sin;
+    // How far a spot is short of its own side of the other foot. One well ahead of the
+    // other may cross its line, as in a stride round a corner; level with it, it would go through it.
+    const short = (px: number, pz: number): number => {
+      const level = Math.abs((px - other.x) * sin + (pz - other.z) * cos) < G.levelM;
+      return other.swing === null && level ? G.apartM - ((px - other.x) * cos - (pz - other.z) * sin) * side : 0;
+    };
+    const over = Math.max(0, short(x, z));
+    x += side * over * cos;
+    z -= side * over * sin;
+    const at = { ...this.ground(x, z, yaw), yaw };
+    // Stepping round a hole in the floor may put it across the other foot: wait for that one to move on instead.
+    if (short(at.x, at.z) > G.apartM) {
+      const { x: hx, y, z: hz, yaw: hyaw } = foot.swing === null ? foot : foot.to;
+      return { x: hx, y, z: hz, yaw: hyaw };
     }
-    return { ...this.ground(x, z, yaw), yaw };
+    return at;
   }
 
   /** The body some seconds from now, if nothing changes. */
@@ -240,7 +256,7 @@ export class Gait {
     let pick: FootState | null = null;
     let most = 0;
     for (const f of this.f) {
-      const to = this.home(soon, f.side);
+      const to = this.home(soon, f);
       const off = Math.hypot(to.x - f.x, to.z - f.z);
       const turn = Math.abs(angleTo(f.yaw, to.yaw));
       let need = Math.max(off / (going ? G.stepOffM : G.settleM), turn / G.stepTurnRad);
@@ -259,7 +275,7 @@ export class Gait {
       if (still && Math.hypot(goal.x - r.x, goal.z - r.z) < 1e-3 && Math.abs(angleTo(r.h, goal.heading)) < 1e-3) this.rest = { ...goal };
       return;
     }
-    const to = this.home(soon, pick.side);
+    const to = this.home(soon, pick);
     // The left foot swings through the first half of each count, the right through the second.
     const half = pick.side === 1 ? 0 : 0.5;
     pick.from = { x: pick.x, y: pick.y, z: pick.z, yaw: pick.yaw, cycle: this.cycle };
@@ -275,7 +291,7 @@ export class Gait {
     if (t < 0.55) {
       // Keep aiming for where the body will be halfway through this foot's
       // stand, but never change between the floor and a step in mid air.
-      const want = this.home(this.ahead(goal, (1 - t) * f.seconds + G.standS / this.brisk), f.side);
+      const want = this.home(this.ahead(goal, (1 - t) * f.seconds + G.standS / this.brisk), f);
       if (want.y === f.to.y) {
         const k = 1 - Math.exp(-dt * G.aimEase);
         f.to.x += (want.x - f.to.x) * k;

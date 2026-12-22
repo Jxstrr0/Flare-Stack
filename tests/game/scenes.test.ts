@@ -46,6 +46,15 @@ describe('test scenes', () => {
     expect(s.tour.mode).toBe('drilling');
   });
 
+  it('fitted and handTrip: that well with every upgrade, and with none on a trip', () => {
+    const fitted = sceneSession('fitted', loadSettings()).tour;
+    expect(fitted.mode).toBe('drilling');
+    expect(fitted.kit.map((k) => k.id)).toEqual(expect.arrayContaining(['pipeHandler', 'ironRoughneck']));
+    const byHand = sceneSession('handTrip', loadSettings()).tour;
+    expect(byHand.mode).toBe('trip');
+    expect(byHand.kit).toEqual([]);
+  });
+
   it('never save', () => {
     const setItem = vi.fn();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem, removeItem: vi.fn() });

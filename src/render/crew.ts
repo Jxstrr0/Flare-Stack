@@ -108,6 +108,24 @@ export function besidePipe(at: readonly [number, number, number]): [number, numb
   return [Math.cos(turn) * out, Math.sin(turn) * out];
 }
 
+/** The way to `goal` from `from`: round any hole in the floor on it, a point just past it to walk by, not over the top. */
+export function roundHoles(from: { x: number; z: number }, goal: GaitGoal): GaitGoal {
+  const far = Math.hypot(goal.x - from.x, goal.z - from.z);
+  if (far < 1e-6) return goal;
+  const ux = (goal.x - from.x) / far;
+  const uz = (goal.z - from.z) / far;
+  for (const [hx, hz, r] of K.holes.at as [number, number, number][]) {
+    const clear = r + K.holes.roundM;
+    const along = (hx - from.x) * ux + (hz - from.z) * uz;
+    // How far to the right of the hole's middle the straight way goes.
+    const side = (from.x - hx) * uz - (from.z - hz) * ux;
+    if (along <= 0 || along >= far || Math.abs(side) >= clear || Math.hypot(goal.x - hx, goal.z - hz) < clear) continue;
+    const by = side < 0 ? -clear : clear;
+    return { ...goal, x: hx + uz * by + ux * clear, z: hz - ux * by + uz * clear };
+  }
+  return goal;
+}
+
 /** Facing the well from (x, z), radians. */
 const facing = (x: number, z: number): number => Math.atan2(-x, -z);
 
@@ -409,9 +427,9 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         // The slips' hand walks the pipe's pin end too, when the crew moves pipe by hand.
         const pipe = job === 'slips' && work.crew.slips !== 'on' ? work.crew.pipe : null;
         const call = pipe ? (pipe.hold ? 'on' : 'by') : job === 'slips' ? work.crew.slips : work.crew.tongs ? 'on' : 'off';
-        // Hands go from one to the other only once they have let go.
+        // Hands go from one to the other only once they have let go completely, or they would jump the last bit.
         const wants = pipe ? 'pipe' : 'slips';
-        if (h.hold < 0.03) h.on = wants;
+        if (h.hold < 0.002) h.on = wants;
         // The tong hands come to their tongs, too, when the slips' hand is called to the table.
         const wanted = call !== 'off' || (work.tongs && work.crew.slips !== 'off');
         h.idleFor = wanted ? 0 : h.idleFor + dt;
@@ -454,7 +472,7 @@ function createHands(): { hands: Worker[]; update(dt: number, work: FloorWork, b
         h.lastSlips = work.slips;
         const effort = holds ? (bar ? Math.max(Math.abs(drive), work.torque) : pipe ? Math.abs(drive) : lift) : 0;
         goal.brace = bar ? holds : 0;
-        gait.step(goal, dt);
+        gait.step(goal.vx || goal.vz ? goal : roundHoles(gait, goal), dt);
         h.hold = h.holdGlide.step(holds, dt);
         h.effort = h.effortGlide.step(effort, dt);
         jolt(h, holds && bar ? work.torque : 0, dt);
