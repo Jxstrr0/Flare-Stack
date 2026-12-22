@@ -140,7 +140,7 @@ class Works {
   }
 
   build(kit: MachineKit): THREE.SkinnedMesh {
-    const mesh = new THREE.SkinnedMesh(kit.keep(merge(this.shapes)), kit.material);
+    const mesh = new THREE.SkinnedMesh(kit.keep(merge(this.shapes)), kit.skinned);
     for (const b of this.bones) if (!b.parent) mesh.add(b);
     // Parts are built at their own bone's middle, so nothing has to be undone first.
     mesh.bind(new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());

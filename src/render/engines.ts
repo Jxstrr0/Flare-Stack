@@ -189,7 +189,7 @@ export function createEngines(kit: MachineKit, floorHeight: number, count: numbe
     parts.push(place(rod(0.19, 0.55, small ? 7 : 12, 0.19, true), 'steelDark', { at: [tipX(x), lipY - 0.275, stackZ], shade: 0.35 }));
   }
   const body = kit.mesh(parts);
-  const houses = new THREE.InstancedMesh(body.geometry, kit.material, count);
+  const houses = new THREE.InstancedMesh(body.geometry, kit.instanced, count);
 
   // --- The fans: six pitched blades on a hub.
   const blades: THREE.BufferGeometry[] = [place(rod(0.17, 0.14, small ? 6 : 10), 'steelDark', { turn: facing })];
@@ -199,7 +199,7 @@ export function createEngines(kit: MachineKit, floorHeight: number, count: numbe
     const blade = new THREE.PlaneGeometry(R - 0.2, 0.3).rotateX(-0.45).translate(mid, 0, 0);
     blades.push(place(blade, 'steel', { turn: [0, 0, a], shade: 0.15 }));
   }
-  const fans = new THREE.InstancedMesh(kit.mesh(blades).geometry, kit.material, count * 2);
+  const fans = new THREE.InstancedMesh(kit.mesh(blades).geometry, kit.instanced, count * 2);
 
   // --- Their blur, over the blades and under the guard.
   const discGeometry = new THREE.CircleGeometry(R - 0.04, sides);
@@ -219,7 +219,7 @@ export function createEngines(kit: MachineKit, floorHeight: number, count: numbe
     place(rod(0.21, 0.025, small ? 7 : 12), 'steel', { at: [0.2, 0.01, 0], worn: 0.5 }),
     place(box(0.14, 0.07, 0.1, 0), 'steelDark', { at: [-0.1, 0, 0] }),
   ]);
-  const caps = new THREE.InstancedMesh(cap.geometry, kit.material, count * 2);
+  const caps = new THREE.InstancedMesh(cap.geometry, kit.instanced, count * 2);
 
   const all = [houses, fans, discs, caps];
   // Round the lot of them, stacks and all, so a view that looks away (the

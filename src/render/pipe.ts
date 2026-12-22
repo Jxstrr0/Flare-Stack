@@ -63,7 +63,7 @@ const PLAIN = new THREE.Color(1, 1, 1);
 /** `most` is the most joints drawn at once. */
 export function createPipes(kit: MachineKit, most: number, sides = 10): Pipes {
   const geometry = jointGeometry(sides);
-  const mesh = new THREE.InstancedMesh(geometry, kit.material, most);
+  const mesh = new THREE.InstancedMesh(geometry, kit.tinted, most);
   mesh.name = 'pipes';
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

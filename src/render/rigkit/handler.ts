@@ -84,7 +84,7 @@ function createParts() {
         b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false;
         return b;
       });
-      const mesh = new THREE.SkinnedMesh(merge(made), kit.material);
+      const mesh = new THREE.SkinnedMesh(merge(made), kit.skinned);
       mesh.bindMode = THREE.DetachedBindMode;
       mesh.bind(new THREE.Skeleton(bones, rest.map((m) => m.clone().invert())), new THREE.Matrix4());
       mesh.frustumCulled = false;

@@ -216,7 +216,7 @@ export function createLoader(kit: MachineKit, floorHeight: number, small: boolea
   on('ramp', place(plate([[-foot, 0], [foot, 0], [flat, L.rampUpM], [-flat, L.rampUpM]], 3.6), 'steel', { at: [L.crossX, 0, L.yardZ], worn: 0.5, shade: 0.25 }));
 
   const geometry = merge(parts);
-  const mesh = new THREE.SkinnedMesh(geometry, kit.material);
+  const mesh = new THREE.SkinnedMesh(geometry, kit.skinned);
   const bone = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()])) as Record<BoneName, THREE.Bone>;
   bone.rear.rotation.order = 'YXZ';
   bone.rear.add(bone.front, bone.backWheels);

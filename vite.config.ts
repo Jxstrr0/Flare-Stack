@@ -75,6 +75,30 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * Leaves the notes in src/data/*.json out of the built game. Each data file
+ * explains itself in "about" entries, which only people editing it need: they
+ * were a quarter of the first download. Any key ending in "about" is a note
+ * and never reaches the game, in tests and `npm run dev` too, so code that
+ * tried to read one would fail there first.
+ */
+function dropDataNotes(): Plugin {
+  const isNote = (key: string): boolean => /about$/i.test(key);
+  return {
+    name: 'flarestack-data-notes',
+    enforce: 'pre',
+    transform: {
+      filter: { id: /\/src\/data\/.*\.json$/ },
+      handler: (code) => ({
+        code: JSON.stringify(JSON.parse(code, function (this: unknown, key: string, value: unknown) {
+          return isNote(key) && !Array.isArray(this) ? undefined : value;
+        })),
+        map: null,
+      }),
+    },
+  };
+}
+
 export default defineConfig({
   // Relative paths, so the build works at flarestack.longlight.games and on any
   // GitHub Pages address.
@@ -82,7 +106,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
-  plugins: [securityPolicy(), serviceWorker()],
+  plugins: [dropDataNotes(), securityPolicy(), serviceWorker()],
   build: {
     target: 'es2022',
     // Keep the inline-asset limit at 0 so every file is a real file the

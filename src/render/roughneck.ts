@@ -269,7 +269,7 @@ export function createRoughneck(kit: MachineKit): Roughneck {
   addArm(work);
   addHead(work);
   addHoses(work);
-  const machine = work.build(kit.material);
+  const machine = work.build(kit.skinned);
   const group = new THREE.Group();
   group.name = 'roughneck';
   // +x out to the pedestal.
