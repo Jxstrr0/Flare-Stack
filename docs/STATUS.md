@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.46.0 (Continue takes a breath, and the Daily button knows today; crew warnings beat tips; rig move day waits for the rig to load; past wells, and saves an iPhone won't clear; the well plan stays in reach; the title menu fits a small phone held sideways; no dead ends between wells; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 22 Dec 2026: 1.2.47.0 (leftovers cleared out; faster first load, lighter frames; rig move day has machine sounds; saves that won't open no longer stop the game; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1114,3 +1114,23 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 - [x] The New tour page says why a career well can't be started over, and where its button goes on a daily, at Kill school and after a career well
 - [x] The end-of-well button names where it leads, and a career well goes straight to the Jobs tab
 - [x] A Leaderboard button on a daily tour's report; the Daily tour page redraws itself on a new result or a new day
+
+## Leftovers cleared out (1.2.47.0)
+
+- [x] The first 3D rig (`?rig=v1`, replaced on 19 Dec 2026) is gone, with its pack, its loader, its Blender script and the simpler floor work only it used. The baking steps the rig kit shares are in `tools/blender/lightmap.py`
+- [x] Unused functions, strings, styles and tuning numbers are out, and small helpers that had copies are shared
+
+## Faster first load, lighter frames (1.2.47.0)
+
+- [x] The notes inside `src/data/*.json` ("about" entries) are left out of the built game (`dropDataNotes` in vite.config.ts): the code is about 65 kB smaller to download, 10%
+- [x] The machines' shared material has a twin for each kind of mesh (`src/render/machine.ts`), so three.js no longer sets it up again several times a frame, and the gauges' trend lines reuse their spacing
+
+## Rig move day has machine sounds (1.2.47.0)
+
+- [x] Rig move day plays machine sounds in step with the picture, on the Machinery slider (`src/audio/movesounds.ts`), from recordings the rig already had
+
+## Saves that won't open no longer stop the game (1.2.47.0)
+
+- [x] Every loaded save gets a trial run on a copy first (`src/ui/trial.ts`); one that throws is refused, and numbers no well could have are refused before that
+- [x] A stored save this version can't read is put aside, never written over, and comes back when an update can open it (`src/game/save/aside.ts`)
+- [x] A daily result with a date that isn't a real day is dropped (it froze the start), and the leaderboard caps what it draws
