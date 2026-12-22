@@ -7,8 +7,8 @@
 // it holds a daily tour: no new field in the save.
 //
 // The day turns over at midnight Saskatoon time. Only the first finish of
-// the day counts; the result stays on this phone (localStorage flarestack.daily.v1)
-// and nothing is sent anywhere.
+// the day counts; the result stays on this phone (localStorage flarestack.daily.v1).
+// Only a player who joins the leaderboard sends a score (src/game/board.ts).
 //
 // Pure except for the three small storage helpers at the bottom.
 
@@ -39,6 +39,11 @@ function weekday(date: DailyDate): number {
 /** Days since 1970-01-01 for a daily date (a whole number, the same everywhere). */
 function dayNumber(date: DailyDate): number {
   return Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+}
+
+/** The day before a daily date. */
+export function dayBefore(date: DailyDate): DailyDate {
+  return new Date((dayNumber(date) - 1) * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** True on Saturday and Sunday, when the daily well is a deeper weekend well. */

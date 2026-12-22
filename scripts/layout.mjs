@@ -249,6 +249,9 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => pausePage(page, row),
   })),
+  // The leaderboard with a full day on it, joined and not (src/ui/board.ts).
+  { name: 'leaderboard', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, false) },
+  { name: 'leaderboard, joined', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, true) },
   ...['game', 'sound', 'display', 'about'].map((tab, i) => ({
     name: `settings, ${tab}`,
     root: '.overlay--cover:not([hidden])',
@@ -284,6 +287,32 @@ const SCENES = [
 async function pausePage(page, row) {
   await page.click('.icon-button');
   await page.click(`.menu-item:has-text("${row}")`);
+}
+
+/** The Daily tour page with a pretend scores server: ten players, the longest names, and the player in third. */
+async function leaderboard(page, join) {
+  const names = ['WWWWWWWWWWWW', 'Mary-Ann O\'B', 'Dusty', '', 'Zoé', 'Rig 42', 'Big Red', 'Slim', 'Driller Dan', 'Jo'];
+  const rows = names.map((name, i) => ({ rank: i + 1, name, score: 1480 - i * 35, assisted: i % 3 === 0 }));
+  await page.route('https://scores.longlight.games/**', (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' },
+      json: route.request().url().endsWith('/name') ? { name: 'Dusty' } : { players: 1041, rows, place: 3 },
+    }),
+  );
+  await page.evaluate(() => {
+    const date = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
+    localStorage.setItem('flarestack.daily.v1', JSON.stringify({ results: [{ date, template: 'esker-01', score: 1410, verdict: 'clean', assisted: false }] }));
+  });
+  await pausePage(page, 'Daily tour');
+  await page.locator('.board__box').scrollIntoViewIfNeeded();
+  await page.waitForSelector('.board__row');
+  if (join) {
+    await page.fill('.board__box', 'Dusty');
+    await page.click('.board button[type="submit"]');
+    await page.waitForSelector('.board__row[data-mine]');
+  }
+  // Back to the top: scrolled, the board's words pass under the page's heading, which counts as an overlap.
+  await page.$eval('.overlay--cover:not([hidden]) .menu', (card) => card.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
 async function gaugePage(page, index) {

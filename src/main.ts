@@ -103,6 +103,7 @@ import { getWell, type TourState } from './sim/tour';
 import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, lineOf, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
+import { board } from './game/board';
 import { createDailyControls } from './ui/daily';
 import { addRun, loadSchoolRecord, saveSchoolRecord, schoolResult, schoolSession, type SchoolId, type SchoolResult } from './game/school';
 import { createSchoolCard } from './ui/school';
@@ -739,6 +740,7 @@ async function boot(): Promise<void> {
       }),
     );
     count('daily_finished', { verdict: report.verdict, score });
+    void board.send();
   }
 
   // --- Kill school (src/game/school.ts) ----------------------------------------
@@ -1050,6 +1052,8 @@ async function boot(): Promise<void> {
   registerServiceWorker();
   // Longlight Supporter: a yes or no from the account service (src/game/supporter.ts).
   if (!scene) startSupporter();
+  // The daily tour's leaderboard: a score finished offline goes up (src/game/board.ts).
+  if (!scene) board.start();
   if (!paused && !session.planning && !title.shown) noteStarted('new');
 
   // Pause the moment the page is hidden, and save.

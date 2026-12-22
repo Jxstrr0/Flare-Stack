@@ -3,6 +3,7 @@
 // own tour. The rules are in src/game/daily.ts; main.ts swaps the tours.
 
 import { t, tDynamic } from '../data/strings';
+import { board } from '../game/board';
 import {
   best,
   dailyDate,
@@ -26,6 +27,7 @@ import { nextStreakPaint, streakDays, SWATCHES } from '../game/rigLook';
 import type { Session } from '../game/session';
 import { wellName } from '../game/wellname';
 import { generateWell } from '../sim/templates';
+import { createBoardControls } from './board';
 import { el, setText } from './dom';
 import { num } from './format';
 
@@ -128,5 +130,6 @@ export function createDailyControls(getSession: () => Session, hooks: DailyHooks
     children.push(share, note);
   }
   children.push(el('p', { class: 'overlay__fine' }, [t('daily.rules')]));
+  if (board.available) children.push(createBoardControls());
   return el('div', { class: 'choices', role: 'group', 'aria-label': t('daily.title') }, children);
 }

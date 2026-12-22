@@ -13,7 +13,9 @@ const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim
 // PostHog's anonymous play counts (src/game/analytics.ts), Kelbo, 17 Dec 2026;
 // Longlight's cloud saves, this game's own folder only (src/game/save/cloud.ts,
 // the studio wire-up Kelbo asked for in milestone 7), and the account
-// service's yes-or-no Supporter answer (src/game/supporter.ts). The game's old
+// service's yes-or-no Supporter answer (src/game/supporter.ts). The daily
+// tour's leaderboard, this game's boards only (src/game/board.ts; Kelbo,
+// 22 Dec 2026). The game's old
 // address, where the hand-over page that brings Doghouse saves across lives
 // (src/game/save/moved.ts; Kelbo asked for the rename and its rollover, 18 Dec 2026).
 // Nothing else may be framed. Big files (music, later voice packs) may come
@@ -26,7 +28,7 @@ const CSP = [
   "img-src 'self' data: blob: https://assets.longlight.games/flarestack/",
   "font-src 'self'",
   "media-src 'self' blob: https://assets.longlight.games/flarestack/",
-  "connect-src 'self' https://assets.longlight.games/flarestack/ https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
+  "connect-src 'self' https://assets.longlight.games/flarestack/ https://us.i.posthog.com https://cloudflareinsights.com https://saves.longlight.games/v1/flarestack/ https://scores.longlight.games/v1/flarestack/ https://account.longlight.games/api/me",
   "frame-src https://doghouse.longlight.games",
   "worker-src 'self'",
   "object-src 'none'",
