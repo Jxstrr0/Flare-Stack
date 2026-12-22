@@ -12,6 +12,7 @@
 // Nothing here throws to callers: a failed read is an empty slot, a failed
 // write returns false and the next autosave tries again.
 
+import { putAside } from './aside';
 import { migrate, type SaveData } from './migrations';
 
 export const SLOT_NUMBERS = [1, 2, 3] as const;
@@ -57,6 +58,16 @@ const DB_NAME = 'flarestack';
 const DB_VERSION = 1;
 const STORE = 'slots';
 
+/**
+ * Before a slot is written over: a record there that this build can't read
+ * (a newer version's, or a bent one) is put aside first. False if it couldn't
+ * be, and then the slot is left alone.
+ */
+function mayReplace(raw: unknown, slot: SlotNo): boolean {
+  if (raw === undefined || raw === null || readRecord(raw, slot)) return true;
+  return putAside(`slot.${slot}`, JSON.stringify(raw));
+}
+
 /** An IndexedDB request as a promise. */
 function done<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -82,6 +93,8 @@ function openDb(idb: IDBFactory): Promise<IDBDatabase> {
 function indexedDbStore(db: IDBDatabase): SlotStore {
   const waiting = new Map<SlotNo, { record: SlotRecord; resolve: ((ok: boolean) => void)[] }>();
   let writing: Promise<void> = Promise.resolve();
+  /** Slots looked at once this visit: from then on only this build writes them. */
+  const checked = new Set<SlotNo>();
 
   async function writeOne(slot: SlotNo): Promise<void> {
     const job = waiting.get(slot);
@@ -89,6 +102,10 @@ function indexedDbStore(db: IDBDatabase): SlotStore {
     waiting.delete(slot);
     let ok = true;
     try {
+      if (!checked.has(slot)) {
+        if (!mayReplace(await done(db.transaction(STORE).objectStore(STORE).get(slot)), slot)) throw new Error('the tour in it could not be put aside');
+        checked.add(slot);
+      }
       const tx = db.transaction(STORE, 'readwrite');
       tx.objectStore(STORE).put(job.record);
       await new Promise<void>((resolve, reject) => {
@@ -140,6 +157,7 @@ function indexedDbStore(db: IDBDatabase): SlotStore {
 const localKey = (slot: SlotNo): string => `flarestack.slot.${slot}`;
 
 export function localSlotStore(storage: Storage): SlotStore {
+  const checked = new Set<SlotNo>();
   const get = (slot: SlotNo): Promise<SlotRecord | null> => {
     try {
       const text = storage.getItem(localKey(slot));
@@ -153,6 +171,17 @@ export function localSlotStore(storage: Storage): SlotStore {
     get,
     put(record) {
       try {
+        if (!checked.has(record.slot)) {
+          const text = storage.getItem(localKey(record.slot));
+          let old: unknown = text;
+          try {
+            old = text === null ? null : JSON.parse(text);
+          } catch {
+            // Not even JSON: put aside as the text it is.
+          }
+          if (!mayReplace(old, record.slot)) return Promise.resolve(false);
+          checked.add(record.slot);
+        }
         storage.setItem(localKey(record.slot), JSON.stringify(record));
         return Promise.resolve(true);
       } catch {

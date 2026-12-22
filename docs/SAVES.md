@@ -108,6 +108,27 @@ like.
 | 28 | 1.2.38.0 | `tour.shutIn.job`: the connection or bit trip a shut-in stopped, with the seconds left (null when none), and the pit count's `tour.pit.lowBbl`, `lowAt` and `flowingHardSeconds`. An older tour's shut-in has no job to go back to, and any loss still on its count is its low, zeroed once it has held steady. |
 | 29 | 1.2.41.0 | A bit for each section: `plan.bits`, `pdc` or `tricone` per section (null, or left out: the plan's own bit). An older plan has none, so it runs one kind of bit all the way; a well under way still gets a new one at its next casing job. |
 
+## A save that won't open
+
+A pasted code, a backup file, a cloud copy and a slot can all hold a save the
+game can't play: bent by hand, damaged, or made by a newer version. Since the
+December 2026 security round:
+
+- `check` (`migrations.ts`) refuses numbers no tour could reach
+  (`saneNumbers`, and the well's depth and start date).
+- Every save gets a **trial run** on a copy before it replaces a tour or
+  starts the game (`opens`, `src/ui/trial.ts`): the cab, plan or report, the
+  career screen, two seconds of drilling and a save again. A code that throws
+  is refused with a message. Read codes with `readSaveCode`, not
+  `decodeSaveCode`. A new screen a loaded save opens on needs a line in
+  `opens`.
+- A stored save that won't open is **put aside**, never written over
+  (`aside.ts`: `flarestack.aside.tour`, and `flarestack.aside.slot.N` before a
+  slot is written). The start screen and Saves say so. The tour comes back by
+  itself when an update can open it and nothing else has been played.
+- If starting still throws, the tour is put aside and the page reloads once
+  without it (the end of `src/main.ts`).
+
 ## Save safety
 
 `src/game/save/safety.ts`, adapted from Lombard.

@@ -9,7 +9,8 @@
 
 import { t } from '../data/strings';
 import { wellName } from '../game/wellname';
-import { decodeSaveCode, SaveCodeError } from '../game/save/code';
+import { SaveCodeError } from '../game/save/code';
+import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
 import { readCloudCopy, showCloudCode, type Cloud } from '../game/save/cloud';
 import type { SlotNo } from '../game/save/slots';
@@ -79,7 +80,7 @@ export function createCloudControls(
       const saves: { slot: SlotNo; save: SaveData }[] = [];
       for (const { slot, code } of readCloudCopy(found.copy)) {
         try {
-          saves.push({ slot, save: decodeSaveCode(code) });
+          saves.push({ slot, save: readSaveCode(code) });
         } catch (err) {
           const why = err instanceof SaveCodeError ? err.message : t('save.error.invalid');
           return tell(t('backup.fileBad', { n: slot, why }), 'warn');
