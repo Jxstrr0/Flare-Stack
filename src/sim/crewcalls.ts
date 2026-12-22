@@ -13,7 +13,7 @@ import tripTuning from '../data/tuning/trip.json';
 import { type KillSheet } from './kill';
 import { say } from './radio';
 import { overloaded } from './hookload';
-import { coachKill, fillKillSheet, gaugesDead, openIgnoredKick, openKick, trackOpenKick } from './killtour';
+import { coachKill, fillKillSheet, gaugesDead, kickNeedsMud, openIgnoredKick, openKick, trackOpenKick } from './killtour';
 import { cleaningVelocity, holeNow, NO_MARGIN, rigOf, round1, round2, shownGasUnits, type TourState } from './tour';
 
 /** The crew's warnings, each with a cooldown so the radio doesn't nag. */
@@ -33,20 +33,23 @@ export function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: numb
   // On a trip the hand on the trip tank counts what the hole takes back, kit or no kit.
   if ((state.mode === 'trip' || state.mode === 'casing') && live.kickInHoleBbl >= tripTuning.warnGainBbl) say(state.radio, t, 'mudLogger', 'radio.tripFill', 'warn', {}, tripTuning.warnEverySeconds);
   trackOpenKick(state);
-  if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
+  // Losing mud while a kick needs its weight: ease the pumps, never lighten the mud.
+  const hold = kickNeedsMud(state);
+  if (-shown >= a.pitLossBbl) say(state.radio, t, 'mudLogger', hold ? 'radio.pitLossHold' : 'radio.pitLoss', 'warn', { bbl: round1(-shown) });
   // The floorhand sees the flowline: his call when the well gives back far
   // more than the pumps put in, however late the pits are read.
   if (state.pit.flowingHardSeconds >= a.flowingHardSeconds) say(state.radio, t, 'floorhand', 'radio.flowingHard', 'danger');
+  // More weight is no answer to gas while the hole is taking mud.
   const gas = shownGasUnits(state);
-  if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', 'radio.gas', 'warn', { units: Math.round(gas) });
+  if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', live.lossBblMin > 0 ? 'radio.gasLosing' : 'radio.gas', 'warn', { units: Math.round(gas) });
   if (state.bit.lifePct <= at.bitPct && state.mode === 'drilling') say(state.radio, t, 'derrickhand', 'radio.bitWorn', 'warn', { pct: Math.round(state.bit.lifePct) });
   if (live.bitBouncing) say(state.radio, t, 'floorhand', 'radio.bitBounce', 'warn');
   const topWob = rigOf(state).wobKlb[1];
   if (state.mode === 'drilling' && overloaded(live.wobKlb, topWob)) say(state.radio, t, 'floorhand', 'radio.overload', 'warn', { klb: Math.round(live.wobKlb), maxKlb: topWob });
   // The toolpush only knows the forecast (and the shoe test), so the warning comes from that.
   const toldFracMargin = live.windowFracPpg === null ? NO_MARGIN : live.windowFracPpg - live.ecdPpg;
-  if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
-  if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', 'radio.losses', 'danger');
+  if (live.gpm > 0 && toldFracMargin < a.fracMarginPpg && toldFracMargin > 0) say(state.radio, t, 'toolpush', hold ? 'radio.nearFracHold' : 'radio.nearFrac', 'warn', { ppg: round2(live.ecdPpg) });
+  if (live.lossBblMin > 0) say(state.radio, t, 'mudLogger', hold ? 'radio.lossesHold' : 'radio.losses', 'danger');
   if (live.stickingRisk) say(state.radio, t, 'toolpush', 'radio.sticking', 'warn');
   // Too slow to clean this hole: the rate that lifts cuttings here (the same
   // test that builds the cuttings bed), but never more than the pumps can
