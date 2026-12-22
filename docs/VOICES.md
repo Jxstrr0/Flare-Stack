@@ -69,8 +69,8 @@ credits left that month, resetting 4 Jan 2027. Kelbo said yes to one take a line
   to its pool of lines, plus game events (COST lamp, contract start, job
   board, promotion) that have no radio key. `tests/audio/voice.test.ts` fails
   if a line has no file, script row or credit, if a file isn't used, or if a
-  radio call the sim makes has no voice and isn't on the short not-voiced
-  list (pit tallies, freeze-up and steam steps, crew changes).
+  radio call the sim makes has no voice and isn't on the test's `NOT_VOICED`
+  list.
 - **Playback** (`src/audio/synth.ts`, `createVoices`): the mic click, then the
   line through a band-pass, a soft clip and a little static, then the
   release hiss. The click is played when the voice is ready (1.2.25.0), so
@@ -135,7 +135,7 @@ says one).
 - **In the game:** `public/packs/voice-coldspring/`, encoded like Esker's (mono,
   24 kHz, 48 kbps). `src/data/voice/coldspring.json` has the same shape as
   `esker.json`; `src/audio/voice.ts` reads both packs (`VOICE_PACKS`), and a
-  call is voiced in one pack only. 19 lines are wired: PR 75, then the
+  call is voiced in one pack only. 20 lines are wired: PR 75, then the
   briefing and on-air lines (PR 80), then `radio.killSheetYours`.
 - **Kept modest** (Kelbo, 18 Dec 2026: recorded voice only for key callouts,
   danger, tutorial and prep). So `radio.killSheetWrong` and

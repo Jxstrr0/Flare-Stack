@@ -66,9 +66,8 @@ a colour.
   dispatcher, Bev Szabo, says so on the career screen, in text.
 - **Gord never quits.** He is the voice that teaches the game.
 - A new hand takes the place: a new name from a list in the string table,
-  trust 40, no trait. They speak in **text only** on the radio strip (a
-  role without a voice still gets every call written out). If Kelbo wants
-  the new hands voiced, that is an ElevenLabs batch with its own quote.
+  trust 40, no trait. They speak with the voice of the next recorded hand in
+  that role, and any line without a recording is written on the radio strip.
 - A hand who quits is listed on the Crew card under "Moved on", with the
   well it happened after. Nothing more is said about them.
 
@@ -105,13 +104,6 @@ hands at trust 50.
   (or "once they trust you more", or none for a new hand), their line, and
   who has moved on with the date. A quit is said in the last well's line.
 
-## 5. Who builds what
-
-The milestone 12 thread builds this page, `src/game/hands.ts` (pure: trust,
-quitting, the lines), the strings, the Crew card and save 21. The hooks in
-`career.ts` (`finishWell`) and the career screen wait for milestone 11's
-Rig manager PR, by agreement.
-
 ## 6. Targets for the balance bot
 
 | Target | Value |
@@ -124,5 +116,5 @@ Rig manager PR, by agreement.
 
 - The four traits and their small effects
 - Gord never quits
-- New hands speak in text only (no new voice spend)
+- New hands borrow the voices already recorded (no new voice spend)
 - Quitting only after a lost-time incident or a lost well, and only with trust under 25

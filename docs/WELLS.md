@@ -29,10 +29,12 @@ Plan v2's well content pipeline: wells are data, checked like code.
    and the worst poor cement job, 1.0 ppg) and every open rock below it
    must still hold mud for the worst true pore under it (forecast plus the
    band, plus the biggest transition rise, 1.5 ppg, for rock below a flagged
-   band), with 0.3 ppg to spare for the kill. That is why each Coldspring
-   template sets its intermediate casing in a tight anhydrite.
-4. **Proof by bot** comes with the balance bot: the careful driver must
-   finish every template over 50 seeds with no blowout.
+   band), with 0.3 ppg to spare for the kill. That is why `coldspring-03` to
+   `coldspring-08` set their intermediate casing in a tight anhydrite.
+4. **Proof by bot**: the target is that the careful driver finishes every
+   template over 50 seeds with no blowout. `npm run balance` reports it region
+   by region (`BALANCE_REGION`; Fireweed has no run of its own yet); the PR
+   check plays only a short smoke run.
 
 ## The Esker Plains templates
 
@@ -46,7 +48,7 @@ Plan v2's well content pipeline: wells are data, checked like code.
 | esker-06 | Gullwing | double | 6,500 | deep oil: shallow water, hard rock, casing above deep gas |
 | esker-07 | Copperline | double | 6,600 | two casing strings, a transition zone, winter only |
 | esker-08 | Red Coulee | single | 3,000 | two shallow water sands under a shallow shoe, winter |
-| esker-09 | Copperline | double | 5,600 | helium: no gas reading, no flare, watch the pits (reputation 30) |
+| esker-09 | Copperline | single | 5,600 | helium: no gas reading, no flare, watch the pits (reputation 30) |
 | esker-10 | Gullwing | double | 6,400 | helium under an oil sand (reputation 40) |
 | esker-11 | Copperline | double | 6,600 | helium in the heaviest sand, a transition flagged above it (reputation 50) |
 
@@ -54,7 +56,7 @@ Plan v2's well content pipeline: wells are data, checked like code.
 
 All on the triple, with the shared foothills column above 7,600 ft (a
 shallow water sand, coal, a sweet gas sand, the Mississippian limestone) and
-the intermediate casing in an anhydrite. `sour` and `hard` are drawn per
+from `coldspring-03` on the intermediate casing in an anhydrite. `sour` and `hard` are drawn per
 seed from the ranges in each template (after everything else, so Esker
 seeds still make the same wells). Rules: `docs/rules/COLDSPRING.md`.
 
@@ -101,7 +103,7 @@ and draws its own lateral, so TD moves with it.
 
 Deep vertical wells on the heavy desert rig for Ossara National Oil. Each
 has normal pressure down to a weak limestone over the salt, a salt 2,000 to
-4,000 ft thick, an anhydrite under it where the intermediate casing goes
+4,500 ft thick, an anhydrite under it where the intermediate casing goes
 (`casingAboveLayer` points at the layer below the anhydrite, so the shoe
 lands just under the salt's base), then a ramp into 14 to 15 ppg shale and
 gas zones under it. Where the offsets flag a possible transition zone, the

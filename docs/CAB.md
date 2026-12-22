@@ -56,7 +56,7 @@ Kelbo's call (18 Dec 2026): in the cab the brake handle drives weight on bit.
   the brake holds the weight, and points at the handle (`guide.brake`).
 
 **Weight in the cab** on the pause card switches the left hand back to the
-WOB fader (saved in `doghouse.settings.v1` as `weight`). A rig with the
+WOB fader (saved in `flarestack.settings.v1` as `weight`). A rig with the
 autodriller always uses the fader: the autodriller holds the weight you set.
 
 ## The weight indicator

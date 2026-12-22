@@ -115,8 +115,7 @@ change: save version 21 (swapped with rig names and paint, which took 20), toget
 The milestone 12 thread builds this page, `src/game/calendar.ts` (pure: the
 date, the season, the breakup window, the lull) and its tests. The board
 filter, the well's start date and the Wait out breakup button live in
-`career.ts`, `careerview.ts` and `plan.ts`, which are milestone 11's until
-its Rig manager PR merges. They come after that, by agreement.
+`career.ts`, `careerview.ts` and `plan.ts`.
 
 ## 6. Targets for the balance bot
 

@@ -216,9 +216,9 @@ comes in. If a mesh gets a new index (`hideBaked`), it is cut again by itself.
 
 Those compressed formats need a decoder that builds code at run time, which
 the page's security policy blocks (it would need `unsafe-eval`). Quantized
-glb and JPEG load with nothing extra and keep the policy strict. The pack
-is about 1 to 3 MB and streams after the first frame, outside the 6 MB
-first-load budget (`npm run size` checks it against its own 8 MB budget).
+glb and JPEG load with nothing extra and keep the policy strict. A pack
+streams from the assets host after the first frame, outside the 6 MB
+first-load budget.
 
 ## The iron roughneck
 
@@ -302,7 +302,7 @@ the game's address).
   channel, angle), pipe, hoses that sag, handrails with toe boards, ladders
   with cages, stairs, valves. `land.py` uses it to build a land rig: the
   mast with its lattice, crown and monkeyboard, racked stands, the rig
-  floor with tongs, drawworks and mousehole, the substructure, the BOP stack
+  floor with tongs, the drawworks' skid and mousehole, the substructure, the BOP stack
   in the cellar, the catwalk and pipe racks, the mud tanks, shaker and gas
   buster, two triplex pumps, gen sets, the accumulator, choke manifold,
   shacks, light towers and the flare stack. `textures.py` makes the extra
@@ -396,7 +396,7 @@ a Supporter), and adds five of Rocketbox's own moves: idle, look about,
 work at waist height, walk and run, all on the spot. Their animation files
 use the same skeleton, but its bones rest at slightly different angles, so
 the moves are copied bone by bone in the world and baked, not copied as
-numbers. About 8,000 to 9,400 triangles a person; the pack is 1.6 MB.
+numbers. About 8,000 to 9,400 triangles a person; the pack is about 0.7 MB.
 
 The Rocketbox files never enter this repo. To rebuild, check out
 github.com/microsoft/Microsoft-Rocketbox (a sparse checkout of the three

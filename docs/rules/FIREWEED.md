@@ -131,12 +131,12 @@ wrong toolface, or rotating through a call lets the bit drift out of zone.
 **In zone.** The target is the pay shale itself (a layer flagged
 `target` in the template, 30 to 60 ft thick). The share of lateral ft
 drilled inside it is the well's **in-zone %**, on the well report and its
-share card. At 90% or better the operator adds `inZoneBonusRep` (+2)
-reputation; under 70% it takes `outOfZoneRep` (3) away. Out of zone the
+share card. At 90% or better the operator adds `reputation.inZone` (+2)
+reputation; under 70% it takes `reputation.outOfZone` (3) away. Out of zone the
 bit drills the rock above or below at that rock's rate, so the rate of
 penetration changes too, which is the first thing a sharp driller notices.
 
-**The section gauge** (third gauge page, and the cab's right screen in
+**The section gauge** (second gauge page, and the cab's right screen in
 landscape): inclination, the bit's height above or below the zone's centre
 line with the zone drawn as a band, the toolface, and the DD's last call.
 The SECTION gauge turns amber when the bit is in the outer quarter of the
@@ -184,12 +184,13 @@ vertical share. **Sliding loses weight to drag**: the weight dial (and the
 WOB fader, which sets surface weight) reads what the driller slacks off,
 and the bit gets that less the drag. Late in a long water-based lateral a
 slide needs most of the triple's 80 klb just to reach the bit: the DD
-says "she won't slide" when F is more than the fader's top less 10 klb.
+says "she won't slide" when the bit gets under 30% of the set weight, with
+10 klb or more set.
 Cleaning the hole (section 6) and oil-based mud bring F down.
 
-**Torque.** Rotating turns T_friction + T_bit into surface torque, on a
-new TORQUE reading beside DRAG. Past the top drive's limit
-(`rigs.json` `torqueLimitKftLb`, triple 30) the top drive stalls: the
+**Torque.** Rotating turns T_friction + T_bit into surface torque, on
+the TORQUE reading. Past the top drive's limit
+(`path.json` `defaultTorqueLimitKftLb`, 30; a rig in `rigs.json` can set its own) the top drive stalls: the
 rotary stops until the weight comes off (the DRAG lamp goes red, the
 radio calls it). A clean hole stays well under it; a 40% cuttings bed in
 a long lateral doesn't.
@@ -203,7 +204,7 @@ on every well; the hook load and weight dial show all of it.
 
 The plan's rule, by inclination:
 
-| Section | Minimum annular velocity (`drilling.json`) | Cleans when |
+| Section | Minimum annular velocity (`path.json`) | Cleans when |
 | --- | --- | --- |
 | under 30° | 120 ft/min (as now) | flow over the minimum and the pipe turning |
 | 30° to 60° | 200 ft/min | flow over the minimum and `cleanRpm` (100) or more: cuttings slide back down a bed in this band |
@@ -223,18 +224,19 @@ to be enough, not as much as the pumps give.
 
 ## 7. Pads and walking the rig
 
-A Fireweed job is a **pad**: `padWells` (2 to 4) wells from one template,
+A Fireweed job is a **pad**: `pads.wells` (2 to 4) wells from one template,
 drilled one after another from one surface spot, each with its own seed,
 report and pay. Taking a pad takes all of its wells; walking away from a
-pad part-way costs `padQuitRep` (5) reputation.
+pad part-way costs `pads.quitReputation` (5).
 
 Between pad wells the triple **walks** to the next well's spot on its own
 hydraulic feet: `walkHours` (3) of game time at the day rate in place of
 the rig move day (`career.json` `rigMoveDays`), and the operator pays
-`padBonusDollars` ($30,000) for each well after the first, the move it
-didn't have to pay for. The walk is one crew task (`walkRig`, rolling
-`struckByEquipment` or `slipOnFloor`, iron roughneck no help). The walk is
-a short scene: the rig slides sideways on the pad between the tours.
+`pads.bonusDollars` ($30,000) for each well after the first, the move it
+didn't have to pay for. The walk is a
+short scene (`docs/MOVE.md`): the rig steps sideways on the pad between the
+tours. Not built: the walk as a crew task (`walkRig`, rolling
+`struckByEquipment` or `slipOnFloor`, iron roughneck no help).
 
 Not in this milestone: batch drilling (all the surface holes first) and
 anti-collision between neighbouring wells.
@@ -295,35 +297,7 @@ crew's stars (`docs/rules/OSSARA.md`, section 10).
   motor up to about 900 ft/hr in the lateral (a balance item for the run
   at the end of the milestone).
 - Pads as section 7, save version 13 (`docs/CAREER.md`, "Pads"). Not built
-  yet: the walk's crew task (`walkRig` and its incident roll) and the short
-  scene of the rig sliding sideways; the career screen says "The rig walks
-  to the next well on the pad: 3 hours" instead.
-
-## As built (Fireweed region and templates)
-
-- Region `fireweed` in `regions.json` as in section 1; eight templates in
-  `src/data/templates/fireweed/` (table in `docs/WELLS.md`), reputation 45
-  to 70, all on the triple.
-- The plan screen and par read true vertical depth: the casing marker stops
-  above the kickoff, each section's mud, weakest rock and kick tolerance go
-  by its base's TVD, and the depth chart and the Hole view draw by TVD (down
-  to the target's base), with "Bit 7,512 ft TVD" on the bit.
-- The DD gives up on a slide that hangs (the bit getting under 30% of the
-  brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
-  slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long
-  laterals need it; without it a hung slide stopped the well. If the slide
-  is dead (no weight at the bit, the pipe not moving at all), he calls it
-  off as soon as the pipe has sat still for the toolpush's sticking call
-  (`well.json` `sticking.stillMinutes`, 2 minutes): a hung slide is how
-  strings stick, and with "DD slides for you" on the driller can't turn the
-  pipe himself (19 Dec 2026; before this a dead slide sat for up to 10
-  minutes and Long Reach stuck the pipe 3 to 7 times a well).
-- The balance bot turns on "DD slides for you" on directional wells. Its
-  first probe (2 drivers, 8 templates, one seed each): every well handed
-  over, 90 to 100% in zone, 10 to 47 real minutes, rotating rate with the
-  motor up to about 900 ft/hr in the lateral (a balance item for the run
-  at the end of the milestone).
-- Pads (section 7) come in the next change.
+  yet: the walk's crew task (`walkRig` and its incident roll).
 
 ## Picks for Kelbo to check
 

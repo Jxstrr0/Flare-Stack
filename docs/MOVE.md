@@ -11,7 +11,7 @@ and days of a move are what `docs/CAREER.md` says, watched or not.
 
 | | |
 | --- | --- |
-| The whole move, 20 to 40 s | The first time a rig goes to work in a region, and the first time it walks a pad there |
+| The whole move, about 15 to 40 s | The first time a rig goes to work in a region, and the first time it walks a pad there |
 | The short one, about 10 s | Every career well after that |
 | None | Guided, lesson, practice and daily wells; Settings, Display, **Rig moves** off; reduced motion; Flat graphics; a rig pack that can't be had |
 

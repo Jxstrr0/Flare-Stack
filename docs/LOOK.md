@@ -69,7 +69,8 @@ screen uses those variables and no new hex values.
   the right, the doghouse's lit window), with the wordmark in the sky and the
   menu on a dark panel at the foot (down the right side on a wide or
   landscape screen). Continue (or "Start your first tour" on a first visit)
-  is the main button, then Career, Daily tour, Saves and Settings, which open
+  is the main button, then Career (the career screen), Daily tour (today's
+  well), Kill school (its own card), and Saves, Settings and Help, which open
   the pause card's own pages with Back returning to the start screen. The
   pause card's Main menu row comes back here. The flare breathes and the
   beacon blinks, both still with reduced motion. Its colours are the
@@ -151,7 +152,7 @@ screen uses those variables and no new hex values.
   picture across the top of its card, and each named hand on the Crew tab a
   small square portrait. All are at dusk under the sodium floods, so they
   read as one set. Files are `src/ui/pictures/{rig,kit,hand}-<id>.webp`
-  (640 x 360, portraits 192 x 192, 10 to 25 kB), bundled with hashed names,
+  (640 x 360, portraits 192 x 192, 3 to 25 kB), bundled with hashed names,
   loaded lazily, kept by the service worker once seen, and described for
   screen readers by `picture.<kind>.<id>` in the string table. A card with
   no file shows no picture. To make them again (by hand, not in the check):

@@ -21,10 +21,10 @@ pressures psi, mud weights ppg, temperatures °F.
 
 | Tuning (`regions.json`, `ossara`) | Value | Why |
 | --- | --- | --- |
-| `depthFt` | 15,000 to 20,000 | plan v2, Regions |
+| `depthFt` | 15,000 to 24,500 | plan v2, Regions, plus the super-deep wells |
 | `offsetPpg` | 0.6 | plan v2: Ossara Dunes ±0.6 |
 | `transitionChance` | 0.5 | pressure under the salt is the region's surprise |
-| `tempGradientPer100Ft` | 1.2, a template may vary it 1.1 to 1.4 | plan v2: a 20,000 ft well is 290 °F; at 1.4 it is 330 °F |
+| `tempGradientPer100Ft` | 1.2, a template may vary it 1.1 to 1.5 | plan v2: a 20,000 ft well is 290 °F; at 1.4 it is 330 °F |
 | `climate.monthMeanF` Jan to Dec | 58, 62, 70, 80, 90, 95, 97, 96, 91, 82, 70, 61 | inland desert |
 | `climate.daySpreadF` | 5 | the weather barely changes from day to day |
 | `climate.swingF` | 16 | but the desert night is cold and the afternoon hot |
@@ -57,11 +57,11 @@ The fourth rig, from Toolpush (plan v2: "heavy and offshore rigs").
 | `comesWith` | `autodriller` | top drive and autodriller, as the triple |
 
 It gets its own `hookload.json` row (heavier collars and block), as the
-triple did. Its 3D look reuses the triple's until the rig art is redone.
+triple did. Its 3D look has its own bake.
 
 ## 3. Salt
 
-Ossara templates carry a thick salt (2,000 to 4,000 ft, the rock table's
+Ossara templates carry a thick salt (2,000 to 4,500 ft, the rock table's
 `salt`) between the surface casing and the intermediate casing, which is
 set just under its base. Salt does two things.
 
@@ -78,9 +78,9 @@ tightPct −= reamPctPerHour × hours                                (20% an hou
 `tightPct` (0 to 100) sits beside the cuttings bed and swelling: it lowers
 HOLE %, adds `dragPerTightPct` (0.8) to the drag over the clean hole, and
 shows as overpull when the crew picks up for a connection (the floorhand
-calls "tight on the connection" past 10%). Pipe left still in the salt
-with `tightPct` over `stuckTightPct` (50) for 2 minutes is stuck, and
-frees by the jar sequence like any stuck pipe. Casing over the salt ends
+calls "tight on the connection" past 10%). While the salt is over 30% tight
+(`stuck.json` `salt.tightPct`) the pipe can stick each minute of a
+connection or trip, and frees by the jar sequence like any stuck pipe. Casing over the salt ends
 it.
 
 A salt reaching down to 10,000 ft is 170 °F at its base and wants 13.9 ppg
@@ -119,8 +119,8 @@ running straight to bottom after hours with the pumps off doesn't.
 rated 350 °F, $120,000. Plan v2 names the upgrade; the price is my pick.
 
 **Crew heat.** Desert afternoons pass 110 °F. While the air is over
-`heatAboveF` (104 °F), every crew task's incident chance is ×`heat` (1.25)
-and connections take ×`heatConnectionFactor` (1.15) as long (water
+`crewHotF` (104 °F), every crew task's incident chance is
+×`crewIncidentFactor` (1.25) and connections take ×`crewConnectionFactor` (1.15) as long (water
 breaks), the mirror of a freeze-up warning. Night tours are cooler; the
 `tired` rise starts at hour 6 instead of 8 on a hot tour. The radio says
 when the heat rule starts and ends.
@@ -147,9 +147,8 @@ so the line gains that. `playableRanks` gains `toolpush`. A Toolpush:
 - **picks the crew** (section 7);
 - still takes the chair for the hard tours, as every rank does.
 
-`career.json` lets a Toolpush take turnkey contracts, but plan v2.1 puts
-turnkey with Rig manager (milestone 11), so this milestone takes it off
-the Toolpush's list until it is built.
+Plan v2.1 puts turnkey with Rig manager, so `career.json` keeps a Toolpush
+on daywork and footage.
 
 ## 7. Crew skill
 
@@ -178,8 +177,8 @@ lost-time incident (a hand replaced).
 New radio lines: tight on the connection, the MWD going dark and coming
 back, the heat rule, the Crew card's hires. They go on a script sheet
 with an ElevenLabs quote for Kelbo's yes before anything is generated;
-until then the radio shows the words with the crackle. Ossara gets a
-desert wind layer in place of the prairie wind (synth, free).
+until then the radio shows the words with the crackle. A desert
+wind layer in place of the prairie wind (synth, free) isn't built.
 
 ## 9. Targets for the balance bot
 
@@ -209,8 +208,7 @@ an older save loads with open salt untouched and the tool alive.
 ## As built (Toolpush and the crew)
 
 - Toolpush is playable: 7 wells, reputation 70 and a clean kill since the
-  last promotion. Turnkey is off its list until Rig manager. The heavy
-  desert rig and Ossara wells come in the next change.
+  last promotion. Turnkey is off its list until Rig manager.
 - Crew skill as section 7 (`crew.json`, `src/sim/crewskill.ts`): the stars
   change the tour's connection time and day rate (through `rigOf`), every
   crew task's incident chance and the pit gain and gas call thresholds.
@@ -221,8 +219,7 @@ an older save loads with open salt untouched and the tool alive.
 ## As built (salt, heat and oil-based mud)
 
 - Oil-based mud is a plan-screen pick (Kelbo, 18 Dec 2026) wherever the
-  region has `oilMud` in `regions.json` (Fireweed now, Ossara when it comes
-  in). Prices in `drilling.json` `mud.oil`: the whole 450 bbl system at
+  region has `oilMud` in `regions.json` (Fireweed and Ossara). Prices in `drilling.json` `mud.oil`: the whole 450 bbl system at
   $110 a barrel at spud, $140 a barrel lost instead of $45, weight-ups
   ×1.5. In return: open-hole friction drops (`path.json` `muOil`), shale
   doesn't swell and salt doesn't wash out. Footage and turnkey are priced
@@ -231,10 +228,8 @@ an older save loads with open salt untouched and the tool alive.
 - Salt as section 3 (`salt.json`, `src/sim/salt.ts`): creep against
   reaming, HOLE % and drag, "tight on the connection" past 10%, washout
   slowing the mud (built as a higher cleaning velocity) and raising the
-  poor-cement chance. **Stuck pipe isn't built**: the game has no stuck
-  pipe or jarring yet, so tight salt costs ROP (HOLE %) and drag but never
-  sticks the string. That is for Kelbo: build stuck pipe and the jar
-  sequence, or leave salt as a slow-down.
+  poor-cement chance. Tight salt can stick the string (`docs/SIM.md`,
+  Stuck pipe).
 - Heat as section 4 (`heat.json`, `src/sim/heat.ts`): the bottom of the
   hole cools toward the circulating temperature with the pumps on and
   heats back with them off. Over 300 °F the MWD goes dark: the section
@@ -257,7 +252,7 @@ an older save loads with open salt untouched and the tool alive.
   traded in like the triple and coming with its autodriller. Its own
   `hookload.json` row: 1,500 ft of 6.75 in collars (they fit the 8.5 in
   hole) and a 75 klb block (my
-  picks). Its 3D look is the single's bake, like every rig so far.
+  picks). Its 3D look has its own bake.
 - A well may carry its own `tempGradientPer100Ft` (a hot Ossara template);
   otherwise the region's is used (`tempGradientOf` in `src/sim/data.ts`).
 - The Ossara region (`regions.json` `ossara`, oil-based mud offered) and

@@ -4,7 +4,7 @@ Plan v2.1 asks for each region's signature troubles to be written down as
 formulas and tuning rows before they are built. This is Frostbank's, for
 milestone 11, with the **Arctic winter rig**. Grey Banks, the other
 milestone 11 region, and the **Rig manager** rank that opens both are on
-`docs/rules/GREYBANKS.md`; the region music is planned in `docs/MUSIC.md`.
+`docs/rules/GREYBANKS.md`; the region music is in `docs/MUSIC.md`.
 The numbers are starting values: the balance bot (`npm run balance`)
 settles them against the targets in section 9.
 
@@ -32,7 +32,7 @@ Depths are ft, pressures psi, mud weights ppg, temperatures °F.
 | `climate.daySpreadF` | 10 | Arctic highs and lows |
 | `climate.swingF` | 3 | little sun in winter, so little daily swing |
 | `latitudeDeg` | 70 | for the 3D sky: polar night in January, long days by April |
-| `season` | ice road open 5 Jan, soft 15 Apr, ±7 days | section 3 |
+| `season` | ice road open 5 Jan, soft 15 Apr, ±4 days (`arctic.json`) | section 3 |
 | `shallowWater.chance` | 0 | frozen |
 
 **Temperature.** Plan v2.1's land rule (50 °F at surface plus the gradient)
@@ -153,8 +153,7 @@ about 8% an hour. `thawPct` (0 to 100) does three things:
 - it raises the poor-cement chance for the surface casing by
   `× (1 + thawPct / 40)`;
 - past `settleAtPct` (50) the ground under the cellar settles: the crew
-  stops to re-level the substructure (`relevelHours` 8, a crew task rolling
-  `struckByEquipment` or `slipOnFloor`).
+  stops to re-level the substructure (`relevelHours` 8).
 
 As built: the derrickhand calls the washout at `thawWarnPct` (25%), "Want
 the chiller on?", so a driller who forgot the switch hears about it before
@@ -185,7 +184,7 @@ drill it warm and fast and hope the cement holds.
 ## 5. Gas hydrates
 
 In and just under the permafrost lie **hydrate** layers: gas locked into ice
-(the rock table's `hydrate`, 50 to 300 ft thick, 800 to 3,000 ft deep, per
+(a layer's `hydrate` flag in the template, 50 to 300 ft thick, 800 to 3,000 ft deep, per
 template). They hold their gas while cold and under pressure. Drilling them
 lets it out in two ways:
 
@@ -270,8 +269,8 @@ New radio lines: the road's state and the days left, the road going soft,
 the chiller on and off, gas from the hydrates, the choke plugging and the
 glycol, breaking circulation easy, the cold rule. As built they stay radio
 text with the crackle (Kelbo's rule of 18 Dec: recorded voice only for key
-callouts, danger, tutorial and prep), listed in `NOT_VOICED`. Frostbank gets an
-Arctic wind layer and the enclosure's heaters (synth, free).
+callouts, danger, tutorial and prep), listed in `NOT_VOICED`. An Arctic wind
+layer and the enclosure's heaters (synth, free) aren't built.
 
 ## 8. The 3D window
 
@@ -281,8 +280,8 @@ Arctic wind layer and the enclosure's heaters (synth, free).
   under the horizon, with a blue noon twilight; by April the days are long.
 - Blowing snow, the ice road's truck lights at the edge of the pad, the
   camp's lit windows.
-- Phone budget unchanged: under 50 draw calls and 6k triangles on every
-  tier (`docs/RIG.md`).
+- The phone budget is every rig's: 150 draw calls, and 400k triangles on
+  Full or 150k on Lite (`docs/RIG.md`).
 
 **As built** (`src/render/site.ts`): tarped windwalls 9 m high on the
 floor's two sides and the V-door end (the V-door open), skirts round the

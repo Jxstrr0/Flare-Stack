@@ -1,10 +1,10 @@
-# Region music: the plan
+# Region music
 
 Plan v2.1 puts region music in milestone 11: instrumental tracks made with
 ElevenLabs music, "quiet under the machinery; never during well control or
-a stop-work", with a Music slider beside Alarms, Radio and Machinery. This
-note is the plan for it, written before any credits are spent. Nothing here
-is generated until Kelbo says yes to a written quote (CLAUDE.md, Money).
+a stop-work", with a Music slider beside Alarms, Radio and Machinery. The
+tracks are made and playing. Any new one needs Kelbo's yes to a written
+quote first (CLAUDE.md, Money).
 
 ## The tracks
 
@@ -69,7 +69,7 @@ Starting values in `src/data/tuning/music.json`; the rules are
   first tap that starts the sound also plays a tenth of a second of silence on
   the element, which phones need before it may play later on its own.
 - Where the player is, for the rules: the career screen is the menu; the plan
-  screen and the report are the well's region; the rest (the blowout scene
+  screen, the report and a rig move are the well's region; the rest (the blowout scene
   included) is the cab. The stinger plays as the report opens: Lost after a
   blowout, Promotion when that well earned one, otherwise Handed over. A
   save that loads already finished gets none. The tutorial and lesson wells

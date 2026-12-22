@@ -81,8 +81,8 @@ Signs: a pit gain, the MUD gauge falling, returns up, the mud logger's
 water-cut call. The fix is the usual one, shut in and kill, and water
 doesn't expand on the way up, which is why Esker is forgiving.
 
-Starting values (`regions.json`, `esker.shallowWater`): `swfChance` 0.35,
-`swfPpg` 0.3 to 0.8, `waterPpg` 8.6, `washoutFt` 600,
+Starting values (`regions.json`, `esker.shallowWater`): `chance` 0.35,
+`ppg` 0.3 to 0.8, `waterPpg` 8.6, `washoutFt` 600,
 `washoutPpgPerBbl` 0.02, `washoutMaxPpg` 0.6.
 
 ## 4. Crew tasks and incidents
@@ -196,8 +196,8 @@ building it:
 Real helium in Tallgrass's kind of country comes from deep sands just over
 the basement rock, mixed mostly with nitrogen. It won't burn, and a gas
 detector made for methane doesn't read it. Three Esker wells drill for it
-(`esker-09` to `esker-11`, 5,600 to 6,600 ft, reputation 30, 40 and 50, on
-the double), each with its helium sand at the bottom of the hole and an
+(`esker-09` to `esker-11`, 5,600 to 6,600 ft, reputation 30, 40 and 50;
+`esker-09` on the single, the other two on the double), each with its helium sand at the bottom of the hole and an
 intermediate string set above it. A well file marks one with `"helium": true`.
 
 - **No gas reading.** Kick gas from a helium sand adds nothing to the gas

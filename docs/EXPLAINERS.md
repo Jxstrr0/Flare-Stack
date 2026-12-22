@@ -38,4 +38,4 @@ does not show them again, the same as the toolpush's tips. Preview scenes
 (`?scene=`) show the cards but mark nothing. Drawing the same report twice
 shows the same cards.
 
-The offshore cards (riser gas, heave) wait for milestone 11's semi-sub work.
+There are no offshore cards (riser gas, heave) yet.

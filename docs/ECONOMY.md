@@ -42,7 +42,7 @@ to about half the cost of a par well, which is the plan's target.
 Par is the rig time an expert crew needs for the plan. `parFor` walks the
 hole in 10 ft steps with the sim's own drilling formula: the expert drills at
 40 klb and 180 rpm, makes a connection every stand, trips for a new bit when
-the old one is down to 10% life, runs and cements each casing string and does
+the old one is down to 20% life, runs and cements each casing string and does
 the leak-off test below the new shoe, and never loses time to trouble. Par
 also prices the bits, the mud weight-ups and the casing. `parFor(...).curve`
 gives depth against hours, for the well report's "you against par" line.
@@ -56,7 +56,10 @@ gives depth against hours, for the well report's "you against par" line.
 | Turnkey | par cost + 30%, once, at handover | Sundog | nothing |
 
 Any lost well also costs Sundog the rig repairs after the blowout's fire:
-a quarter of the rig's price (`blowout.repairShare`), on every contract.
+a quarter of the rig's price (`blowout.repairShare`), on every contract. A
+helium well's blowout doesn't burn, so its repairs are 15%
+(`ventRepairShare`), and on a loaned rig Sundog pays the insurance excess,
+10% (`loanExcessShare`).
 
 The price follows the **operator's own plan**: the well file's casing,
 water-based mud and its own mud weights. Casing past that is the player's
@@ -107,14 +110,15 @@ stays dark while a new driller learns.
 `settle(tour)` in `src/game/economy.ts` gives the fee, the bonuses, the costs
 (rig, repairs, bits, mud, casing, other), who paid the consumables, the profit and the
 reputation change with its reasons. It works for a well that is lost or still
-drilling too. The well report (milestone 5) reads it; the career (milestone 6)
-will add it to Sundog's money.
+drilling too. The well report reads it, and the career adds it to Sundog's money.
 
 ## Reputation
 
 Starts at 20. A clean well (no kick written up) +4, under par +2, a kick
-killed cleanly +3 (once a well), a kick never shut in −3, a kick over 25 bbl −5, a blowout −30. Recordables, spills,
-H2S and lost-time incidents arrive with milestone 6.
+killed cleanly +3 (once a well), a kick never shut in −3, a kick over 25 bbl −5, a blowout −30. A recordable costs −3, a lost-time
+incident −15 and an H2S exposure −10. A lateral 90% or more in zone earns +2
+and one under 70% costs −3. A bent riser costs −10, and an ice road season
+missed −8. All in `economy.json` `reputation`.
 
 ## Kick tolerance
 

@@ -42,5 +42,3 @@ no name isn't stored at all. An older career loads with none.
 - **3D window:** `main.ts` (`followLook`) shows the look of the rig being
   drilled: the rig you sit in, or a fleet rig's while you're in its chair on
   a call-out. Free play, the daily tour and practice wells show stock.
-- **Still to come:** the rig's name on the photo stamp, the well report and
-  the share card.
