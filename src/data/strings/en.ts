@@ -630,6 +630,8 @@ export const en = {
   'update.reload': 'Reload',
   'update.later': 'Later',
   'pause.title': 'Paused',
+  'pause.leftOff': 'Where you left off',
+  'pause.last': 'Last on the radio, {time}: {speaker}, \u201c{text}\u201d',
   'pause.note': 'The gauges stay covered while paused.',
   'pause.resume': 'Resume',
   // The pause card's menu and pages (src/ui/menu.ts)
@@ -659,6 +661,9 @@ export const en = {
   'title.continueDetail': '{well} · {depth}',
   'title.firstDetail': 'A guided well with the toolpush',
   'title.dailyDetail': 'One well, the same for everyone',
+  'title.dailyWaiting': 'Part-way through today\u2019s',
+  'title.dailyScore': 'Today: {score}',
+  'title.dailyStreak': 'Today: {score}, {days} days in a row',
   'title.schoolDetail': 'Short kicks to practise on, against the clock',
   'title.careerNew': 'Hire on with Sundog',
   'title.careerWells': '{rank} · {n} wells',

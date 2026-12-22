@@ -79,10 +79,19 @@ export function dailyPlan(wellId: string, template: string, record: DailyRecord)
 }
 
 /** True when a daily run for today is kept, part-way through, while the player is on their own tour. */
-function runWaiting(today: DailyDate): boolean {
+export function runWaiting(today: DailyDate): boolean {
   const run = loadKept(RUN_KEY) as { tour?: { wellId?: unknown } } | null;
   const id = run?.tour?.wellId;
   return typeof id === 'string' && dailyDateOf(id) === today;
+}
+
+/** The line under Daily tour on the start screen: today's score and streak, a run waiting, or what the daily is. */
+export function dailyLine(record: DailyRecord, today: DailyDate, waiting: boolean): string {
+  const mine = resultFor(record, today);
+  // Only the first finish counts, so a score says more than a practice run part-way.
+  if (!mine) return t(waiting ? 'title.dailyWaiting' : 'title.dailyDetail');
+  const days = streak(record, today);
+  return days > 1 ? t('title.dailyStreak', { score: num(mine.score), days: num(days) }) : t('title.dailyScore', { score: num(mine.score) });
 }
 
 export interface DailyControls {

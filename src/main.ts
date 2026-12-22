@@ -106,7 +106,7 @@ import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, lineOf, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { board } from './game/board';
-import { createDailyControls } from './ui/daily';
+import { createDailyControls, dailyLine, runWaiting } from './ui/daily';
 import { addRun, loadSchoolRecord, saveSchoolRecord, schoolResult, schoolSession, type SchoolId, type SchoolResult } from './game/school';
 import { createSchoolCard } from './ui/school';
 import { moveDue, movesSeen, rememberMove } from './game/rigmove';
@@ -720,6 +720,15 @@ async function boot(): Promise<void> {
       return null;
     }
   }
+  /**
+   * Into the tour. One part-way down its hole opens on the pause card, which
+   * says where it was left, and the clock waits for Resume (Kelbo, 22 Dec
+   * 2026). A new tour, a plan screen or a finished well opens straight up.
+   */
+  function carryOn(): void {
+    paused = session.tour.seconds > 0 && !session.planning && !ended(session.tour);
+    if (paused) screen.leftOff();
+  }
   function playDaily(): void {
     if (session.scene || isDaily()) return;
     const today = dailyDate(new Date());
@@ -730,7 +739,7 @@ async function boot(): Promise<void> {
     const fresh = !run || dailyDateOf(run.tour.wellId) !== today;
     replaceTour(fresh ? dailyTour(session.settings, today) : sessionFromSave(run, session.settings));
     // Straight to the plan screen (a fresh daily) or the cab, like New tour; the clock waits on the plan screen.
-    paused = false;
+    carryOn();
     if (fresh) count('daily_started', { weekend: [0, 6].includes(new Date(`${today}T12:00:00Z`).getUTCDay()) });
   }
   function leaveDaily(): void {
@@ -888,7 +897,7 @@ async function boot(): Promise<void> {
   const title = createTitleScreen({
     onContinue() {
       hideTitle();
-      paused = false;
+      carryOn();
       noteStarted(hasProgress(session.tour.seconds) ? 'resume' : 'new');
     },
     onCareer() {
@@ -897,7 +906,9 @@ async function boot(): Promise<void> {
     },
     onDaily() {
       hideTitle();
-      if (isDaily()) paused = false;
+      // Left on yesterday's daily: the button means today's.
+      if (isDaily() && dailyDateOf(session.tour.wellId) !== dailyDate(new Date())) leaveDaily();
+      if (isDaily()) carryOn();
       else playDaily();
     },
     onSchool() {
@@ -966,10 +977,21 @@ async function boot(): Promise<void> {
         ? t('title.careerWells', { rank: tDynamic(`career.rank.${career.rank}`), n: career.log.length })
         : t('title.careerNew'),
       daily: !session.scene,
+      dailyDetail: dailyDetail(),
       savesDetail: t('slots.slot', { n: slot }),
       news: newsFor(fresh),
     };
   }
+  /** Today's daily as it stands: played, part-way (being played, or waiting), or not yet. */
+  function dailyDetail(): string {
+    const today = dailyDate(new Date());
+    const playing = dailyDateOf(session.tour.wellId) === today && session.tour.seconds > 0 && !ended(session.tour);
+    return dailyLine(loadRecord(), today, playing || runWaiting(today));
+  }
+  // Left open past midnight, the start screen moves on to the new day.
+  window.setInterval(() => {
+    if (title.shown) title.show(titleView());
+  }, 30_000);
   function showTitle(): void {
     leaveSchool();
     pause();
