@@ -67,14 +67,15 @@ export function createMudHose(kit: MachineKit, style: KitStyle, lowest: THREE.Ve
   const link = long / links;
   const b = new GearBuilder();
   const along = (_x: number, y: number): number => Math.min(links, -y / link);
-  const hose = new THREE.CylinderGeometry(H.radius, H.radius, long, 7, links * 2, true).translate(0, -long / 2, 0);
+  const hose = new THREE.CylinderGeometry(H.radius, H.radius, long, 7, links, true).translate(0, -long / 2, 0);
   b.add(hose, { surface: 'rubber', along });
   const union = (): THREE.BufferGeometry => turned([[0.08, 0], [0.1, 0.02], [0.1, 0.2], [0.14, 0.21], [0.14, 0.31], [0.08, 0.32]], 10);
   b.add(union(), { surface: 'steel', worn: 0.4 }, [0, -0.3, 0]);
   b.add(union(), { surface: 'steel', worn: 0.4, part: links }, [0, -long + 0.3, 0], [Math.PI, 0, 0]);
   // The safety clamps, for the cable that would catch it if a union let go.
-  b.add(rod(0.115, 0.08, 10), { surface: 'red', part: 1 }, [0, -link, 0]);
-  b.add(rod(0.115, 0.08, 10), { surface: 'red', part: links - 1 }, [0, -long + link, 0]);
+  const clamp = Math.round(H.clampM / link);
+  b.add(rod(0.115, 0.08, 10), { surface: 'red', part: clamp }, [0, -clamp * link, 0]);
+  b.add(rod(0.115, 0.08, 10), { surface: 'red', part: links - clamp }, [0, -long + clamp * link, 0]);
   const { mesh, parts } = b.build(kit, 'mud-hose', links + 1);
   // It can be anywhere in the mast.
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, size.mastHeight / 2, 0), size.mastHeight / 2);
