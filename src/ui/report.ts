@@ -11,7 +11,10 @@ import type { Settlement } from '../game/economy';
 import type { IncidentKind } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
 import { shareFileName, type WellReport, type WellRun } from '../game/report';
-import { dailyDateOf, dailyScore, hoursOf, lineToBeat, resultFor, type DailyRecord } from '../game/daily';
+import { board } from '../game/board';
+import { ON_ITCH } from '../game/onItch';
+import { dailyDateOf, dailyScore, hoursOf, lineToBeat, resultFor, type DailyDate, type DailyRecord } from '../game/daily';
+import { placeLine } from './board';
 import { dayLabel, streakLine } from './daily';
 import type { ExplainerId } from '../game/explainers';
 import { wellName } from '../game/wellname';
@@ -75,7 +78,7 @@ export interface ReportView {
   safety: { title: string; summary: string; lines: string[]; chip: string; level: ReportLevel };
   kicks: { text: string; grade: string; level: ReportLevel }[];
   /** On a daily tour (docs/DAILY.md): the day's score, part by part. Null on any other well. */
-  daily: { title: string; rows: [string, string][]; total: [string, string]; streak: string | null } | null;
+  daily: { date: DailyDate; title: string; rows: [string, string][]; total: [string, string]; streak: string | null } | null;
 }
 
 /** One kick in words: size, method, casing against MAASP and how it ended (the grade is its own chip). */
@@ -196,7 +199,7 @@ export function dailyView(report: WellReport, record: DailyRecord | null = null)
   const score = dailyScore(report);
   const rows: [string, string][] =
     report.verdict === 'lost' ? [[t('daily.lostScore'), '']] : score.parts.map((p) => [tDynamic(`daily.part.${p.part}`), signedNum(p.points)]);
-  return { title: t('daily.report', { day: dayLabel(date) }), rows, total: [t('daily.total'), num(score.total)], streak: record && streakLine(record, date) };
+  return { date, title: t('daily.report', { day: dayLabel(date) }), rows, total: [t('daily.total'), num(score.total)], streak: record && streakLine(record, date) };
 }
 
 /** The safety section: counts by kind, worst first, and the injuries in a line each. */
@@ -399,7 +402,14 @@ export function createReport(hooks: {
   const dailyTitle = el('h3', { class: 'overlay__subtitle' });
   const dailyList = el('dl', { class: 'summary report__money' });
   const dailyStreak = el('p', { class: 'overlay__fine' });
-  const dailyBox = el('div', { class: 'report__daily', hidden: true }, [dailyTitle, dailyList, dailyStreak]);
+  // Where the score stands on the leaderboard: it arrives after the report has opened, so it redraws by itself.
+  const dailyPlace = el('p', { class: 'overlay__fine', role: 'status', hidden: ON_ITCH });
+  let dailyShown: DailyDate | null = null;
+  const syncPlace = (): void => {
+    if (dailyShown) setText(dailyPlace, placeLine(dailyShown));
+  };
+  board.listen(dailyPlace, syncPlace);
+  const dailyBox = el('div', { class: 'report__daily', hidden: true }, [dailyTitle, dailyList, dailyPlace, dailyStreak]);
   const moneyTitle = el('h3', { class: 'overlay__subtitle' });
   const moneyList = el('dl', { class: 'summary report__money' });
   const repTitle = el('h3', { class: 'overlay__subtitle' });
@@ -524,6 +534,8 @@ export function createReport(hooks: {
       }
 
       dailyBox.hidden = !view.daily;
+      dailyShown = view.daily?.date ?? null;
+      syncPlace();
       if (view.daily) {
         setText(dailyTitle, view.daily.title);
         dailyStreak.hidden = !view.daily.streak;

@@ -7,8 +7,8 @@
 // it holds a daily tour: no new field in the save.
 //
 // The day turns over at midnight Saskatoon time. Only the first finish of
-// the day counts; the result stays on this phone (localStorage flarestack.daily.v1)
-// and nothing is sent anywhere.
+// the day counts; the result stays on this phone (localStorage flarestack.daily.v1).
+// Only a player who joins the leaderboard sends a score (src/game/board.ts).
 //
 // Pure except for the three small storage helpers at the bottom.
 

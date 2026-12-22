@@ -66,12 +66,45 @@ on a daily well.
   rose at 7, Saskatoon berry at 14 (`streakDays` in `src/data/rig/paint.json`).
   Looks only. The longest streak is what counts, so a broken one loses nothing.
 
+## The leaderboard
+
+On the Daily tour page, under the button: today's and yesterday's top ten,
+and your place among everyone (Kelbo, 22 Dec 2026). The report's score box
+says your place too.
+
+- **Joining is a choice.** Nothing is sent until a player types a name and
+  taps Join. After that each day's first finish goes up by itself. Practice
+  runs never do.
+- **What is sent:** the name, the score, whether assists were on, and a random
+  key made on the phone (`flarestack.board.v1`). The page says so, and says not
+  to use a real name.
+- **Names** are typed (Kelbo's pick), 2 to 12 letters, numbers, spaces,
+  hyphens or apostrophes. The server refuses rude words. It can't catch
+  everything, so a name can be taken down by hand.
+- **Assisted runs** share the board and are marked Assisted.
+- **Offline:** the score waits on the phone and goes up when the connection or
+  the game comes back, as long as its day is still today or yesterday.
+- **Updates in the middle of a day** can change the same well a little. The
+  board doesn't split by version: the score is measured against par and budget,
+  which move with the well.
+- **Leave and delete my scores** removes every score from the server, and the
+  key from the phone.
+- **Made-up scores:** the server keeps one score per player a day, only from 0
+  to 1,600, and only for an open day. The game runs on the player's own phone,
+  so a determined cheat can still send a score inside those limits.
+- The itch.io copy has no leaderboard: every itch game shares one storage area,
+  so another game could read the key.
+
+The code is `src/game/board.ts` (this phone's side) and `src/ui/board.ts`. The
+server is the scores Worker in Kelbo.Website, `.github/worker/scores.js`, at
+`https://scores.longlight.games/v1/flarestack/`. **If the scoring in
+`daily.json` changes the highest possible score, change `maxScore` there
+first**, or the best runs are refused.
+
 ## What's kept
 
 `flarestack.daily.v1` keeps each day's first finish (date, template, score,
 how it went, assisted, and its drilling curve in 24 points) for the last 60
-days, and your longest streak. Nothing is sent anywhere; the
-play counts only note that a daily started or finished, with the score.
-
-There's no shared leaderboard: that needs a server, and adding one is
-Kelbo's call (a new outside address in the page policy).
+days, and your longest streak. It stays on the phone unless the player joins
+the leaderboard; the play counts only note that a daily started or finished,
+with the score.

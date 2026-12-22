@@ -3634,6 +3634,52 @@ button {
   color: var(--text);
   overflow-wrap: anywhere;
 }
+/* The daily tour's leaderboard (src/ui/board.ts). */
+.board {
+  margin-top: 10px;
+}
+
+.board__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board__row {
+  display: grid;
+  grid-template-columns: minmax(1.6em, auto) 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--cab-line);
+}
+
+/* Your own row: also marked "You" in words. */
+.board__row[data-mine] {
+  background: var(--cab-3);
+  font-weight: 600;
+}
+
+.board__rank,
+.board__name small {
+  color: var(--text-dim);
+}
+
+.board__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.board__score {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Text under 16 px makes an iPhone zoom in on the box. */
+.board__box {
+  font-size: 1rem;
+}
+
+.board__box,
 .cloud__box {
   min-height: 44px;
   letter-spacing: 0;

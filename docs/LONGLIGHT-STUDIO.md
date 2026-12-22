@@ -215,12 +215,12 @@ cost nothing, keep old copies apart, and let a game move again safely.
 | Season Ticket | `seasonticket.*` | build-time service worker | `ST1:` |
 | Frontier Lab | `frontierlab.*` + IndexedDB `frontierlab` | content-hash name | `FL<schema>:` |
 | Hull Down | `hulldown.*` + IndexedDB `hulldown` | `hulldown-` | `HD1:` |
-| Funded | `funded.*` (`funded.run.v1`, `funded.meta.v1`, `funded.audio.v1`) | none (no service worker) | `FND1:` |
+| Funded | `funded.*` (`funded.run.v1`, `funded.meta.v1`, `funded.audio.v1`) | `funded-*` | `FND1:` |
 | Burn Rate | `brn-settings`, `brn-save`, `brn-slot1..3` | `brn-` | `BRN1:` |
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
 | On the Record | `otr.*` + IndexedDB `otr` (reserved) | `otr-` (reserved; no service worker yet) | `OTR1:` (backup file `on-the-record-backup-YYYY-MM-DD.txt`) |
 | Late Checkout | `late-checkout-*` (`late-checkout-save-v1`, `late-checkout-passport`) | `lc-` (`lc-shell-<hash>`, plus media and font caches) | `LC2:` (old `LC1:` still loads; backup file `late-checkout-backup-YYYY-MM-DD.txt`) |
-| Flare Stack | `flarestack.*` (`flarestack.tour.v1`, `flarestack.settings.v1`, `flarestack.analytics`, `flarestack.cloud`, `flarestack.supporter`, `flarestack.passport`, `flarestack.moved.v1`) + IndexedDB `flarestack` (save slots); its old `doghouse.*` and IndexedDB `doghouse` stay reserved (read once to move Doghouse saves over) | `flarestack-<version>-<hash>` (old `doghouse-` caches are cleared) | `FLR1:`, Doghouse's `DOG1:` still loads (cloud copy: the slots' codes joined by `$`; backup file `flarestack-backup-YYYY-MM-DD.txt`; audio and line ids keep the game code `DOG-`, already recorded) |
+| Flare Stack | `flarestack.*` (`flarestack.tour.v1`, `flarestack.settings.v1`, `flarestack.analytics`, `flarestack.cloud`, `flarestack.supporter`, `flarestack.passport`, `flarestack.moved.v1`, `flarestack.board.v1`) + IndexedDB `flarestack` (save slots); its old `doghouse.*` and IndexedDB `doghouse` stay reserved (read once to move Doghouse saves over) | `flarestack-<version>-<hash>` (old `doghouse-` caches are cleared) | `FLR1:`, Doghouse's `DOG1:` still loads (cloud copy: the slots' codes joined by `$`; backup file `flarestack-backup-YYYY-MM-DD.txt`; audio and line ids keep the game code `DOG-`, already recorded) |
 
 > **Fixed on 7 November 2026:** the studio site's `sw.js` used to delete every
 > cache that wasn't its own when it updated, which wiped the games' offline
@@ -245,8 +245,8 @@ their own addresses.
 | Lombard | Polishing | 1.10.0.0 | First-person pawn shop sim: inspect, appraise, haggle; a crime layer | Mostograd, a 2010s Russian river city | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 | Bump Stop | Released, **Level 2** | 1.48.0.2 | Rally-raid truck builder: build, break it on the test track, read the trace, tune, then multi-day raids with damage that carries over | Birchland, a made-up English-flavoured northern country of forest, lakes and tundra (1985–2025; money in cr.) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 | Scrapline | Polishing | 0.1.77.0 | Combat-robot builder, arena fights, career | Velmark and the Haldis | Portrait (side by side in landscape) | Classic JS + `build.js` (PEW stack), three r128 |
-| Funded | Polishing | 0.14.0.0 | Prop-firm trading roguelike: five-day evals, three desks, edge cards | A trading firm's desk (fictional tickers) | Portrait 9:16 frame | Plain ES modules, no build; Blender-rendered backdrops |
-| Late Checkout | Polishing | 1.46.0.0 | Tap-to-queue hotel time management: room guests, haul bags, answer requests, turn rooms; every shift generated from rules | The Tamarack Coast, five fictional hotels from a roadside motel to a grand hotel ($) | Portrait | Plain HTML, canvas and SVG, ES modules, no build |
+| Funded | Polishing | 0.16.0.0 | Prop-firm trading roguelike: five-day evals, three desks, edge cards | A trading firm's desk (fictional tickers) | Portrait 9:16 frame | Plain ES modules, no build; Blender-rendered backdrops |
+| Late Checkout | Polishing | 1.51.0.1 | Tap-to-queue hotel time management: room guests, haul bags, answer requests, turn rooms; every shift generated from rules | The Tamarack Coast and the River Road, fifteen fictional hotels from a roadside motel to an ice hotel ($) | Portrait | Plain HTML, canvas and SVG, ES modules, no build |
 | Hull Down | Prototype, **Level 2** | 1.13.0.0 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
 | Burn Rate | Released, **Level 2** | 1.7.6.0 | Solid rocket motor design: design, predict, static fire, incident report | Aqsor Range (Site 41), a steppe salt flat, 2030s | Portrait first | Classic JS + `build.js` (PEW stack), three vendored in `lib/` |
 | Frontier Lab | Polishing, **Level 2** | 0.1.70.0 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
@@ -545,13 +545,13 @@ are as of this snapshot.
 
 ### Funded
 
-- **Status:** listed on the site since 12 November 2026, "Polishing", for everyone; 0.14.0.0 on 11 December 2026. Save code `FND1:`. The design spec is `docs/HANDOFF.md`; progress is in the repo's `CLAUDE.md`.
+- **Status:** listed on the site since 12 November 2026, "Polishing", for everyone; 0.16.0.0 on 21 December 2026. Save code `FND1:`. The design spec is `docs/HANDOFF.md`; progress is in the repo's `CLAUDE.md`.
 - **Pitch:** a prop-firm trading game. The firm gives you an account and five days: hit the target without breaking the daily loss limit or the drawdown floor. Pass to climb from the stock desk to futures, then options.
 - **Loop:** a roguelike career. Pick 1 of 3 edge cards after each day survived, optional mandates (handicaps) for more Reputation, a perk shop between careers; a firing sends the next career back to the first desk.
 - **Setting and tone:** a trading firm's desk that changes with the career (back row, mid-floor, window seat, the cardboard box). Fictional tickers only.
-- **Look:** Blender-rendered desk backdrops with percentage-placed monitor overlays; Space Grotesk, self-hosted. On the monitors only green `#2FBF71`, red `#E5484D`, ivory and lilac `#B48CE8`; clay stays off them. Every P&L carries a sign and an arrow.
+- **Look:** a glass market terminal (0.16.0.0): Blender-rendered desk backdrops with percentage-placed monitor overlays, cards as dark glass with the office showing through, one lit ice cyan `#4DE3F5` for the main button and what is picked, red glass for a firing; Oxanium (headings, buttons, figures) and B612 (text), self-hosted. On the monitors green `#2FD07C`, red `#FF5A64`, pale ink and the cyan. Every P&L carries a sign and an arrow.
 - **Stack:** plain HTML, CSS and ES modules, no build step, no npm. Tests with `node --test`. A CSP meta tag; audio made with ElevenLabs.
-- **Saves:** localStorage `funded.*`; no save code and no service worker yet.
+- **Saves:** localStorage `funded.*`; save code `FND1:`, opt-in cloud backup, and a service worker for offline play.
 
 ### Burn Rate (repo `BurnRate`)
 
@@ -585,10 +585,10 @@ are as of this snapshot.
 
 ### Late Checkout (repo `Late-Checkout`)
 
-- **Status:** "Polishing", for everyone, last of the listed games; 1.46.0.0 on 11 December 2026 (added to `projects.json` and listed on 5 December 2026, with a "GF's pick" label; the Passport bridge is on and the Release Writer writes its lines). All seven build stages of its `docs/design-doc.md` are in; the 50 campaign seeds are bot-checked and still want a play-check by hand. Address `https://latecheckout.longlight.games/` (DNS line in longlight-assets). Its card carries the label "GF's pick" (Kelbo, 5 December 2026).
+- **Status:** "Polishing", for everyone; 1.51.0.1 on 22 December 2026 (added to `projects.json` and listed on 5 December 2026, with a "GF's pick" label; the Passport bridge is on and the Release Writer writes its lines). All seven build stages of its `docs/design-doc.md` are in; the 50 campaign seeds are bot-checked and still want a play-check by hand. Address `https://latecheckout.longlight.games/` (DNS line in longlight-assets). Its card carries the label "GF's pick" (Kelbo, 5 December 2026).
 - **Pitch:** a phone-first, tap-to-queue hotel time-management game. You play Maggie Hale, who cashes out of office life, buys the run-down Starlite Motel on impulse and runs it single-handed: room each party (colour match pays more), haul the bags on a two-slot cart, answer towel, pillow, meal and repair requests, collect at checkout and turn the room. Every tap joins a queue of up to six jobs, and the elevator is slow, so routing is the skill. Every shift is generated from a seed, ten guest types, ten stations and an arrival curve; the same generator makes the 50 campaign shifts, a seeded Daily Shift and an endless mode. Score is cash for renovations; expert scores earn gold keys for the owner's suite.
 - **Setting and tone:** the fictional Tamarack Coast: the Starlite Motel (roadside motor inn), Hotel Marlow (downtown boutique), Stillwater Lodge (lakeside), Larch Ridge Resort (mountains) and The Grand Tamarack. Cosy storybook, warm and a little wry; light comic panels follow Maggie from motel to grand hotel.
-- **Look:** "Crisp Gouache": sage-grey sky, cream, terracotta, ink brown, mustard for Maggie; big-headed characters with dot eyes and rosy cheeks, a faint paper grain, a colour scheme per hotel; Fraunces (Google Fonts). Sound effects are synthesised with Web Audio; music and ambience are recorded loops, one per hotel.
+- **Look:** "Crisp Gouache": sage-grey sky, cream, terracotta, ink brown, mustard for Maggie; big-headed characters with dot eyes and rosy cheeks, a faint paper grain, a colour scheme per hotel. Since 1.51.0.0 the menus are "Motel key tags" (Kelbo, 22 December 2026): teal night `#0F3A44`, key-tag red `#D9342B` main buttons with a brass-ringed hole, key-ring yellow `#FFC53D`, white cards; Jost for text and Yellowtail for the neon "Late", both self-hosted. Sound effects are synthesised with Web Audio; music and ambience are recorded loops, one per hotel.
 - **Stack:** plain HTML, canvas and SVG with ES modules; no engine, bundler or runtime dependencies. Pages from `main`'s root; installable, with a home-screen icon. Music and ambience loops are files in `audio/` (credited in its `CREDITS.md`). Tests `node test/sim.test.js` (the Tests workflow), balance `node test/balance.js`, seed picker `tools/pick-seeds.js`. A page-policy meta tag, `VERSION` in `js/config.js`, and `publish-release.yml` for the studio site.
 - **Rules worth knowing:** shift rules in `js/sim.js` stay free of DOM and run under Node; every tunable number in `js/config.js`; seeded RNG (`js/rng.js`). Goals and expert scores are 60% and 85% of a bot's best on the same seed.
 - **Saves:** localStorage `late-checkout-save-v1`, checked field by field on load (`tidySave`); Passport stamp `late-checkout-passport`; caches `lc-` (a service worker from `tools/make-sw.cjs`, with the "New version ready" bar). One save, written on every change and again when the app is hidden; a shift in progress isn't saved (it pauses, and a closed app just replays that shift). Save code `LC2:z<deflate-raw, base64url>.<7-character FNV-1a check>` since 1.30 (6 December 2026; old plain `LC1:` codes still load), a backup file `late-checkout-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder. Cloud backup, opt-in since 1.30, through its own older Worker (`cloud/worker.js`, see its README); the other games use the studio's shared saves Worker.
@@ -705,7 +705,7 @@ date or institution.
 | Navy, gold and teal, system fonts, semi-realistic 3D | Season Ticket |
 | "Banknote Deco": engraved isometric map, Bodoni Moda / Public Sans | Frontier Lab |
 | Drawing-office paper and ink (blueprint as the dark option), Archivo Narrow / Archivo / Spline Sans Mono | Hull Down |
-| Rendered trading desk with green, red, ivory and lilac monitors, Space Grotesk | Funded |
+| Glass market terminal: rendered trading desk, dark glass cards, ice cyan, digital readouts, Oxanium / B612 | Funded |
 | "Faded state-range": concrete, state green, stencil red, Saira / Martian Mono | Burn Rate |
 | "Roadbook": birch-white paper, graphite ink, a fluorescent magenta highlighter, Big Shoulders / Overpass Mono | Bump Stop |
 | "Night tour": steel-blue cab, safety yellow, sodium orange, cream gauge faces, red/amber/white lamps | Flare Stack |
@@ -781,6 +781,7 @@ Pick the source that matches your stack.
 | Street outside a window (sprites, weather) | Lombard | `src/render/street/` | |
 | Scripted low-poly people | Lombard | `art/customers/build.py` | Blender script; commit the output. |
 | Quality tiers by render resolution + `?perf=1` overlay | Lombard | `src/render/perf.ts` | Auto steps down on the median frame rate. |
+| Daily leaderboard with typed names and a word filter | Flare Stack | `src/game/board.ts` + `src/ui/board.ts`; Worker in Kelbo.Website `.github/worker/scores.js` | One score a day per player, joined by choice. A new game is a line in the Worker's `GAMES`. |
 | Loading screen | Lombard | `#loading` in `index.html` + `src/ui/loading.ts` | |
 
 ---
