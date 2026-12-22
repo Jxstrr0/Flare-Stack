@@ -1204,9 +1204,7 @@ export function createPipeWork(style: KitStyle, byHand = false): PipeWorker {
       return {
         floor: {
           step,
-          quill: 'hold',
           onSlips: slips > 0.5,
-          newJoint: loose !== null,
           rpm: quillRpm,
           slips,
           reach: input.roughneck ? roughneck.pose.travel : reach,

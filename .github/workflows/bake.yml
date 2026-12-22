@@ -1,17 +1,12 @@
 # Rig bake: rebuilds the 3D rig and its baked light in Blender, by hand only.
 #
-# tools/blender/rig.py builds the rig floor, derrick and lease from
-# src/data/tuning/render.json and src/data/rig/materials.json, bakes the day
-# and night lightmaps, and scripts/rig-pack.mjs packs them for the game.
-# The result comes back as this run's artifact ("rig-pack"): unzip it over
-# public/packs/rig-single/ on a branch, check it with `npm run dev`, and open
-# a PR like any other change. This workflow never writes to the repo.
-#
-# With "what" set to kit, it bakes rig v2 instead (tools/blender/rigkit/
-# build.py, one job per rig style side by side) and packs each with
-# scripts/rigkit-pack.mjs; each style's pack comes back as its own artifact
+# tools/blender/rigkit/build.py builds each land rig style from
+# src/data/rig/kit.json and kit-materials.json and bakes its day and night
+# light, one job per style side by side, and scripts/rigkit-pack.mjs packs
+# them for the game. Each pack comes back as its own artifact
 # ("rigkit-<style>"), to go on the assets host (Jxstrr0/longlight-assets,
 # files/flarestack/rigkit/) and be named in src/data/rig/kit-packs.json.
+# This workflow never writes to the repo.
 #
 # Free: Blender is free software and Actions are free on this public repo.
 # A full bake takes a while on GitHub's computers; preview is quicker.
@@ -26,11 +21,6 @@ on:
         type: choice
         options: [full, preview]
         default: full
-      what:
-        description: 'first (the first rig, rig-single) or kit (rig v2: single, double, triple and heavy)'
-        type: choice
-        options: [first, kit]
-        default: first
 
 permissions:
   contents: read
@@ -47,53 +37,7 @@ env:
 
 jobs:
   bake:
-    name: Bake
-    if: inputs.what != 'kit'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install
-        run: npm ci --ignore-scripts
-
-      - name: Fetch Blender (checked against its hash)
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0
-          curl -fsSL "$BLENDER_URL" -o blender.tar.xz
-          echo "$BLENDER_SHA256  blender.tar.xz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/blender"
-          tar -xJf blender.tar.xz -C "$RUNNER_TEMP/blender" --strip-components=1
-          rm blender.tar.xz
-          "$RUNNER_TEMP/blender/blender" --version | head -1
-
-      - name: Build and bake the rig
-        run: |
-          "$RUNNER_TEMP/blender/blender" --background --factory-startup \
-            --python tools/blender/rig.py -- --quality "${{ inputs.quality }}" --out "$RUNNER_TEMP/rigout"
-
-      - name: Pack for the game
-        run: node scripts/rig-pack.mjs --in "$RUNNER_TEMP/rigout"
-
-      - name: Check the pack fits its budget
-        run: npm run build && npm run size
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rig-pack
-          path: public/packs/rig-single/
-          retention-days: 14
-
-  kit:
-    name: Bake rig v2 (${{ matrix.rig }})
-    if: inputs.what == 'kit'
+    name: Bake (${{ matrix.rig }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:

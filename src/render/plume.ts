@@ -155,8 +155,8 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-/** A small repeatable random number source, so a plume looks the same every visit. */
-function seeded(seed: number): () => number {
+/** A small repeatable random number source, so what is scattered with it looks the same every visit. */
+export function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;

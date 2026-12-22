@@ -5,7 +5,7 @@
 // blowout scene: the spray, the crew clearing the floor, then the fire.
 //
 // The static parts (derrick, floor, lease) come from the Blender-built,
-// light-baked rig (src/render/bakedRig.ts, tools/blender/rig.py); a plain
+// light-baked rig kit (src/render/rigkit/kitRig.ts, tools/blender/rigkit/); a plain
 // stand-in built here shows if that can't load. The moving parts stay
 // code-built: they follow the tour every frame.
 //
@@ -21,30 +21,28 @@ import { wallClock } from '../sim/clock';
 import { lamps, type LampLevel } from '../sim/alarms';
 import { burnsGas, gasUnits, oilMud, pitGain, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
-import { createCabShake, createFloorWork, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
+import { createCabShake, rigPose, shownPose, type Jolt } from './pose';
 import { createFloorTools, createRotary } from './rotary';
 import { postHandlerSound } from '../audio/handlersounds';
 import { chatterFeel, kickFeel, postFloorSound, torqueShare } from '../audio/floorsounds';
 import { cellarShowing, createWellControl } from './wellcontrol';
 import { groundTint, seasonAt } from './season';
-import { loadBakedRig, type BakedRig } from './bakedRig';
-import { loadKitRig, useKit } from './rigkit/kitRig';
+import { loadKitRig, type BakedRig } from './rigkit/kitRig';
 import { createKitCrew } from './rigkit/kitCrew';
 import { createHandler, createHandPipe, type Handler } from './rigkit/handler';
 import { createPipeWork, type PipeWorker } from './rigkit/pipework';
 import { kitSizes, kitStyle, rampRun, type KitStyle } from './rigkit/style';
 import { hasKit } from '../sim/kit';
 import { CREW, blowoutLook, crewAt, routeOn, wideAt, blowoutTimes, type BlowoutLook, type BlowoutTimes, type CrewMember } from './blowout';
-import { createCrew } from './crew';
 import { createBlowoutFx, createRain, createSnow, moveParticles } from './effects';
 import { createRainGlass } from './rainglass';
 import { NO_FLASH, frozenShare, hash01, lightningAt, weatherAt } from './weather';
 import { postThunder } from '../audio/floorsounds';
 import { createCabin, type CabinInput } from './cabin';
 import { followTilt, tiltFor, type Gaze } from './gaze';
-import { createNightFx } from './night';
+import { createNightFx, glowTexture } from './night';
 import { farLight } from '../sim/eerie';
-import { windOver } from './plume';
+import { seeded, windOver } from './plume';
 import { createMudFlow } from './mudflow';
 import { createEngines, powerKw } from './engines';
 import { createClosing } from './gear/closing';
@@ -70,7 +68,6 @@ import { limitFt } from '../sim/sea';
 import { setSceneAmbient } from '../audio/floorsounds';
 import { createMachineKit } from './machine';
 import { createHoist } from './hoist';
-import { BlockTravel } from './hoistmotion';
 import { GEAR_PAINTS, replacedIn } from './gear/replaces';
 import { hideBaked } from './rigkit/hide';
 import { drawInView } from './rigkit/inview';
@@ -102,9 +99,9 @@ export function rigSize(style: KitStyle): RigSize {
   };
 }
 
-/** Which rig style a tour's well draws as: its own under rig v2 (the default), the single with ?rig=v1. */
+/** Which rig style a tour's well draws as. */
 export function rigStyleFor(state: Pick<TourState, 'wellId'>): KitStyle {
-  return useKit() ? kitStyle(wellById(state.wellId)?.rig ?? 'single') : 'single';
+  return kitStyle(wellById(state.wellId)?.rig ?? 'single');
 }
 const C = tuning.colours;
 const DEG = Math.PI / 180;
@@ -229,37 +226,6 @@ function derrickGeometry(R: RigSize): THREE.BufferGeometry {
   return mergeGeometries(parts.map((g) => g.toNonIndexed()));
 }
 
-/** A soft round glow for the floodlights (a small texture made once, in code). */
-function glowTexture(): THREE.DataTexture {
-  const size = 64;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (x + 0.5) / size - 0.5;
-      const dy = (y + 0.5) / size - 0.5;
-      const d = Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2);
-      const a = Math.pow(1 - d, 2.2);
-      const i = (y * size + x) * 4;
-      data[i] = 255;
-      data[i + 1] = 255;
-      data[i + 2] = 255;
-      data[i + 3] = Math.round(a * 255);
-    }
-  }
-  const tex = new THREE.DataTexture(data, size, size);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** A small repeatable random number source, so the stars sit in the same place every visit. */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
 /** How far a clear day sees over the plain, m, before the haze takes it. */
 const CLEAR_FAR_M = 420;
 
@@ -349,7 +315,7 @@ const skyFragment = (octaves: number): string => /* glsl */ `
 /**
  * Builds the rig scene for one rig style (src/render/rigkit/style.ts): its
  * floor, mast and bake. A well on another style needs a new scene
- * (src/render/stage.ts rebuilds it); without rig v2 every rig is the single.
+ * (src/render/stage.ts rebuilds it).
  */
 export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, style: KitStyle = 'single'): RigScene {
   const R = rigSize(style);
@@ -576,14 +542,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
     // The plain carries on past the country's edge, a little lower.
     ground.position.y = -R.floorHeight - (country?.dropM ?? 0.3);
-    baked?.setSite?.(offshore);
     // Offshore crews come and go by helicopter: no trucks.
     lease.setTrucks(!offshore);
     syncStack();
   }
 
   // --- Static rig ----------------------------------------------------------------
-  // The Blender-built rig with its baked light (src/render/bakedRig.ts). If it
+  // The Blender-built rig with its baked light (src/render/rigkit/kitRig.ts). If it
   // can't load (offline before it was ever cached, a broken pack), a plain
   // stand-in built here takes its place, so the window still shows a rig.
   let baked: BakedRig | null = null;
@@ -628,22 +593,21 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     scene.add(standIn);
     lampGroup.add(...lampBoxes);
   }
-  (useKit() ? loadKitRig : loadBakedRig)(renderer, small, style).then(
+  loadKitRig(renderer, small, style).then(
     (rig) => {
       // The window may have closed (graphics lost, Flat chosen) while it loaded.
       if (disposed) return rig.dispose();
       baked = rig;
       // The moving mud gear (src/render/gear/) stands where the bake's did.
-      if (useKit()) hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
+      hideBaked(rig.group, GEAR_PAINTS, replacedIn(style));
       // Only what's in the window is drawn, cut to suit the view from the driller's seat.
       const seat = new THREE.PerspectiveCamera(baseFov, camera.aspect, camera.near, camera.far);
       seat.position.set(cam.x, cam.y, cam.z);
       seat.rotation.set(pitch, yaw, 0, 'YXZ');
       drawInView(rig.group, seat);
-      rig.setWear?.(wear);
+      rig.setWear(wear);
       scene.add(rig.group);
-      rig.setSite?.(siteKind === 'jackup' || siteKind === 'semi');
-      night.showStack(rig.group.name !== 'kit-rig');
+      night.showStack(false);
       painter.adopt(rig.group);
       rigKind = 'baked';
       ready = true;
@@ -719,18 +683,17 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // Tongs and iron roughneck (rotary.ts), worked by the floor crew (pose.ts).
   const tools = own(createFloorTools(R.mastHeight * 0.35, machines));
   scene.add(tools.group);
-  const floorWork = createFloorWork();
   // Gas cut mud at the table and the BOP closing in the cellar (wellcontrol.ts).
   const wellControl = own(createWellControl(machines, R.floorHeight));
   scene.add(wellControl.group);
   /** The cellar's game-built parts sit on rig v2's baked stack, on land (offshore the stack is out of sight). */
   function syncStack(): void {
     const land = siteKind === 'land' || siteKind === 'arctic';
-    wellControl.setStack(useKit() && rigKind === 'baked' ? (kitSizes(style) as { bopRams?: number }).bopRams ?? 2 : null, land);
+    wellControl.setStack(rigKind === 'baked' ? (kitSizes(style) as { bopRams?: number }).bopRams ?? 2 : null, land);
   }
 
   // --- Crew, weather and the blowout ----------------------------------------------
-  const crew = useKit() ? createKitCrew(style) : createCrew();
+  const crew = createKitCrew(style);
   scene.add(crew.group);
   // All the pipe on rig v2, and the machines or the crew that move it
   // (src/render/rigkit/handler.ts and pipework.ts): made on the first frame,
@@ -816,7 +779,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   scene.add(loader.group);
   owned.push(loader);
   // Diesel exhaust, cold-day steam and hot-day shimmer (src/render/exhaust.ts).
-  const exhaust = createExhaust(R.floorHeight, genSets, useKit());
+  const exhaust = createExhaust(R.floorHeight, genSets);
   scene.add(exhaust.group);
   owned.push(exhaust);
   // Lease lights at dusk and the crews' trucks at crew change (src/render/lease.ts), rig v2's lease only.
@@ -860,7 +823,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const stopLook = onShownLook((look, uid) => {
     painter.setLook(look, uid);
     wear = (look?.wells ?? 0) / tuning.wear.fullAfterWells;
-    baked?.setWear?.(wear);
+    baked?.setWear(wear);
     machines.setWear(wear);
     yard.setWear(wear);
   });
@@ -938,7 +901,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   // --- Each frame ---------------------------------------------------------------
   let realClock = 0;
   // The top drive as drawn: it follows the sim's at a believable speed, with weight (hoistmotion.ts).
-  let travel: BlockTravel | null = null;
+  let travel: { x: number; v: number } | null = null;
   const sunDir = new THREE.Vector3();
   const bakedDay = new THREE.Color();
   const machineSun = new THREE.Color();
@@ -1138,8 +1101,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     });
     // A lease under sodium reads cream, not orange, once the eye settles (as the bake has it).
     leaseFloods.copy(sodium.floodColour).lerp(floodWhiteLight, 0.6).multiplyScalar(look.floods ? sodium.floodLevel * leaseTuning.shaker.floodGain : 0);
-    // The mud gear stands on rig v2's lease: nothing before its bake has loaded, or on the first rig.
-    gearUp = useKit() && rigKind === 'baked';
+    // The mud gear stands on rig v2's lease: nothing before its bake has loaded.
+    gearUp = rigKind === 'baked';
     mudNow.set(oilMud(state) ? leaseTuning.shaker.oilMud : leaseTuning.shaker.mud);
     if (gearUp) {
       mudPumps.update(state.live.spm, dt, stillNow);
@@ -1157,8 +1120,8 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         still: stillNow,
       });
     }
-    // The gen sets and boiler are rig v2's: wait for its bake (the first rig has only the rotary's steam).
-    lease.group.visible = useKit() && rigKind === 'baked';
+    // The gen sets and boiler are rig v2's: wait for its bake.
+    lease.group.visible = rigKind === 'baked';
     if (lease.group.visible) {
       lease.resize(pixelHeight, camera.fov);
       lease.update({ sunDeg: elev, hourOfDay: hour, dark: 1 - skyLight, time: flickerClock, dt, settled: pinnedHour !== null, lit, towerGone: !!moveOn?.look?.towerGone });
@@ -1168,7 +1131,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     loader.group.visible = lease.group.visible && (siteKind === 'land' || siteKind === 'arctic');
     // In a blowout the operator has run for it: the loader stands where it was.
     if (loader.group.visible) loader.update({ dt: stillNow || state.lost ? 0 : dt, time: flickerClock, dark: 1 - skyLight, pixels: pixelHeight / (2 * Math.tan((camera.fov * DEG) / 2)) });
-    exhaust.group.visible = !useKit() || rigKind === 'baked';
+    exhaust.group.visible = rigKind === 'baked';
     if (exhaust.group.visible) {
       exhaust.update({
         airTempF: state.live.airTempF,
@@ -1198,7 +1161,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
     // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
     const offshore = siteKind === 'jackup' || siteKind === 'semi';
-    baked?.setSeason?.({
+    baked?.setSeason({
       wet: offshore ? 0 : season.wet * (1 - w.cover),
       driftM: offshore ? 0 : w.cover * tuning.season.driftM,
       windX: windDir.x,
@@ -1298,18 +1261,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       if (moving) mover?.move.float?.(sea, lit);
       seaLife?.update({ hourOfDay: skyHour, hsM, sea, dark: 1 - skyLight, lit, time: flickerClock, dt, still });
     }
-    // On a trip the top drive runs to the floor work's own clock, which waits for the crew at the table.
-    const simPose = rigPose(state, floorWork.tripS);
-    // The floor crew's steps at a connection or on a trip stand (pose.ts):
-    // they hold the top drive and the slips while the joint is made up.
+    const simPose = rigPose(state);
     const roughneck = hasKit(state.kit, 'ironRoughneck');
-    const pipeHandler = useKit() && hasKit(state.kit, 'pipeHandler');
-    const tripping = state.mode === 'trip' || state.mode === 'casing';
-    const shownQuill = travel?.x ?? null;
-    const behind = shownQuill !== null && isCatchingUp(simPose.quillM, shownQuill);
+    const pipeHandler = hasKit(state.kit, 'pipeHandler');
     const hurry = speedUp > 1;
     // The pipe handler or the crew does the whole job, in its real order (pipework.ts).
-    if (useKit() && pipeHandler !== handlerFitted) {
+    if (!handler || !pipeWork || pipeHandler !== handlerFitted) {
       handlerFitted = pipeHandler;
       handler?.group.removeFromParent();
       handler?.dispose();
@@ -1317,61 +1274,31 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       pipeWork = createPipeWork(style, !pipeHandler);
       scene.add(handler.group);
     }
-    const handled = pipeWork
-      ? pipeWork.step(
-          {
-            simQuillM: simPose.quillM,
-            connection: state.mode === 'connection',
-            drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
-            job: state.mode === 'casing' ? 'casing' : state.mode === 'trip' ? (jobDone(state) < 0.5 ? 'out' : 'in') : null,
-            rpm: simPose.rpm,
-            roughneck,
-            // At Fast and Skip the crew stands back and the pipe moves by itself.
-            holding: hurry ? null : crew.holding(),
-          },
-          // A lost well stops the machines where they are.
-          state.lost ? 0 : dt * Math.min(speedUp, tuning.rig.hurryMax),
-          still,
-        )
-      : null;
-    const work = handled?.floor ?? floorWork.step(
+    const { floor: work, scene: pipes } = pipeWork.step(
       {
-        connection: state.mode === 'connection' || behind,
+        simQuillM: simPose.quillM,
+        connection: state.mode === 'connection',
         drilling: state.mode === 'drilling' || state.mode === 'connection' || state.mode === 'flowCheck',
-        tripping,
-        atTable: shownQuill !== null && shownQuill <= R.stickUp + 0.05,
-        caughtUp: !behind,
-        leftM: state.mode === 'drilling' && shownQuill !== null ? shownQuill - R.stickUp : Infinity,
-        cycleS: simPose.cycleS,
+        job: state.mode === 'casing' ? 'casing' : state.mode === 'trip' ? (jobDone(state) < 0.5 ? 'out' : 'in') : null,
+        rpm: simPose.rpm,
         roughneck,
-        quillM: shownQuill ?? simPose.quillM,
-        hurry,
-        holding: crew.holding(),
+        // At Fast and Skip the crew stands back and the pipe moves by itself.
+        holding: hurry ? null : crew.holding(),
       },
-      dt,
+      // A lost well stops the machines where they are.
+      state.lost ? 0 : dt * Math.min(speedUp, tuning.rig.hurryMax),
       still,
     );
     for (const sound of work.sounds) postFloorSound(sound);
-    // Reduced motion, or the first frame: the top drive goes straight to its place.
-    if (handled) {
-      travel ??= new BlockTravel(handled.scene.quillM);
-      const was = travel.x;
-      travel.snap(handled.scene.quillM);
-      if (dt > 0 && !still) travel.v = (travel.x - was) / dt;
-    } else if (!travel || still) travel = new BlockTravel(simPose.quillM);
-    else {
-      const to = work.quill === 'hold' ? null : work.quill === 'lower' ? R.stickUp : simPose.quillM;
-      travel.step(to, dt, tuning.rig.topDriveMps * Math.min(speedUp, tuning.rig.hurryMax));
-    }
+    travel ??= { x: pipes.quillM, v: 0 };
+    travel.v = dt > 0 && !still ? (pipes.quillM - travel.x) / dt : 0;
+    travel.x = pipes.quillM;
     const pose = shownPose(simPose, travel.x);
     pose.rpm = work.rpm ?? pose.rpm;
-    if (!still) {
-      pose.slips = work.onSlips;
-      pose.newJoint = work.newJoint;
-    }
+    if (!still) pose.slips = work.onSlips;
     const q = pose.quillM;
     const rating = RIGS[wellById(state.wellId)?.rig ?? 'single']?.hookLoadKlb ?? RIGS.single!.hookLoadKlb;
-    hoist.setLinks(handled?.scene.linkTilt ?? null, work.elevator);
+    hoist.setLinks(pipes.linkTilt, work.elevator);
     const hung = hoist.update(
       {
         quillM: q,
@@ -1383,16 +1310,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         onSlips: pose.slips,
         elevator: work.elevator,
         gripping: work.step === 'breakOut',
-        // With the slips set and no new joint yet, only the stump stands in the table.
-        // On rig v2 the string is drawn with the rest of the pipe (handler.ts).
-        pipeTopM: handled ? 0 : pose.slips && !pose.newJoint ? R.stickUp : q,
       },
       dt,
       still,
     );
     // The string the handler draws dips with the block that carries it.
-    if (handled && !pose.slips) handled.scene.pipe[0]!.foot[1] -= hung.dipM;
-    mudHose.mesh.visible = useKit() && rigKind === 'baked';
+    if (!pose.slips) pipes.pipe[0]!.foot[1] -= hung.dipM;
+    mudHose.mesh.visible = rigKind === 'baked';
     if (mudHose.mesh.visible) mudHose.update({ end: hoist.mudHoseAt(hoseEnd), spm: state.live.spm, psi: state.live.sppPsi, wind: hoseWind, dt, still: stillNow });
     rotary.update(work.slips);
     // The doghouse feels the floor: a rattle near the torque limit, a jolt
@@ -1444,12 +1368,12 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     }
 
     // The crew works the connection, or clears the rig.
-    if (handled) handler?.update(handled.scene);
-    for (const sound of handled?.scene.sounds ?? []) postHandlerSound(sound);
+    handler.update(pipes);
+    for (const sound of pipes.sounds) postHandlerSound(sound);
     // On a trip by hand the derrickhand works the stands up on the monkey
     // board; the pipe handler's racker does that job where it's fitted.
     const handTrip = state.mode === 'trip' && !pipeHandler;
-    crew.board?.(handTrip && !state.lost, handled?.scene.rope ?? null);
+    crew.board?.(handTrip && !state.lost, pipes.rope);
     crew.update(dt, realClock, work, lost ? { crew: lost.crew, t: sceneT } : null, still);
     castShadows(q, lost ? crewAt(sceneT, lost.crew).map((p) => p.off) : null);
     // The pennant streams off the crown with a slow flutter (still with reduced motion).
@@ -1507,7 +1431,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       scene.add(mover.move.group);
     }
     const look = (moveOn.look = mover.move.update(moveOn.kind, moveOn.t, camera.aspect));
-    if (mover.move.which) baked.takeApart?.(mover.move.which, look.parts, look.keep);
+    if (mover.move.which) baked.takeApart(mover.move.which, look.parts, look.keep);
     // On a pad walk the drawworks and the name board go along with the mast.
     const goes = look.whole ? alongside.setFromMatrixPosition(look.mast) : alongside.set(0, 0, 0);
     hoist.setMast(look.whole ? AT_REST : look.mast);
@@ -1691,7 +1615,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
         cabin.group.visible = false;
         frame.visible = false;
       } else if (was) {
-        baked?.takeApart?.(null);
+        baked?.takeApart(null);
         hoist.setMast(null);
         hoist.group.position.set(0, 0, 0);
         site?.raiseLegs(0);
@@ -1701,7 +1625,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     },
     drawMonitor(r, lite) {
       const fps = lite ? leaseTuning.shakerCam.liteFps : shakersBusy ? leaseTuning.shakerCam.fps : leaseTuning.shakerCam.quietFps;
-      if (away() || !useKit() || rigKind !== 'baked' || fps <= 0) {
+      if (away() || rigKind !== 'baked' || fps <= 0) {
         shakerCam.reset();
         monitorOn = false;
         return false;

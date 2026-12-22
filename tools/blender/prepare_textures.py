@@ -6,7 +6,7 @@
 SOURCE_DIR holds the unzipped ambientCG 1K-JPG downloads (one folder per
 asset, e.g. SOURCE_DIR/Gravel043/Gravel043_1K-JPG_Color.jpg). Each output in
 tools/blender/textures/ is a 512 x 512 grey detail map that averages to
-textureGrey in src/data/rig/materials.json; the game and the bake tint it
+textureGrey in src/data/rig/kit-materials.json; the game and the bake tint it
 with each material's colour, so it adds grain and wear without changing the
 paint. The results are committed; every source has a row in
 credits/ledger.json. Needs Python 3 with Pillow and numpy.
@@ -45,7 +45,7 @@ def detail(img, how):
 
 def main():
     src = Path(sys.argv[1])
-    grey = json.loads((HERE.parent.parent / "src/data/rig/materials.json").read_text())["textureGrey"]
+    grey = json.loads((HERE.parent.parent / "src/data/rig/kit-materials.json").read_text())["textureGrey"]
     out = HERE / "textures"
     out.mkdir(exist_ok=True)
     for name, (asset, how) in SOURCES.items():

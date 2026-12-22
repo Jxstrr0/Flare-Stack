@@ -40,7 +40,6 @@
   --lever-lo: rgba(138, 122, 98, 0.18);    /* a fader's or the brake's fill at its foot */
   --lever-hi: rgba(246, 220, 170, 0.22);   /* and at the cap */
   --scrim: rgba(22, 20, 18, 0.94);         /* behind a card over the cab */
-  --fill-lo: #8a7a62;    /* a bar's colour at its low end */
   --fill-hi: #f6dcaa;    /* and at its high end */
   --cap-hi: #fff4e2;     /* a fader cap's top */
   --cap-lo: #d9c7a8;     /* and its foot */
@@ -59,7 +58,6 @@
   --photo-shutter: rgba(255, 244, 226, 0.25); /* photo mode's round button, over the view */
   --photo-flash: #fff4e2;  /* the flash when a photo is taken */
   --accent-hover: #fff4e2;   /* the main button under a mouse */
-  --ok: #f1e8d8;         /* normal: warm white */
   --warn: #ffb020;       /* warning: amber */
   --danger: #ff4a3d;     /* danger: red */
   --warn-ink: #241500;
@@ -2035,14 +2033,6 @@ button {
     grid-column: 2;
   }
 
-  .split__col--tall {
-    grid-row: 1 / span 2;
-  }
-
-  /* The left groups beside a tall right column stack at the top. */
-  .split:has(> .split__col--tall) {
-    grid-template-rows: auto 1fr;
-  }
 }
 
 .overlay__title {

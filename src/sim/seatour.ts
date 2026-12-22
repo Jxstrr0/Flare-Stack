@@ -7,7 +7,7 @@
 // (`sea`), so the weather never depends on how the well is played.
 
 import { RIGS, tempGradientOf, type RegionSpec, type WellSpec } from './data';
-import { rollTask } from './crew';
+import { clockMinutes, rollTask } from './crew';
 import { mudlineFt, offshoreTempF } from './offshore';
 import { permafrostTempF } from './arctic';
 import { say } from './radio';
@@ -31,11 +31,6 @@ export interface SeaTour {
   waitSeconds: number;
   /** New mud brought aboard since the last crane lift, bbl. */
   craneBbl: number;
-}
-
-/** Minutes since midnight on the well's first day. */
-function clockMinutes(well: WellSpec, seconds: number): number {
-  return well.start.minute + seconds / 60;
 }
 
 /** The sea at the start of a tour, or null for a land well. */

@@ -7,7 +7,7 @@ import { hideBaked } from '../../src/render/rigkit/hide';
 
 const R = tuning.rig;
 const size = { mastHeight: R.mastHeight, halfAt: () => 2, topM: 10.3 };
-const frame: HoistFrame = { quillM: 6, blockMps: 0, rpm: 0, strain: 0, stalled: false, load: 0, onSlips: true, elevator: 1, gripping: false, pipeTopM: R.stickUp };
+const frame: HoistFrame = { quillM: 6, blockMps: 0, rpm: 0, strain: 0, stalled: false, load: 0, onSlips: true, elevator: 1, gripping: false };
 
 describe('the hoist', () => {
   it('is one mesh, lighter on Lite', () => {

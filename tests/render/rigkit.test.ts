@@ -11,7 +11,7 @@ import kitMaterials from '../../src/data/rig/kit-materials.json';
 import kit from '../../src/data/rig/kit.json';
 import packs from '../../src/data/rig/kit-packs.json';
 import render from '../../src/data/tuning/render.json';
-import { packUrl, useKit } from '../../src/render/rigkit/kitRig';
+import { packUrl } from '../../src/render/rigkit/kitRig';
 import { blowoutTimes, CREW, offAt, pathLength } from '../../src/render/blowout';
 import { closeLoop, derrickEscape, derrickPath, packUrl as crewPackUrl, rungAt, stripDrift } from '../../src/render/rigkit/kitCrew';
 import type { KitStyle } from '../../src/render/rigkit/style';
@@ -21,14 +21,6 @@ const root = join(import.meta.dirname, '..', '..');
 const specs = kitMaterials.materials as Record<string, Spec>;
 
 describe('rig kit (rig v2)', () => {
-  it('is the default, with ?rig=v1 for the first rig', () => {
-    expect(useKit('')).toBe(true);
-    expect(useKit('?gfx=full')).toBe(true);
-    expect(useKit('?rig=v2')).toBe(true);
-    expect(useKit('?rig=v1')).toBe(false);
-    expect(useKit('?gfx=full&rig=v1')).toBe(false);
-  });
-
   it('loads packs from this game\'s folder on the assets host only', () => {
     // The page security policy allows nothing else (vite.config.ts).
     expect(packs.base).toBe('https://assets.longlight.games/flarestack/rigkit/');

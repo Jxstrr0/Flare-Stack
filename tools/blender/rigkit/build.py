@@ -18,12 +18,12 @@ Writes into DIR (default tools/blender/rigkit/out/<rig>/):
 Light is baked two ways (see geo.py): broad surfaces into the lightmaps,
 thin steel into its vertices (day light in RGB, the floods in alpha, both
 square-rooted so 8 bits hold the darks). The game mixes day and night by the
-hour, as it does for the first rig (src/render/bakedRig.ts).
+hour (src/render/rigkit/kitRig.ts).
 
 --look renders a quick picture from the driller's seat (no bake), to check
 the build by eye.
 
-The lightmap bake, denoise and PNG steps come from tools/blender/rig.py.
+The lightmap bake, denoise and PNG steps come from tools/blender/lightmap.py.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ import afloat  # noqa: E402
 import geo  # noqa: E402
 import land  # noqa: E402
 from geo import Builder, P  # noqa: E402
-import rig as rigbake  # noqa: E402  (tools/blender/rig.py: the lightmap bake, denoise and PNG steps)
+import lightmap  # noqa: E402  (tools/blender/lightmap.py: the lightmap bake, denoise and PNG steps)
 
 KIT = json.loads((ROOT / "src/data/rig/kit.json").read_text())
 MATS = json.loads((ROOT / "src/data/rig/kit-materials.json").read_text())
@@ -245,7 +245,7 @@ def lightmap_unwrap(ob: bpy.types.Object, size: int, margin_px: int) -> None:
     me = ob.data
     lm = me.uv_layers.new(name="lightmap")
     me.uv_layers.active = lm
-    rigbake.select_only(ob)
+    lightmap.select_only(ob)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
@@ -270,7 +270,7 @@ def lightmap_unwrap(ob: bpy.types.Object, size: int, margin_px: int) -> None:
 
 
 def day_lights() -> list[bpy.types.Object]:
-    """A low winter sun from the south-south-east, 24 degrees up (as the first rig)."""
+    """A low winter sun from the south-south-east, 24 degrees up."""
     data = bpy.data.lights.new("sun", "SUN")
     data.energy = 3.2
     data.angle = math.radians(1.5)
@@ -288,17 +288,17 @@ def night_lights(r: land.Rig) -> list[bpy.types.Object]:
     for i, p in enumerate(r.s["floods"]):
         pos = P(p["x"], p["y"], p["z"])
         aim = P(p["x"] * 0.2, 0.0, p["z"] * 0.2)
-        L.append(rigbake.blackbody_light(f"flood{i}", "SPOT", 9000, 2100, pos, aim, spot_deg=120))
+        L.append(lightmap.blackbody_light(f"flood{i}", "SPOT", 9000, 2100, pos, aim, spot_deg=120))
     for (x, z) in ((-14.0, 14.5), (14.0, -14.5)):
-        L.append(rigbake.blackbody_light(f"tower{x}", "SPOT", 26000, 2100, P(x, r.ground + 9.3, z), P(x * 0.3, r.ground, z * 0.3), spot_deg=100))
-    L.append(rigbake.blackbody_light("tanks", "POINT", 1600, 2300, P(-12.0, r.ground + 6.5, 0.0), None))
-    L.append(rigbake.blackbody_light("pumps", "POINT", 900, 2300, P(-20.5, r.ground + 5.0, -1.0), None))
+        L.append(lightmap.blackbody_light(f"tower{x}", "SPOT", 26000, 2100, P(x, r.ground + 9.3, z), P(x * 0.3, r.ground, z * 0.3), spot_deg=100))
+    L.append(lightmap.blackbody_light("tanks", "POINT", 1600, 2300, P(-12.0, r.ground + 6.5, 0.0), None))
+    L.append(lightmap.blackbody_light("pumps", "POINT", 900, 2300, P(-20.5, r.ground + 5.0, -1.0), None))
     for (x, z, f) in ((17.0, 8.0, -1), (17.0, 22.0, -1), (-20.0, 14.0, 1)):
-        L.append(rigbake.blackbody_light(f"porch{z}", "POINT", 180, 3000, P(x + f * 2.6, r.ground + 2.9, z), None))
-    L.append(rigbake.blackbody_light("floorwork", "POINT", 2000, 2100, P(0.0, 3.2, 3.6), None, radius=0.5))
-    L.append(rigbake.blackbody_light("board", "POINT", 500, 2100, P(0.0, r.board_y + 2.2, -r.half_at(r.board_y) - 1.2), None))
+        L.append(lightmap.blackbody_light(f"porch{z}", "POINT", 180, 3000, P(x + f * 2.6, r.ground + 2.9, z), None))
+    L.append(lightmap.blackbody_light("floorwork", "POINT", 2000, 2100, P(0.0, 3.2, 3.6), None, radius=0.5))
+    L.append(lightmap.blackbody_light("board", "POINT", 500, 2100, P(0.0, r.board_y + 2.2, -r.half_at(r.board_y) - 1.2), None))
     if r.afloat:
-        L += afloat.night_lights(r, rigbake.blackbody_light, P)
+        L += afloat.night_lights(r, lightmap.blackbody_light, P)
     return L
 
 
@@ -314,7 +314,7 @@ def bake_vertex_light(ob: bpy.types.Object, samples: int) -> np.ndarray:
     scene.render.bake.use_pass_direct = True
     scene.render.bake.use_pass_indirect = True
     scene.render.bake.use_pass_color = False
-    rigbake.select_only(ob)
+    lightmap.select_only(ob)
     t0 = time.time()
     bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target="VERTEX_COLORS", use_clear=True)
     log(f"{ob.name}: vertex light, {len(me.vertices)} vertices x {samples} samples in {time.time() - t0:.0f}s")
@@ -335,21 +335,21 @@ def bake_and_export(args, lm: bpy.types.Object, vl: bpy.types.Object, lamps: bpy
     q = QUALITY[args.quality]
     out = Path(args.out or (HERE / "out" / args.rig))
     out.mkdir(parents=True, exist_ok=True)
-    rigbake.configure_cycles(q["samples"], args.threads)
+    lightmap.configure_cycles(q["samples"], args.threads)
     lightmap_unwrap(lm, q["size"], q["margin"])
     scales = {"day": 1.0, "night": 1.0, "vertexDay": 1.0, "vertexNight": 1.0}
     if not args.no_bake:
         lamps.hide_render = True
-        mask = rigbake.coverage_mask(lm, q["size"])
+        mask = lightmap.coverage_mask(lm, q["size"])
         set_world("#a9c0dc", 1.0)
         sun = day_lights()
-        scales["day"] = rigbake.bake(lm, "day", q, out, mask)
+        scales["day"] = lightmap.bake(lm, "day", q, out, mask)
         v_day = bake_vertex_light(vl, q["vsamples"])
         for o in sun:
             o.hide_render = True
         set_world("#000000", 0.0)
         night_lights(r)
-        scales["night"] = rigbake.bake(lm, "night", q, out, mask)
+        scales["night"] = lightmap.bake(lm, "night", q, out, mask)
         v_night = bake_vertex_light(vl, q["vsamples"])
         lamps.hide_render = False
         # Vertex light: day RGB in the colour, the floods' strength in alpha,
@@ -412,7 +412,7 @@ def bake_and_export(args, lm: bpy.types.Object, vl: bpy.types.Object, lamps: bpy
 
 def input_files() -> list[Path]:
     """Everything a bake depends on, in a fixed order."""
-    files = [ROOT / "src/data/rig/kit.json", ROOT / "src/data/rig/kit-materials.json", ROOT / "scripts/rigkit-pack.mjs", HERE.parent / "rig.py"]
+    files = [ROOT / "src/data/rig/kit.json", ROOT / "src/data/rig/kit-materials.json", ROOT / "scripts/rigkit-pack.mjs", HERE.parent / "lightmap.py"]
     files += sorted(HERE.glob("*.py"))
     files += [ROOT / p for p in sorted(set(MATS["textures"].values()))]
     return files

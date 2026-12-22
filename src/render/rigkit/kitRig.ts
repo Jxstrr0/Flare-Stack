@@ -1,17 +1,17 @@
-// Rig v2: the rig kit bake (tools/blender/rigkit/build.py), shown in place
-// of the first baked rig (bakedRig.ts). It has been the default since
-// 19 Dec 2026 (Kelbo, after his phone test); ?rig=v1 brings back the first rig.
-// It gives rig.ts the same BakedRig as the first rig, so the moving parts,
-// weather and lights work on it unchanged.
+// The Blender-built rig and lease (tools/blender/rigkit/build.py), one bake
+// for each rig style, with its light baked in twice: day (the sky and a low
+// winter sun) and night (the sodium floods and the lease lights). The game
+// mixes them by the hour, so dawn and dusk fade from one to the other.
 //
-// Based on bakedRig.ts in this repo. What is new:
+// The glb carries geometry and material names only. Every material is rebuilt
+// here from src/data/rig/kit-materials.json (the same file the bake used), as
+// a MeshBasicMaterial whose light comes from the bake.
 //
 //   - The pack lives on the studio's assets host (kit-packs.json says which
 //     folder), not in the game's own files: it is several megabytes.
 //   - Two kinds of mesh. rig_lm (decks, walls, the pad) takes its light from
-//     the day and night lightmaps, as before. rig_vl (the thin steel: mast
-//     lattice, handrails, pipe, hoses) has its light baked into each vertex
-//     instead: day light in the colour's RGB and the floods' strength in its
+//     the day and night lightmaps. rig_vl (the thin steel: mast lattice,
+//     handrails, pipe, hoses) has its light baked into each vertex instead: day light in the colour's RGB and the floods' strength in its
 //     alpha, each square-rooted to keep the darks smooth in 8 bits. Thin
 //     steel would waste most of a lightmap.
 //   - Grating has see-through holes (the texture's alpha).
@@ -19,23 +19,65 @@
 //
 // A lightmap holds light only, divided by its scale to fit 8 bits; three
 // divides lightmaps by pi, so the scale goes back in with pi.
+//
+// Adapted from Lombard src/render/bakedShop.ts (17 Dec 2026).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import materials from '../../data/rig/kit-materials.json';
 import packs from '../../data/rig/kit-packs.json';
 import render from '../../data/tuning/render.json';
-import type { BakedRig, RigManifest } from '../bakedRig';
 import { loadModel } from './pack';
 import { kitSizes, type KitStyle } from './style';
 import { PARTS, sortCorners, type PieceBox } from '../move/parts';
 
-export interface KitManifest extends RigManifest {
+interface KitManifest {
+  version: number;
+  quality: 'preview' | 'full';
+  lightmapSize: number;
+  dayScale: number;
+  nightScale: number;
+  inputHash: string;
+  files: {
+    glb: string;
+    lightmaps: Record<'day' | 'night', Partial<Record<'1k' | '2k', string>>>;
+    textures: Record<string, string>;
+  };
   rig: string;
   /** Scales of the vertex light on the thin steel (rig_vl). */
   vertexDayScale: number;
   vertexNightScale: number;
   triangles: number;
+}
+
+export interface BakedRig {
+  group: THREE.Group;
+  /**
+   * The light on every baked surface this frame: `day` tints the day
+   * lightmap (the sky's colour times its strength), `night` is the floods
+   * (1 on, 0 off), `snow` how white the upward faces are (0 to 1), and
+   * `nightTint` colours the night map (white for the floods, orange when the
+   * rig burns).
+   */
+  setLight(day: THREE.Color, night: number, snow: number, nightTint?: THREE.Color): void;
+  /** How worn the rig looks, 0 (clean) to 1 (rust and grime). */
+  setWear(share: number): void;
+  /**
+   * The ground's season on the rig's own surfaces (src/render/season.ts):
+   * `wet` breakup's mud and puddles (0 to 1), `driftM` how high snow drifts
+   * against things on the pad, the wind's way across the pad (a unit x, z),
+   * and `sky` the sky's colour a puddle mirrors.
+   */
+  setSeason(look: { wet: number; driftM: number; windX: number; windZ: number; sky: THREE.Color }): void;
+  /**
+   * Rig move day (src/render/move/): takes the bake apart so its parts
+   * can be moved, `which` part each piece is and a matrix for each part in the
+   * rig's frame; null puts it back together. A part with a `keep` shows only
+   * what stands between those two heights (a section of a tall mast). Cheap to
+   * call every frame.
+   */
+  takeApart(which: ((paint: string, box: PieceBox) => number) | null, matrices?: readonly THREE.Matrix4[], keep?: readonly (THREE.Vector2 | undefined)[]): void;
+  dispose(): void;
 }
 
 const seasonTuning = render.season;
@@ -49,11 +91,6 @@ type Spec = {
   snow: number;
   grime: number;
 };
-
-/** True unless the address asks for the first rig (?rig=v1): rig v2 is the default. */
-export function useKit(search: string = typeof location === 'undefined' ? '' : location.search): boolean {
-  return new URLSearchParams(search).get('rig') !== 'v1';
-}
 
 /** Where a rig's pack lives (the folder ends in a slash). */
 export function packUrl(rig: KitStyle = 'single'): string {
@@ -386,7 +423,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
 
   return {
     group,
-    manifest,
     takeApart,
     setLight(dayColour, nightLevel, snow, nightTint) {
       shared.uDay.value.copy(dayColour);

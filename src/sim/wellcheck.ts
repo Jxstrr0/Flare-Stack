@@ -22,10 +22,6 @@ const FLUIDS = ['gas', 'oil', 'water'];
 const inside = (x: number, [lo, hi]: readonly [number, number] | number[]): boolean =>
   Number.isFinite(x) && x >= (lo as number) && x <= (hi as number);
 
-function permeable(layer: WellLayer): boolean {
-  return canFlow(layer);
-}
-
 /**
  * A Frostbank well (docs/rules/FROSTBANK.md): the Arctic winter rig in an
  * ice-road region and nowhere else, a permafrost base in range, hydrate
@@ -92,12 +88,12 @@ export function checkWell(w: WellSpec): string[] {
     if (l.fluid !== undefined && !FLUIDS.includes(l.fluid)) say(`${where}: unknown fluid ${l.fluid}`);
     if (l.sour !== undefined) {
       if (!inside(l.sour, c.sourPpmPerUnit)) say(`${where}: sour ${l.sour} ppm a unit out of range`);
-      if (!permeable(l) || l.fluid !== 'gas') say(`${where}: only a permeable gas layer can be sour`);
+      if (!canFlow(l) || l.fluid !== 'gas') say(`${where}: only a permeable gas layer can be sour`);
     }
     if (l.hard !== undefined && !inside(l.hard, c.hard)) say(`${where}: hard ${l.hard} out of range`);
     if (l.hazard !== undefined) {
       if (!(HAZARDS as readonly string[]).includes(l.hazard)) say(`${where}: unknown hazard ${l.hazard}`);
-      if (l.hazard === 'shallowWater' && (!permeable(l) || (l.fluid ?? 'water') !== 'water' || l.baseFt > c.shallowWaterMaxFt)) {
+      if (l.hazard === 'shallowWater' && (!canFlow(l) || (l.fluid ?? 'water') !== 'water' || l.baseFt > c.shallowWaterMaxFt)) {
         say(`${where}: a shallow water flow needs a permeable water sand above ${c.shallowWaterMaxFt} ft`);
       }
     }
@@ -106,7 +102,7 @@ export function checkWell(w: WellSpec): string[] {
   // helium, and no sour layer (the gas detector can't read helium, so an H2S
   // reading would mean a different gas).
   if (w.helium) {
-    if (!layers.some((l) => permeable(l) && l.fluid === 'gas')) say('a helium well needs a permeable gas layer');
+    if (!layers.some((l) => canFlow(l) && l.fluid === 'gas')) say('a helium well needs a permeable gas layer');
     if (sourWell(w)) say("a helium well can't have a sour layer");
   }
   const last = layers[layers.length - 1] as WellLayer;
@@ -142,7 +138,7 @@ export function checkWell(w: WellSpec): string[] {
     if (w.shoeFt > seabed + c.offshoreShoeMaxBelowSeabedFt) say(`the surface shoe at ${w.shoeFt} ft is more than ${c.offshoreShoeMaxBelowSeabedFt} ft under the seabed at ${seabed} ft`);
   } else if (!inside(w.shoeFt, c.shoeFt)) say(`surface shoe ${w.shoeFt} ft out of range`);
   if (w.startDepthFt !== w.shoeFt) say('drilling must start at the surface shoe');
-  if (permeable(layerAt(w, w.shoeFt))) say(`the surface shoe at ${w.shoeFt} ft sits in permeable rock`);
+  if (canFlow(layerAt(w, w.shoeFt))) say(`the surface shoe at ${w.shoeFt} ft sits in permeable rock`);
   const atShoe = layerAt(w, w.shoeFt);
   if (!inside(w.startMudPpg, rig.mudPpg)) say(`starting mud ${w.startMudPpg} ppg is outside the rig's range`);
   if (w.startMudPpg < atShoe.porePpg + c.startOverPorePpg - 1e-9) say('starting mud is too light for the rock at the shoe');
@@ -153,7 +149,7 @@ export function checkWell(w: WellSpec): string[] {
   w.casingPoints.forEach((ft, i) => {
     if (i > 0 && ft <= (w.casingPoints[i - 1] as number)) say('casing points must go down in order');
     if (!inside(ft, [range.minFt, range.maxFt])) say(`casing point ${ft} ft is outside ${range.minFt} to ${range.maxFt} ft`);
-    if (permeable(layerAt(w, ft))) say(`casing point ${ft} ft sits in permeable rock`);
+    if (canFlow(layerAt(w, ft))) say(`casing point ${ft} ft sits in permeable rock`);
   });
 
   // The default plan must be drillable: each section's planned mud inside the
@@ -182,7 +178,7 @@ export function checkWell(w: WellSpec): string[] {
     const poorCement = casingTuning.poorCementPpg[1] as number;
     for (const s of sectionsOf(w, defaultChoices(w).casingPoints)) {
       const baseTvd = tvdOfMd(w, s.baseFt);
-      const flowing = layers.filter((l) => permeable(l) && l.baseFt > s.shoeFt && l.topFt < baseTvd);
+      const flowing = layers.filter((l) => canFlow(l) && l.baseFt > s.shoeFt && l.topFt < baseTvd);
       if (flowing.length === 0) continue;
       const worstPore = Math.max(...flowing.map((l) => l.porePpg + off + (l.baseFt > bandTop ? rise : 0)));
       const follow = (topFt: number): number => (topFt >= bandBase ? wellTuning.truth.fracFollow * rise : 0);

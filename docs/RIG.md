@@ -8,33 +8,26 @@ slips) are built in code and follow the tour every frame.
 
 ## How a bake happens
 
-1. `tools/blender/rig.py` builds the rig from numbers in
-   `src/data/tuning/render.json` (floor height, mast height and so on) and
-   the paints in `src/data/rig/materials.json`.
-2. It bakes two lightmaps: **day** (the sky and a low winter sun) and
+1. `tools/blender/rigkit/build.py` builds a rig style from its sizes in
+   `src/data/rig/kit.json` (floor height, mast height and so on) and the
+   paints in `src/data/rig/kit-materials.json`.
+2. It bakes the light twice: **day** (the sky and a low winter sun) and
    **night** (the sodium floods, the light tower and the lease lights).
-3. `scripts/rig-pack.mjs` shrinks them for the web: a quantized glb (no
+   `tools/blender/lightmap.py` has the baking steps.
+3. `scripts/rigkit-pack.mjs` shrinks it for the web: a quantized model (no
    extra decoders), JPEG lightmaps at 2048 and 1024 px, and the detail
-   textures. It writes `public/packs/rig-single/` with `rig.json`, which
-   lists the files and the bake's input hash (the browser cache key).
+   textures, with a `rig.json` that lists the files.
 
-On a computer with Blender 4.5:
-
-```
-npm run rig:bake -- --quality full --out tools/blender/out
-npm run rig:pack
-```
-
-Or on GitHub: Actions, **Rig bake**, Run workflow. It runs the same steps
-and hands back the pack as the run's artifact ("rig-pack"); unzip it over
-`public/packs/rig-single/` on a branch and open a PR. It never writes to
-the repo.
+"The rig kit" below has the commands and where the packs go. Or on GitHub:
+Actions, **Rig bake**, Run workflow. It bakes every land style side by side
+and hands each pack back as an artifact (`rigkit-<style>`). It never writes
+to the repo.
 
 ## In the game
 
-`src/render/bakedRig.ts` loads the pack after the first frame and rebuilds
-every material from `materials.json`, so the bake and the game always agree
-on colours. Each frame the light is:
+`src/render/rigkit/kitRig.ts` loads the pack after the first frame and
+rebuilds every material from `kit-materials.json`, so the bake and the game
+always agree on colours. Each frame the light is:
 
 - day map x the sky's colour and strength (dark at night, pink at dawn),
 - plus night map x the floods (on when the sun is below 4 degrees),
@@ -126,17 +119,15 @@ roughneck's jaws.
 The tools the floor crew makes a connection with are built by the game so
 they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
 bake no longer has fixed tongs. What they do each frame comes from
-`pipework.ts` ("The pipe on rig v2", below), or on the plain `?rig=v1` rig from
-`createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a
+`pipework.ts` ("The pipe on rig v2", below; pure, tested), which plays a
 connection at a believable pace while the sim runs ahead:
 
 1. **Set the slips:** the top drive finishes drilling the stand down to the
    table, and the slips go in.
-2. **Break out:** the top drive's own wrench turns it out of the pipe
-   (`breakOutS`).
+2. **Break out:** the top drive's own wrench turns it out of the pipe.
 3. **Up:** the top drive climbs at its usual speed, the links leaning back.
 4. **Latch:** at the top the links swing in and the elevators latch the new
-   stand (`latchS`, with its clank).
+   stand, with a clank.
 5. **Make up:** the hand tongs swing in from their lines either side of the
    table, the spinner spins the joint up, the lead tong bites and torques it,
    lets off, and both swing back out. A rig with the iron roughneck has its
@@ -178,13 +169,9 @@ routine connections and trips (`time.json`), so a connection is over in
 under a second. Drawn as the sim has it, the top drive would leap up the
 mast, which shows most on the double's and triple's 62 and 93 ft stands
 (Kelbo, 19 Dec 2026). The 3D view only ever draws it moving at up to
-`topDriveMps` (1.5 m/s, about a real rig hoisting fast, in `render.json`
-`rig`): `BlockTravel` in `src/render/hoistmotion.ts` draws it after the
-sim's as something heavy moves, gathering speed and settling, and while it is still climbing to the top the floor work (below) keeps the
-slips set and the new joint back, so it reads as the crew making the
-connection.
-Trips run one stand per `tripCycleSeconds` (stand length x
-`tripSecondsPerMetre`), so a triple's stand takes three times a single's.
+`mps` (1.5 m/s, about a real rig hoisting fast, in `handler.json` `hoist`):
+`pipework.ts` plays the connection or the trip in its real order at that
+pace, stand after stand, and catches up with the sim when it can.
 The sim is untouched; with reduced motion the top drive goes straight to
 its place.
 
@@ -287,28 +274,29 @@ the baked pieces it stands in for, which `kitRig.ts` leaves out as it loads.
 
 ## Changing the rig
 
-- Moving parts: `src/render/rig.ts` and `src/render/pose.ts`.
-- Sizes: `src/data/tuning/render.json` (both the bake and the game read it;
-  rebake after changing the `rig` block).
-- Paint: `src/data/rig/materials.json` (a colour change shows at once;
+- Moving parts: `src/render/rig.ts` and the files it names.
+- Sizes: `src/data/rig/kit.json` (both the bake and the game read it; rebake
+  after changing it). The single's also stand in `render.json` `rig`.
+- Paint: `src/data/rig/kit-materials.json` (a colour change shows at once;
   the light it bounces catches up at the next bake).
 - Textures: `tools/blender/textures/`, made from CC0 ambientCG photos by
   `tools/blender/prepare_textures.py`; each has a row in
   `credits/ledger.json`, and the credits test checks the pack's copies.
 
-## Rig v2: the rig kit (the default since 19 Dec 2026)
+## The rig kit (rig v2)
 
 Kelbo asked for a much more real rig and crew (19 Dec 2026): built in
 Blender by script, CC0 sources only. Rig v2 is a second, far more detailed
 build of the lease, made by `tools/blender/rigkit/`. It replaced the first
 rig for everyone on 19 Dec 2026, after Kelbo's phone test (all three
-bigger rigs ran smoothly on his iPhone); add `?rig=v1` to the address to
-see the first rig. The packs come from the assets host, so the service
+bigger rigs ran smoothly on his iPhone). The first rig stayed behind
+`?rig=v1` until the tidy-up of 22 Dec 2026 took it out; it is in the
+repo's history. The packs come from the assets host, so the service
 worker keeps each one it fetches in its own store, `flarestack-packs`,
 from build to build (`src/pwa/serviceWorker.ts`): a rig seen once draws
 offline. Offline on a first visit the game draws the stand-in.
 `npm run render-check` fetches the packs itself (the host only answers
-the game's address) and checks the first rig with `?rig=v1`.
+the game's address).
 
 - `geo.py` is a small toolkit for steel: beams with real profiles (I-beam,
   channel, angle), pipe, hoses that sag, handrails with toe boards, ladders
@@ -324,8 +312,8 @@ the game's address) and checks the first rig with `?rig=v1`.
 - Sizes are in `src/data/rig/kit.json` (one entry per rig style; the
   single's mast and floor match `render.json`, which the moving parts use,
   and a test keeps them in line). Paint is in `src/data/rig/kit-materials.json`.
-- Two kinds of surface. Broad ones (decks, walls, the pad) get lightmaps
-  as before. Thin steel (lattice, rails, pipe, hoses) would waste most of a
+- Two kinds of surface. Broad ones (decks, walls, the pad) get
+  lightmaps. Thin steel (lattice, rails, pipe, hoses) would waste most of a
   lightmap, so its light is baked into each corner of the mesh instead:
   day light as a colour, the floods as a strength (tinted sodium orange in
   the game). The game mixes day and night by the hour, as before.
@@ -342,9 +330,7 @@ the game's address) and checks the first rig with `?rig=v1`.
   that, bit for bit. The single went from 3.96 MB to 0.65 MB, the crew from
   1.5 to 0.57. The surface pictures live in one `textures-<hash>` folder every
   rig shares. The loader still reads plain `.glb` packs.
-- The game's loader is `src/render/rigkit/kitRig.ts`. It hands `rig.ts` the
-  same object as the first rig, so the moving parts, weather and lamps work
-  on it unchanged.
+- The game's loader is `src/render/rigkit/kitRig.ts`.
 
 To bake and pack (Blender 4.5.15, as pinned in `bake.yml`):
 
@@ -386,8 +372,7 @@ its pack is named in `kit-packs.json`; until then it draws as the single),
 `rigSize(style)` in `rig.ts` gives the scene that style's floor and mast, and
 `stage.ts` builds a new scene when a well is on a different style. The seat
 moves back with a bigger floor (the doghouse walk stays the same), the floods,
-flare, pipe handler and name banner follow the style's sizes. With
-`?rig=v1` (the first rig), every rig is still the single.
+flare, pipe handler and name banner follow the style's sizes.
 
 The offshore style is the heavy's floor and mast on a deck of its own
 (`afloat` in `kit.json`, `tools/blender/rigkit/afloat.py`): steel plate with a

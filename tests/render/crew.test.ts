@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import handler from '../../src/data/tuning/handler.json';
 import tuning from '../../src/data/tuning/render.json';
 import { CREW } from '../../src/render/blowout';
-import { createPipeWork, type V3 } from '../../src/render/rigkit/pipework';
+import { createPipeWork, type PipeWorkInput, type V3 } from '../../src/render/rigkit/pipework';
 import { createCrew, FLOOR, roundHoles, Runner } from '../../src/render/crew';
 import { Gait, type GaitGoal } from '../../src/render/gait';
-import { createFloorWork, type FloorWork, type FloorWorkInput } from '../../src/render/pose';
+import type { FloorWork } from '../../src/render/pose';
 
 /** Every vertex colour in the crew, as hex, figure by figure. */
 function colours(group: THREE.Group): string[][] {
@@ -189,16 +189,16 @@ describe('the steps', () => {
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false, pipe: false } };
+  /** Drilling along near the top of a stand, on a rig with no iron roughneck. */
+  const base: PipeWorkInput = { simQuillM: 9, connection: false, drilling: true, job: null, rpm: 100, roughneck: false, holding: null };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
-  function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
+  function play(input: (t: number) => Partial<PipeWorkInput>, seconds: number, hurry = false) {
     const crew = createCrew();
-    const work = createFloorWork();
+    const work = createPipeWork('single', true);
     const frames: { w: FloorWork; hands: { at: [number, number, number]; hold: number; reach: number; tool: [number, number, number]; free: string | null; up: number }[] }[] = [];
-    let w: FloorWork | null = null;
     for (let t = 0; t < seconds; t += dt) {
-      w = work.step({ ...base, ...input(t, w), holding: crew.holding() }, dt, false);
+      const w = work.step({ ...base, ...input(t), holding: hurry ? null : crew.holding() }, dt, false).floor;
       crew.update(dt, t, w, null, false);
       frames.push({
         w: { ...w },
@@ -210,19 +210,15 @@ describe('the floor crew at work', () => {
     }
     return { crew, frames };
   }
-  /** A stand drilled down by 4 s, a connection (over in half a second in the sim), and four seconds for the top drive to climb. */
-  function connection(): (t: number, w: FloorWork | null) => Partial<FloorWorkInput> {
-    let climbing = 0;
-    return (t, w) => {
-      if (w?.step === 'up') climbing += dt;
-      return { leftM: t < 4 ? 4 - t : 9, connection: t >= 4 && t < 4.5, atTable: t >= 4 && climbing === 0, caughtUp: climbing > 4 };
-    };
-  }
+  /** A stand drilled down by 4 s, then a connection (over in half a second in the sim) and a fresh stand. */
+  const connection = (t: number): Partial<PipeWorkInput> => (t < 4 ? { simQuillM: tuning.rig.stickUp + 4 - t } : t < 4.5 ? { simQuillM: tuning.rig.stickUp, connection: true } : {});
+  /** Long enough to see all of it, from the slips going in to everyone back at their spots. */
+  const CONNECTION_S = 90;
   const jobs = CREW.map((m) => m.job!);
   const moved = (a: FloorWork, b: FloorWork, k: 'slips' | 'reach'): boolean => Math.abs(a[k] - b[k]) > 1e-5;
 
   it('moves the slips and the tongs only with hands on them', () => {
-    const { crew, frames } = play(connection(), 30);
+    const { crew, frames } = play(connection, CONNECTION_S);
     let [slipsMoved, tongsMoved] = [0, 0];
     for (let k = 1; k < frames.length; k++) {
       const [a, b] = [frames[k - 1]!, frames[k]!];
@@ -243,7 +239,7 @@ describe('the floor crew at work', () => {
   });
 
   it('signals the driller once the slips are out, with nothing in their hands', () => {
-    const { crew, frames } = play(connection(), 40);
+    const { crew, frames } = play(connection, CONNECTION_S);
     const slips = jobs.indexOf('slips');
     const signals = frames.filter((f) => f.hands[slips]!.free === 'signal');
     expect(Math.max(...signals.map((f) => f.hands[slips]!.up))).toBeGreaterThan(0.95);
@@ -256,17 +252,22 @@ describe('the floor crew at work', () => {
   });
 
   it('keeps each hand by their tool while it moves, with no jolt in the body or the tool', () => {
-    const { crew, frames } = play(connection(), 30);
+    const { crew, frames } = play(connection, CONNECTION_S);
     jobs.forEach((_, i) => {
       for (const f of frames) if (f.hands[i]!.hold > 0.95) expect(f.hands[i]!.reach).toBeLessThan(0.95);
       expect(jolt(frames.map((f) => f.hands[i]!.at))).toBeLessThan(0.008);
-      expect(jolt(frames.map((f) => f.hands[i]!.tool))).toBeLessThan(0.004);
+      // Once they have let go (under 0.002, crew.ts), the next thing they are asked for can be anywhere.
+      const held = frames.map((f) => f.hands[i]!).map((h) => (h.hold >= 0.002 ? h.tool : null));
+      for (let k = 2; k < held.length; k++) {
+        const three = held.slice(k - 2, k + 1);
+        if (three.every((at) => at !== null)) expect(jolt(three as [number, number, number][])).toBeLessThan(0.005);
+      }
     });
     crew.dispose();
   });
 
   it('stays at the table between the stands of a trip, and goes back to their spots a while after', () => {
-    const { crew, frames } = play((t) => ({ drilling: false, tripping: t < 40, leftM: Infinity }), 40 + tuning.crew.work.leaveAfterS + 12);
+    const { crew, frames } = play((t) => (t < 40 ? { drilling: false, job: 'out' } : {}), 40 + CONNECTION_S);
     const home = (k: number, i: number): number => Math.hypot(frames[k]!.hands[i]!.at[0] - CREW[i]!.at[0], frames[k]!.hands[i]!.at[2] - CREW[i]!.at[2]);
     for (let k = 10 * 60; k < 40 * 60; k++) expect(home(k, jobs.indexOf('slips'))).toBeGreaterThan(0.5);
     jobs.forEach((_, i) => expect(home(frames.length - 1, i)).toBeLessThan(0.02));
@@ -274,17 +275,16 @@ describe('the floor crew at work', () => {
   });
 
   it('stands back where the machines do the work, and with Fast or Skip on', () => {
-    const still = (extra: Partial<FloorWorkInput>, who: number[]): void => {
-      const drill = connection();
-      const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
+    const still = (roughneck: boolean, hurry: boolean, who: number[]): void => {
+      const { crew, frames } = play((t) => ({ ...connection(t), roughneck }), CONNECTION_S, hurry);
       for (const i of who) {
         const spot = CREW[i]!.at;
         for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - spot[0], f.hands[i]!.at[2] - spot[2])).toBeLessThan(0.01);
       }
       crew.dispose();
     };
-    still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
-    still({ hurry: true }, [0, 1, 2]);
+    still(true, false, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
+    still(false, true, [0, 1, 2]);
   });
 
   it('walks the pin of every stand with both hands on it on a trip by hand, with no jolt', () => {

@@ -2,8 +2,6 @@
 // look real). hoist.ts draws what this works out; numbers are in render.json
 // `hoist`.
 //
-//   - The block has weight: it gathers speed, and settles instead of stopping
-//     dead. (It used to reach 1.5 m/s in a single frame.)
 //   - The line, sheaves and drum are all worked out from where the block is,
 //     so they can never drift apart: with `lines` falls between the blocks,
 //     the drum takes in `lines` metres of line for each metre the block
@@ -20,40 +18,13 @@
 // out exactly or in short even steps, so 30 and 60 frames a second match.
 
 import tuning from '../data/tuning/render.json';
-import { spring, substeps } from './pose';
+import { clamp01, substeps } from './pose';
 
 const H = tuning.hoist;
 const TURN = Math.PI * 2;
 /** The elevators' links: their length, and how far over the quill they hang from, m. */
 export const LINK_M = 1.5;
 export const EAR_Y = 0.5;
-const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
-
-/** The top drive's travel on screen: it follows a goal height as something heavy does. */
-export class BlockTravel {
-  /** Height, m, and speed, m/s (+ up). */
-  x: number;
-  v = 0;
-  /** The point it is being drawn to, which itself never moves faster than the top speed. */
-  private lead: number;
-  constructor(x: number) {
-    this.x = this.lead = x;
-  }
-  /** Moves toward `goal` for `dt` seconds, at up to `maxMps`. Null: come to rest from here. */
-  step(goal: number | null, dt: number, maxMps: number): void {
-    // Hurried by Fast or Skip, it also gathers speed faster, though not in step with it.
-    const tight = H.blockEase * Math.sqrt(Math.max(1, maxMps / tuning.rig.topDriveMps));
-    if (goal === null) this.lead = this.x + this.v / tight;
-    substeps(dt, (h) => {
-      if (goal !== null) this.lead += Math.max(-maxMps * h, Math.min(maxMps * h, goal - this.lead));
-      [this.x, this.v] = spring(this.x, this.v, this.lead, tight, h);
-    });
-  }
-  snap(x: number): void {
-    this.x = this.lead = x;
-    this.v = 0;
-  }
-}
 
 /** Something hung or springy: `hz` swings a second, dying away by `damping` (0 for ever, 1 none). */
 export class Swing {

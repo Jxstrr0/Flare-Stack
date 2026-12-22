@@ -1,5 +1,5 @@
 // Night shift lighting in the 3D window: the touches that make a night tour
-// feel like one, on both the first baked rig and rig v2.
+// feel like one.
 //
 //   - The floods are sodium lamps: at dusk they strike a dim pinkish glow and
 //     warm up to full orange over a few game minutes (sodiumLevel).
@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import tuning from '../data/tuning/night.json';
 import render from '../data/tuning/render.json';
 import { FlareMeter, flareBurn } from './flareburn';
-import { createPlume } from './plume';
+import { createPlume, seeded } from './plume';
 
 const N = tuning;
 
@@ -106,17 +106,8 @@ export function stepFrost(now: number, target: number, minutes: number): number 
 
 // ------------------------------------------------------------ textures
 
-/** A small repeatable random number source, so the frost looks the same every visit. */
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
 /** A soft round glow (a small texture made once, in code). */
-function glowTexture(): THREE.DataTexture {
+export function glowTexture(): THREE.DataTexture {
   const size = 64;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -368,7 +359,7 @@ export interface NightFx {
   frostView: THREE.Mesh;
   /** Frost over the landscape cab's front glass: add to the cabin (seat frame). */
   frostCab: THREE.Mesh;
-  /** Shows the code-built flare stack (the first rig has none; rig v2 brings its own). */
+  /** Shows the code-built flare stack (for the stand-in rig: the baked ones bring their own). */
   showStack(yes: boolean): void;
   /**
    * Moves everything on for this frame. Returns how bright the floods are
