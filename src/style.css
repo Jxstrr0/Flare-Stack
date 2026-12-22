@@ -3101,6 +3101,32 @@ button {
   display: block;
 }
 
+/* The camera monitor's name over its picture (drawn in WebGL, stage.ts puts this on top); a tap turns the camera. */
+.cab__camera {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 6px 0 18px;
+  display: flex;
+  align-items: flex-start;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 3px var(--sky-top), 0 0 3px var(--sky-top);
+  cursor: pointer;
+}
+
+.cab__camera[hidden] {
+  display: none;
+}
+
+.cab:not([data-view='rig']) .cab__camera,
+.cab[data-gfx='flat'] .cab__camera,
 .cab:not([data-view='rig']) .cab__3d,
 .cab[data-gfx='flat'] .cab__3d {
   visibility: hidden;

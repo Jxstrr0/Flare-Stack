@@ -196,6 +196,20 @@ async function main() {
       if (r.rig === 'baked' && monitor !== 'on') fail(`landscape cab: the shaker camera does not show (data-monitor "${monitor}")`);
       console.log(`landscape cab: ${r.calls} draw calls, ${Math.round(r.tris / 1000)}k triangles; whole frame ${r.frameCalls} calls, ${Math.round(r.frameTris / 1000)}k; shaker camera ${monitor}`);
       if (SHOTS) await page.locator('.cab').screenshot({ path: 'layout-shots/3d-landscape.png' });
+      if (monitor === 'on') {
+        // A tap on the monitor turns its camera to the next machine, on every one still within budget.
+        const camera = page.locator('.cab__camera');
+        const seen = [await camera.textContent()];
+        for (let i = 0; i < 4; i++) {
+          await camera.click();
+          await page.waitForTimeout(1500);
+          seen.push(await camera.textContent());
+          const c = await readout(page);
+          if (!(c.frameCalls <= BUDGET.full.calls)) fail(`landscape cab: ${c.frameCalls} draw calls with the camera on "${seen.at(-1)}", over ${BUDGET.full.calls}`);
+          if (SHOTS) await page.locator('.cab').screenshot({ path: `layout-shots/3d-camera-${i + 1}.png` });
+        }
+        if (new Set(seen).size !== seen.length) fail(`landscape cab: tapping the camera monitor showed ${seen.join(', ')}`);
+      }
       for (const e of errors) fail(`landscape cab: page error: ${e}`);
       await context.close();
     }

@@ -8,7 +8,8 @@
 import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
 import { ASSISTS, NO_ASSISTS, setAssists, type Assists } from '../sim/assists';
-import { createTour, edgeNow, getWell, kickReport, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
+import { createTour, edgeNow, getWell, rigOf, takeChair, type Inputs, type TourState } from '../sim/tour';
+import { kickReport } from '../sim/killtour';
 import { feedFtPerSec, releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';

@@ -18,7 +18,7 @@ import gearTuning from '../data/tuning/gear.json';
 import tuning from '../data/tuning/render.json';
 import { t } from '../data/strings';
 import { wallClock } from '../sim/clock';
-import { lamps } from '../sim/alarms';
+import { lamps, type LampLevel } from '../sim/alarms';
 import { burnsGas, gasUnits, oilMud, pitGain, type TourState } from '../sim/tour';
 import { dayOfYear, goldenAt, hourAtSunDeg, skyAt, sunAzimuthDeg, sunElevationDeg, type RGB } from './look';
 import { createCabShake, createFloorWork, isCatchingUp, rigPose, shownPose, type Jolt } from './pose';
@@ -56,8 +56,8 @@ import { createLease } from './lease';
 import { createLoader } from './loader';
 import { countryOf, createLandscape, type Landscape } from './landscape';
 import { createShadows } from './shadows';
-import { createShakerCam } from './shakercam';
 import handlerTuning from '../data/tuning/handler.json';
+import { autoCamera, createShakerCam, nextCamera, type CameraName, type MonitorBox } from './shakercam';
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
@@ -165,6 +165,10 @@ export interface RigScene {
    * screen.
    */
   drawMonitor(renderer: THREE.WebGLRenderer, lite: boolean): boolean;
+  /** Where that monitor sits in the window and what its camera shows; null while it's off. */
+  readonly monitor: { box: MonitorBox; camera: CameraName } | null;
+  /** Turns the camera to the next machine (a tap on the monitor), until something happens that turns it by itself. */
+  nextCamera(): void;
   dispose(): void;
 }
 
@@ -810,6 +814,10 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
   const shakerCam = createShakerCam(R.floorHeight);
   /** Something is up at the shakers (or the BOP is closing): the picture grows. */
   let shakersBusy = false;
+  /** Where the camera turns by itself, and where the player has turned it (null: nowhere). */
+  let cameraAuto: CameraName = 'shakers';
+  let cameraPicked: CameraName | null = null;
+  let monitorOn = false;
   owned.push(shakerCam);
   /** The window's height in device pixels (the lease's glows are sized by it). */
   let pixelHeight = 600;
@@ -1373,7 +1381,13 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The shaker camera's picture grows with the lamps that are about the mud
     // coming back, never before them: spotting a kick stays the driller's job.
     const board = lamps(state);
-    shakersBusy = [board.kick, board.gas, board.h2s, board.loss].some((l) => l === 'warn' || l === 'danger') || cellarShowing(wellControl.sinceShutIn);
+    const alight = (l: LampLevel): boolean => l === 'warn' || l === 'danger';
+    const bopMoving = cellarShowing(wellControl.sinceShutIn) && wellControl.hasStack;
+    const auto = autoCamera({ closing: bopMoving, shutIn: state.mode === 'shutIn', lamp: alight(board.kick) || alight(board.loss) });
+    // Something new happening takes the camera back from the player.
+    if (auto !== cameraAuto) cameraPicked = null;
+    cameraAuto = auto;
+    shakersBusy = cameraPicked !== null || auto !== 'shakers' || alight(board.gas) || alight(board.h2s);
     shakePitch = felt.pitchDeg;
     shakeYaw = felt.yawDeg;
     jolt = felt.jolt ?? jolt;
@@ -1585,15 +1599,16 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       const fps = lite ? leaseTuning.shakerCam.liteFps : shakersBusy ? leaseTuning.shakerCam.fps : leaseTuning.shakerCam.quietFps;
       if (shot || wide || !useKit() || rigKind !== 'baked' || fps <= 0) {
         shakerCam.reset();
+        monitorOn = false;
         return false;
       }
       // The picture is the outside only: no doghouse inside or window frame.
       // Particles and glows are sized for the picture while it is taken.
-      // For a little while after a shut-in it shows the BOP closing in the cellar.
-      const cellar = cellarShowing(wellControl.sinceShutIn) && wellControl.hasStack;
-      shakerCam.look(cellar ? wellControl.cellarView : null);
-      // Over the shakers it looks down on the lease: the country and the stack are out of the picture.
-      const hidden = [cabin.group, frame, ...(cellar ? [] : [wellControl.group, painter.board, ...(landscape ? [landscape.group] : [])])].filter((o) => o.visible);
+      const showing = cameraPicked ?? cameraAuto;
+      const cellar = showing === 'bop';
+      shakerCam.look(showing, wellControl.cellarView);
+      // Every post looks down on the lease: the country is out of the picture, and the stack too but from its own.
+      const hidden = [cabin.group, frame, painter.board, ...(cellar ? [] : [wellControl.group]), ...(landscape ? [landscape.group] : [])].filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
       showGear(true);
       const camFov = shakerCam.camera.fov;
@@ -1607,7 +1622,15 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       showGear(!!(shot || wide));
       scaleParticles();
       lease.resize(pixelHeight, camera.fov);
-      return shakerCam.box !== null;
+      monitorOn = shakerCam.box !== null;
+      return monitorOn;
+    },
+    get monitor() {
+      return monitorOn && shakerCam.box ? { box: shakerCam.box, camera: cameraPicked ?? cameraAuto } : null;
+    },
+    nextCamera() {
+      const next = nextCamera(cameraPicked ?? cameraAuto, wellControl.hasStack);
+      cameraPicked = next === cameraAuto ? null : next;
     },
     setSupporter(yes) {
       crew.setSupporter(yes);

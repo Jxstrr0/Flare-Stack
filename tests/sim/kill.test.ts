@@ -13,7 +13,8 @@ import {
   type KickRecord,
   type KillSheet,
 } from '../../src/sim/kill';
-import { act, createTour, geometryOf, getWell, kickReport, killedAndDead, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { kickReport, killedAndDead } from '../../src/sim/killtour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
