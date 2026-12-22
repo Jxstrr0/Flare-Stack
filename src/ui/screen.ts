@@ -789,7 +789,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // Part-way through a career well there's no starting over: the page says so, with the ways out there are.
   const putBackButton = el('button', { class: 'choice', type: 'button' }, [t('plan.putBack')]);
   putBackButton.addEventListener('click', () => hooks.onPutBack());
-  const dailyInstead = menuItem(t('daily.title'), () => menu.show('daily'), 'daily');
+  const dailyInstead = menuItem(t('daily.title'), () => openDaily(), 'daily');
   const pauseWell = el('p', { class: 'overlay__note menu-well' });
   const pauseClock = el('p', { class: 'overlay__clock' });
   // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
@@ -799,7 +799,13 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const careerItem = menuItem(t('career.button'), () => hooks.onCareer(true), 'career');
   const photoItem = menuItem(t('photo.open'), () => hooks.onPhoto?.(() => photoItem.button.focus({ preventScroll: true })), 'photo');
   photoItem.button.hidden = !hooks.onPhoto;
-  const dailyItem = menuItem(t('daily.title'), () => menu.show('daily'), 'daily');
+  /** The Daily tour page, brought up to date before it shows. */
+  const openDaily = (back?: () => void): void => {
+    extras.daily?.sync();
+    if (back) menu.openFrom('daily', back);
+    else menu.show('daily');
+  };
+  const dailyItem = menuItem(t('daily.title'), () => openDaily(), 'daily');
   dailyItem.button.hidden = !extras.daily;
   const planPage = createPlanPage();
   const planItem = menuItem(t('plan.title'), () => menu.show('plan'), 'plan');
@@ -912,7 +918,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     onBoard: extras.daily
       ? () => {
           hooks.onPause(true);
-          menu.openFrom('daily', () => hooks.onPause(false));
+          openDaily(() => hooks.onPause(false));
         }
       : undefined,
     onCareer: () => hooks.onCareerStart(),
