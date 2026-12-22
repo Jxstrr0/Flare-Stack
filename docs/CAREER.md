@@ -266,18 +266,16 @@ mud hand reads the gas as often, until Sundog buys the kit.
 - The office talks: the dispatcher when the board opens, on a promotion and
   after a lost-time incident; the company man at spud on footage or
   turnkey, and at the end of a clean or written-up well.
-- **Between wells** (Kelbo, 19 Dec 2026): between wells the screen reads
-  top to bottom as one stop, under a "Between wells" kicker: the last well's
-  result (and what the fleet did), money, reputation, promotion, safety, the
-  date and the crew's days off, then a row of jump buttons (Shop, Rigs,
-  Hands, Next job), then the shop, the rigs (with Name and paint) and the
-  Fleet card, the hands and the Crew card, and last the Legend wells and the
-  job board. On a wide screen the record, shop and rigs sit on the left and
-  the people and the job board on the right. Mid-well the kicker and the
-  jump row hide.
-- **Rig shop**, under the record: every upgrade with its new and
-  second-hand price (`buyKitFor`), then the other rig with the trade-in
-  worked out (`buyRigFor`). Each buy takes two taps ("Tap again to pay"),
+- **Between wells** (Kelbo, 19 Dec 2026): between wells the screen is one stop,
+  under a "Between wells" kicker: the last well's result and a button to the
+  next job stay on top, over five tabs. Overview has money, reputation, what
+  the fleet did, promotion, safety, the date, the crew's days off, the map
+  and the past wells. Shop sells the kit, Rigs has the rigs (with Name and
+  paint) and the Fleet and Company cards, Crew has the hands and the Crew card, and Jobs
+  has the Legend wells and the job board.
+- **Rig shop**: on the Shop tab every upgrade with its new and
+  second-hand price (`buyKitFor`), on the Rigs tab the other rig with the
+  trade-in worked out (`buyRigFor`). Each buy takes two taps ("Tap again to pay"),
   so a stray tap never spends money; an unaffordable button still answers
   with why. Money on hand only, never the bank line. Kit bought mid-well goes
   on the next well; a rig move waits until the well on hand is finished. The

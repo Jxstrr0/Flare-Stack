@@ -22,9 +22,9 @@ starting values: the balance bot settles them (section 7).
   are Sundog's. A legend pays well and costs reputation if it goes wrong,
   like any well.
 - **On the job board for a Rig manager**, in a section of its own,
-  "Legend wells", above the regular offers. Each needs the region's rig: the
-  rig Sundog owns, or one of the fleet. A legend that's been handed over
-  shows a tick; one still to do shows what it needs.
+  "Legend wells", above the regular offers. Each needs the region's rig:
+  the rig the player sits in (or the semi, leased for the well). Old Nine
+  brings its own single. A legend that's been handed over shows a tick; one still to do shows what it needs.
 - **Try again as often as it takes.** A lost legend well goes back on the
   board. Only handing it over counts. A legend can't be skipped by a fleet
   rig drilling it off screen: the Rig manager takes the chair for it.
@@ -48,7 +48,7 @@ The operators are the career's own.
 | **Last Road** | Frostbank, the Arctic rig | Skarholt Offshore | Started late, so the ice road may close before TD. Hydrates, permafrost and cold-gelled mud. |
 
 Storm Gate and Last Road use milestone 11's semi-submersible and Arctic rig,
-so they come once those land. The other four can be built now.
+and both are built.
 
 ## As built (19 Dec 2026)
 
@@ -151,9 +151,10 @@ Legends count and a finale mark.
 ## 4. Tuning rows
 
 `src/data/tuning/legends.json`: the six template ids in board order, the
-rank that opens the board (`manager`), the fee multiplier over a normal
-turnkey price (starting at 1.5), the reputation on handing one over (+10)
-and on losing one (the usual loss), and how long the credits take.
+semi's lease (`lease`), the fee multiplier over a normal turnkey price
+(`feeScale`, 1.5), the reputation on handing one over
+(`handOverReputation`, +10) and the kit the balance bot drills each with
+(`botKit`).
 
 ## 5. Save
 
@@ -161,14 +162,6 @@ The career gains `legends` (the legend template ids handed over, each with
 its game date) and `finaleSeen`. That's a career shape change: save version
 21, after milestone 11's 17 to 19 and rig names and paint's 20 (agreed
 between the threads, 19 Dec 2026). Older careers start with no legends.
-
-## 6. Who builds what
-
-The milestone 12 thread builds this page, the legend templates, the
-`legends.json` row, the finale card, the strings and save 21. The job board
-section and the turnkey price live in milestone 11's files (`career.ts`,
-`careerview.ts`, `plan.ts`): agreed by message before either thread changes
-them.
 
 ## 7. Targets for the balance bot
 

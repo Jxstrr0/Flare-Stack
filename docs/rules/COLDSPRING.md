@@ -30,8 +30,8 @@ pressures psi, mud weights ppg, temperatures °F, H2S in ppm at the shakers.
 
 ## 2. The triple pad rig
 
-The third rig, from Senior driller. A Coldspring well needs it: none of the
-region's wells fit the double's 12,000 ft reach with its hook load.
+The third rig, from Senior driller. A Coldspring well needs it: every
+template in the region is drilled on the triple.
 
 | Tuning (`rigs.json`, `triple`) | Value | Plan v2 |
 | --- | --- | --- |
@@ -52,8 +52,7 @@ region's wells fit the double's 12,000 ft reach with its hook load.
 
 The autodriller comes with the rig (plan v2: "top drive, autodriller, 3
 pumps"): a triple starts with it on, so it can't be bought for one. The
-hook-load model (`hookload.json`) uses its default row until the triple gets
-its own collars and block.
+hook-load model (`hookload.json`) has a row for its collars and block.
 
 The hole sizes are new: the single and double drill one surface hole and
 one main hole; the triple drills a **third size**, 12.25 in from the
@@ -143,7 +142,7 @@ on hard rock (milestone 5) applies as it does now.
 
 Coldspring's deep gas sits at 12.6 to 14.5 ppg forecast pore pressure,
 under 16 to 18 ppg fracture, with a possible transition zone flagged on the
-plan in most wells. The ±0.5 ppg truth band and the transition (up to
+plan in half the wells. The ±0.5 ppg truth band and the transition (up to
 1.5 ppg more) make the forecast less trustworthy than on Esker, and the 10k
 BOP is what lets the kill hold.
 
@@ -151,10 +150,11 @@ As built (balance probe, 18 Dec 2026): the first templates set the
 intermediate casing in ordinary shale and a careful driver lost five of
 eight wells, every time because the kill mud broke that shoe. So the well
 checker now proves each section against the worst seed (`sectionCheck`,
-`docs/WELLS.md`), and every template seats its intermediate casing in a
-300 ft tight anhydrite (17 to 17.9 ppg fracture) above the transition.
+`docs/WELLS.md`), and the wells from `coldspring-03` on seat their
+intermediate casing in a 300 ft tight anhydrite (17 to 17.9 ppg fracture)
+above the transition.
 
-## 6. Senior driller## 6. Senior driller
+## 6. Senior driller
 
 Rank 3, from the existing line in `career.json` (5 wells as a driller and
 reputation 40, counted since the last promotion; a lost-time incident

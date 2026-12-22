@@ -29,8 +29,9 @@ driller's cabin in the game.
   squash-merge its own PRs once the **PR check** is green (Kelbo,
   17 Dec 2026). Never merge someone else's PR on a green check alone. Ask
   Kelbo when unsure.
-- Run `npm run check` before pushing: type check, tests, build and the
-  first-load size budget, the same steps as the PR check.
+- Run `npm run check` before pushing: type check, tests, build, the
+  first-load size budget, the layout check and the 3D window check, the same
+  steps as the PR check.
 - **Reuse first** (Kelbo, 20 Dec 2026, to keep code and token use lean).
   Before writing something new, look for what already does it: a helper in
   `src/` (sim formulas, `src/render/plume.ts`, `src/ui/format.ts` for units, the string
@@ -94,9 +95,15 @@ Pages on this public repo are free.
   Kelbo's OK. Allowed so far: the studio's assets host, this game's folder
   only (`https://assets.longlight.games/flarestack/`, Kelbo, 18 Dec 2026; files
   go in Jxstrr0/longlight-assets `files/flarestack/`, never deleted, a new name
-  per change, each with its credits row). The region music streams from it (`music/`, milestone 11). Also the daily
-  tour's leaderboard, this game's boards only
-  (`https://scores.longlight.games/v1/flarestack/`, Kelbo, 22 Dec 2026).
+  per change, each with its credits row): the rig packs, the region music and
+  the voices of crews B and C stream from it. The daily tour's leaderboard, this game's boards only
+  (`https://scores.longlight.games/v1/flarestack/`, Kelbo, 22 Dec 2026). The
+  studio's cloud saves, this game's only
+  (`https://saves.longlight.games/v1/flarestack/`), its Supporter check
+  (`https://account.longlight.games/api/me`), the old Doghouse address in a
+  frame, to bring old saves across (`https://doghouse.longlight.games`), and
+  the visit counts (`https://us.i.posthog.com`,
+  `https://static.cloudflareinsights.com`, `https://cloudflareinsights.com`).
 
 ## Names, storage and versions
 
@@ -137,12 +144,12 @@ Pages on this public repo are free.
 | Folder | What |
 | --- | --- |
 | `src/sim/` | Pure, seeded well model: clock, well (pressure, ECD), rock, kick, bit, hole, mud, money, rng |
-| `src/data/` | `tuning/*.json`, later `regions/`, `wells/`, `rigs.json`, `upgrades.json`, `strings/` |
+| `src/data/` | `tuning/*.json`, `regions.json`, `templates/`, `wells/`, `rigs.json`, `upgrades.json`, `strings/`, `news.json`, `rig/`, `voice/` |
 | `src/game/` | Career, contracts, plan screen logic, save code, save safety |
-| `src/render/` | 3D cab, rig floor, crew, weather, sky, quality tiers (from milestone 4) |
+| `src/render/` | 3D cab, rig floor, crew, weather, sky, quality tiers |
 | `src/ui/` | Panel, gauges, annunciator, radio strip, plan cards, kill sheet |
 | `src/audio/` | Cues from state changes, machinery layers, radio filter |
-| `scripts/` | Plain Node: credits, size check, later model packing and the balance bot |
+| `scripts/` | Plain Node: credits, size check, model packing, layout and 3D window checks, the balance bot |
 | `tests/` | Vitest: sim formulas, credits, UI strings, save codes |
 | `credits/` | The attribution ledger |
 | `docs/` | `STATUS.md` and notes on how systems work |

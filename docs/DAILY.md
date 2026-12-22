@@ -9,8 +9,8 @@ day, the same for every player, scored and kept on the phone.
   never moves with daylight time). `dailyDate()` in `src/game/daily.ts`.
 - **Which well**: Monday to Friday, an Esker Plains well (about 10 real
   minutes). Saturday and Sunday, a deeper weekend well from Coldspring
-  Foothills (about 20). The wells are taken in turn, so all eight Esker wells
-  come round in eight weekdays. The pools are in `src/data/tuning/daily.json`.
+  Foothills (about 20). The wells are taken in turn, so the eight Esker wells
+  in the daily pool come round in eight weekdays. The pools are in `src/data/tuning/daily.json`.
 - **The seed** is `daily-YYYY-MM-DD`, for both the generated well and the
   tour, so everyone gets the same rock, the same surprises and the same
   weather. The well's id ends `~daily-YYYY-MM-DD`, which is how a save knows
@@ -21,7 +21,7 @@ day, the same for every player, scored and kept on the phone.
 
 ## Playing it
 
-The pause card has a **Daily tour** group: today's well, your score if you've
+The pause card has a **Daily tour** page: today's well, your score if you've
 played it, your streak and the paint it earns next, your best score, and one
 button.
 

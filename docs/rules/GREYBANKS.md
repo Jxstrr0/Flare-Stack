@@ -4,7 +4,7 @@ Plan v2.1 asks for each region's signature troubles to be written down as
 formulas and tuning rows before they are built. This is Grey Banks', for
 milestone 11, with the two offshore rigs and the **Rig manager** rank that
 opens deep water. Frostbank, the other milestone 11 region, has its own
-page (`docs/rules/FROSTBANK.md`), and the region music is planned in
+page (`docs/rules/FROSTBANK.md`), and the region music is in
 `docs/MUSIC.md`. The numbers are starting values: the balance bot
 (`npm run balance`) settles them against the targets in section 11.
 
@@ -67,7 +67,7 @@ semi-submersible job needs a Rig manager ("Arctic and deepwater").
 | `maxDepthFt` | 25,000 | 30,000 | 25,000 / 30,000 ft |
 | `hookLoadKlb` | 1,000 | 1,250 | 1,000 / 1,250 klb |
 | `pumps` | 3 | 4 | 3 / 4 pumps |
-| `gpm` | 0 to 1,300 | 0 to 1,600 | 600 to 1,300 / 700 to 1,600 drilling |
+| `gpm` | 0 to 1,300 | 0 to 1,400 | 600 to 1,300 / 700 to 1,600 drilling |
 | `wobKlb` | 0 to 90 | 0 to 90 | |
 | `rpm` | 0 to 180 | 0 to 180 | |
 | `mudPpg` | 9.0 to 18.0 | 9.0 to 18.0 | |
@@ -81,7 +81,7 @@ semi-submersible job needs a Rig manager ("Arctic and deepwater").
 | `airGapFt` | 100 | 80 | deck to sea |
 | `dayRate` | $150,000 | $350,000 | plan v2.1: rig time up to $350k (semi-sub) a day |
 | `price` | $9,000,000 | $18,000,000 | game money, traded in like the triple |
-| `comesWith` | `autodriller`, `ironRoughneck`, `pvt`, `gasDetector` | the same, plus `heaveComp` | offshore rigs come fitted out |
+| `comesWith` | `autodriller`, `ironRoughneck`, `pvt`, `gasDetector` | the same (its heave compensator is part of the rig) | offshore rigs come fitted out |
 | `rank` | Toolpush | Rig manager | |
 
 **The jackup** stands on three legs on the seabed. Once it is jacked up the
@@ -94,9 +94,8 @@ rig. Two thin pipes run beside the riser, the **choke line** and the
 **kill line** (3 in inside), so that the well can be circulated with the
 BOP shut (section 6). The rig rises and falls with the swell (section 5).
 
-Each gets its own `hookload.json` row. Their 3D look (section 10) reuses
-the triple's bake with the lease swapped for the sea until the rig art is
-redone.
+Each gets its own `hookload.json` row. Their 3D look (section 10) has
+its own offshore bake.
 
 ## 3. The sea
 
@@ -110,8 +109,8 @@ Hs_k = monthMeanHsFt[month] × exp(x_k)                     (significant wave he
 ```
 
 Hs moves smoothly between blocks over the first hour of each. With a
-winter mean of 13 ft, about one block in nine is over 20 ft and about one
-in a hundred over 30 ft.
+January mean of 11 ft, about one block in 23 is over 20 ft and about one in
+500 over 30 ft.
 
 **The forecast.** The plan screen and the radio show a three-day weather
 outlook. The first 24 hours are the truth (the stream is drawn ahead at
@@ -185,7 +184,7 @@ jacking limit, at most 36 hours (`jackMaxHours`; past that Skarholt takes
 over the standby), at `moveShare` (0.5) of the day rate, paid by Sundog
 when the well is done. The plan screen shows the wait to expect in the
 well's month (the mean of 200 fixed draws): next to nothing in summer,
-about two and a half days in December.
+about a day in December.
 
 *As built (18 Dec 2026):* the first numbers (6 ft for 24 hours, no cap) had
 a winter jackup waiting a month to move, $2.25M of standby. The jackup
@@ -202,15 +201,15 @@ crane lift, a new crew task (`craneLift`, rolling `struckByLoad` or
 ## 5. Heave (the semi-submersible)
 
 The rig rises and falls with the swell. Its heave (crest to trough, ft) is
-a fraction of the wave height, `heave = raoHeave × Hs` (`raoHeave` 0.35: a
-13 ft winter sea heaves the rig about 4.5 ft), on a `heavePeriodS` (12 s)
+a fraction of the wave height, `heave = raoHeave × Hs` (`raoHeave` 0.35: an
+11 ft January sea heaves the rig about 3.9 ft), on a `heavePeriodS` (12 s)
 cycle.
 
-**The heave compensator** (`heaveComp`, standard on the semi) holds the
+**The heave compensator** (standard on the semi) holds the
 string still while drilling, but not perfectly:
 
 ```
-WOB swing     = ± compResidual × heave            (compResidual 0.8 klb per ft: ±3.6 klb in a winter sea)
+WOB swing     = ± compResidual × heave            (compResidual 0.8 klb per ft: ±3.1 klb in a January sea)
 bit wear      × (1 + heaveWear × heave)           (heaveWear 0.03 per ft)
 ```
 
@@ -226,7 +225,7 @@ pipeSpeedFtPerMin = π × heave / heavePeriodS × 60
 surgePsi          = surgeK × MW × pipeSpeedFtPerMin × MD / 1000 / (holeIn − pipeOdIn)
 ```
 
-with `surgeK` 0.014: about ±60 psi at 15,000 ft in a winter sea. Bottomhole
+with `surgeK` 0.014: about ±50 psi at 15,000 ft in a January sea. Bottomhole
 pressure swings by that amount every 12 seconds while the slips are set. In
 a narrow window that is enough to swab in a little gas or break down a weak
 shoe, so in a big sea the connection gas lamp tells the truth.
@@ -398,7 +397,9 @@ The day rates already make time expensive. On top:
 
 - A blowout offshore costs the repairs (`blowout.repairShare` of the rig's
   price, as everywhere) plus a spill clean-up (`offshore.spillDollars`,
-  $2,000,000) and twice the reputation hit (−60).
+  $2,000,000) and twice the reputation hit (−60). *The clean-up and the
+  doubled hit aren't built: today a blowout offshore costs the same as on
+  land.*
 - A bent riser (section 6) and a lost shallow-gas top hole cost what they
   cost in time and money; the well report lists each.
 - The incident report and the share card show the costs as they are.
@@ -544,8 +545,8 @@ call-out leaves it to the roll, with the crew's stars.
   hours long.
 - The blowout scene offshore: the spray, the crew clearing the floor to the
   lifeboats, then the fire, as on land.
-- Phone budget unchanged: under 50 draw calls and 6k triangles on every
-  tier (`docs/RIG.md`).
+- The phone budget is every rig's: 150 draw calls, and 400k triangles on
+  Full or 150k on Lite (`docs/RIG.md`).
 
 **As built** (`src/render/sea.ts`, `src/render/site.ts`, numbers in
 `render.json` `sea` and `site`):
@@ -567,7 +568,8 @@ call-out leaves it to the roll, with the crew's stars.
 - Day length follows `latitudeDeg` (60).
 - Offshore the scene uses fewer draw calls than the land rig and about 15k
   triangles, inside the render check's budget (it now opens both rigs).
-- Not built yet: the supply boat alongside in a crane lift, storm spray.
+- Not built yet: the supply boat coming alongside in a crane lift (it stands
+  off the rig).
 
 ## 11. Targets for the balance bot
 
@@ -616,4 +618,4 @@ location as the semi's answer to shallow gas; the spill cost and the
 doubled reputation hit offshore; the fleet's off-screen roll and the
 call-out; the third fleet slot at 40 wells and reputation 85 (plan v2.1's
 Rig manager row, read as the fleet's growth since Rig manager is the top
-rank); the 3D look reusing the triple's bake with the sea.
+rank); the 3D look (since redone with its own offshore bake).

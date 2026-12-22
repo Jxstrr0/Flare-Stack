@@ -7,7 +7,7 @@ read it and send it inputs. Every number it uses lives in
 ## Random numbers (`rng.ts`)
 
 sfc32 seeded by cyrb128, one named stream per system (`rock`, `kick`, `gas`,
-`noise`, `radio`, `bit`, `weather`, `incident`, `steer`, `sea`). A well's seed plus a stream name gives that stream,
+`noise`, `radio`, `bit`, `weather`, `incident`, `steer`, `sea`, `stuck`). A well's seed plus a stream name gives that stream,
 so the same seed always plays the same well, and extra draws in one system
 never change another. Each stream's state is four numbers, saved with the game.
 
@@ -29,7 +29,7 @@ never change another. Each stream's state is four numbers, saved with the game.
 | ICP | `ICP = SIDPP + P_SCR` | 300 + 600 = 900 psi in plan v2's example |
 | FCP | `FCP = P_SCR × KMW / MW` | 600 × 11.3 / 10.5 = 646 psi |
 | MAASP | `MAASP = (EMW_LOT − MW) × 0.052 × TVD_shoe` | 13.5 ppg leak-off, 10.5 ppg mud, 3,500 ft shoe: 546 psi |
-| Differential sticking | still over 2 min, over 1,500 psi against open permeable rock | |
+| Differential sticking | still over 2 min, over 300 psi against open permeable rock | |
 
 `readOpenHole` reads every open layer (below the casing shoe, above the bit)
 against the pressure in the hole, which the fluid column gives at any depth:
@@ -53,7 +53,7 @@ each column's capacity in bbl per ft.
 | Pressure at a depth | Surface pressure + the weight of every slug above (0.052 x density x height) + a share of the annular friction by depth |
 | Gas | Absolute pressure x volume stays the same (Boyle), so gas grows as it rises; with the pumps off it migrates up about 1,000 ft per game hour |
 | Losses | Mud leaves at the losing depth; with the pumps off the level in the annulus falls, which lowers bottomhole pressure |
-| Closed well | With the BOP shut, fluid only leaves through the choke. The well is slightly springy (each bbl squeezed in raises the pressure by 1 / (compressibility x liquid volume), about 190 psi per bbl at 8,000 ft), and much softer with gas in it. The surface pressure is solved each step so that what comes in matches what the choke lets out |
+| Closed well | With the BOP shut, fluid only leaves through the choke. The well is slightly springy (each bbl squeezed in raises the pressure by 1 / (compressibility x liquid volume), about 1,500 psi per bbl in a 4,800 ft single-rig hole), and much softer with gas in it. The surface pressure is solved each step so that what comes in matches what the choke lets out |
 | Choke | `P = MW x Q^2 / (12031 x A^2)`, the nozzle formula; the open area is 2 sq in x opening squared, so the fader is fine near closed |
 
 Neighbouring mud slugs within 0.02 ppg are blended, and a stack never holds
@@ -291,7 +291,7 @@ without a path stays vertical, with TVD equal to measured depth (MD) as before.
 | Soft-string drag | `F = mu x side load` | mu 0.2 in casing, 0.3 open hole in water-based mud, plus up to 50% more with a cuttings bed; side load is the string's weight in mud times sin(inclination) |
 | Rotating drag | 10% of `F` | turning the pipe frees most of the axial drag; sliding feels all of it |
 | Weight at the bit | `set weight - drag` | sliding in the lateral loses weight to drag; picking up reads the drag heavy on the weight indicator, slacking off light |
-| Torque | `F x pipe radius + bit torque` | bit torque `0.25 x WOB x bit diameter / 36` kft-lb; over the rig's limit (30 kft-lb) the top drive stalls until the torque at the set rotary is back under 90% of it |
+| Torque | `F x pipe radius + bit torque` | bit torque `0.25 x WOB x bit diameter / 36` kft-lb; over the rig's limit (30 kft-lb; the heavy rig 50) the top drive stalls until the torque at the set rotary is back under 90% of it |
 | Hole cleaning | minimum annular velocity by angle | 120 ft/min vertical, 200 at 30 degrees, 180 at 60 and over; past 30 degrees the pipe must turn at 100 rpm or more to stir the bed, and sliding leaves 2% of a bed per 100 ft |
 
 **Pressures use TVD, friction and volumes use MD.** Hydrostatic head adds up
@@ -376,7 +376,7 @@ On land `tour.sea` is null and nothing below happens.
 - **Pay** (`economy.ts`): on daywork the operator pays weather hours at cost
   (`economy.json` `weather.standbyShare`), outside par, the budget and the
   bonus. The jackup's wait to jack up on a new location
-  (`jackupMoveWait`, at most 72 hours, half the day rate) is paid by Sundog
+  (`jackupMoveWait`, at most 36 hours, half the day rate) is paid by Sundog
   when the well is done, in `finishWell`.
 - **Heave (the semi).** `heaveNowFt` is `raoHeave × Hs` on the semi, 0 on
   the jackup. While drilling, weight at the bit swings by
@@ -513,8 +513,6 @@ Lesson, legend and free-play wells have none.
   then 8.75 in (`holeInFor` in `plan.ts`): the casing job leaves the smaller
   annulus full of pit mud. Running casing doesn't change the string: the bit
   goes back in as it came out.
-- Casing points are fixed by the well file until the plan screen lets the
-  player move them (milestone 5).
 - Uses the browser's `Math.pow`, `Math.exp` and `Math.log`. They can differ in
   the last digit between browsers, which doesn't matter for saves (they store
   state, not replays). If shared replays or daily seeds ever need identical
@@ -566,7 +564,9 @@ Each step, in order:
     overbalance gives a spike a bottoms-up after the connection) and kick
     gas as it leaves the hole.
 11. The pit gauge reads the true gain (what came out less what was pumped)
-    every 30 s (no electronic sensors yet). Once a loss of 2 bbl or more has
+    every 30 s with electronic sensors (or managed pressure drilling).
+    Without them the derrickhand calls the level every 15 game minutes, to
+    the nearest 5 bbl (`upgrades.json` `pvt`). Once a loss of 2 bbl or more has
     stopped for 5 minutes of pumping, the derrickhand zeroes the count where
     it stopped, so the next kick shows at once (`zeroCuredLosses`). The
     floorhand calls a well that gives back over 4 bbl a minute more than the
@@ -579,7 +579,7 @@ Each step, in order:
     radio calls.
 
 Shut in, the pressures count as settled once the drillpipe gauge moves less
-than 3 psi a minute for 30 game seconds (or after 8 minutes, since migrating
+than 3 psi a minute for 30 game seconds (or after 20 minutes, since migrating
 gas keeps them creeping). Then SIDPP, SICP and kill mud weight are read.
 
 A shut-in never skips a job. A connection or bit trip it stops is kept
@@ -632,7 +632,7 @@ Plan v2's twelve lamps, thresholds in `src/data/tuning/alarms.json`:
 | DRAG | 20% | 30% | at red |
 | HOLE | 60% | 40% | no |
 | BIT | 25% life left | 10% | no |
-| CREW | a crew incident calls a stop-work (from milestone 6; dark until then) | | yes |
+| CREW | a freeze-up or steaming, or a hand down after a recordable | a stop-work | for a freeze-up warning |
 | TEMP | 275 °F | 300 °F | no |
 | COST | 90% of budget | 100% | no |
 | BOP | white while the BOP is closed (a status) | | no |
@@ -663,10 +663,11 @@ to read the gas.
 pore pressure against the 9.5 ppg start mud. `truthIsForecast` makes the
 rock exactly as forecast, so the lesson is the same on every seed.
 
-The toolpush stops the clock at five moments (`src/game/guide.ts`): the
-first connection (the pit gauge), the drilling break 12 ft into the sand
-(Flow check), the flow (Shut in), the kill sheet (the Kill tab) and the dead
-well (Open up). A flow check there sees flow (about 0.5 bbl in its 15
-minutes); shut in near 3 bbl, SIDPP is about 47 psi and the kill mud
+The toolpush has a card for each step in `GUIDE_ORDER`
+(`src/game/guide.ts`), from the pumps and the rotary through the first
+connection, the drilling break and the flow to the kill, one move at a time.
+The clock stops under a card, except on the hands-on steps (`HANDS_ON`),
+where it runs until the player has done it. A flow check there sees flow
+(about 0.5 bbl in its 15 minutes); shut in near 3 bbl, SIDPP is about 47 psi and the kill mud
 10.0 ppg, one circulation by wait and weight. After the guided tour the next
 well is the practice well; the pause card's Next well choice brings it back.

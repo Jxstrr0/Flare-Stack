@@ -3,8 +3,8 @@
 # Runs on every push to main (so merging a PR is the deploy), or by hand from
 # the Actions tab ("Run workflow"). Each run:
 #   1. runs the same steps as the PR check (type check, tests, build, size
-#      budget, layout check) and STOPS if any fails, so the live game keeps the last
-#      version that worked,
+#      budget, layout check, 3D window check) and STOPS if any fails, so the
+#      live game keeps the last version that worked,
 #   2. publishes the built game (the dist folder) to Pages. If GitHub's
 #      publish step hiccups, it waits 30 seconds and tries once more before
 #      giving up.
