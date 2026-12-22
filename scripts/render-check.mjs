@@ -293,8 +293,9 @@ async function main() {
       // Rig move day (docs/MOVE.md): the single's, the heaviest of them, up to
       // the loads rolling out past the camera, then Skip to the cab.
       const { context, page, errors } = await open(browser, '?perf=1&gfx=lite&scene=rigMove');
-      await waitForRig(page);
+      // Spud before the rig has loaded: the move waits for it.
       await page.locator('.plan button:has-text("Spud")').click();
+      await waitForRig(page);
       const moving = await page.locator('.screen[data-scene="move"]').waitFor({ timeout: 10_000 }).then(() => true, () => false);
       // With no pack there is no rig to take apart, and the well just starts.
       if (moving) {

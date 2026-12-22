@@ -7,6 +7,8 @@ import tuning from '../../data/tuning/move.json';
 import type { Shot } from '../shot';
 
 const T = tuning;
+/** The longest a move waits for its rig to load, seconds. */
+export const MOVE_WAIT_S = T.waitS;
 export type ShotName = keyof typeof T.shots;
 export type MoveKind = 'full' | 'short';
 /** How the rig gets to its next well. */
