@@ -17,6 +17,7 @@
 
 import { annularVelocityFtMin, pastEdge } from '../sim/drilling';
 import type { Lesson } from '../sim/data';
+import { kickNeedsMud } from '../sim/killtour';
 import { dragPct, edgeNow, getWell, holeNow, type TourState } from '../sim/tour';
 import alarms from '../data/tuning/alarms.json';
 import drilling from '../data/tuning/drilling.json';
@@ -102,7 +103,8 @@ function sign(id: TipId, tour: TourState): boolean {
       // Open until the trip brings a new bit (the trip itself is the answer).
       return tour.bit.lifePct <= drilling.calls.bitPct;
     case 'losses':
-      return live.lossBblMin * 60 >= tuning.lossBblPerHour;
+      // Not while a kick needs the mud's weight: this tip says to lighten it.
+      return live.lossBblMin * 60 >= tuning.lossBblPerHour && !kickNeedsMud(tour);
   }
 }
 

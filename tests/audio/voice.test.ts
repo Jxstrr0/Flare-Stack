@@ -31,6 +31,11 @@ const NOT_VOICED = [
   'radio.chokeFlowing',
   // The toolpush on a kick left open (Kelbo, 21 Dec 2026), kept as text.
   'radio.kickOpen',
+  // Losses while a kick needs the mud's weight (AI playtest, 22 Dec 2026): the recorded lines say to cut it.
+  'radio.pitLossHold',
+  'radio.gasLosing',
+  'radio.nearFracHold',
+  'radio.lossesHold',
   // Frostbank (milestone 11): the ice road and the cold rule, kept as text (Kelbo, 18 Dec 2026: voice stays modest).
   'radio.roadSoftening',
   'radio.roadGone',

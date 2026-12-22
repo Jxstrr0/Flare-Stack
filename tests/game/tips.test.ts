@@ -106,6 +106,12 @@ describe("the lesson wells", () => {
     expect(tour.live.lossBblMin * 60).toBeGreaterThanOrEqual(
       tuning.lossBblPerHour,
     );
+    // The tip says to lighten the mud, so it stays quiet while a kick is in the hole.
+    const tips = createTips(tour)!;
+    updateTips(tips, { ...tour, mode: "shutIn", shutIn: { ...tour.shutIn, announced: false } }, {});
+    expect(tips.open.some((o) => o.id === "losses")).toBe(false);
+    updateTips(tips, tour, {});
+    expect(tips.open.some((o) => o.id === "losses")).toBe(true);
     // Eased pumps take the rate down at once; lighter mud stops it once it's round.
     play(tour, { ...heavy, gpm: 500 }, 0.05);
     expect(tour.live.lossBblMin * 60).toBeLessThan(tuning.lossBblPerHour);

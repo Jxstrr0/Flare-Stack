@@ -126,6 +126,20 @@ export function trackOpenKick(state: TourState): void {
   say(state.radio, state.seconds, 'toolpush', 'radio.kickOpen', 'danger', {}, 0);
 }
 
+/**
+ * Whether lighter mud would let a kick in (again), as far as the crew knows:
+ * the well is kicking with no kill sheet read yet, or the pits are no heavier
+ * than the kill mud this hole's last kick asked for. While it holds, nobody
+ * answers lost returns with "cut the weight": a badly choked kill breaks down
+ * the shoe, and the crew used to ask for kill mud and lighter mud at once
+ * (AI playtest, 22 Dec 2026). Casing set past the kick clears it.
+ */
+export function kickNeedsMud(state: TourState): boolean {
+  if (openIgnoredKick(state) || (state.mode === 'shutIn' && !state.shutIn.announced)) return true;
+  const sheet = state.killSheet;
+  return sheet !== null && sheet.depthFt > state.shoe.ft && state.mud.ppg <= sheet.mixPpg + wellTuning.kill.weightTolerancePpg;
+}
+
 /** The toolpush fills in the kill sheet from the settled shut-in pressures. */
 export function fillKillSheet(state: TourState, sizeBbl: number): void {
   const geo = geometryOf(state);

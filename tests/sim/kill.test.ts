@@ -14,7 +14,7 @@ import {
   type KillSheet,
 } from '../../src/sim/kill';
 import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
-import { gaugesDead, kickReport, killedAndDead } from '../../src/sim/killtour';
+import { gaugesDead, kickNeedsMud, kickReport, killedAndDead } from '../../src/sim/killtour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -302,6 +302,25 @@ describe('kills in the tour (by-the-book bot)', () => {
     for (let i = 0; i < 30; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: 10.9, chokeOpen: 0.1 }, 1);
     expect(s.live.casingPsi).toBeGreaterThan(sheet.sicpPsi + 50);
     expect(s.radio.calls.some((c) => c.key === 'radio.killStartHigh')).toBe(true);
+  });
+
+  it('never asks for lighter mud after a choked kill breaks the shoe while the kick needs its weight', () => {
+    const { s, sheet } = kickAndShutIn('rep-1');
+    const from = s.radio.calls.at(-1)!.id;
+    for (let i = 0; i < 1200; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: slowRateGpm(), mudTargetPpg: 10.9, chokeOpen: 0.12 }, 1);
+    const keys = s.radio.calls.filter((c) => c.id > from).map((c) => c.key);
+    expect(keys).toContain('radio.shoeBroken');
+    expect(keys).toContain('radio.lossesHold');
+    expect(keys).toContain('radio.pitLossHold');
+    for (const cut of ['radio.losses', 'radio.pitLoss', 'radio.nearFrac']) expect(keys).not.toContain(cut);
+    // Mud well over the kill weight can come down; casing past the kick settles it too.
+    expect(kickNeedsMud(s)).toBe(true);
+    s.mud.ppg = sheet.mixPpg + 0.3;
+    expect(kickNeedsMud(s)).toBe(false);
+    s.mud.ppg = sheet.mixPpg;
+    s.shoe.ft = sheet.depthFt;
+    s.mode = 'drilling';
+    expect(kickNeedsMud(s)).toBe(false);
   });
 
   it('calls a drift once, not every few seconds, and again after it has come back', () => {
