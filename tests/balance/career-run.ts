@@ -18,7 +18,7 @@
 // - waits out spring breakup when the board is empty, and leaves call-outs
 //   to the crew (the call-out tour is its own test).
 
-import { kickReport } from '../../src/sim/tour';
+import { kickReport } from '../../src/sim/killtour';
 import { templateById } from '../../src/sim/templates';
 import { forgetSavedWells, RIGS, type RigId } from '../../src/sim/data';
 import {

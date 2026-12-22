@@ -8,7 +8,9 @@
 import { wallClock } from '../sim/clock';
 import type { Incident } from '../sim/incidents';
 import type { KickGrade, KickRecord } from '../sim/kill';
-import { getWell, inZonePct, kickReport, spent, type LostReason, type TourState } from '../sim/tour';
+import { getWell, spent, type LostReason, type TourState } from '../sim/tour';
+import { kickReport } from '../sim/killtour';
+import { inZonePct } from '../sim/pathtour';
 import { parFor } from '../sim/plan';
 import type { Settlement } from './economy';
 

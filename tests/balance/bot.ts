@@ -35,7 +35,7 @@ import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem } f
 import { act, createTour, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle, type Settlement } from '../../src/game/economy';
 import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
-import { kickReport } from '../../src/sim/tour';
+import { kickReport } from '../../src/sim/killtour';
 import type { ContractType } from '../../src/sim/plan';
 
 export const DRIVERS = ['careful', 'greedy', 'beginner', 'killer'] as const;
