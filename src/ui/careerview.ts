@@ -29,6 +29,7 @@ import {
   wellForOffer,
   type Career,
   type CareerChange,
+  type CareerWell,
   type RankId,
   type CrewSkill,
   type Hire,
@@ -157,12 +158,22 @@ export interface CareerView {
   date: string;
   /** Between wells: the crew's days off after the last well, or null. */
   daysOff: string | null;
+  /** Every well of the career so far, the newest first (null before the first). */
+  past: PastWells | null;
   /** Spring breakup: the dispatcher's call a week ahead, or the bans on with the Wait out button; null otherwise. */
   breakup: { line: string; wait: ShopButton | null; waited?: string } | null;
   /** The rig the player sits in, at the top of the Rigs list, with its Name and paint button. */
   rig: { uid: number; rig: RigId; name: string; title: string; paint: RigPaintButton };
   /** The Company card, a Rig manager's: the training yard and community sponsorships (src/game/company.ts). */
   company: CompanyCard | null;
+}
+
+/** The Past wells list on the Overview. */
+export interface PastWells {
+  title: string;
+  /** Wells handed over, lost and suspended, and the profit in all. */
+  sum: string;
+  wells: { outcome: string; level: 'ok' | 'warn' | 'danger'; line: string }[];
 }
 
 /** The Company card. */
@@ -286,7 +297,52 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     daysOff: change?.lull
       ? t(change.walking ? 'career.between.daysOffPad' : 'career.between.daysOff', { days: num(Math.round(change.lull)) })
       : null,
+    past: pastWells(career, f),
     breakup: breakupCard(career, f),
+  };
+}
+
+/** The most past wells listed: a long career has hundreds, and each name is worked out from its seed. */
+const PAST_LISTED = 40;
+const OUTCOME_LEVEL = { handedOver: 'ok', suspended: 'warn', lost: 'danger' } as const;
+
+/** The career's log in words (Kelbo, 22 Dec 2026). */
+export function pastWells(career: Career, f: Formatter): PastWells | null {
+  const { log } = career;
+  if (log.length === 0) return null;
+  const count = (outcome: CareerWell['outcome']): string => num(log.filter((w) => w.outcome === outcome).length);
+  const signed = (n: number, text: string): string => (n > 0 ? `+${text}` : text);
+  const sum = t('career.past.sum', {
+    handedOver: count('handedOver'),
+    lost: count('lost'),
+    suspended: count('suspended'),
+    money: f.money(log.reduce((all, w) => all + w.profit, 0)),
+  });
+  return {
+    title: t('career.past.title', { n: num(log.length) }),
+    sum: log.length > PAST_LISTED ? `${sum} ${t('career.past.latest', { n: num(PAST_LISTED) })}` : sum,
+    wells: log
+      .slice(-PAST_LISTED)
+      .reverse()
+      .map((w) => ({
+        outcome: tDynamic(`career.past.${w.outcome}`),
+        level: OUTCOME_LEVEL[w.outcome],
+        line: [
+          t('career.past.line', {
+            well: wellNameOf(w.wellId),
+            contract: tDynamic(`contract.${w.contract}`).toLowerCase(),
+            money: signed(w.profit, f.money(w.profit)),
+            rep: signed(w.reputationChange, num(w.reputationChange)),
+            date: dateText(w.day),
+          }),
+          w.kicksKilled ? t(w.kicksKilled === 1 ? 'career.past.kick' : 'career.past.kicks', { n: num(w.kicksKilled) }) : '',
+          w.lostTime > 0 ? t('career.fleet.report.lostTime') : w.recordables > 0 ? t('career.fleet.report.recordable') : '',
+          w.offScreen ? t('career.past.fleet', { name: rigName(career.looks, w.offScreen.uid) }) : '',
+          w.assisted ? t('career.past.assisted') : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      })),
   };
 }
 

@@ -89,11 +89,27 @@ export function hasProgress(seconds: number): boolean {
   return seconds >= saveTuning.progressSeconds;
 }
 
-/** Should the quiet backup reminder show? Only with real progress, and no backup for a while. */
-export function backupReminderDue(progress: boolean, last: number | null, now: number): boolean {
+/** What appleMayClear reads of the browser. */
+type AppleNavigator = Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & { standalone?: boolean };
+
+/**
+ * True in a browser on an iPhone or iPad, which deletes what a site stored
+ * after seven days of browsing without a visit to it. A game opened from the
+ * Home Screen is let off (navigator.standalone, Apple's own flag), but keeps
+ * saves of its own. WebKit's rule, checked 22 Dec 2026:
+ * https://webkit.org/tracking-prevention/
+ */
+export function appleMayClear(nav: AppleNavigator | undefined = globalThis.navigator): boolean {
+  if (!nav || nav.standalone === true) return false;
+  // An iPad calls itself a Mac; no Mac has a touch screen.
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+}
+
+/** Should the quiet backup reminder show? Only with real progress, and no backup for a while (sooner on an iPhone's browser). */
+export function backupReminderDue(progress: boolean, last: number | null, now: number, apple = false): boolean {
   if (!progress) return false;
   if (last === null) return true;
-  return now - last >= saveTuning.backupReminderDays * DAY_MS;
+  return now - last >= (apple ? saveTuning.appleReminderDays : saveTuning.backupReminderDays) * DAY_MS;
 }
 
 /** "today", "yesterday", "5 days ago" or "never". */

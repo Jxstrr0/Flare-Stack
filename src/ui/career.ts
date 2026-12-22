@@ -231,11 +231,16 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   // (a fleet rig's call-out first, then the money and the record), Shop,
   // Rigs, Crew and Jobs. The tabs stay at the top of the card as a tab
   // scrolls; on a wide screen they stand down the left side.
+  // Every well so far, folded away under the record.
+  const pastTitle = el('summary', {});
+  const pastSum = el('p', { class: 'overlay__fine' });
+  const pastList = el('ul', { class: 'report__kicks' });
+  const past = el('details', { class: 'report__explainer', hidden: true }, [pastTitle, pastSum, pastList]);
   const tabs = createTabs<CareerTab>(
     'career',
     t('career.tabs'),
     [
-      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, mapTitle, map.root] },
+      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, mapTitle, map.root, past] },
       { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
       { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
       { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
@@ -378,6 +383,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     between.hidden = onWell;
     nextJobAllowed = !onWell;
     nextJob.hidden = onWell || tabs.current() === 'job';
+    past.hidden = view.past === null;
+    setText(pastTitle, view.past?.title ?? '');
+    setText(pastSum, view.past?.sum ?? '');
+    pastList.replaceChildren(
+      ...(view.past?.wells ?? []).map((w) => el('li', {}, [el('span', { class: 'report__grade', 'data-level': w.level }, [w.outcome]), el('span', {}, [w.line])])),
+    );
     breakupLine.hidden = view.breakup === null;
     setText(breakupLine, view.breakup?.line ?? '');
     const wait = view.breakup?.wait;

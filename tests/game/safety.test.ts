@@ -6,6 +6,7 @@ import { decodeSaveCode, encodeSaveCode } from '../../src/game/save/code';
 import {
   backupAgeText,
   backupFileName,
+  appleMayClear,
   backupReminderDue,
   backupText,
   hasProgress,
@@ -75,6 +76,20 @@ describe('the backup reminder', () => {
     expect(backupReminderDue(true, null, now)).toBe(true);
     expect(backupReminderDue(true, now - (saveTuning.backupReminderDays - 1) * DAY, now)).toBe(false);
     expect(backupReminderDue(true, now - saveTuning.backupReminderDays * DAY, now)).toBe(true);
+    // An iPhone's browser clears a site after 7 days, so the reminder comes sooner there.
+    expect(saveTuning.appleReminderDays).toBeLessThan(7);
+    expect(backupReminderDue(true, now - saveTuning.appleReminderDays * DAY, now)).toBe(false);
+    expect(backupReminderDue(true, now - saveTuning.appleReminderDays * DAY, now, true)).toBe(true);
+  });
+
+  it("knows an iPhone or iPad's browser from the Home Screen game and from everything else", () => {
+    const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1';
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15';
+    expect(appleMayClear({ userAgent: iPhone, maxTouchPoints: 5, standalone: false })).toBe(true);
+    expect(appleMayClear({ userAgent: iPhone, maxTouchPoints: 5, standalone: true })).toBe(false);
+    expect(appleMayClear({ userAgent: mac, maxTouchPoints: 5 })).toBe(true); // an iPad
+    expect(appleMayClear({ userAgent: mac, maxTouchPoints: 0 })).toBe(false);
+    expect(appleMayClear({ userAgent: 'Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile', maxTouchPoints: 5 })).toBe(false);
   });
   it('says how long ago in words', () => {
     expect(backupAgeText(null, now)).toBe('never');

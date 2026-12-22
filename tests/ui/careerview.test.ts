@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { newCareer, type Career, type CareerChange } from '../../src/game/career';
-import { careerView, type CareerView } from '../../src/ui/careerview';
+import { careerView, pastWells, type CareerView } from '../../src/ui/careerview';
 import { formatter } from '../../src/ui/format';
 
 function strings(value: unknown, out: string[] = []): string[] {
@@ -45,6 +45,25 @@ describe('the career screen', () => {
     expect(coldspring!.lines.join(' ')).toMatch(/needs the triple, which you can buy from Senior driller.*opens at 40\. You have 20/);
     expect(frostbank!.lines.join(' ')).toMatch(/Rig manager.*Last Road/);
     expect(finale!.lines).toEqual(['Legend wells handed over: 0 of 6.']);
+  });
+
+  it('lists the past wells, newest first, and keeps a long list short', () => {
+    const f = formatter('oilfield');
+    const fresh = newCareer('past');
+    expect(pastWells(fresh, f)).toBeNull();
+    const well: Career['log'][number] = { wellId: 'esker-02~a', contract: 'daywork', outcome: 'handedOver', profit: 15862, reputationChange: 4, recordables: 0, lostTime: 0, assisted: false, day: 1, kicksKilled: 2 };
+    const lost: typeof well = { ...well, wellId: 'esker-01~b', contract: 'footage', outcome: 'lost', profit: -20000, reputationChange: -12, lostTime: 1, assisted: true, day: 9 };
+    const career = { ...fresh, log: [well, lost] };
+    checkWords(careerView(career, f));
+    const past = pastWells(career, f)!;
+    expect(past.title).toBe('Past wells (2)');
+    expect(past.sum).toBe('1 handed over, 1 lost, 0 suspended. -$4,138 in all.');
+    expect(past.wells.map((w) => [w.outcome, w.level])).toEqual([['Lost', 'danger'], ['Handed over', 'ok']]);
+    expect(past.wells[0]!.line).toMatch(/footage\. -\$20,000, reputation -12\. .* Assisted\.$/);
+    expect(past.wells[1]!.line).toMatch(/\d\d-\d\d, daywork\. \+\$15,862, reputation \+4\. .* 2 kicks killed clean\.$/);
+    const long = pastWells({ ...fresh, log: Array.from({ length: 300 }, () => well) }, f)!;
+    expect(long.wells).toHaveLength(40);
+    expect(long.sum).toContain('The latest 40 are here.');
   });
 
   it('works in metric too', () => {

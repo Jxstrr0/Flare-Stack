@@ -91,6 +91,7 @@ import { moveSavesIn } from './game/save/moved';
 import { encodeSaveCode } from './game/save/code';
 import {
   backupFileName,
+  appleMayClear,
   backupReminderDue,
   backupText,
   hasProgress,
@@ -265,8 +266,10 @@ async function boot(): Promise<void> {
     const now = Date.now();
     if (store && store.kind !== 'none') screen.showSlots(allSlots(), slot, now);
     const last = lastBackupAt();
+    // A cloud copy counts as a backup too.
+    const backed = cloud.state.on ? Math.max(last ?? 0, cloud.state.last) || null : last;
     const progress = allSlots().some((r) => hasProgress(r.save.tour.seconds));
-    screen.showBackup({ last, kept: await storageKept(), due: backupReminderDue(progress, last, now), now });
+    screen.showBackup({ last, kept: await storageKept(), due: backupReminderDue(progress, backed, now, appleMayClear()), now });
   }
   /** Replaces the tour being played (a slot, a code or a backup), paused. */
   function replaceTour(next: Session): void {
