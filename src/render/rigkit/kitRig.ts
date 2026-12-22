@@ -274,11 +274,6 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     owned.push(mesh.geometry);
   });
   group.updateMatrixWorld(true);
-  const meshes: THREE.Mesh[] = [];
-  group.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-  });
-
   return {
     group,
     manifest,

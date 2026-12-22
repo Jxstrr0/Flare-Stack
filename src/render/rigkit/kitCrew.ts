@@ -27,7 +27,8 @@ import { angleTo, FLAT, Gait, newFoot, type Foot } from '../gait';
 import { Glide, smooth } from '../pose';
 import { createBody, type Body } from './body';
 import { loadModel } from './pack';
-import { kitSizes, rampRun, type KitStyle } from './style';
+import type { PipeScene } from './pipework';
+import { kitSizes, mastHalfAt, rampRun, type KitStyle } from './style';
 
 const K = tuning.crew;
 const D = K.derrickhand;
@@ -132,16 +133,16 @@ export function derrickPath(style: KitStyle): DerrickPath {
   const k = kitSizes(style);
   const ground = -k.floorHeight;
   const y = k.rackingBoardY;
-  const half = k.mastBaseHalf + (k.mastTopHalf - k.mastBaseHalf) * (y / k.mastHeight);
+  const half = mastHalfAt(style, y);
   const leg = -k.mastBaseHalf;
   const lx = leg + D.ladder[0]!;
   const lz = leg + D.ladder[1]!;
   const door = -k.floorHalf - 0.2;
   const points: Vec3[] = [
     [D.offAt[0]!, ground + CATWALK_M, door - rampRun(style) + D.offAt[1]!],
-    [0, ground + CATWALK_M, door - rampRun(style)], // the foot of the ramp
-    [0, -0.2, door], // the top of the V-door ramp
-    [0, 0, leg - 1.1], // on the floor, outside the mast
+    [D.rampX, ground + CATWALK_M, door - rampRun(style)], // the foot of the ramp, to the side of any pipe on it
+    [D.rampX, -0.2, door], // the top of the V-door ramp
+    [D.rampX, 0, leg - 1.1], // on the floor, outside the mast
     [leg - 1.2, 0, leg - 1.1], // round the leg
     [leg - 1.2, 0, leg + 1.1],
     [lx, 0, leg + 1],
@@ -221,7 +222,9 @@ function createDerrickhand(path: DerrickPath): {
   readonly s: number;
   /** Where they stand, on their feet (null on the ladder). */
   readonly at: Vec3 | null;
-  update(up: boolean, topShare: number, dt: number, still: boolean): BodyPose | null;
+  /** Where their hands are on the rope, while they work at the board. */
+  readonly hands: THREE.Vector3 | null;
+  update(up: boolean, rope: PipeScene['rope'], dt: number, still: boolean): BodyPose | null;
   /** The escape: hanging on the line or sliding down the ladder is a pose, on their feet it's the run (their Runner). */
   escape(run: Runner, dt: number): BodyPose | null;
   /** The well is behind them: off the rig. */
@@ -242,7 +245,6 @@ function createDerrickhand(path: DerrickPath): {
   let climbing = false;
   /** How far each foot's rung is from the height they are at. */
   let offRung: [number, number] = [0, 0];
-  let sincePipe = 9;
 
   // The walkways under their feet: the path's own height at the nearest place on it.
   const ground = (x: number, z: number): { x: number; y: number; z: number } => {
@@ -320,12 +322,15 @@ function createDerrickhand(path: DerrickPath): {
     get at() {
       return climbing ? null : ([gait.x, ground(gait.x, gait.z).y, gait.z] as Vec3);
     },
+    get hands() {
+      return s === total && !climbing && pose.hold > 0.5 ? pose.grips[0].at : null;
+    },
     gone() {
       s = 0;
       climbing = false;
       slide.snap(0);
     },
-    update(up, topShare, dt, still) {
+    update(up, rope, dt, still) {
       const goal = up ? total : 0;
       if (still) {
         s = goal;
@@ -372,31 +377,29 @@ function createDerrickhand(path: DerrickPath): {
       const [x, y, z] = alongPath(points, s);
       const atEnd = s === stop;
       const onBoard = atEnd && stop === total;
-      sincePipe = topShare > 0.85 ? 0 : sincePipe + dt;
-      const toPipe = sincePipe < 0.6;
-      const rack = onBoard && !toPipe;
-      const heading = onBoard ? (rack ? -Math.PI / 2 : 0) : atEnd ? -Math.PI / 2 : Math.atan2(x - gait.x, z - gait.z);
+      // At the board they face the stand they have a rope on, or the well.
+      const heading = onBoard ? (rope ? Math.atan2(rope.at[0] - gait.x, rope.at[2] - gait.z) : 0) : atEnd ? -Math.PI / 2 : Math.atan2(x - gait.x, z - gait.z);
       // Until the end, the point ahead keeps moving: they step for where they will be.
       const far = Math.hypot(x - gait.x, z - gait.z);
       // Shorter steps up and down the ramp.
       const grade = far > 0.1 ? Math.abs(y - ground(gait.x, gait.z).y) / far : 0;
       const mps = pace.step(D.walkMPerS * (1 - D.rampSlows * grade), dt);
       const on = atEnd || far < 1e-6 ? 0 : mps / far;
-      gait.step({ x: rack ? x - D.rackStepM : x, z, heading, speed: mps, vx: (x - gait.x) * on, vz: (z - gait.z) * on }, dt);
+      gait.step({ x, z, heading, speed: mps, vx: (x - gait.x) * on, vz: (z - gait.z) * on }, dt);
       if (atEnd && !onBoard && far < 0.04 && gait.speed < 0.05) {
         if (stop === 0) return null;
         climbing = true;
         speed.snap(0);
       }
-      // At the board: hands out to the stand as it comes up past them, and with it round to the fingers.
+      // At the board: hands on the rope as they pull a stand in or let it out.
       const { x: gx, z: gz, heading: gh } = gait;
       const floor = gait.feet[0].floor;
-      pose.hold = hold.step(onBoard && sincePipe < 2.2 ? 1 : 0, dt);
+      pose.hold = hold.step(onBoard && rope ? 1 : 0, dt);
       grip(gx, gz, gh, 0.5, 0.06, [floor + 1.35, floor + 1.15], 0.8);
       pose.gait = gait;
       pose.snug = 0;
       pose.lean = 0;
-      if (onBoard) pose.look.set(rack ? gx - 1 : 0, path.boardY + 1.4, rack ? gz : 0);
+      if (onBoard) rope ? pose.look.fromArray(rope.at) : pose.look.set(0, path.boardY + 1.4, 0);
       else pose.look.set(gx + Math.sin(gh) * 3, floor + 1.2, gz + Math.cos(gh) * 3);
       return pose;
     },
@@ -448,7 +451,14 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
   const climber = createDerrickhand(path);
   let derrick: Person | null = null;
   let up = false;
-  let topShare = 0;
+  /** The stand they have a rope on, and the rope. */
+  let rope: PipeScene['rope'] = null;
+  const ropeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 5).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: D.ropeColour }));
+  ropeMesh.visible = false;
+  group.add(ropeMesh);
+  owned.push(ropeMesh.geometry, ropeMesh.material);
+  const ropeEnd = new THREE.Vector3();
+  const tiedAt = new THREE.Vector3(0.38, path.boardY + 0.55, -path.half - D.standOut);
   let escaping: Runner | null = null;
 
   const paintHats = (): void => {
@@ -542,10 +552,21 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
     p.body.run(r, dt);
   }
 
+  /** The rope from the derrickhand's hands to the stand (tied to the board until they are up there); it goes out and comes back with `hold`. */
+  function drawRope(yes: boolean): void {
+    ropeMesh.visible = yes && !!rope && rope.hold > 0.02;
+    if (!rope || !ropeMesh.visible) return;
+    const from = climber.hands ?? tiedAt;
+    ropeEnd.copy(from).lerp(ropeMesh.position.fromArray(rope.at), rope.hold);
+    ropeMesh.scale.z = from.distanceTo(ropeEnd);
+    ropeMesh.position.lerpVectors(from, ropeEnd, 0.5);
+    ropeMesh.lookAt(ropeEnd);
+  }
+
   function moveDerrick(p: Person, dt: number, blowout: { crew: CrewMember[]; t: number } | null, still: boolean): void {
     if (!blowout) {
       escaping = null;
-      const b = climber.update(up, topShare, dt, still);
+      const b = climber.update(up, rope, dt, still);
       show(p, !!b);
       if (b) pose(p, b, dt);
       return;
@@ -577,10 +598,11 @@ export function createKitCrew(style: KitStyle = 'single'): Crew {
         else pose(p, h, step);
       });
       if (derrick) moveDerrick(derrick, step, blowout, still);
+      drawRope(!blowout);
     },
-    board(aloft, share) {
+    board(aloft, on) {
       up = aloft;
-      topShare = share;
+      rope = on;
     },
     aloft() {
       const m = derrickEscape(path, climber.s);

@@ -35,7 +35,8 @@
 // earlier ones seen, so a player who shuts in early skips "gain".
 
 import { slowRateGpm } from '../sim/kill';
-import { getWell, killOnSchedule, type TourState } from '../sim/tour';
+import { getWell, type TourState } from '../sim/tour';
+import { killOnSchedule } from '../sim/killtour';
 import guideTuning from '../data/tuning/guide.json';
 
 export type GuideId =

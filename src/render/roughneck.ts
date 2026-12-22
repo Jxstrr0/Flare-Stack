@@ -87,10 +87,12 @@ function slab(w: number, h: number, d: number, at: THREE.Vector3, surface: Surfa
   return shape.place(shape.box(w, h, d, Math.max(w, h, d) > 0.4 ? 0.012 : 0), surface, { at: at.toArray(), worn });
 }
 /** A pin, drum or bar along an axis, its middle at `at`. */
-function rod(r: number, long: number, at: THREE.Vector3, axis: 'x' | 'y' | 'z', surface: Surface, sides = 7, worn = 0): THREE.BufferGeometry {
+function rod(r: number, long: number, at: THREE.Vector3, axis: 'x' | 'y' | 'z', surface: Surface, sides = 7, open = false): THREE.BufferGeometry {
   const turn = axis === 'x' ? ([0, 0, -Math.PI / 2] as const) : axis === 'z' ? ([Math.PI / 2, 0, 0] as const) : undefined;
-  return shape.place(shape.rod(r, long, sides), surface, { at: at.toArray(), worn, ...(turn ? { turn } : {}) });
+  return shape.place(shape.rod(r, long, sides, r, open), surface, { at: at.toArray(), ...(turn ? { turn } : {}) });
 }
+/** A rod without its two ends, for one whose ends are buried in something: half the triangles. */
+const sleeve = (r: number, long: number, at: THREE.Vector3, axis: 'x' | 'y' | 'z', surface: Surface, sides: number): THREE.BufferGeometry => rod(r, long, at, axis, surface, sides, true);
 /** A plate cut to an outline: upright ([x, y] points, `at` its z) or lying flat ([x, z] points, `at` its y). Its cut edges are worn. */
 function plate(outline: readonly (readonly [number, number])[], thick: number, lie: 'z' | 'y', at: number, surface: Surface): THREE.BufferGeometry {
   const g = shape.plate(lie === 'z' ? outline : outline.map(([x, z]) => [x, -z] as const), thick);
@@ -112,12 +114,12 @@ export interface Roughneck {
 function addBase(w: Steelwork): void {
   const x = OUT;
   w.add(P.Base, slab(0.94, 0.05, 0.94, v(x, 0.025, 0), 'dark'));
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
     w.add(P.Base, rod(0.02, 0.035, v(x + Math.cos(a) * 0.38, 0.065, Math.sin(a) * 0.38), 'y', 'steel', 5));
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.add(P.Base, rod(0.03, 0.05, v(x + sx * 0.4, 0.07, sz * 0.4), 'y', 'steel', 5));
-  w.add(P.Base, rod(0.33, 0.1, v(x, 0.1, 0), 'y', 'steel', 16), rod(0.34, 0.03, v(x, 0.165, 0), 'y', 'grease', 16), rod(0.3, 0.12, v(x, 0.24, 0), 'y', 'orange', 16));
+  w.add(P.Base, rod(0.33, 0.1, v(x, 0.1, 0), 'y', 'steel', 14), sleeve(0.34, 0.03, v(x, 0.165, 0), 'y', 'grease', 14), rod(0.3, 0.12, v(x, 0.24, 0), 'y', 'orange', 14));
   w.add(P.Base, slab(0.42, 0.62, 0.4, v(x, 0.6, 0), 'orange'));
   // The cheeks that carry the shoulder pin and the levelling rod's pin.
   for (const s of [-1, 1]) {
@@ -129,8 +131,8 @@ function addBase(w: Steelwork): void {
   // The folding cylinder's foot, and the valve bank and its lines on the back.
   w.add(P.Base, slab(0.14, 0.12, 0.1, LIFT_FOOT.clone().add(v(0.06, 0, 0)), 'steel'), rod(0.03, 0.2, LIFT_FOOT, 'z', 'bright', 7));
   w.add(P.Base, slab(0.14, 0.34, 0.34, v(x + 0.27, 0.72, 0), 'steel'));
-  for (let i = 0; i < 4; i++) w.add(P.Base, rod(0.025, 0.12, v(x + 0.38, 0.6 + i * 0.08, -0.09), 'x', 'dark', 6), rod(0.025, 0.12, v(x + 0.38, 0.6 + i * 0.08, 0.09), 'x', 'dark', 6));
-  for (const z of [-0.06, 0, 0.06]) w.add(P.Base, tube([v(x + 0.3, 0.86, z), v(x + 0.36, 1.05, z), v(x + 0.3, 1.2, z), v(x + 0.18, 1.24, z)], 0.02, 'rubber', 6, 5));
+  for (let i = 0; i < 4; i++) w.add(P.Base, rod(0.025, 0.12, v(x + 0.38, 0.6 + i * 0.08, -0.09), 'x', 'dark', 5), rod(0.025, 0.12, v(x + 0.38, 0.6 + i * 0.08, 0.09), 'x', 'dark', 5));
+  for (const z of [-0.06, 0, 0.06]) w.add(P.Base, tube([v(x + 0.3, 0.86, z), v(x + 0.36, 1.05, z), v(x + 0.3, 1.2, z), v(x + 0.18, 1.24, z)], 0.02, 'rubber', 5, 4));
   w.add(P.Base, tube([v(x + 0.34, 0.6, 0.1), v(x + 0.5, 0.3, 0.16), v(x + 0.6, 0.06, 0.3), v(x + 1.0, 0.04, 0.5)], 0.028, 'rubber', 7, 4));
   w.add(P.Base, tube([v(x + 0.34, 0.6, 0.02), v(x + 0.52, 0.3, 0.06), v(x + 0.66, 0.06, 0.16), v(x + 1.04, 0.04, 0.36)], 0.028, 'rubber', 7, 4));
 }
@@ -144,18 +146,18 @@ function addArm(w: Steelwork): void {
   // The lower link: two deep plates outside, tied by cross tubes.
   for (const s of [-1, 1]) {
     w.add(P.Lower, plate(linkSide(0.075, 0.115), 0.035, 'z', s * 0.22, 'orange'));
-    for (const x of [0, LINK]) w.add(P.Lower, rod(0.085, 0.05, v(x, 0, s * 0.22), 'z', 'steel', 10));
+    for (const x of [0, LINK]) w.add(P.Lower, rod(0.085, 0.05, v(x, 0, s * 0.22), 'z', 'steel', 8));
     w.add(P.RodLower, rod(0.02, LINK, v(LINK / 2, 0, s * 0.3), 'x', 'steel', 6));
-    for (const x of [0, LINK]) w.add(P.RodLower, rod(0.042, 0.035, v(x, 0, s * 0.3), 'z', 'steel', 7));
+    for (const x of [0, LINK]) w.add(P.RodLower, rod(0.042, 0.035, v(x, 0, s * 0.3), 'z', 'steel', 5));
   }
   for (const f of [0.26, 0.74]) w.add(P.Lower, rod(0.045, 0.42, v(LINK * f, 0, 0), 'z', 'orange', 7));
   w.add(P.Lower, rod(0.03, 0.42, v(LINK * LIFT_ON, -0.06, 0), 'z', 'bright', 7));
   // The upper link folds down between them: a box girder.
   for (const s of [-1, 1]) {
     w.add(P.Upper, plate(linkSide(0.065, 0.1), 0.03, 'z', s * 0.13, 'orange'));
-    for (const x of [0, LINK]) w.add(P.Upper, rod(0.075, 0.045, v(x, 0, s * 0.13), 'z', 'steel', 10));
+    for (const x of [0, LINK]) w.add(P.Upper, rod(0.075, 0.045, v(x, 0, s * 0.13), 'z', 'steel', 8));
     w.add(P.RodUpper, rod(0.018, LINK, v(LINK / 2, 0, s * 0.18), 'x', 'steel', 6));
-    for (const x of [0, LINK]) w.add(P.RodUpper, rod(0.038, 0.03, v(x, 0, s * 0.18), 'z', 'steel', 7));
+    for (const x of [0, LINK]) w.add(P.RodUpper, rod(0.038, 0.03, v(x, 0, s * 0.18), 'z', 'steel', 5));
   }
   w.add(P.Upper, slab(LINK * 0.62, 0.03, 0.24, v(LINK * 0.5, 0.07, 0), 'orange'), slab(LINK * 0.62, 0.03, 0.24, v(LINK * 0.5, -0.07, 0), 'orange'));
   // The elbow: the pin, and the plates that keep the levelling rods true.
@@ -181,7 +183,7 @@ function addHead(w: Steelwork): void {
   for (const s of [-1, 1]) {
     // The nose of the housing in hazard stripes, and its hinge bolts.
     for (let i = 0; i < 4; i++) w.add(H, slab(0.012, 0.13, 0.03, v(-0.104, -0.115, s * (0.19 + i * 0.03)), i % 2 ? 'dark' : 'yellow'));
-    for (const x of [0.1, 0.28, 0.46]) w.add(H, rod(0.02, 0.02, v(x, -0.035, s * 0.33), 'y', 'steel', 5));
+    for (const x of [0.1, 0.28, 0.46]) w.add(H, rod(0.02, 0.02, v(x, -0.035, s * 0.33), 'y', 'steel', 4));
     // The frame's side plates, from the housing up past the spinner.
     w.add(H, plate([[0.4, -0.19], [0.64, -0.19], [0.66, 0.3], [0.8, 0.36], [0.94, 0.42], [0.94, 0.54], [0.72, 0.56], [0.62, 0.78], [0.42, 0.78], [0.42, 0.6], [0.5, 0.5], [0.5, 0.24], [0.4, 0.2]], 0.03, 'z', s * 0.225, 'orange'));
     // The pull cylinders' brackets.
@@ -189,20 +191,20 @@ function addHead(w: Steelwork): void {
     w.add(H, rod(0.035, 0.5, v(HINGE.x, 0.46, s * HINGE.z), 'y', 'bright', 8));
   }
   w.add(H, slab(0.1, 0.62, 0.42, v(0.6, 0.12, 0), 'orange'), slab(0.2, 0.07, 0.48, v(0.52, 0.76, 0), 'orange'));
-  w.add(H, slab(0.14, 0.05, 0.46, v(0.4, 0.27, 0), 'orange'), slab(0.14, 0.05, 0.46, v(0.4, 0.69, 0), 'orange'));
+  w.add(H, slab(0.14, 0.05, 0.4, v(0.4, 0.27, 0), 'orange'), slab(0.14, 0.05, 0.4, v(0.4, 0.69, 0), 'orange'));
   w.add(H, rod(0.045, 0.52, BRACKET, 'z', 'bright', 10), rod(0.026, 0.52, BRACKET.clone().add(LEVEL), 'z', 'bright', 7));
   // The valve block on top with its solenoids, where the hoses come in.
   w.add(H, slab(0.18, 0.12, 0.34, v(0.55, 0.86, 0), 'steel'));
-  for (let i = 0; i < 5; i++) w.add(H, rod(0.022, 0.09, v(0.5, 0.96, -0.13 + i * 0.065), 'y', 'dark', 6), rod(0.026, 0.02, v(0.5, 0.94, -0.13 + i * 0.065), 'y', 'bright', 6));
+  for (let i = 0; i < 5; i++) w.add(H, rod(0.024, 0.09, v(0.5, 0.96, -0.13 + i * 0.065), 'y', 'dark', 5));
   // The control panel on the driller's side: dial, levers, and a guard rail round it.
   const px = 0.42;
   const pz = -0.4;
   w.add(H, slab(0.3, 0.42, 0.1, v(px, 0.46, pz), 'orange'), slab(0.25, 0.36, 0.012, v(px, 0.46, pz - 0.053), 'white'));
   w.add(H, slab(0.1, 0.06, 0.16, v(px + 0.06, 0.36, pz + 0.12), 'orange'), slab(0.1, 0.06, 0.16, v(px + 0.06, 0.56, pz + 0.12), 'orange'));
   w.add(H, rod(0.09, 0.02, v(px, 0.54, pz - 0.062), 'z', 'dark', 14), rod(0.077, 0.006, v(px, 0.54, pz - 0.073), 'z', 'white', 14), slab(0.012, 0.07, 0.006, v(px + 0.015, 0.565, pz - 0.077), 'red'));
-  for (let i = 0; i < 5; i++) w.add(H, rod(0.007, 0.07, v(px - 0.09 + i * 0.045, 0.37, pz - 0.09), 'z', 'bright', 5), rod(0.014, 0.024, v(px - 0.09 + i * 0.045, 0.37, pz - 0.125), 'z', 'dark', 6));
-  w.add(H, tube([v(px - 0.17, 0.24, pz), v(px - 0.18, 0.28, pz - 0.09), v(px - 0.18, 0.5, pz - 0.1), v(px - 0.17, 0.66, pz - 0.09), v(px - 0.09, 0.71, pz - 0.09), v(px + 0.09, 0.71, pz - 0.09), v(px + 0.17, 0.66, pz - 0.09), v(px + 0.18, 0.5, pz - 0.1), v(px + 0.18, 0.28, pz - 0.09), v(px + 0.17, 0.24, pz)], 0.014, 'dark', 18, 5));
-  for (let i = 0; i < 4; i++) w.add(H, tube([v(px - 0.07 + i * 0.05, 0.26, pz), v(px - 0.05 + i * 0.05, 0.12, pz + 0.01), v(px + 0.06 + i * 0.02, 0.05, pz + 0.05), v(0.58, 0.02, -0.26)], 0.011, 'rubber', 7, 4));
+  for (let i = 0; i < 5; i++) w.add(H, sleeve(0.007, 0.07, v(px - 0.09 + i * 0.045, 0.37, pz - 0.09), 'z', 'bright', 4), rod(0.014, 0.024, v(px - 0.09 + i * 0.045, 0.37, pz - 0.125), 'z', 'dark', 5));
+  w.add(H, tube([v(px - 0.17, 0.24, pz), v(px - 0.18, 0.28, pz - 0.09), v(px - 0.18, 0.5, pz - 0.1), v(px - 0.17, 0.66, pz - 0.09), v(px - 0.09, 0.71, pz - 0.09), v(px + 0.09, 0.71, pz - 0.09), v(px + 0.17, 0.66, pz - 0.09), v(px + 0.18, 0.5, pz - 0.1), v(px + 0.18, 0.28, pz - 0.09), v(px + 0.17, 0.24, pz)], 0.014, 'dark', 15, 4));
+  for (let i = 0; i < 4; i++) w.add(H, tube([v(px - 0.07 + i * 0.05, 0.26, pz), v(px - 0.05 + i * 0.05, 0.12, pz + 0.01), v(px + 0.06 + i * 0.02, 0.05, pz + 0.05), v(0.58, 0.02, -0.26)], 0.011, 'rubber', 5, 3));
 
   // The jaws: a block each side with a bright toothed die, sliding in on the joint.
   for (const [part, bite, s] of [[P.JawL, P.BiteL, 1], [P.JawR, P.BiteR, -1]] as const) {
@@ -223,8 +225,8 @@ function addHead(w: Steelwork): void {
   }
   // The cylinders that pull it round.
   for (const [barrel, piston] of [[P.PullBarrelL, P.PullRodL], [P.PullBarrelR, P.PullRodR]] as const) {
-    w.add(barrel, rod(0.043, 0.3, v(0.17, 0, 0), 'x', 'steel', 8), rod(0.05, 0.03, v(0.31, 0, 0), 'x', 'orange', 8), rod(0.04, 0.05, v(0, 0, 0), 'y', 'steel', 7));
-    w.add(piston, rod(0.021, 0.4, v(-0.2, 0, 0), 'x', 'bright', 7), rod(0.036, 0.028, v(0, 0, 0), 'y', 'steel', 7));
+    w.add(barrel, sleeve(0.043, 0.3, v(0.17, 0, 0), 'x', 'steel', 8), rod(0.05, 0.03, v(0.31, 0, 0), 'x', 'orange', 8), rod(0.04, 0.05, v(0, 0, 0), 'y', 'steel', 6));
+    w.add(piston, sleeve(0.021, 0.4, v(-0.2, 0, 0), 'x', 'bright', 7), rod(0.036, 0.028, v(0, 0, 0), 'y', 'steel', 6));
   }
   // The spinner: an arm each side with two rollers and a tall motor over them.
   for (const [part, s, r0] of [[P.SpinL, 1, P.Roller0], [P.SpinR, -1, P.Roller2]] as const) {
@@ -233,16 +235,16 @@ function addHead(w: Steelwork): void {
     w.add(part, plate(arm, 0.035, 'y', 0.33, 'orange'), plate(arm, 0.035, 'y', 0.64, 'orange'));
     w.add(part, slab(0.16, 0.26, 0.025, v(0.02, 0.485, s * 0.175), 'orange'));
     for (const [i, sx] of [-1, 1].entries()) {
-      w.add(r0 + i, rod(ROLLER_R, 0.25, v(0, 0, 0), 'y', 'bright', 10), rod(0.03, 0.32, v(0, 0, 0), 'y', 'steel', 6));
+      w.add(r0 + i, rod(ROLLER_R, 0.25, v(0, 0, 0), 'y', 'bright', 10), sleeve(0.03, 0.32, v(0, 0, 0), 'y', 'steel', 5));
       // A keyway up each roller, so you can see it turn.
       w.add(r0 + i, slab(0.016, 0.24, 0.02, v(ROLLER_R - 0.007, 0, 0), 'dark'));
-      w.add(part, rod(0.04, 0.05, v(sx * ROLLER_AT[0], 0.68, s * ROLLER_AT[1]), 'y', 'steel', 7));
+      w.add(part, sleeve(0.04, 0.05, v(sx * ROLLER_AT[0], 0.68, s * ROLLER_AT[1]), 'y', 'steel', 6));
     }
-    w.add(part, rod(0.078, 0.06, v(0.03, 0.69, s * 0.135), 'y', 'steel', 12), rod(0.068, 0.24, v(0.03, 0.84, s * 0.135), 'y', 'orange', 12), rod(0.074, 0.025, v(0.03, 0.78, s * 0.135), 'y', 'bright', 12), rod(0.074, 0.025, v(0.03, 0.9, s * 0.135), 'y', 'bright', 12), rod(0.055, 0.05, v(0.03, 0.985, s * 0.135), 'y', 'dark', 10));
+    w.add(part, sleeve(0.078, 0.06, v(0.03, 0.69, s * 0.135), 'y', 'steel', 10), sleeve(0.068, 0.24, v(0.03, 0.84, s * 0.135), 'y', 'orange', 10), sleeve(0.074, 0.025, v(0.03, 0.78, s * 0.135), 'y', 'bright', 10), sleeve(0.074, 0.025, v(0.03, 0.9, s * 0.135), 'y', 'bright', 10), rod(0.055, 0.05, v(0.03, 0.985, s * 0.135), 'y', 'dark', 10));
     // Two lines from the valve block to each motor, bending as the arm swings.
     for (const k of [0, 1]) {
       const path = [v(0.5, 0.9, s * (0.1 + k * 0.05)), v(0.36, 1.06, s * (0.12 + k * 0.05)), v(0.2, 1.06, s * (0.13 + k * 0.04)), v(0.08, 0.94 - k * 0.1, s * (0.15 + k * 0.03))];
-      w.flex(tube(path, 0.013, 'rubber', 8, 4), (at) => {
+      w.flex(tube(path, 0.013, 'rubber', 6, 3), (at) => {
         const f = Math.min(1, Math.max(0, (0.48 - at.x) / 0.38));
         return [[H, 1 - f], [part, f]];
       });
@@ -253,7 +255,7 @@ function addHead(w: Steelwork): void {
 /** The hose bundle over the arm: three hoses along +x, 1 m long before it is laid on its curve. */
 function addHoses(w: Steelwork): void {
   for (const z of [-0.055, 0, 0.055]) {
-    w.flex(tube([v(0, 0, z), v(1, 0, z)], 0.02, 'rubber', 16, 5), (at) => {
+    w.flex(tube([v(0, 0, z), v(1, 0, z)], 0.02, 'rubber', 12, 5), (at) => {
       const f = Math.min(HOSE_LINKS - 1.0001, Math.max(0, at.x * (HOSE_LINKS - 1)));
       const i = Math.floor(f);
       return [[P.Hose0 + i, 1 - (f - i)], [P.Hose0 + i + 1, f - i]];

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import tuning from '../../src/data/tuning/render.json';
 import { CREW } from '../../src/render/blowout';
+import { createPipeWork, type V3 } from '../../src/render/rigkit/pipework';
 import { createCrew, FLOOR, Runner } from '../../src/render/crew';
 import { Gait, type GaitGoal } from '../../src/render/gait';
 import { createFloorWork, type FloorWork, type FloorWorkInput } from '../../src/render/pose';
@@ -151,7 +152,7 @@ describe('the steps', () => {
 
 describe('the floor crew at work', () => {
   const dt = 1 / 60;
-  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, handsOff: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false } };
+  const base: FloorWorkInput = { connection: false, drilling: true, tripping: false, atTable: true, caughtUp: true, leftM: 9, cycleS: 14, roughneck: false, quillM: 2, hurry: false, holding: { slips: false, tongs: false, pipe: false } };
 
   /** Plays the floor work and the crew together, as rig.ts does, and keeps every frame. */
   function play(input: (t: number, w: FloorWork | null) => Partial<FloorWorkInput>, seconds: number) {
@@ -240,14 +241,40 @@ describe('the floor crew at work', () => {
       const drill = connection();
       const { crew, frames } = play((t, w) => ({ ...drill(t, w), ...extra }), 25);
       for (const i of who) {
-        const spot = (extra.handsOff && CREW[i]!.clearAt) || CREW[i]!.at;
+        const spot = CREW[i]!.at;
         for (const f of frames) expect(Math.hypot(f.hands[i]!.at[0] - spot[0], f.hands[i]!.at[2] - spot[2])).toBeLessThan(0.01);
       }
       crew.dispose();
     };
     still({ roughneck: true }, [jobs.indexOf('leadTong'), jobs.indexOf('backupTong')]);
-    still({ handsOff: true }, [0, 1, 2]);
     still({ hurry: true }, [0, 1, 2]);
+  });
+
+  it('walks the pin of every stand with both hands on it on a trip by hand, with no jolt', () => {
+    const crew = createCrew();
+    const work = createPipeWork('double', true);
+    const i = jobs.indexOf('slips');
+    const at: [number, number, number][] = [];
+    let walked = 0;
+    let before: V3 | null = null;
+    for (let t = 0; t < 130; t += dt) {
+      const { floor, scene } = work.step({ simQuillM: 19, connection: false, drilling: false, job: 'out', rpm: 0, roughneck: false, holding: crew.holding() }, dt, false);
+      const hand = crew.hands()[i]!;
+      // The pin the crew has been called to: near the floor, off the well's own line.
+      const pin = floor.crew.pipe?.hold ? scene.pipe[1]!.foot : null;
+      if (pin && before && Math.hypot(pin[0] - before[0], pin[2] - before[2]) > 1e-3) {
+        walked++;
+        expect(hand.hold).toBeGreaterThan(0.9);
+        const g = hand.grips[0].at.clone().add(hand.grips[1].at).multiplyScalar(0.5);
+        expect(Math.hypot(g.x - hand.gait.x, g.z - hand.gait.z)).toBeLessThan(0.95);
+      }
+      before = pin && [...pin];
+      crew.update(dt, t, floor, null, false);
+      at.push([hand.gait.x, hand.gait.heading, hand.gait.z]);
+    }
+    expect(walked).toBeGreaterThan(300);
+    expect(jolt(at)).toBeLessThan(0.008);
+    crew.dispose();
   });
 });
 

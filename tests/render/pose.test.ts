@@ -103,9 +103,9 @@ const base: FloorWorkInput = {
   leftM: 5,
   cycleS: 12,
   roughneck: false,
-  handsOff: false, quillM: 2,
+  quillM: 2,
   hurry: false,
-  holding: { slips: true, tongs: true },
+  holding: { slips: true, tongs: true, pipe: false },
 };
 
 /** Runs `seconds` of frames at 60 fps, collecting every sound, every step and the last frame. */
@@ -147,7 +147,7 @@ describe('a connection on screen', () => {
 
   it('waits for hands on the slips and the tongs, but never for good', () => {
     const w = createFloorWork();
-    const none = { holding: { slips: false, tongs: false } };
+    const none = { holding: { slips: false, tongs: false, pipe: false } };
     expect(run(w, { connection: true, ...none }, F.waitS - 0.2).last.slips).toBe(0);
     expect(run(w, none, 2.5).last.slips).toBe(1);
     expect(run(w, none, 60).last).toMatchObject({ step: 'idle', slips: 0, reach: 0 });
@@ -155,7 +155,7 @@ describe('a connection on screen', () => {
 
   it('sends the iron roughneck in with its own sound where the rig has one, and asks nobody onto the tongs', () => {
     const w = createFloorWork();
-    const rig = { roughneck: true, holding: { slips: true, tongs: false } };
+    const rig = { roughneck: true, holding: { slips: true, tongs: false, pipe: false } };
     run(w, { ...rig, connection: true, caughtUp: false }, 5);
     const r = run(w, rig, 20);
     expect(r.sounds).toEqual(['elevatorLatch', 'roughneck', 'slipsPull']);
@@ -204,7 +204,7 @@ describe('a trip stand', () => {
 describe('Fast and Skip', () => {
   it('runs the block and leaves the crew standing by', () => {
     const w = createFloorWork();
-    const r = run(w, { connection: true, hurry: true, holding: { slips: false, tongs: false } }, 3);
+    const r = run(w, { connection: true, hurry: true, holding: { slips: false, tongs: false, pipe: false } }, 3);
     expect(r.last).toMatchObject({ slips: 0, reach: 0, crew: { slips: 'off', tongs: false } });
   });
 });

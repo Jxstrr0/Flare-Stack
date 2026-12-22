@@ -13,7 +13,8 @@ import {
   type KickRecord,
   type KillSheet,
 } from '../../src/sim/kill';
-import { act, createTour, geometryOf, getWell, kickReport, killedAndDead, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { kickReport, killedAndDead } from '../../src/sim/killtour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 
 const GOOD: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 11.5, chokeOpen: 0 };
@@ -379,6 +380,25 @@ describe('kick pacing and slow rates', () => {
     for (let i = 0; i < 600 && s.mode === 'connection'; i++) step(s, { ...GOOD, mudTargetPpg: 10.4 }, 1);
     expect(s.scr.depthFt).toBeCloseTo(2005, 0);
     expect(s.radio.calls.some((c) => c.key === 'radio.scr')).toBe(true);
+  });
+});
+
+describe('trapped pressure over a high-pressure shale', () => {
+  it('is called trapped, not a kill that needs heavier mud', { timeout: 30_000 }, () => {
+    const { s, sheet, still } = kickAndShutIn('ww');
+    // The bit is just into shale at 13 ppg, under the sand that kicked. Shale
+    // can't flow, so the sand's kill mud is enough.
+    const sand = s.truth.layers.findIndex((l) => l.topFt < 4640 && l.baseFt > 4640);
+    const layer = s.truth.layers[sand]!;
+    s.truth.layers.splice(sand, 1, { ...layer, baseFt: 4648 }, { ...layer, topFt: 4648, porePpg: 13, permeable: false, cPerm: 0, rock: 'shale' });
+    weightUp(s, sheet, still);
+    circulate(s, sheet.mixPpg, () => s.kill?.phase === 'check');
+    // The choke shut a touch early: 30 psi of the pumps' pressure stays on the well.
+    s.surfacePsi += 30;
+    stopAndRead(s, sheet.mixPpg);
+    const keys = s.radio.calls.map((c) => c.key);
+    expect(keys).toContain('radio.trapped');
+    expect(keys).not.toContain('radio.killNotDead');
   });
 });
 

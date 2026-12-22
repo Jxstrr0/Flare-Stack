@@ -118,7 +118,7 @@ describe('machines with moving parts', () => {
     const r = createRoughneck(kit);
     const mesh = r.group.children[0] as THREE.SkinnedMesh;
     const at = mesh.geometry.getAttribute('position');
-    expect(at.count / 3).toBeLessThan(7500);
+    expect(at.count / 3).toBeLessThan(5600);
     r.group.updateMatrixWorld(true);
     const v = new THREE.Vector3();
     const { frames } = run('make', 1 / 10);

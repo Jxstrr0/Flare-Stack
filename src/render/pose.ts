@@ -208,10 +208,11 @@ const W = tuning.crew.work;
 
 export type FloorStep = 'idle' | 'setSlips' | 'breakOut' | 'up' | 'latch' | 'makeUp' | 'pullSlips';
 
-/** What has the hands on a tool: the slips, and both tongs. */
+/** What has the hands on it: the slips, both tongs, and a pipe the crew walks. */
 export interface Holding {
   slips: boolean;
   tongs: boolean;
+  pipe: boolean;
 }
 
 /** What the window knows this frame, before it moves the top drive. */
@@ -232,8 +233,6 @@ export interface FloorWorkInput {
   cycleS: number;
   /** The rig has the iron roughneck: it makes the joint up instead of the hand tongs. */
   roughneck: boolean;
-  /** The rig has the pipe handler: the slips and the make-up are the machines', and nobody is at the table. */
-  handsOff: boolean;
   /** How high the top drive is drawn, m over the floor. */
   quillM: number;
   /** Fast or Skip is on. */
@@ -244,6 +243,13 @@ export interface FloorWorkInput {
 
 /** What the slips' hand is asked for: nothing, to stand by at the table, or to take hold. */
 export type SlipsCall = 'off' | 'by' | 'on';
+
+/** A pipe the crew walks: where on it their hands go, which way it runs up, and whether to take hold yet. */
+export interface PipeCall {
+  at: [number, number, number];
+  up: [number, number, number];
+  hold: boolean;
+}
 
 /** What the window draws and does this frame. */
 export interface FloorWork {
@@ -273,7 +279,7 @@ export interface FloorWork {
   /** The elevators: 0 tilted back clear of the pipe, 1 latched round the stand. */
   elevator: number;
   /** What the crew should be doing: their hand on the slips, and on the tongs. */
-  crew: { slips: SlipsCall; tongs: boolean };
+  crew: { slips: SlipsCall; tongs: boolean; pipe: PipeCall | null };
   /** The pipe handler works the pipe: everyone keeps clear of it. */
   handsOff: boolean;
   /** How high the top drive is over the floor, for the crew to watch, m. */
@@ -318,7 +324,7 @@ export function createFloorWork(): FloorWorker {
     },
     step(input, dt, still) {
       const sounds: FloorSound[] = [];
-      const byHand = !input.roughneck && !input.handsOff;
+      const byHand = !input.roughneck;
       const frame = (rpm: number | null): FloorWork => {
         const working = step !== 'idle';
         const onSlips = working && step !== 'setSlips';
@@ -341,10 +347,11 @@ export function createFloorWork(): FloorWorker {
           tongs: byHand,
           elevator,
           crew: {
-            slips: input.handsOff ? 'off' : slipsOn ? 'on' : slipsBy ? 'by' : 'off',
+            slips: slipsOn ? 'on' : slipsBy ? 'by' : 'off',
             tongs: byHand && (reach.x > 0 || step === 'latch' || (step === 'makeUp' && part < 4) || (onTrip && step === 'setSlips')),
+            pipe: null,
           },
-          handsOff: input.handsOff,
+          handsOff: false,
           quillM: input.quillM,
           sounds,
         };
@@ -359,13 +366,13 @@ export function createFloorWork(): FloorWorker {
         elevator = 0;
         slips.snap(input.connection || input.tripping ? 1 : 0);
         tripS = 0;
-        return { ...frame(null), crew: { slips: 'off', tongs: false } };
+        return { ...frame(null), crew: { slips: 'off', tongs: false, pipe: null } };
       }
       dt = Math.max(0, dt);
       t += dt;
-      /** A tool may move: hands on it (or a machine's), or they have been waited for long enough. */
+      /** A tool may move: hands on it, or they have been waited for long enough. */
       const ready = (hands: boolean): boolean => {
-        if (hands || input.handsOff) return true;
+        if (hands) return true;
         waited += dt;
         return waited > F.waitS;
       };
@@ -444,16 +451,14 @@ export function createFloorWork(): FloorWorker {
         else if (roughneck.leaving) part = 4;
       } else if (step === 'makeUp') {
         rpm = 0;
-        // With the pipe handler and no roughneck the top drive makes it up itself.
-        const tool = !input.handsOff;
-        reaching = part < 4 && tool && ready(!byHand || input.holding.tongs);
-        torquing = part === 2 && tool;
+        reaching = part < 4 && ready(!byHand || input.holding.tongs);
+        torquing = part === 2;
         const next = (): void => {
           part++;
           t = 0;
         };
         if (part === 0) {
-          if (!tool || reach.at(1)) next();
+          if (reach.at(1)) next();
         } else if (part === 1) {
           rpm = F.spinRpm;
           if (t >= F.spinS) {

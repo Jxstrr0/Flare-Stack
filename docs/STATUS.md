@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.41.0 (clearer kills, lessons and plans; a crew that walks and works like people; careless trips can kick, fairer casing prices and rig trades; fast drivers paid, a smarter Skip and warnings that help; the Frostbank legend bites a careless driller; kill school; a new bit after every casing job; the Hole screen's pressure label no longer blinks; balance reports refresh every Sunday; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.42.0 (a working console in the cab; a camera that finds the action; the crew put their backs into it; Engines that work for a living; kill mud that holds a barely flowing zone; a top drive, block and drawworks that work like the real thing; a real iron roughneck; a lighter iron roughneck; a loader working the lease, and proper crew trucks; one worn-paint material for every machine; real decks on the offshore rigs; the rig draws only what's in the window; mud and well control gear that moves; the biggest sim file, split in five; fishing leaves the hole open, and trapped pressure is called right; every rock has a sweet spot; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -952,3 +952,78 @@ From the play audit's list (Kelbo's picks, 21 Dec 2026).
 ## Balance reports refresh every Sunday (1.2.41.0)
 
 - [x] Sim audit: the balance bot plays all six reports on GitHub every Sunday morning (`balance.yml`, free on this public repo) and opens one PR when a number changed, so `docs/BALANCE*.md` can't go stale
+
+## A working console in the cab (1.2.42.0)
+
+- [x] The 3D cab's console rebuilt: brake lever, joystick, knobs, AUTO button and two monitors with the tour's own numbers (`docs/CAB.md`)
+- [x] Portrait can look round too, by dragging the window; the view at rest is unchanged
+
+## A camera that finds the action (1.2.42.0)
+
+- [x] The shaker camera has five views, turns by itself and on a tap (`src/render/shakercam.ts`; Kelbo, 21 Dec 2026)
+
+## The crew put their backs into it (1.2.42.0)
+
+- [x] The crew's effort comes from how fast and how hard their tools move, and
+  their feet keep off the floor's edges and rims (`docs/RIG.md` "How they
+  move"). Free hands have small jobs of their own between connections. The
+  derrickhand has a new way round the mast to the ladder. Not yet checked on a
+  real phone.
+
+## Engines that work for a living (1.2.42.0)
+
+The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LEASE.md`). Presentation only.
+
+## Kill mud that holds a barely flowing zone (1.2.42.0)
+
+- [x] The kill sheet covers the rock when the drillpipe gauge reads next to nothing (balance run: one Frostbank well took 90 small kicks in a row at a casing point)
+- [x] The balance bot shuts in and kills when casing is refused with the KICK lamp lit
+
+## A top drive, block and drawworks that work like the real thing (1.2.42.0)
+
+- [x] Hoisting and rotating gear rebuilt in the machine paint (`src/render/hoist.ts`, `hoistmotion.ts`): one draw call, driven by the block's height; the baked drawworks and crown sheaves are hidden (`rigkit/hide.ts`). Not yet seen on a real phone.
+
+## A real iron roughneck (1.2.42.0)
+
+- [x] The iron roughneck is modelled on the real pedestal machines, with a folding arm, hoses, jaws, spinner and torque wrench, and works in the real order. It can break a joint out as well.
+- [x] New slips that open to take the pipe, hand tongs with jaws that close, and a rotary table with its split bushing. A rig with the roughneck puts its hand tongs away. No change to pay, timing or risk.
+
+## A lighter iron roughneck (1.2.42.0)
+
+- [x] The iron roughneck is drawn with a fifth fewer triangles (about 5,500) and looks the same, so rigs with every upgrade stay closer to the phone budget.
+
+## A loader working the lease, and proper crew trucks (1.2.42.0)
+
+`src/render/loader.ts` and the trucks in `src/render/lease.ts` (`docs/LEASE.md`). Presentation only.
+
+## One worn-paint material for every machine (1.2.42.0)
+
+- [x] One shared material for the machines the game builds (`src/render/machine.ts`): worn paint, bare steel at the edges, grease, rust and snow, in the baked rig's colours and the player's paint. The machines move onto it one by one.
+
+## Real decks on the offshore rigs (1.2.42.0)
+
+- Offshore rigs have a kit style of their own (offshore, tools/blender/rigkit/afloat.py), so the lease is no longer hidden and repainted at sea.
+
+## The rig draws only what's in the window (1.2.42.0)
+
+- [x] The baked rig skips its triangles outside the window (`src/render/rigkit/inview.ts`): 23,000 to 33,000 fewer on every rig on Lite, same picture, same draw calls. Makes room for the new machines. Not yet timed on a real phone.
+
+## Mud and well control gear that moves (1.2.42.0)
+
+- [x] Moving shaker, mud hose, pumps, pits, separator, BOP stack, closing unit and choke manifold (`src/render/gear/`)
+
+## The biggest sim file, split in five (1.2.42.0)
+
+- [x] Sim audit finding 14: `src/sim/tour.ts` went from about 3,000 lines to 2,300. Directional wells, kicks and kills, the crew's warnings and the timed jobs moved word for word to `pathtour.ts`, `killtour.ts`, `crewcalls.ts` and `jobs.ts`. Nothing plays differently: 16 wells came out identical before and after
+
+## Fishing leaves the hole open, and trapped pressure is called right (1.2.42.0)
+
+- [x] A fish or a sidetrack clears tight salt, cuttings and swelling (balance run: one Ossara legend well stuck 14 times on one trip and lost $8.1M)
+- [x] Trapped pressure is judged against the open rock that can flow, not the shale at the bit (balance run: one Grey Banks well circulated six extra times, 55 rig hours)
+
+## Every rock has a sweet spot (1.2.42.0)
+
+- [x] **Sweet spot:** each rock has one best weight and one best rotary speed (soft rock light and fast, hard rock heavy and slow). Drilling is quickest just under the edge; past it the rate drops and the bit wears faster (docs/SIM.md, "The sweet spot")
+- [x] The Rate line, a rattle, a cab shake and two tips from the toolpush help the driller find it again in each new rock
+- [x] The first tour's Rate card teaches it; the weight and rotary the cards ask for stay clear of the chatter
+- [x] Par time counts it, and the balance bot's careful driver eases back at the edge

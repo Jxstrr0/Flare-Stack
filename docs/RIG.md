@@ -126,6 +126,7 @@ roughneck's jaws.
 The tools the floor crew makes a connection with are built by the game so
 they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
 bake no longer has fixed tongs. What they do each frame comes from
+`pipework.ts` ("The pipe on rig v2", below), or on the plain `?rig=v1` rig from
 `createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a
 connection at a believable pace while the sim runs ahead:
 
@@ -249,7 +250,7 @@ three files (Kelbo, 21 Dec 2026):
   sent home from any point, and it looks the same at any frame rate.
 - `src/render/roughneck.ts` draws it: pedestal, folding arm with levelling
   rods and cylinder, head, jaws, wrench and its two cylinders, spinner,
-  panel and hoses. About 7,000 triangles in one draw call.
+  panel and hoses. About 5,500 triangles in one draw call.
 - `src/render/steelwork.ts` is how any machine with moving parts is drawn in
   one go: every piece rides on a numbered part, all merged into one skinned
   mesh, and a hose blends from one part to the next. The slips and the hand
@@ -279,7 +280,14 @@ points, rust, grease and grime running down the sides, and snow on top.
   triangles instead of 12. Pass a bevel of 0 for small or far things: phones
   on Lite are close to the scene's limit.
 
-Finishes are in render.json `machine`.
+Finishes are in render.json `machine`. `mud` on a placed part splashes it with
+dried drilling mud, and what stands off the rig floor also takes the lease
+floods at night.
+
+A machine with moving parts and springs or hoses between them is built with
+`GearBuilder` (`src/render/gear/kit.ts`): still one mesh and one draw call,
+each part a bone whose matrix is set each frame. `gear.json` `replaces` lists
+the baked pieces it stands in for, which `kitRig.ts` leaves out as it loads.
 
 ## Changing the rig
 
@@ -459,7 +467,7 @@ jumpy"). Now the feet and hands come first and the body follows:
   hold never share a hand: whoever is needed puts their hands down first.
 - **The derrickhand** walks round the outside of the mast on a plank to the
   ladder. The plank, the ladder and its cage are `land.py`'s; `crew.derrickhand`
-  `ladder` and `cageM` repeat where they are.
+  `ladder` repeats where they are.
 - **Clear of the steel.** `FLOOR` in `crew.ts` is where a boot may land: up on
   the table housing (the slips hand only) or clear of its edge, and round the
   rathole and the mousehole (`crew.holes`). New things that stand on the floor
@@ -473,24 +481,66 @@ Two things to know before changing it. The clips are cleaned as they load:
 loop starts again. And three.js only writes a bone when its clip has moved,
 so `body.ts` puts every bone back as the clip left it before each frame.
 
-## The pipe handler in 3D (on rig v2)
+## The pipe on rig v2
+
+Every length of pipe on the rig, and the machines or the crew that move it.
+
+### With the pipe handler
 
 A rig with the pipe handler upgrade (`pipeHandler` in `src/sim/kit.ts`)
-shows two machines on rig v2, built in code in
-`src/render/rigkit/handler.ts` because they move:
+does its trips, connections and casing on screen the way an automated rig
+does them, in the real order (Kelbo, 21 Dec 2026). Looks only: the sim's pay,
+times and risk don't change.
 
-- **The catwalk machine:** an orange trough on the catwalk. For a
-  connection it lifts its front end up the V-door ramp with the next joint,
-  then goes back down once the joint hangs in the derrick.
-- **The racker:** a column hung from a bridge at the racking board. On a
-  trip it meets each stand at the top of the derrick and carries it to the
-  setback, one stand per trip-pose cycle (`pose.cycleS`, from
-  `tripCycleSeconds` in `src/render/pose.ts`).
+- **The order of work** is `src/render/rigkit/pipework.ts`: no three.js, so
+  the tests run it. Each job is a script that reads top to bottom (slips in,
+  break out, racker takes hold, top drive lets go, ...), and one machine can
+  wait for another. A job that has started always finishes, so pipe is never
+  dropped or swapped; the sim is far ahead by then, and the top drive catches
+  up afterwards. It hands back a `PipeScene`: where every machine and every
+  length of pipe is.
+- **The drawing** is `src/render/rigkit/handler.ts`, with no timing in it. The
+  machines are one skinned mesh of the shared material (`machine.ts`): a rigid
+  part follows one bone, a hose two, so it flexes. The pipe, stands and string
+  are one instanced mesh (`src/render/pipe.ts`). Two draw calls in all.
+- **The racker** is a column beside the V-door with two scissor arms and
+  gripper heads. It fills and empties its own fingers, in front of the baked
+  stands on the right. A rig that drills with stands (all but the single)
+  makes its connections from there too.
+- **The catwalk machine** runs its trough up the V-door ramp. The elevators
+  tilt out and pick the joint up, and the racker's lower arm walks the pin end
+  in, so it never swings. The single's connections and every rig's casing come
+  this way.
+- **Steel in the way.** `land.py` leaves the front of the mast open below
+  the racking board, where a stand comes through, and braces the top drive's
+  rails to the sides instead.
+- **Speeds and places** are in `src/data/tuning/handler.json`. Fast and Skip
+  hurry it by up to `rig.hurryMax`. With reduced motion the machines hold
+  still. `tests/render/pipework.test.ts` checks that pipe never jumps and never
+  touches the rails, the column or another stand, on every rig.
 
 Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
 in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
-(`docs/SOUND.md`). With reduced motion the racker holds still.
+(`docs/SOUND.md`).
+
+### By hand
+
+Without the upgrade the crew does the same jobs (`createPipeWork(style, true)`,
+tuning `byHand` in handler.json), drawn by `createHandPipe` in handler.ts:
+
+- **Pulling out,** the elevators carry the string. The stand is broken out with
+  the hand tongs (or the iron roughneck), floorhand 2 walks its pin back to the
+  setback while it hangs with the links leaning out, and the derrickhand ropes
+  its top into the fingers before the elevators open. Running in, and a
+  connection on a rig that drills with stands, go the other way round.
+- **Casing, and the single's connections:** a winch line pulls each joint up the
+  V-door, the elevators tilt out and pick it up, and floorhand 2 meets its pin
+  end at the V-door and walks it in.
+- **Hands first.** The pipe waits for `Crew.holding().pipe`, up to `waitS`. The
+  work says where to hold it (`FloorWork.crew.pipe`) and where the
+  derrickhand's rope is (`PipeScene.rope`). With Fast or Skip on the crew
+  stands back and the pipe moves by itself.
 
 ## Well control on screen
 
@@ -498,9 +548,10 @@ people near moving pipe. Each move posts its recorded sound
 kick you can see. When the well gives back more than the pumps put in (a
 flow check that keeps flowing, gas unloading), gas cut mud wells up into the
 master bushing's bore, boiling with gas, and spills across the bushing on a
-strong flow. A shut-in closes the top pipe ram (game-built tail rods slide
-back into the bonnets of rig v2's baked stack, the bonnet hoses shudder) and
-squeezes the annular; the shaker camera turns to a cellar camera for
+strong flow. A shut-in closes the top pipe ram on the
+game-built stack (`gear/bop.ts`: the tail rods slide back into the bonnets,
+the hoses shudder and the choke line's hydraulic valve opens) and squeezes
+the annular; the shaker camera turns to a cellar camera for
 `cellarSeconds` to show it (land rigs only; offshore the stack is out of
 sight). The choke line flaring is the flare stack's own (`flareburn.ts`).
 
@@ -551,8 +602,9 @@ whatever the game speed); and gulls wheeling round the derrick by day.
 On rig v2 the crew pack has a fourth hand (`rigkit/kitCrew.ts`, render.json
 `crew.derrickhand`): when the crew trips pipe by hand, the derrickhand walks
 on up the catwalk, climbs the ladder on the V-door leg to the racking board
-and stands out over the V-door, turning to take each stand off the elevators
-as the top drive comes past the board and stepping it back into the fingers.
+and stands out over the V-door, pulling the top of each stand into the fingers
+with a rope, or letting it out to the elevators. Until they are up there the
+rope is tied to the board.
 When the trip ends they climb down and walk off. With the pipe handler the
 racker does the board's work, so they stay down. They're a copy of one of the
 crew (same meshes, their own skeleton), drawn only while they're on the rig.

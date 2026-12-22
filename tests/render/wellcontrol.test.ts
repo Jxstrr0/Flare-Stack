@@ -4,9 +4,12 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import render from '../../src/data/tuning/render.json';
-import { boreLevel, cellarShowing, createWellControl, stackTop, type WellControlInput } from '../../src/render/wellcontrol';
+import { boreLevel, cellarShowing, createWellControl, type WellControlInput } from '../../src/render/wellcontrol';
+import { stackTop } from '../../src/render/gear/bop';
+import { createMachineKit } from '../../src/render/machine';
 
 const W = render.wellControl;
+const kit = createMachineKit(true);
 
 const input = (over: Partial<WellControlInput>): WellControlInput => ({
   flowOutBblMin: 0,
@@ -41,7 +44,7 @@ describe('gas cut mud at the table', () => {
   });
 
   it('eases up, drains back when the well is shut in, and hides', () => {
-    const wc = createWellControl(4.2);
+    const wc = createWellControl(kit, 4.2);
     wc.update(input({})); // first frame
     for (let i = 0; i < 300; i++) wc.update(input({ flowOutBblMin: W.spillBblMin }));
     expect(wc.level).toBeGreaterThan(1.9);
@@ -62,7 +65,7 @@ describe('the BOP closing', () => {
   });
 
   it('closes the ram over ramSeconds after a shut-in and opens it again', () => {
-    const wc = createWellControl(4.2);
+    const wc = createWellControl(kit, 4.2);
     wc.setStack(2);
     wc.update(input({}));
     expect(wc.closed).toBe(0);
@@ -78,7 +81,7 @@ describe('the BOP closing', () => {
   });
 
   it('starts closed on a tour loaded shut in, without the cellar camera', () => {
-    const wc = createWellControl(4.2);
+    const wc = createWellControl(kit, 4.2);
     wc.setStack(3);
     wc.update(input({ shutIn: true }));
     expect(wc.closed).toBe(1);
@@ -87,7 +90,7 @@ describe('the BOP closing', () => {
   });
 
   it('turns the shaker camera to the cellar for a while after a shut-in', () => {
-    const wc = createWellControl(4.2);
+    const wc = createWellControl(kit, 4.2);
     wc.setStack(2);
     wc.update(input({}));
     expect(cellarShowing(wc.sinceShutIn)).toBe(false);
@@ -100,7 +103,7 @@ describe('the BOP closing', () => {
 
   it('keeps the cellar camera under the rig floor on every rig', () => {
     for (const [floor, rams] of [[4.2, 2], [5.5, 2], [7.6, 3], [9, 3]] as const) {
-      const wc = createWellControl(floor);
+      const wc = createWellControl(kit, floor);
       wc.setStack(rams);
       expect(wc.cellarView.at.y).toBeLessThanOrEqual(-W.cellarCeiling);
       expect(wc.cellarView.look.y).toBeGreaterThan(-floor);

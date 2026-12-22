@@ -206,6 +206,13 @@ export const en = {
   'weight.caption': 'WOB',
   'weight.hook': '{unit} \u00b7 hook {hook}',
   'weight.spoken': 'Weight indicator: {wob} on the bit, hook load {hook}',
+  // The camera monitor in the corner of the 3D window (src/render/shakercam.ts).
+  'camera.shakers': 'Shakers',
+  'camera.pits': 'Pits',
+  'camera.pumps': 'Pumps',
+  'camera.bop': 'BOP',
+  'camera.choke': 'Choke',
+  'camera.next': 'Camera: {name}. Tap for the next one',
   // The 3D console's face plates and monitors (src/render/console.ts).
   'console.auto': 'Auto',
   'console.stop': 'E-stop',
@@ -553,6 +560,9 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.cabConsole': 'Drag the window to look down at a new console, in portrait too: live screens, knobs and a proper brake lever.',
+  'news.sweetSpot': 'Each rock has its own best weight and rotary. The line under Rate fills as you get close.',
+  'news.ironRoughneck': 'The iron roughneck is a real machine now: it rolls in, clamps, spins the joint up and pulls it tight.',
   'news.clearerKillsAndLessons': 'The Kill screen is a full console now, and Kill school on the start screen has five short kicks to practise on, with medals.',
   'news.fairMoneyRiskyTrips': 'Pulling pipe sucks at the hole: go gently, or on Push or thin mud she can kick. The crew warns you first.',
   'news.fastDrivers': 'Daywork pays an early bonus now: finish a clean well under par and every hour saved earns extra.',

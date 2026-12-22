@@ -12,14 +12,7 @@
     "about": "The wind blows toward dirDeg (0 = +x, the way the baked windsocks point, 90 = +z, toward the doghouse), calmMps on a clear day, plus cloudMps under full cloud and snowMps in heavy snow (a storm's wind)."
   },
   "shaker": {
-    "about": "Mud returns over the shale shaker (src/render/mudflow.ts), on rig v2's mud tank (tools/blender/rigkit/land.py mud_system: the same spot on every rig style; heights are above the pad, which is floorHeight under the rig floor). The screens run across x0 to x1 and slope down from feedZ (feedUpM above the pad) to endZ (endUpM up), where the cuttings drop dropM onto the tank deck. The mud pool reaches reachIdle of the way down the screens at a trickle and reachFull at fullBblMin coming back (bbl a minute); on a kick, every percent of returns over 100 pushes it surgePerPct further, and past the end (1) it spills off. It flows at speedMin plus speedFull at full flow (screen lengths a second), eases toward its reach at easePerSecond (real seconds), and froths with gas at the shakers up to full at foamUnits. Cuttings walk off the end while the bit makes hole (fullAtFtHr of ROP is the most). mud is water-based mud's colour, oilMud oil-based mud's, cuttings the shale's.",
-    "x0": -11.35,
-    "x1": -9.85,
-    "feedZ": 5.85,
-    "endZ": 8.1,
-    "feedUpM": 4.03,
-    "endUpM": 3.78,
-    "dropM": 1.0,
+    "about": "Mud returns over the shale shaker (src/render/mudflow.ts); the machine itself is gear.json's shaker. The mud pool reaches reachIdle of the way up the screens at a trickle and reachFull at fullBblMin coming back (bbl a minute); on a kick, every percent of returns over 100 pushes it surgePerPct further, and past the lip (1) it spills off. It flows at speedMin plus speedFull at full flow (metres a second), eases toward its reach at easePerSecond (real seconds), and froths with gas at the shakers up to full at foamUnits. Cuttings walk up the screens at walkMps while the bit makes hole (fullAtFtHr of ROP is the most), up to lumps of them at once (half that on phones). mud is water-based mud's colour, oilMud oil-based mud's, cuttings the shale's. floodGain is how bright the floods leave the mud gear at night, by eye beside the bake.",
     "reachIdle": 0.25,
     "reachFull": 0.6,
     "fullBblMin": 16,
@@ -29,6 +22,9 @@
     "easePerSecond": 0.8,
     "foamUnits": 500,
     "fullAtFtHr": 120,
+    "walkMps": 0.22,
+    "lumps": 520,
+    "floodGain": 0.5,
     "mud": "#6e5a46",
     "oilMud": "#3b3029",
     "cuttings": "#8a8172"
@@ -275,17 +271,15 @@
   },
   "shakerCam": {
     "about": "The shaker camera (src/render/shakercam.ts): a security camera on a post over the shale shakers, shown as a small live picture in the top right of the 3D window's clear part. at and look are x, height above the pad, z (land.py's lease). The picture is widthPx x heightPx, redrawn fps times a second, or quietFps while nothing is happening (liteFps on the Lite tier, where 0 leaves it off: a second picture would take Lite past its 150k-triangle budget); on screen it is screenFrac of the window wide, at most maxCss CSS pixels, marginCss in from the edges; it stays at quietShare of that until the KICK, GAS, H2S or LOSS lamp lights or the BOP closes, then grows over growS seconds, and hides when the clear part is under minBandCss tall or the window under minWidthCss wide. grain, scan, wash (toward grey), vignette and tint grade it like a security camera; bezelPx is its dark frame; recColour the blinking recording dot.",
-    "at": [
-      -8.2,
-      6.1,
-      4.6
-    ],
-    "look": [
-      -10.6,
-      3.8,
-      7.0
-    ],
+    "at": [-12.6, 5.7, 10.3],
+    "look": [-10.55, 3.6, 7.05],
     "fovDeg": 38,
+    "views": {
+      "about": "The camera's other posts: at and look as above, each with its own fovDeg. The BOP's is render.json wellControl cellarAt and cellarLook.",
+      "pits": { "at": [-8.75, 6.9, 1.3], "look": [-12, 2.2, -3.6], "fovDeg": 48 },
+      "pumps": { "at": [-15.9, 5.6, 5.0], "look": [-20.7, 1.2, 1.2], "fovDeg": 46 },
+      "choke": { "at": [10.2, 3.7, 4.6], "look": [7.4, 1.0, 2.3], "fovDeg": 44 }
+    },
     "widthPx": 200,
     "heightPx": 150,
     "fps": 10,
