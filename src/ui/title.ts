@@ -47,6 +47,8 @@ export interface TitleView {
   careerDetail: string;
   /** Whether the daily tour and Kill school can be played here (not on a test scene). */
   daily: boolean;
+  /** The line under Daily tour: today's score, or a run waiting (src/ui/daily.ts dailyLine). */
+  dailyDetail: string;
   /** The line under Saves: the slot being played. */
   savesDetail: string;
   /** What's new since the player's last visit (newsSince), or null for nothing to show. */
@@ -123,7 +125,6 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
   const help = titleButton('help', () => hooks.onHelp(), 'help');
   setText(career.name, t('career.button'));
   setText(daily.name, t('daily.title'));
-  setText(daily.detail, t('title.dailyDetail'));
   setText(school.name, t('school.title'));
   setText(school.detail, t('title.schoolDetail'));
   setText(saves.name, t('menu.saves'));
@@ -214,6 +215,7 @@ export function createTitleScreen(hooks: TitleHooks): TitleScreen {
       setText(career.detail, view.careerDetail);
       career.detail.hidden = view.careerDetail === '';
       daily.button.hidden = school.button.hidden = !view.daily;
+      setText(daily.detail, view.dailyDetail);
       setText(saves.detail, view.savesDetail);
       if (view.news && !shown) {
         setText(newsTitle, t('news.title', { version: view.news.version }));

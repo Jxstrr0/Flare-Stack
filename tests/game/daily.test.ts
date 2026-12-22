@@ -23,7 +23,7 @@ import { dailyTour, loadSettings } from '../../src/game/session';
 import { forgetSavedWells } from '../../src/sim/data';
 import { templateById } from '../../src/sim/templates';
 import { nextStreakPaint, streakDays, SWATCHES } from '../../src/game/rigLook';
-import { dailyPlan, streakLine } from '../../src/ui/daily';
+import { dailyLine, dailyPlan, streakLine } from '../../src/ui/daily';
 import { dailyView } from '../../src/ui/report';
 
 /** A finished well's report with only what the score reads filled in. */
@@ -150,6 +150,20 @@ describe('the daily record', () => {
     expect(cleanRecord({ results: [{ date: 'x' }, result('2026-12-21')] }).results).toHaveLength(1);
     const many = Array.from({ length: tuning.keepDays + 5 }, (_, i) => result(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)));
     expect(cleanRecord({ results: many }).results).toHaveLength(tuning.keepDays);
+  });
+});
+
+describe("the start screen's Daily tour line", () => {
+  it("says today's score and streak, a run waiting, or what the daily is", () => {
+    const none: DailyRecord = { results: [] };
+    const today = '2026-12-22';
+    expect(dailyLine(none, today, false)).toBe('One well, the same for everyone');
+    expect(dailyLine(none, today, true)).toContain('Part-way');
+    const one = addResult(none, result(today, 812));
+    expect(dailyLine(one, today, true)).toBe('Today: 812');
+    expect(dailyLine(addResult(one, result('2026-12-21')), today, false)).toBe('Today: 812, 2 days in a row');
+    // Yesterday's score is gone at midnight.
+    expect(dailyLine(one, '2026-12-23', false)).toBe('One well, the same for everyone');
   });
 });
 

@@ -1,7 +1,8 @@
 {
-  "about": "Save codes and save safety (src/game/save/). maxCodeChars: longest pasted text or backup file read as a code (a tour's code is about 5,000). maxInflatedBytes: most a code may unpack to, so a hostile code can't eat the phone's memory. backupReminderDays: the quiet reminder shows this long after the last backup (plan v2: 14). progressSeconds: game seconds into a tour before it counts as progress worth keeping (asks the browser to keep storage, and lets the backup reminder show).",
+  "about": "Save codes and save safety (src/game/save/). maxCodeChars: longest pasted text or backup file read as a code (a tour's code is about 5,000). maxInflatedBytes: most a code may unpack to, so a hostile code can't eat the phone's memory. backupReminderDays: the quiet reminder shows this long after the last backup (plan v2: 14). appleReminderDays: the same on an iPhone or iPad in a browser, which can clear a site's saves after 7 days of browsing without a visit, so sooner than that. progressSeconds: game seconds into a tour before it counts as progress worth keeping (asks the browser to keep storage, and lets the backup reminder show).",
   "maxCodeChars": 200000,
   "maxInflatedBytes": 2000000,
   "backupReminderDays": 14,
+  "appleReminderDays": 5,
   "progressSeconds": 3600
 }

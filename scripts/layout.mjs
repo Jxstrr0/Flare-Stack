@@ -191,6 +191,19 @@ const SCENES = [
       await page.click('.overlay--cover button:has-text("Career")');
     },
   },
+  {
+    // The Overview's Past wells, opened out.
+    name: 'career screen, past wells',
+    query: '?scene=fleet',
+    root: '.career',
+    open: async (page) => {
+      await page.click('.icon-button');
+      await page.click('.overlay--cover button:has-text("Career")');
+      await page.click('.career summary:has-text("Past wells")');
+      // Back to the top: scrolled, the words pass under the tabs, which counts as an overlap.
+      await page.$eval('.career .overlay__card', (card) => card.scrollTo({ top: 0, behavior: 'instant' }));
+    },
+  },
   // The career screen's other tabs (src/ui/career.ts), for a Rig manager.
   ...['Shop', 'Rigs', 'Crew', 'Jobs'].map((tab) => ({
     name: `career screen, fleet, ${tab.toLowerCase()}`,

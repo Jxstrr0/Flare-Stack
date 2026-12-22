@@ -215,6 +215,8 @@ export interface Screen {
   closePages(): void;
   /** Opens a page of the pause card from the start screen; its Back calls `back`. */
   openPage(id: 'settings' | 'saves' | 'help', back: () => void): void;
+  /** The pause card as the way back into a tour part-way down (Continue on the start screen): it says so until the clock runs. */
+  leftOff(): void;
   /** Says on the pause card which tour a save code just loaded. */
   saveLoaded(session: Session): void;
   /** The save slots, once main has read them (hidden until then, and where nothing can be stored). */
@@ -791,7 +793,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   putBackButton.addEventListener('click', () => hooks.onPutBack());
   const dailyInstead = menuItem(t('daily.title'), () => openDaily(), 'daily');
   const pauseWell = el('p', { class: 'overlay__note menu-well' });
+  const pauseTitle = el('h2', { id: 'pause-title', class: 'overlay__title' });
   const pauseClock = el('p', { class: 'overlay__clock' });
+  // Where the hole is and what the crew said last, for a player coming back to it.
+  const pauseLast = el('p', { class: 'overlay__note' });
   // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
   const extras = hooks.pauseExtras?.(actionButton) ?? {};
   // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
@@ -831,9 +836,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const menu = createMenuPages(
     {
       main: [
-        el('div', { class: 'plan__head' }, [el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]), mute.button]),
+        el('div', { class: 'plan__head' }, [pauseTitle, mute.button]),
         pauseWell,
         pauseClock,
+        pauseLast,
         el('p', { class: 'overlay__note' }, [t('pause.note')]),
         saveCode.reminder,
         elsewhere,
@@ -1086,6 +1092,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   let cabinNow: CabinInput | null = null;
   let wasPaused = false;
   let dailySyncedAt = -Infinity;
+  let cameBack = false;
   let doneShown = false;
 
   return {
@@ -1093,6 +1100,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     saveLoaded: (session) => saveCode.loaded(session),
     openPage: (id, back) => menu.openFrom(id, back),
     closePages: () => menu.show(null),
+    leftOff: () => {
+      cameBack = true;
+    },
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
       savesItem.detail(t('slots.slot', { n: active }));
@@ -1454,7 +1464,20 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         const due = well.twist?.hours;
         const left = due === undefined ? 0 : Math.max(0, due - tour.seconds / 3600);
         setText(pauseClock, [t('pause.clock', { clock: view.clock, mode: view.mode }), ...(due === undefined ? [] : [t('pause.rush', { hours: num(left, 1) })])].join(' '));
-      }
+        const f = formatter(settings.units);
+        const last = view.radioLog[0];
+        setText(
+          pauseLast,
+          [
+            tour.seconds > 0 ? t('report.depthOf', { depth: f.depth.value(tour.holeDepthFt), td: f.depth.value(well.tdFt), unit: f.depth.unit }) : '',
+            last ? t('pause.last', { time: last.time, speaker: last.speaker, text: last.text }) : '',
+          ]
+            .filter(Boolean)
+            .join('. '),
+        );
+        pauseLast.hidden = !pauseLast.textContent;
+      } else cameBack = false;
+      setText(pauseTitle, t(cameBack ? 'pause.leftOff' : 'pause.title'));
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;
       plan.show(session, planning && !paused);

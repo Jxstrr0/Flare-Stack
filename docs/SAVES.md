@@ -125,4 +125,8 @@ like.
 - **Last backup:** copying a save code or saving a backup file counts.
   It's kept in localStorage `flarestack.backup.v1`.
 - **Reminder:** with progress and no backup for `backupReminderDays` (14),
-  a quiet amber line shows at the top of the pause card.
+  a quiet amber line shows at the top of the pause card. A cloud
+  copy counts as a backup. In a browser on an iPhone or iPad it comes after
+  `appleReminderDays` (5): WebKit deletes a site's storage after seven days of
+  browsing without a visit. The Home Screen game is let off but keeps its own
+  storage, so the Saves page says to carry the save code over.

@@ -17,9 +17,10 @@ import { wellName } from '../game/wellname';
 import { getWell } from '../sim/tour';
 import { decodeSaveCode, encodeSaveCode, SaveCodeError } from '../game/save/code';
 import type { SaveData } from '../game/save/migrations';
-import { backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
+import { appleMayClear, backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
 import type { SlotNo } from '../game/save/slots';
 import { toSave, type Session } from '../game/session';
+import { ON_ITCH } from '../game/onItch';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
 
@@ -56,6 +57,17 @@ export interface SaveControls {
 }
 
 type Tone = 'ok' | 'warn';
+
+/** Not in the itch.io copy: it has no cloud backup, and itch's page can't go on the Home Screen. */
+const APPLE = appleMayClear() && !ON_ITCH;
+
+/** On an iPhone or iPad's browser: what can clear the saves, and the way to a Home Screen game that keeps them. */
+function appleSteps(): HTMLElement[] {
+  return [
+    el('p', { class: 'overlay__fine' }, [t('backup.apple')]),
+    el('ol', { class: 'help-steps' }, (['backup.apple1', 'backup.apple2', 'backup.apple3'] as const).map((k) => el('li', {}, [t(k)]))),
+  ];
+}
 
 export function createSaveControls(
   getSession: () => Session,
@@ -132,7 +144,7 @@ export function createSaveControls(
     setText(fileStatus, text);
     setData(fileStatus, 'tone', tone);
   };
-  const reminder = el('p', { class: 'overlay__remind', hidden: true }, [t('backup.reminder')]);
+  const reminder = el('p', { class: 'overlay__remind', hidden: true }, [t(APPLE ? 'backup.reminderApple' : 'backup.reminder')]);
 
   const showBackup = (state: BackupState): void => {
     backupState = state;
@@ -222,6 +234,7 @@ export function createSaveControls(
     el('p', { class: 'overlay__fine' }, [t('backup.note')]),
     backupStatus,
     keptStatus,
+    ...(APPLE ? appleSteps() : []),
     saveFile,
     loadFile,
     picker,
