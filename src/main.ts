@@ -619,7 +619,7 @@ async function boot(): Promise<void> {
       mount();
       // Rig move day: the rig moves in first, in 3D (src/game/rigmove.ts). The clock waits.
       const due = careerWell() || session.scene ? moveDue(session, session.scene ? [] : movesSeen(playerStorage())) : null;
-      if (due && stage?.playMove(session.tour, due.kind, due.pad) && due.kind === 'full' && !session.scene) rememberMove(playerStorage(), due.id);
+      if (due) stage?.playMove(session.tour, due.kind, due.pad, () => due.kind === 'full' && !session.scene && rememberMove(playerStorage(), due.id));
     },
   };
 

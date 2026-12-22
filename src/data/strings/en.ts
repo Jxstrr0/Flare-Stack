@@ -61,6 +61,7 @@ export const en = {
   'window.skipMove': 'Skip',
 
   // Rig move day: a line under each shot (src/data/tuning/move.json)
+  'move.loading': 'Rig move day. Loading the rig.',
   'move.lower': 'Rig move day. The mast comes down.',
   'move.land': 'Down on its stand, ready for the road.',
   'move.gate': 'The loads roll off the old lease.',

@@ -13,10 +13,11 @@ and days of a move are what `docs/CAREER.md` says, watched or not.
 | --- | --- |
 | The whole move, 20 to 40 s | The first time a rig goes to work in a region, and the first time it walks a pad there |
 | The short one, about 10 s | Every career well after that |
-| None | Guided, lesson, practice and daily wells; Settings, Display, **Rig moves** off; reduced motion; Flat graphics; a rig pack that hasn't loaded by Spud |
+| None | Guided, lesson, practice and daily wells; Settings, Display, **Rig moves** off; reduced motion; Flat graphics; a rig pack that can't be had |
 
 What has been watched is kept for the player (`flarestack.moves.v1`), not in the
-save. **Skip** (or the end) goes straight to the cab. The pause card holds the
+save. A rig still loading at Spud is waited for on black, up to 20 s (`waitS`).
+**Skip** (or the end) goes straight to the cab. The pause card holds the
 scene where it is.
 
 ## How each rig goes

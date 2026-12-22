@@ -1,5 +1,5 @@
 {
-  "about": "Rig move day (src/render/move/): the scene between wells where the rig is laid down, trucked and stood back up. Looks only: it costs no money and no time in the game. Metres and seconds, real ones. shots are the scene's cuts; runs lists which of them each version plays for each way of moving: by road, walked to the next well on the same pad, a jackup under tow and a semi-submersible under tow. Each has its length, the sky's hour (or a golden sunset), and where the camera is at its start and end for a wide window and a tall one: at (the camera) and look, both x, y over the pad, z in the single's sizes, stretched by grow for a taller rig (offshore as they are: at's y is over the water, look's over the deck; with drifts the camera stays put in the water as the rig sails by), and fovDeg. The derrick's floods come on floodsS before the end.",
+  "about": "Rig move day (src/render/move/): the scene between wells where the rig is laid down, trucked and stood back up. Looks only: it costs no money and no time in the game. Metres and seconds, real ones. shots are the scene's cuts; runs lists which of them each version plays for each way of moving: by road, walked to the next well on the same pad, a jackup under tow and a semi-submersible under tow. Each has its length, the sky's hour (or a golden sunset), and where the camera is at its start and end for a wide window and a tall one: at (the camera) and look, both x, y over the pad, z in the single's sizes, stretched by grow for a taller rig (offshore as they are: at's y is over the water, look's over the deck; with drifts the camera stays put in the water as the rig sails by), and fovDeg. The derrick's floods come on floodsS before the end. waitS: how long Spud waits, on black and with Skip, for a rig that is still loading.",
   "runs": {
     "road": { "full": ["lower", "land", "gate", "road", "lift", "stand"], "short": ["stand"] },
     "pad": { "full": ["step", "walk"], "short": ["walk"] },
@@ -101,6 +101,7 @@
     }
   },
   "fadeS": 0.35,
+  "waitS": 20,
   "floodsS": 1.9,
   "mast": {
     "about": "The mast turns on the pins of its V-door legs, pinY over the floor. deg is its lean from upright over each shot: lower and stand cut away at cutDeg and come back at landDeg and liftDeg, so it can move as slowly as the real one. Two telescoping rams stand on the pad and take hold lugShare of the floor's height up the legs. The crown stand is at standShare of the mast's length. shudderDeg is how it rocks as it lands on the stand or on its pins, dying away over shudderS.",
