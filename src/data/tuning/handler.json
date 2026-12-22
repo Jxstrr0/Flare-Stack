@@ -73,6 +73,22 @@
     "pipeOverM": 0.13,
     "latchM": 0.36
   },
+  "byHand": {
+    "about": "The same work without the upgrade (pipework.ts byHand). The hands hold a pipe gripM over the floor, though never nearer than pinM to its pin, and walk it at up to walkMps, taking rampS to get going. The elevators lean out giveTilt radians over the setback to give the derrickhand a stand or take one back; the derrickhand's rope goes on ropeM under its top in ropeS, and swings it to or from the fingers in swingS. A joint in the V-door lies with its middle rampOverM over the ramp; the winch line is tied winchM under its box, takes winchS to get there from winchPark by the mast leg, and runs up to winchTop (x, height as a share of the racking board's, z).",
+    "gripM": 1.2,
+    "pinM": 0.32,
+    "walkMps": 0.6,
+    "rampS": 1.2,
+    "giveTilt": 0.72,
+    "ropeM": 0.5,
+    "ropeS": 0.6,
+    "swingS": 2.6,
+    "rampOverM": 0.16,
+    "winchM": 0.3,
+    "winchS": 1.6,
+    "winchPark": [-1.25, 1.1, -1.5],
+    "winchTop": [-0.3, 0.9, -0.95]
+  },
   "sound": {
     "pack": "packs/handler/",
     "files": {

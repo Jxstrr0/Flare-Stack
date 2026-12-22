@@ -35,8 +35,8 @@ export interface RigManifest {
   };
 }
 
-/** Says which of the bake's triangles to leave out: its material, its middle in the rig's frame, and whether it is thin steel (rig_vl). */
-export type LeaveOut = (name: string, x: number, y: number, z: number, thin: boolean) => boolean;
+/** Says which triangles of the bake's thin steel (rig_vl) to leave out: its material and its middle in the rig's frame. */
+export type LeaveOut = (name: string, x: number, y: number, z: number) => boolean;
 
 export interface BakedRig {
   group: THREE.Group;

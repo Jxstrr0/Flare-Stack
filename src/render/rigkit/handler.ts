@@ -30,8 +30,8 @@ const C = tuning.catwalk;
 
 export interface Handler {
   group: THREE.Group;
-  /** Draws the machines and the pipe; null hides them (no handler fitted). */
-  update(scene: PipeScene | null): void;
+  /** Draws the machines and the pipe. */
+  update(scene: PipeScene): void;
   dispose(): void;
 }
 
@@ -102,6 +102,7 @@ const P = new THREE.Vector3();
 const Q = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const spun = new THREE.Matrix4();
+const lean = new THREE.Quaternion();
 
 // --- The racker --------------------------------------------------------------------
 
@@ -262,7 +263,19 @@ function buildColumn(p: Parts, l: Layout, style: KitStyle, small: boolean): { bo
     p.add(0, box(0.2, 0.16, 0.2, 0), 'steelDark', { at: [-0.42, y, rail + 0.09] });
   }
 
-  // The fingers: bars either side of each row of stands, on a beam behind them, hung from the racking board.
+  // A latch across the front of every slot, hinged on the bar beside it.
+  const { spots, gap, y } = buildFingers(p, l, style, cut);
+  return spots.map((s) => {
+    const bone = p.bone();
+    p.add(bone, box(gap - 0.05, 0.03, 0.045, 0), 'red', { at: [gap / 2 - 0.02, 0, 0], worn: 0.5 });
+    p.add(bone, box(0.07, 0.07, 0.07, 0), 'steelDark');
+    return { bone, hinge: [s[0] - gap / 2, y + 0.075, s[2] + 0.12] };
+  });
+}
+
+/** The fingers the stands lean in, and where each stand crosses them. */
+function buildFingers(p: Parts, l: Layout, style: KitStyle, cut: number): { spots: V3[]; gap: number; y: number } {
+  // Bars either side of each row of stands, on a beam behind them, hung from the racking board.
   const at = (i: number): V3 => {
     const s = l.slots[i]!;
     const m = (l.fingerY - s.foot[1]) / s.up[1];
@@ -283,13 +296,7 @@ function buildColumn(p: Parts, l: Layout, style: KitStyle, small: boolean): { bo
   for (const k of [0, xs.length]) {
     p.add(0, box(0.06, board - y, 0.06, 0), 'yellow', { at: [xs[0]! + (k - 0.5) * gap, (board + y) / 2, zBack + 0.1] });
   }
-  // A latch across the front of every slot, hinged on the bar beside it.
-  return spots.map((s) => {
-    const bone = p.bone();
-    p.add(bone, box(gap - 0.05, 0.03, 0.045, 0), 'red', { at: [gap / 2 - 0.02, 0, 0], worn: 0.5 });
-    p.add(bone, box(0.07, 0.07, 0.07, 0), 'steelDark');
-    return { bone, hinge: [s[0] - gap / 2, y + 0.075, s[2] + 0.12] };
-  });
+  return { spots, gap, y };
 }
 
 // --- The catwalk machine ----------------------------------------------------------------
@@ -378,8 +385,7 @@ export function inTheWay(style: KitStyle): LeaveOut {
   const from = new THREE.Vector3(3.4, 0.58, -3.6);
   const line = new THREE.Line3(from, new THREE.Vector3(3.4 * 0.15, k.rackingBoardY + 1, -mastHalfAt(style, k.rackingBoardY)));
   const at = new THREE.Vector3();
-  return (name, x, y, z, thin) => {
-    if (!thin) return false;
+  return (name, x, y, z) => {
     if (name === 'dark') return line.closestPointToPoint(at.set(x, y, z), true, P).distanceTo(at) < 0.05;
     if (name !== 'derrick' && name !== 'steel') return false;
     const half = mastHalfAt(style, y);
@@ -389,43 +395,17 @@ export function inTheWay(style: KitStyle): LeaveOut {
   };
 }
 
-export function createHandler(style: KitStyle, kit: MachineKit, small = false): Handler {
-  const l = layoutOf(style);
+/** Makes one mesh of the machine's parts, and another of all the pipe on the rig; `pose` places the parts each frame. */
+function finish(name: string, p: Parts, l: Layout, kit: MachineKit, small: boolean, pose: (bones: THREE.Matrix4[], scene: PipeScene) => void): Handler {
   const group = new THREE.Group();
-  group.name = 'pipe-handler';
-  group.visible = false;
-
-  const p = createParts();
-  p.bone(); // 0: whatever never moves
-  const upper = buildArm(p, l.standM - K.topGripM + 1.1, small);
-  const lower = buildArm(p, K.parkFootM + K.lowGripM, small);
-  const latches = buildColumn(p, l, style, small);
-  const catwalk = buildCatwalk(p, l, small);
-  buildBraces(p, style);
+  group.name = name;
   const machine = p.build(kit);
-  const bones = machine.bones;
   const pipes = createPipes(kit, (l.slots.length + 4) * l.joints + 6, small ? 6 : 10);
   group.add(machine.mesh, pipes.mesh);
-
   return {
     group,
     update(scene) {
-      group.visible = scene !== null;
-      if (!scene) return;
-      poseArm(upper, bones, scene.upper);
-      poseArm(lower, bones, scene.lower);
-      latches.forEach(({ bone, hinge }, i) => {
-        // Open, a latch stands up out of the way.
-        bones[bone]!.makeRotationZ((1 - scene.latches[i]!) * 1.5).setPosition(...hinge);
-      });
-      const t = troughAt(l, scene.trough);
-      Z.fromArray(t.dir);
-      X.set(1, 0, 0);
-      Y.crossVectors(Z, X);
-      const trough = bones[catwalk.trough]!.makeBasis(X, Y, Z).setPosition(...t.front);
-      bones[catwalk.skate]!.copy(trough).multiply(spun.makeTranslation(0, 0, scene.skate));
-      bones[catwalk.kicker]!.makeRotationZ(-0.55 * scene.kicker).setPosition(...catwalk.kickerAt);
-
+      pose(machine.bones, scene);
       pipes.draw(scene.pipe);
     },
     dispose() {
@@ -434,4 +414,53 @@ export function createHandler(style: KitStyle, kit: MachineKit, small = false): 
       pipes.dispose();
     },
   };
+}
+
+export function createHandler(style: KitStyle, kit: MachineKit, small = false): Handler {
+  const l = layoutOf(style);
+  const p = createParts();
+  p.bone(); // 0: whatever never moves
+  const upper = buildArm(p, l.standM - K.topGripM + 1.1, small);
+  const lower = buildArm(p, K.parkFootM + K.lowGripM, small);
+  const latches = buildColumn(p, l, style, small);
+  const catwalk = buildCatwalk(p, l, small);
+  buildBraces(p, style);
+  return finish('pipe-handler', p, l, kit, small, (bones, scene) => {
+    poseArm(upper, bones, scene.upper);
+    poseArm(lower, bones, scene.lower);
+    latches.forEach(({ bone, hinge }, i) => {
+      // Open, a latch stands up out of the way.
+      bones[bone]!.makeRotationZ((1 - scene.latches[i]!) * 1.5).setPosition(...hinge);
+    });
+    const t = troughAt(l, scene.trough);
+    Z.fromArray(t.dir);
+    X.set(1, 0, 0);
+    Y.crossVectors(Z, X);
+    const trough = bones[catwalk.trough]!.makeBasis(X, Y, Z).setPosition(...t.front);
+    bones[catwalk.skate]!.copy(trough).multiply(spun.makeTranslation(0, 0, scene.skate));
+    bones[catwalk.kicker]!.makeRotationZ(-0.55 * scene.kicker).setPosition(...catwalk.kickerAt);
+  });
+}
+
+/** The same without the upgrade: the pipe, the fingers it stands in, and the winch line that pulls joints up the V-door. */
+export function createHandPipe(style: KitStyle, kit: MachineKit, small = false): Handler {
+  const l = layoutOf(style);
+  const p = createParts();
+  p.bone(); // 0: whatever never moves
+  buildFingers(p, l, style, small ? 0 : 0.012);
+  buildBraces(p, style);
+  // The line is a metre long at rest, hanging from its bone, which stretches it.
+  const line = p.bone();
+  p.add(line, rod(0.011, 1, 4), 'steelDark', { at: [0, -0.5, 0] });
+  const hook = p.bone();
+  p.add(hook, rod(0.05, 0.14, 6), 'yellow');
+  const [topX, topShare, topZ] = tuning.byHand.winchTop as V3;
+  const top = new THREE.Vector3(topX, topShare * kitSizes(style).rackingBoardY, topZ);
+  return finish('hand-pipe', p, l, kit, small, (bones, scene) => {
+    if (!scene.winch) return;
+    P.fromArray(scene.winch);
+    lean.setFromUnitVectors(UP, Q.copy(top).sub(P).normalize());
+    bones[line]!.compose(top, lean, X.set(1, top.distanceTo(P), 1));
+    bones[hook]!.compose(P, lean, X.set(1, 1, 1));
+  });
 }

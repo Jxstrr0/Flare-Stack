@@ -360,13 +360,14 @@ export async function loadKitRig(renderer: THREE.WebGLRenderer, small: boolean, 
     else if (!leftOut.delete(who)) return;
     const tests = [...leftOut.values()];
     for (const mesh of meshes) {
-      const index = whole.get(mesh) ?? mesh.geometry.index;
-      if (!index) continue;
-      whole.set(mesh, index);
-      const name = (mesh.material as THREE.Material).name;
+      // Thin steel only: the legs, the floor and the rest are most of the triangles.
       let thin = false;
       for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node.name.startsWith('rig_vl')) thin = true;
-      mesh.geometry.setIndex(tests.length > 0 ? sift(mesh, index, (x, y, z) => !tests.some((t) => t(name, x, y, z, thin))) : index);
+      const index = whole.get(mesh) ?? mesh.geometry.index;
+      if (!index || !thin) continue;
+      whole.set(mesh, index);
+      const name = (mesh.material as THREE.Material).name;
+      mesh.geometry.setIndex(tests.length > 0 ? sift(mesh, index, (x, y, z) => !tests.some((t) => t(name, x, y, z))) : index);
     }
   }
 

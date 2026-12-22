@@ -126,6 +126,7 @@ roughneck's jaws.
 The tools the floor crew makes a connection with are built by the game so
 they can move (`createFloorTools` in `src/render/rotary.ts`); the rig kit's
 bake no longer has fixed tongs. What they do each frame comes from
+`pipework.ts` ("The pipe on rig v2", below), or on the plain `?rig=v1` rig from
 `createFloorWork` in `src/render/pose.ts` (pure, tested), which plays a
 connection at a believable pace while the sim runs ahead:
 
@@ -481,7 +482,11 @@ Two things to know before changing it. The clips are cleaned as they load:
 loop starts again. And three.js only writes a bone when its clip has moved,
 so `body.ts` puts every bone back as the clip left it before each frame.
 
-## The pipe handler in 3D (on rig v2)
+## The pipe on rig v2
+
+Every length of pipe on the rig, and the machines or the crew that move it.
+
+### With the pipe handler
 
 A rig with the pipe handler upgrade (`pipeHandler` in `src/sim/kit.ts`)
 does its trips, connections and casing on screen the way an automated rig
@@ -508,7 +513,7 @@ times and risk don't change.
   in, so it never swings. The single's connections and every rig's casing come
   this way.
 - **Steel in the way.** The baked mast has ties across its front where a stand
-  comes through. While the handler is fitted `inTheWay` (handler.ts) leaves
+  comes through. `inTheWay` (handler.ts) leaves
   them out through `BakedRig.leaveOut`, and side braces hold the rails
   instead. A machine that replaces other baked parts can use `leaveOut` too.
 - **Speeds and places** are in `src/data/tuning/handler.json`. Fast and Skip
@@ -520,6 +525,24 @@ Where the handler is fitted, the floorhands stand well clear of it (`clearAt`
 in `crew.members`) instead of working the table, which is the point of the upgrade: fewer
 people near moving pipe. Each move posts its recorded sound
 (`docs/SOUND.md`).
+
+### By hand
+
+Without the upgrade the crew does the same jobs (`createPipeWork(style, true)`,
+tuning `byHand` in handler.json), drawn by `createHandPipe` in handler.ts:
+
+- **Pulling out,** the elevators carry the string. The stand is broken out with
+  the hand tongs (or the iron roughneck), floorhand 2 walks its pin back to the
+  setback while it hangs with the links leaning out, and the derrickhand ropes
+  its top into the fingers before the elevators open. Running in, and a
+  connection on a rig that drills with stands, go the other way round.
+- **Casing, and the single's connections:** a winch line pulls each joint up the
+  V-door, the elevators tilt out and pick it up, and floorhand 2 meets its pin
+  end at the V-door and walks it in.
+- **Hands first.** The pipe waits for `Crew.holding().pipe`, up to `waitS`. The
+  work says where to hold it (`FloorWork.crew.pipe`) and where the
+  derrickhand's rope is (`PipeScene.rope`). With Fast or Skip on the crew
+  stands back and the pipe moves by itself.
 
 ## Well control on screen
 
@@ -581,8 +604,9 @@ whatever the game speed); and gulls wheeling round the derrick by day.
 On rig v2 the crew pack has a fourth hand (`rigkit/kitCrew.ts`, render.json
 `crew.derrickhand`): when the crew trips pipe by hand, the derrickhand walks
 on up the catwalk, climbs the ladder on the V-door leg to the racking board
-and stands out over the V-door, turning to take each stand off the elevators
-as the top drive comes past the board and stepping it back into the fingers.
+and stands out over the V-door, pulling the top of each stand into the fingers
+with a rope, or letting it out to the elevators. Until they are up there the
+rope is tied to the board.
 When the trip ends they climb down and walk off. With the pipe handler the
 racker does the board's work, so they stay down. They're a copy of one of the
 crew (same meshes, their own skeleton), drawn only while they're on the rig.

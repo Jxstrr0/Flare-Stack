@@ -397,7 +397,7 @@
       "windedRad": 0.03
     },
     "work": {
-      "about": "How the floor crew work (src/render/crew.ts; Kelbo, 21 Dec 2026: fewer, calmer moves, and it has to look right). A tong hand stands behindBarM out past their tong's crossbar, both hands on it handsApartM either side, and goes with it as it swings. The slips hand works from slipsAt (x, z), beside the table on its housing. The slips hand steps up when the stand is readyM from drilled down, and takes hold of the slips when it is gripM away. Once the work is done they wait leaveAfterS before going back to their spot (the next connection may be close). They reach for a tool within reachM of where they work it, taking about holdS. pushRad: how far they lean into the tongs for torque; driveRad: how far they lean to push a tong in, or back to haul it out, at driveMps or faster. giveRad, giveEase, giveDamping: the swing through their back as the tong bites or lets go, a spring that dies away. Hard work winds them in tiresS seconds, and they stoop stoopRad until they have their breath back, up to restedS later. The slips hand leans clearRad back out of the way as the block comes down past them (from blockNearM up), and anyone free watches it moving faster than blockMps under blockWatchM. Standing about, they change legs every restS seconds (from, to). A hand with nothing to do looks somewhere new every lookS seconds (from, to).",
+      "about": "How the floor crew work (src/render/crew.ts; Kelbo, 21 Dec 2026: fewer, calmer moves, and it has to look right). A tong hand stands behindBarM out past their tong's crossbar, both hands on it handsApartM either side, and goes with it as it swings. The slips hand works from slipsAt (x, z), beside the table on its housing. The slips hand steps up when the stand is readyM from drilled down, and takes hold of the slips when it is gripM away. Once the work is done they wait leaveAfterS before going back to their spot (the next connection may be close). They reach for a tool within reachM of where they work it, taking about holdS. pushRad: how far they lean into the tongs for torque; driveRad: how far they lean to push a tong in, or back to haul it out, at driveMps or faster. giveRad, giveEase, giveDamping: the swing through their back as the tong bites or lets go, a spring that dies away. Hard work winds them in tiresS seconds, and they stoop stoopRad until they have their breath back, up to restedS later. The slips hand leans clearRad back out of the way as the block comes down past them (from blockNearM up), and anyone free watches it moving faster than blockMps under blockWatchM. Standing about, they change legs every restS seconds (from, to). The slips hand also walks the pin end of a loose pipe where there is no pipe handler, standing pipeFrom (x, z) from it with a hand pipeHandsM either side of the grip and palms pipeRadiusM from its middle. A hand with nothing to do looks somewhere new every lookS seconds (from, to).",
       "behindBarM": 0.42,
       "handsApartM": 0.17,
       "slipsAt": [0.94, 0],
@@ -420,6 +420,9 @@
       "blockWatchM": 14,
       "blockMps": 0.4,
       "restS": [4, 11],
+      "pipeFrom": [0.22, 0.52],
+      "pipeHandsM": 0.14,
+      "pipeRadiusM": 0.075,
       "lookS": [2.5, 7]
     },
     "gestures": {
@@ -441,9 +444,10 @@
     ],
     "colours": {"coveralls": ["#c2412f", "#2f5d8a", "#c2412f"], "stripe": "#e8ecef", "hat": ["#f2f2ee", "#f2c230", "#f2f2ee"], "supporterHat": ["#B48CE8", "#B48CE8", "#7B3FC4"], "skin": "#b98a6a", "boots": "#2a241e"},
     "derrickhand": {
-      "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand from the elevators into the fingers, and comes down when the trip ends. They walk on from offAt (x, and z past the foot of the V-door ramp; on the catwalk) up the V-door ramp (slower by rampSlows for each metre up or down per metre along), climb the ladder on the V-door leg (ladder: where they stand on it, x, z from that leg's foot, reachM from its rungs, rungM apart, knees bent kneesM, hands never higher than handsTopM over the board, where it ends, inside a safety cage cageM deep; they face it toward -x; tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. rackStepM is the step toward the fingers with each stand. In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
-      "offAt": [0, -5.8],
+      "about": "Rig v2: the derrickhand climbs to the monkey board while the crew trips pipe by hand (not with the pipe handler, whose racker does the board's work), works each stand between the elevators and the fingers, and comes down when the trip ends. They walk on from offAt (x, and z past the foot of the V-door ramp; on the catwalk) up the V-door ramp (rampX to the side of its middle, where the pipe lies; slower by rampSlows for each metre up or down per metre along), climb the ladder on the V-door leg (ladder: where they stand on it, x, z from that leg's foot, reachM from its rungs, rungM apart, knees bent kneesM, hands never higher than handsTopM over the board, where it ends, inside a safety cage cageM deep; they face it toward -x; tools/blender/rigkit/land.py) at climbMPerS and stand standOut m out past the board's inner edge. They pull each stand's top into the fingers, or let it out to the elevators, with a rope (ropeColour). In a blowout they clip onto the escape line (the geronimo, land.py) and ride it to its foot (geronimoFoot: x, z) and away. pack is which crew pack person they copy.",
+      "offAt": [-0.6, -5.8],
       "ladder": [-0.14, 0.2],
+      "rampX": -0.6,
       "walkMPerS": 1.1,
       "rampSlows": 1.1,
       "climbMPerS": 0.45,
@@ -453,7 +457,7 @@
       "kneesM": 0.27,
       "handsTopM": 1.12,
       "standOut": 0.5,
-      "rackStepM": 0.12,
+      "ropeColour": "#c9b98a",
       "reactS": 0.6,
       "geronimoFoot": [-6, -32.5],
       "runOff": [-9, -40],
