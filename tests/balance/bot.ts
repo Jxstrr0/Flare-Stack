@@ -35,7 +35,7 @@ import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem } f
 import { act, createTour, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle, type Settlement } from '../../src/game/economy';
 import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
-import { kickReport } from '../../src/sim/killtour';
+import { kickReport, killedAndDead } from '../../src/sim/killtour';
 import type { ContractType } from '../../src/sim/plan';
 
 export const DRIVERS = ['careful', 'greedy', 'beginner', 'killer'] as const;
@@ -325,7 +325,7 @@ export function playWell(
       stormShut = true;
     }
     if (disconnected(tour)) stormShut = true;
-    else if (stormShut && tour.mode === 'shutIn' && tour.kill === null && act(tour, 'openUp')) stormShut = false;
+    else if (stormShut && tour.mode === 'shutIn' && (tour.kill === null || killedAndDead(tour)) && act(tour, 'openUp')) stormShut = false;
     // Riding out the storm shut in: pumps off and the choke shut (pumping
     // into a shut well would only build pressure on the stack).
     if (stormShut && tour.mode === 'shutIn') {

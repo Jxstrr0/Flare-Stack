@@ -101,7 +101,9 @@ so they come once those land. The other four can be built now.
   hydrate layers and an always-real transition at 9,400 to 10,200 ft. Its
   template says `lateStart`, so its start date is always late, with the
   least road any Frostbank offer has: `slackMin` times par
-  (`drawStartDay`'s `alwaysLate`). Both need the player to sit in that rig,
+  (`drawStartDay`'s `alwaysLate`). Its window is 20% narrower than ordinary
+  Frostbank rock (Kelbo, 21 Dec 2026; at 30% good play lost it as often as
+  not, at 10% almost never). Both need the player to sit in that rig,
   or for Storm Gate to lease one.
 - **Leasing the semi** (Kelbo, 21 Dec 2026). The first five legends fell
   within months of each other and Storm Gate about 400 to 700 days later,
