@@ -1354,6 +1354,12 @@ button {
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 }
 
+.radio-log__time {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
 .radio-log__item[data-urgency='warn'] {
   color: var(--warn);
 }

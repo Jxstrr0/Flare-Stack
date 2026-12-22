@@ -55,7 +55,7 @@ import { hintKeys, keyCap, type HintTarget } from './controls';
 import { GUIDE_TARGET, guideWaits, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
-import { tipView } from './tips';
+import { crewFirst, tipView } from './tips';
 import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
@@ -63,9 +63,9 @@ import { createGauge, type Gauge } from './gauge';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
-import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, RATE_BAR, type GaugeId } from './view';
+import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, RATE_BAR, type GaugeId, type RadioView } from './view';
 import { createCabWindow } from './window';
-import { createSoundControls } from './sound';
+import { createMuteButton, createSoundControls } from './sound';
 import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
 import { createDevControls } from './dev';
@@ -721,6 +721,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       pushRisk: String(safety.pace.push.risk),
     }),
   ]);
+  const mute = createMuteButton(getSession, hooks.onSettings);
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const assists = createAssistControls(getSession, hooks.onSettings);
@@ -799,7 +800,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const menu = createMenuPages(
     {
       main: [
-        el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]),
+        el('div', { class: 'plan__head' }, [el('h2', { id: 'pause-title', class: 'overlay__title' }, [t('pause.title')]), mute.button]),
         pauseWell,
         pauseClock,
         el('p', { class: 'overlay__note' }, [t('pause.note')]),
@@ -1043,6 +1044,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   arrange(currentLayout(), isDesk());
 
   let lastRadioId = -1;
+  /** The newest call the screen has seen, whether or not a tip had the strip. */
+  let callSeen = -1;
+  /** The last warning or danger call and when it came in (real ms). */
+  let warned: { call: RadioView; atMs: number } | null = null;
   let lastLogId = -1;
   // The handset in the 3D doghouse lights while a call is fresh (real seconds).
   let radioAtMs = -Infinity;
@@ -1273,9 +1278,17 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       setData(moreLamp, 'ack', view.moreLamps.acked ? 'true' : 'false');
       setAttr(moreLamp, 'aria-label', view.moreLamps.spoken);
 
-      // A toolpush tip, while one is on, has the radio strip; the crew's calls
-      // still go to the radio log under it.
-      const tip = tipView(session.tips, tour, settings.units);
+      if (view.radio && view.radio.id !== callSeen) {
+        callSeen = view.radio.id;
+        radioAtMs = performance.now();
+        if (view.radio.urgency !== 'info') warned = { call: view.radio, atMs: radioAtMs };
+      }
+      // A toolpush tip, while one is on, has the radio strip, unless the crew
+      // has a warning to give (tips.ts crewFirst). Every call goes in the log.
+      if (!view.radio) warned = null; // a new tour
+      const urgent = warned && crewFirst(warned.call.urgency, performance.now() - warned.atMs, warned.call.id === callSeen);
+      const call = urgent && warned ? warned.call : view.radio;
+      const tip = urgent ? null : tipView(session.tips, tour, settings.units);
       if ((tip?.key ?? null) !== tipShown) {
         tipShown = tip?.key ?? null;
         for (const target of Object.values(tipTargets)) delete target.dataset.tip;
@@ -1292,15 +1305,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           lastRadioId = -1; // back to the newest crew call
         }
       }
-      if (!tip && view.radio && view.radio.id !== lastRadioId) {
-        lastRadioId = view.radio.id;
-        radioAtMs = performance.now();
-        setText(radioSpeaker, view.radio.speaker);
-        setText(radioText, view.radio.text);
-        setData(radioButton, 'urgency', view.radio.urgency);
-        setData(radioButton, 'speaker', view.radio.speakerId);
-        setText(radioLive, `${view.radio.speaker}: ${view.radio.text}`);
-      } else if (!tip && !view.radio) {
+      if (!tip && call && call.id !== lastRadioId) {
+        lastRadioId = call.id;
+        setText(radioSpeaker, call.speaker);
+        setText(radioText, call.text);
+        setData(radioButton, 'urgency', call.urgency);
+        setData(radioButton, 'speaker', call.speakerId);
+        setText(radioLive, `${call.speaker}: ${call.text}`);
+      } else if (!tip && !call) {
         setText(radioText, t('radio.quiet'));
       }
       // The log lists every call, the quiet repeats of acknowledged warnings too.
@@ -1310,6 +1322,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         radioLog.replaceChildren(
           ...view.radioLog.map((r) =>
             el('li', { class: 'radio-log__item', 'data-urgency': r.urgency }, [
+              el('span', { class: 'radio-log__time' }, [r.time]),
+              ' ',
               el('span', { class: 'radio__speaker', 'data-speaker': r.speakerId }, [r.speaker]),
               ` ${r.text}`,
             ]),
@@ -1425,6 +1439,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         const counting = countsWanted();
         setAttr(countsOnButton, 'aria-pressed', counting ? 'true' : 'false');
         setAttr(countsOffButton, 'aria-pressed', counting ? 'false' : 'true');
+        mute.sync(session);
         sound.sync(session);
         graphics.sync(session);
         assists.sync(session);

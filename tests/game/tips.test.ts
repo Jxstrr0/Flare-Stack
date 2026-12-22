@@ -16,7 +16,7 @@ import {
   updateTips,
   type TipMemory,
 } from "../../src/game/tips";
-import { tipView } from "../../src/ui/tips";
+import { crewFirst, tipView } from "../../src/ui/tips";
 import {
   act,
   createTour,
@@ -149,6 +149,15 @@ describe("the toolpush tips", () => {
     const view = tipView(laterTips, later, "oilfield");
     expect(view?.text).toContain("210 gpm");
     expect(tipView(laterTips, later, "metric")?.text).not.toContain("gpm");
+  });
+
+  it("give the radio strip up to a crew warning, and to danger for as long as it lasts", () => {
+    expect(crewFirst("info", 0, true)).toBe(false);
+    // A routine call right behind a warning doesn't push it off either.
+    expect(crewFirst("warn", 1000, false)).toBe(true);
+    expect(crewFirst("warn", 60_000, true)).toBe(false);
+    expect(crewFirst("danger", 60_000, true)).toBe(true);
+    expect(crewFirst("danger", 60_000, false)).toBe(false);
   });
 
   it("fade: full, then short, then nothing, as the player answers them", () => {

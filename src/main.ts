@@ -126,7 +126,7 @@ import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createMenuBackdrop, createTitleScreen, newsSince, type TitleView } from './ui/title';
 import { startTier } from './render/tiers';
 import { wellName } from './game/wellname';
-import { createSound, type Bus } from './audio/synth';
+import { createSound, SILENT, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
 import { quietGestures } from './ui/gestures';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
@@ -1335,7 +1335,7 @@ async function boot(): Promise<void> {
       sound.crew(crewVoicesFor(session));
     }
     // The machinery is shut down while the rig moves.
-    sound.update(session.tour, session.settings.sound, still || moving !== null);
+    sound.update(session.tour, session.settings.muted ? SILENT : session.settings.sound, still || moving !== null);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still || moving !== null, now);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false, moving);

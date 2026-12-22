@@ -105,6 +105,8 @@ export interface RadioView {
   speakerId: string;
   text: string;
   urgency: Urgency;
+  /** The cab clock when it was said, for the radio log. */
+  time: string;
 }
 
 export interface FaderView {
@@ -231,7 +233,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   const clock = t('clock.wall', {
     month: tDynamic(monthKey),
     day: wall.day,
-    time: `${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`,
+    time: clockTime(wall),
   });
 
   // Lamps.
@@ -265,7 +267,8 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
 
   // Radio.
   const calls = state.radio.calls;
-  const radioLog = calls.slice(-8).reverse().map((c) => radioView(c, f));
+  const said = (c: RadioCall): string => clockTime(wallClock(state, c.atSeconds));
+  const radioLog = calls.slice(-8).reverse().map((c) => radioView(c, f, said(c)));
   // The strip shows the newest call, passing over repeats of a warning the
   // driller has acknowledged (they go in the log quietly).
   const stripCall = [...calls].reverse().find((c) => !quietCall(ack, c)) ?? null;
@@ -282,7 +285,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     crewClock: crewClock(state, ack),
     lamps: lampViews,
     moreLamps,
-    radio: stripCall ? radioView(stripCall, f) : null,
+    radio: stripCall ? radioView(stripCall, f, said(stripCall)) : null,
     radioLog,
     gauges,
     ecdBand: { pore, frac },
@@ -305,8 +308,13 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   };
 }
 
+/** 07:05 on the cab's 24-hour clock. */
+function clockTime({ hour, minute }: { hour: number; minute: number }): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 /** Puts a radio call into words, in the player's units. */
-export function radioView(call: RadioCall, f: Formatter): RadioView {
+export function radioView(call: RadioCall, f: Formatter, time = ''): RadioView {
   const values: Record<string, string> = {};
   for (const [name, value] of Object.entries(call.params)) {
     values[name] = name === 'rock' ? tDynamic(`rock.${String(value)}`) : radioValue(f, name, value);
@@ -317,6 +325,7 @@ export function radioView(call: RadioCall, f: Formatter): RadioView {
     speakerId: call.speaker,
     text: capitalise(tDynamic(call.key, values)),
     urgency: call.urgency,
+    time,
   };
 }
 
