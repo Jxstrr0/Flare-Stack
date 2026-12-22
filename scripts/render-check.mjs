@@ -230,14 +230,20 @@ async function main() {
 
     // Offshore and in the Arctic (milestone 11): the sea, the hulls and the
     // windwalls, within budget, with no page errors.
-    for (const [name, query] of [
+    // Then the most there is to draw on Lite: a phone on its side, the heavy
+    // rig with every upgrade, and with none and the crew tripping by hand.
+    const onItsSide = { width: 844, height: 390 };
+    for (const [name, query, size] of [
       ['semi in a storm', '?perf=1&gfx=full&scene=semiStorm'],
       ['jackup', '?perf=1&gfx=lite&scene=weather'],
+      ['every upgrade, sideways', '?perf=1&gfx=lite&scene=fitted', onItsSide],
+      ['hand trip, sideways', '?perf=1&gfx=lite&scene=handTrip', onItsSide],
     ]) {
-      const { context, page, errors } = await open(browser, query);
+      const { context, page, errors } = await open(browser, query, size);
       if (!(await waitForGfx(page, '3d', 20_000))) fail(`${name}: the 3D window never drew`);
       await waitForRig(page);
-      await page.waitForTimeout(1500);
+      // Long enough to have cut the rig down to what's in the window, a mesh a frame (rigkit/inview.ts).
+      await page.waitForTimeout(6000);
       const r = await readout(page);
       const tier = r.tier === 'lite' ? 'lite' : 'full';
       if (!(r.tris <= BUDGET[tier].tris)) fail(`${name}: ${r.tris} triangles, over ${BUDGET[tier].tris}`);
