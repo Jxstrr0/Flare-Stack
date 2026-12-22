@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 21 Dec 2026: 1.2.43.0 (casing after a kill; the PR check draws the heaviest views on Lite; photo mode lighter on phones; tidier footwork and hands when the crew walks pipe; the crew moves pipe by hand in the real order; the pipe handler works like a real one; a mud hose that hangs in a round loop; the floorhand walks round the pipe in the table; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 21 Dec 2026: 1.2.44.0 (a leaderboard for the daily tour; a fairer Frostbank legend; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1059,3 +1059,11 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## The floorhand walks round the pipe in the table (1.2.43.0)
 
 - [x] The floorhand keeps clear of the pipe in the slips on trips and casing by hand (docs/RIG.md)
+
+## A leaderboard for the daily tour (1.2.44.0)
+
+- [x] Daily tour leaderboard: typed names, first finish counts, scores finished offline go up later (docs/DAILY.md)
+
+## A fairer Frostbank legend (1.2.44.0)
+
+- [x] The Frostbank legend's window is 20% narrower than the ordinary rock instead of 30% (balance run, 16 seeds a driver: careful, steady and skilled get home 12 or 13 times in 16, up from 6 or 7; reckless 5, up from 0)
