@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 23 Dec 2026: 1.2.48.0 (the Hole screen follows a horizontal well; one answer on mud weight after a bad kill; rig move day has its own recordings; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 24 Dec 2026: 1.2.49.0 (start this well over; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1147,3 +1147,7 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## Rig move day has its own recordings (1.2.48.0)
 
 - [x] Seven recordings made for rig move day (`public/packs/move/`) in place of the sounds the game was making itself
+
+## Start this well over (1.2.49.0)
+
+- [x] The pause card's **Start this well over** restarts the well in progress on the same seed, kit and crew (`startOver` in `src/game/session.ts`). A career well stays the paid one and the career isn't touched; a call-out starts from when it came in. Not on the daily tour, at Kill school, or once a well is handed over or lost
