@@ -3,7 +3,8 @@
 //
 // Saves go in localStorage under flarestack.* only (src/game/save/moved.ts also reads the old doghouse.* names once, to bring Doghouse saves over) (never touch another key).
 // A tour resumes where it stopped, with no rewinding (Kelbo, 17 Dec 2026):
-// it autosaves as it runs, so reloading can't undo a bad call.
+// it autosaves as it runs, so reloading can't undo a bad call. The one way
+// back is all the way: Start this well over (startOver; Kelbo, 24 Dec 2026).
 
 import { putAside, readAside } from './save/aside';
 import { withLook, type RigLook } from './rigLook';
@@ -605,13 +606,52 @@ export function canRetry(session: Session): boolean {
  * Try a lost well again: the same well on the same seed, so the same rock,
  * from the plan screen with the plan it was drilled on, the same kit and
  * crew. A career well comes back as a practice run: nothing is paid into
- * the career and nothing counts towards it (no rewinding, Kelbo, 17 Dec 2026).
+ * the career and nothing counts towards it: the loss is already paid in.
  */
 export function retryWell(session: Session): void {
-  const { wellId, seed, plan, kit, assists, crew, practice } = session.tour;
-  const careerWell = practice || (session.career !== null && !WELL_CHOICES.includes(wellId as WellChoice));
+  const careerWell = session.career !== null && !WELL_CHOICES.includes(session.tour.wellId as WellChoice);
+  sameWellAgain(session, session.tour.practice || careerWell);
+}
+
+/**
+ * A well in progress can be started over (Kelbo, 24 Dec 2026: "a hard reset /
+ * start over per well"), a career well included. Not on its plan screen
+ * (nothing is drilled), once it's handed over or lost (it's paid in by then;
+ * canRetry), or on the daily tour (one go each, for the leaderboard).
+ */
+export function canStartOver(session: Session): boolean {
+  const { mode, wellId } = session.tour;
+  return !session.planning && mode !== 'done' && mode !== 'lost' && dailyDateOf(wellId) === null;
+}
+
+/**
+ * Starts the well in progress over, from the plan screen: the same rock, kit
+ * and crew, and still the paid career well if it was one. The career isn't
+ * touched: a well only reaches it once it ends (payCareerWell), so nothing
+ * from this try counts, and the pad and any rent paid stay as they were when
+ * the job was taken. A call-out starts again from the moment it came in.
+ */
+export function startOver(session: Session): void {
+  if (!canStartOver(session)) return;
+  if (session.tour.chair) {
+    forgetTry(session);
+    takeChairFor(session);
+  } else sameWellAgain(session, session.tour.practice);
+}
+
+/** Drops what the session remembers about the try on screen (none of it is saved). */
+function forgetTry(session: Session): void {
+  delete session.sheetChecked;
+  delete session.beforeShutIn;
+  delete session.skipStopped;
+}
+
+/** The tour's well again from the top: same seed, plan, kit and crew. */
+function sameWellAgain(session: Session, practice: boolean): void {
+  const { wellId, seed, plan, kit, assists, crew } = session.tour;
   const tour = createTour(wellId, seed, plan, kit, crew.stars, crew.traits);
-  if (careerWell) tour.practice = true;
+  tour.practice = practice;
+  forgetTry(session);
   setAssists(tour, assists);
   const guide = createGuide(tour);
   session.tour = tour;

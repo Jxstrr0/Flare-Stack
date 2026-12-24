@@ -44,6 +44,7 @@ import {
   WELL_CHOICES,
   canPutBack,
   canRetry,
+  canStartOver,
   type FaderId,
   type Session,
   type WeightControl,
@@ -115,6 +116,8 @@ export interface ScreenHooks {
   onPutBack: () => void;
   /** Try the lost well again, on the same rock (a practice run on the career). */
   onRetry?: () => void;
+  /** Start the well in progress over, from its plan screen (session.ts startOver). */
+  onStartOver: () => void;
   /** Your runs on the finished well, for the report (src/ui/report.ts runLines). */
   runs?: (session: Session) => RunLine[];
   /** Settings changed (save them). */
@@ -788,7 +791,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     ...wellChoices,
   ]);
   const restartNote = el('p', { class: 'overlay__note' });
-  // Part-way through a career well there's no starting over: the page says so, with the ways out there are.
+  // Start this well over, on a page of its own so it says what goes before the hold.
+  const startOverButton = actionButton('startOver', () => hooks.onStartOver());
+  startOverButton.dataset.hold = 'true';
+  setText(startOverButton.querySelector('.action__label') as HTMLElement, t('startOver.hold'));
+  const startOverNote = el('p', { class: 'overlay__note' });
+  // Part-way through a career well there's no other well to pick: the page says so, with the ways out there are.
   const putBackButton = el('button', { class: 'choice', type: 'button' }, [t('plan.putBack')]);
   putBackButton.addEventListener('click', () => hooks.onPutBack());
   const dailyInstead = menuItem(t('daily.title'), () => openDaily(), 'daily');
@@ -815,6 +823,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const planPage = createPlanPage();
   const planItem = menuItem(t('plan.title'), () => menu.show('plan'), 'plan');
   const newTourItem = menuItem(t('menu.newTour'), () => menu.show('newTour'), 'newTour');
+  const startOverItem = menuItem(t('menu.startOver'), () => menu.show('startOver'), 'startOver');
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
   const helpItem = menuItem(t('menu.help'), () => menu.show('help'), 'help');
@@ -854,6 +863,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           careerItem.button,
           photoItem.button,
           dailyItem.button,
+          startOverItem.button,
           newTourItem.button,
           savesItem.button,
           settingsItem.button,
@@ -869,6 +879,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       ],
       pages: {
         newTour: [wellGroup, restart, restartNote, putBackButton, dailyInstead.button],
+        startOver: [startOverNote, startOverButton],
         saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily.root] : [],
         plan: [planPage.root],
@@ -1502,7 +1513,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         // The plan you spudded on, while its well is being drilled (the guided tour has none to show).
         planItem.button.hidden = planning || plain || view.done !== null;
         if (menu.current() === 'plan') planPage.sync(session);
-        // No starting again part-way through a career well (no rewinding, Kelbo, 17 Dec 2026).
+        // No other well part-way through a career well: finish it, or start it over.
         const tour = session.tour;
         const busy =
           session.career !== null &&
@@ -1514,6 +1525,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         const next = hooks.nextTour();
         const back = canPutBack(session);
         restart.hidden = busy;
+        startOverItem.button.hidden = !canStartOver(session) || next === 'school';
+        setText(startOverNote, t(tour.chair ? 'startOver.callout' : busy ? 'startOver.career' : 'startOver.free'));
         setText(restartLabel, tDynamic(`pause.restart.${next}`));
         // The list of wells is for free play: anywhere else the button leads somewhere already set.
         wellGroup.hidden = busy || next !== 'again';

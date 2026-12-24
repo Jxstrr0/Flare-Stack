@@ -524,7 +524,7 @@ One tour on one well lives in a single plain object, `TourState`: depths,
 bit, mud, pit, kick and gas parcels, money, the radio log, and each random
 stream's position. It has a `version` number and survives `JSON.stringify`
 and back, so a tour can be saved mid-way and carry on exactly (Kelbo: a tour
-resumes where it stopped, no rewinding). `step(state, inputs, dt)` moves it
+resumes where it stopped, no rewinding, though a well can be started over). `step(state, inputs, dt)` moves it
 forward up to one game second; `act(state, button)` presses a button;
 `state.live` holds the readings the screen shows.
 

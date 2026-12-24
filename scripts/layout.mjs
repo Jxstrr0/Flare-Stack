@@ -272,8 +272,9 @@ const SCENES = [
       await page.click('.overlay--cover .menu-item:has-text("New tour")');
     },
   },
-  // Part-way through a career well: why there's no starting again.
+  // Part-way through a career well: no other well to pick, and starting this one over.
   { name: 'career well, new tour', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'New tour') },
+  { name: 'career well, start over', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Start this well over') },
   // The plan to look back at part-way down a well (src/ui/planpage.ts).
   { name: 'pause card, well plan', query: '?scene=lateral', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },
   { name: 'pause card, well plan, metric', query: '?scene=lateral', units: 'metric', root: '.overlay--cover:not([hidden])', open: async (page) => pausePage(page, 'Well plan') },

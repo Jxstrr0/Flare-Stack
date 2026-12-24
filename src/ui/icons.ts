@@ -19,6 +19,8 @@ const PATHS = {
   plan: 'M5 3h14v18H5zM9 7v4h3v3h3v3',
   // A survey flag on its stake: a new tour.
   newTour: 'M6 21V4M6 4h11l-2.5 4L17 12H6',
+  // An arrow turning back on itself: start this well over.
+  startOver: 'M5 4v5h5M5.6 9A8 8 0 1 1 4 13.5',
   // A floppy disk: saves.
   saves: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
   // A gear: settings.
