@@ -586,6 +586,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.startOver': 'Start this well over: on the pause menu, for any well but the daily. Back to the well plan on the same rock, with nothing held against you.',
   'news.holeScreenLateral': 'The Hole screen no longer stops on a horizontal well: you see the hole bend through the curve, then move along the lateral.',
   'news.kickMudAdvice': 'After a rough kill, the crew no longer asks for heavier and lighter mud at once. If the kick needs the weight, they say to keep it.',
   'news.rigMoveRecordings': 'Rig move day has its own recorded sounds: straining hydraulics, jacking gears, trucks on gravel, tugs, and a proper clang when the mast lands.',
