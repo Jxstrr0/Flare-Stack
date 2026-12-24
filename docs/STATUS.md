@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 22 Dec 2026: 1.2.47.0 (leftovers cleared out; faster first load, lighter frames; rig move day has machine sounds; saves that won't open no longer stop the game; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 23 Dec 2026: 1.2.48.0 (the Hole screen follows a horizontal well; one answer on mud weight after a bad kill; rig move day has its own recordings; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1134,3 +1134,16 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 - [x] Every loaded save gets a trial run on a copy first (`src/ui/trial.ts`); one that throws is refused, and numbers no well could have are refused before that
 - [x] A stored save this version can't read is put aside, never written over, and comes back when an update can open it (`src/game/save/aside.ts`)
 - [x] A daily result with a date that isn't a real day is dropped (it froze the start), and the leaderboard caps what it draws
+
+## The Hole screen follows a horizontal well (1.2.48.0)
+
+- [x] The Hole view keeps the bit at one height all the way to TD and below the planned depth (`holeViewTopFt` in `src/ui/window.ts`); it used to stop 1,500 ft above the planned bottom
+- [x] On a directional well the rock column is a side view: the hole as drilled, a tick at each survey, the target layer and the rock's dip (`holeSection`, `sectionTilt`)
+
+## One answer on mud weight after a bad kill (1.2.48.0)
+
+- [x] Losing mud while a kick needs its weight: the radio and the losses tip say ease the pumps, never cut the weight (`kickNeedsMud` in `src/sim/killtour.ts`)
+
+## Rig move day has its own recordings (1.2.48.0)
+
+- [x] Seven recordings made for rig move day (`public/packs/move/`) in place of the sounds the game was making itself

@@ -1,6 +1,7 @@
 {
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
+    { "version": "1.2.48.0", "lines": ["news.holeScreenLateral", "news.kickMudAdvice", "news.rigMoveRecordings"] },
     { "version": "1.2.47.0", "lines": ["news.lighterLoad", "news.rigMoveSounds", "news.savesThatWontOpen"] },
     { "version": "1.2.46.0", "lines": ["news.breather", "news.crewFirst", "news.pastWells"] },
     { "version": "1.2.45.0", "lines": ["news.rigMoveDay", "news.rigMoveDay2", "news.clearPipePath"] },
