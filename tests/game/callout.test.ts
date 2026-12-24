@@ -7,6 +7,7 @@ import { finishWell, jobBoard, newCareer, playerCanDrill, type Career, type Well
 import { buyFleetRig, chairWell, finishCallout, idleRigsFor, leaveCallout, resolveFleet, sendOffer } from '../../src/game/fleet';
 import { settle } from '../../src/game/economy';
 import { buildReport } from '../../src/game/report';
+import { newTour, startOver, takeChairFor } from '../../src/game/session';
 import { forgetSavedWells, RIGS, useSavedWell, type WellSpec } from '../../src/sim/data';
 import { act, createTour, step, takeChair, type Inputs, type TourState } from '../../src/sim/tour';
 import { careerView } from '../../src/ui/careerview';
@@ -206,5 +207,16 @@ describe('call-outs', () => {
     // A blowout in the chair loses the well.
     const lost = finishCallout(c, { wellId: 'x~y~chair', profit: -900_000, reputationChange: -20, lost: true, writeUp: true, recordables: 0, lostTime: 0, hours: 2 })!;
     expect(lost.career.log[lost.career.log.length - 1]).toMatchObject({ outcome: 'lost', profit: -900_000 });
+  });
+
+  it('can be started over from when the call came in, with the career left alone', () => {
+    const session = { ...newTour(), career: calledOut() };
+    expect(takeChairFor(session)).toBe(true);
+    const [tour, career] = [JSON.stringify(session.tour), JSON.stringify(session.career)];
+    session.tour.seconds = 5000;
+    session.tour.money.rig = 1e6;
+    startOver(session);
+    expect(JSON.stringify(session.tour)).toBe(tour);
+    expect(JSON.stringify(session.career)).toBe(career);
   });
 });

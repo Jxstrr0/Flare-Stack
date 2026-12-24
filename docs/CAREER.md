@@ -258,7 +258,12 @@ mud hand reads the gas as often, until Sundog buys the kit.
   still taken on the Jobs tab.
 - **Take this well** runs `takeOffer` and opens the plan screen. Part-way
   through a career well the board is for the next one (no Take buttons), and
-  the pause card has no Hold to start again: no rewinding.
+  the pause card's New tour page has no other well to pick. **Start this well
+  over** on the pause card (`startOver`; Kelbo, 24 Dec 2026) is the only way
+  back: the same well, seed, kit and crew from the plan screen, still the paid
+  well. The career isn't touched, because a well only reaches it when it ends.
+  There's no going back part of the way, and none at all once the well is
+  handed over or lost: a lost one can only be tried again as a practice run.
 - A career well is paid in (`payCareerWell`) the moment it is handed over or
   lost; **Drill another** on its report goes back to the career screen.
   Free play (the guided, lesson and practice wells) keeps the career but is

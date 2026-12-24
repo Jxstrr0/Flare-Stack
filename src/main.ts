@@ -73,10 +73,12 @@ import {
   setActiveSlot,
   spud,
   startCareer,
+  startOver,
   takeOffer,
   toSave,
   WELL_CHOICES,
   canRetry,
+  canStartOver,
   canPutBack,
   putBack,
   retryWell,
@@ -354,6 +356,18 @@ async function boot(): Promise<void> {
   };
   const explainers = createExplainers(playerStorage);
   const app = document.getElementById('app') as HTMLElement;
+  /** A tour is set up from the top (onRestart, onRetry, onStartOver): save it, and rebuild the screen so the faders take its starting positions. */
+  function startedAgain(): void {
+    sound.reset();
+    haptics.reset();
+    paused = false;
+    finishNoted = false;
+    lastMoment = momentKey(session.tour);
+    if (!session.planning) noteStarted('again');
+    saveSession(session);
+    storeSlot();
+    mount();
+  }
   const hooks = {
     explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
     runs: (s: Session) => (s.scene ? [] : runLines(runsOn(playerStorage(), s.tour.wellId), runId(s.tour), formatter(s.settings.units))),
@@ -385,15 +399,7 @@ async function boot(): Promise<void> {
       // Free play keeps the career (it waits on the career screen).
       const career = session.career;
       session = { ...newTour(session.settings), career, ...(session.scene ? { scene: session.scene } : {}) };
-      sound.reset();
-    haptics.reset();
-      paused = false;
-      finishNoted = false;
-      if (!session.planning) noteStarted('again');
-      saveSession(session);
-      storeSlot();
-      // Rebuild the screen so the faders take the new well's starting positions.
-      mount();
+      startedAgain();
     },
     onRetry(): void {
       if (!canRetry(session)) return;
@@ -401,14 +407,13 @@ async function boot(): Promise<void> {
       // comes back as a practice run on the same rock.
       if (careerWell()) payCareer();
       retryWell(session);
-      sound.reset();
-      haptics.reset();
-      paused = false;
-      finishNoted = false;
-      if (!session.planning) noteStarted('again');
-      saveSession(session);
-      storeSlot();
-      mount();
+      startedAgain();
+    },
+    onStartOver(): void {
+      // Kill school goes back to its own list instead (nextTour).
+      if (school || !canStartOver(session)) return;
+      startOver(session);
+      startedAgain();
     },
     onSettings(): void {
       // An assist turned on or off reaches the tour at once (and marks it Assisted).
