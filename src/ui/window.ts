@@ -7,7 +7,8 @@
 // The wall clock and the rig state sit on top.
 
 import { t } from '../data/strings';
-import { RIGS, chartDepthFt, layerAt } from '../sim/data';
+import { RIGS, layerAt } from '../sim/data';
+import type { PathState } from '../sim/path';
 import { bitTvd, getWell, type TourState } from '../sim/tour';
 import { el, setAttr, setData, setText, svg } from './dom';
 import type { KillSheetView } from './view';
@@ -43,18 +44,79 @@ export interface CabWindow {
 // Hole view chart. x runs from 8 to 15 ppg; y is depth in feet, and the
 // view box slides down with the bit, showing HOLE_SPAN_FT of hole: a little
 // above the bit and more below it, so the rock ahead is always in sight.
+//
+// On a directional well the rock column is wider and draws the hole from the
+// side: it bends through the curve, then runs off to the left as the bit
+// drills on, because along a lateral the depth hardly changes.
 const PPG_MIN = 8;
 const PPG_MAX = 15; // the least the Hole view's scale reaches; a well with stronger rock widens it
 const W = 200;
 const H = 100;
 const COLUMN = 36; // width of the rock column on the left
+const SECTION = 70; // its width on a directional well
+const SECTION_BIT_X = 50; // where the bit sits across it: more room behind the bit than ahead
+const SECTION_X_PER_FT = SECTION / 1500; // about the same scale across as down, on a phone
 const HOLE_SPAN_FT = 1500;
 const HOLE_ABOVE_FT = 650; // keeps the bit row clear of the clock chips
+const TICK_FT = 30; // half the length of a survey tick on the section
+const BIT_FT = 55; // length, and half the width, of the bit on the section
 
-/** Where the Hole view's window starts, in feet, for a bit at `depthFt`. */
-export function holeViewTopFt(depthFt: number, tdFt: number): number {
-  const deepest = Math.max(0, tdFt - HOLE_SPAN_FT);
-  return Math.min(Math.max(0, depthFt - HOLE_ABOVE_FT), deepest);
+/**
+ * Where the Hole view's window starts, in feet, for a bit at `depthFt` (TVD).
+ * It never stops at TD: the bit would sink behind the tab strip, and a hole
+ * steered too deep would leave the chart altogether.
+ */
+export function holeViewTopFt(depthFt: number): number {
+  return Math.max(0, depthFt - HOLE_ABOVE_FT);
+}
+
+/** The hole of a directional well as the section draws it. */
+export interface HoleSection {
+  /** The hole drilled so far, "x,y" points down to the bit. */
+  line: string;
+  /** A tick across the hole at each survey: they pass by as the lateral is drilled. */
+  ticks: string;
+  /** The bit, pointing the way it is drilling. */
+  bit: string;
+}
+
+/** The part of a directional well's hole that is on the chart, from the side, with the bit at SECTION_BIT_X. */
+export function holeSection(path: PathState, bitMd: number): HoleSection {
+  const deg = Math.PI / 180;
+  const xOf = (backFt: number): number => SECTION_BIT_X - backFt * SECTION_X_PER_FT;
+  // Walk back up the surveys from the bit, adding up how far each stretch ran
+  // sideways (the same average-angle sum drillPath makes), until one is off the chart.
+  const line = [`${SECTION_BIT_X},${path.tvdFt.toFixed(1)}`];
+  let ticks = '';
+  let back = 0;
+  let below = { md: bitMd, inc: path.incDeg };
+  for (let i = path.stations.length - 1; i >= 0; i--) {
+    const st = path.stations[i]!;
+    back += (below.md - st.md) * Math.sin(((below.inc + st.inc) / 2) * deg);
+    below = st;
+    const x = xOf(back);
+    line.push(`${x.toFixed(2)},${st.tvd.toFixed(1)}`);
+    if (x < 0 || st.tvd < path.tvdFt - HOLE_SPAN_FT) break;
+    // Square to the hole, TICK_FT either side of it.
+    const dx = Math.cos(st.inc * deg) * TICK_FT * SECTION_X_PER_FT;
+    const dy = Math.sin(st.inc * deg) * TICK_FT;
+    ticks += `M${(x - dx).toFixed(2)} ${(st.tvd + dy).toFixed(1)}L${(x + dx).toFixed(2)} ${(st.tvd - dy).toFixed(1)}`;
+  }
+  // A triangle BIT_FT long with its tip on the bottom of the hole.
+  const sin = Math.sin(path.incDeg * deg);
+  const cos = Math.cos(path.incDeg * deg);
+  const corner = (side: number): string =>
+    `L${xOf(BIT_FT * sin - side * cos).toFixed(2)} ${(path.tvdFt - BIT_FT * cos - side * sin).toFixed(1)}`;
+  return { line: line.join(' '), ticks, bit: `M${SECTION_BIT_X} ${path.tvdFt.toFixed(1)}${corner(BIT_FT)}${corner(-BIT_FT)}Z` };
+}
+
+/**
+ * The section's rock layers, tilted by the dip about the point under the rig:
+ * a layer drawn at y sits at y + departure x tan(dip), as path.ts bitLayerTvd has it.
+ */
+export function sectionTilt(path: PathState): string {
+  const slope = Math.tan((path.dipDeg * Math.PI) / 180) / SECTION_X_PER_FT; // ft down per unit across
+  return `matrix(1 ${slope.toFixed(4)} 0 1 0 ${(path.departFt * slope * SECTION_X_PER_FT - SECTION_BIT_X * slope).toFixed(2)})`;
 }
 
 /** The top of the Hole view's ppg scale for a well: 15, or half a ppg past its strongest rock. */
@@ -98,6 +160,10 @@ export function createCabWindow(
     'aria-hidden': 'true',
   });
   const layersGroup = svg('g');
+  const rockColumn = svg('g');
+  // A directional well's hole, drawn from the side.
+  const sectionHole = svg('polyline', { class: 'cab__path' });
+  const sectionTicks = svg('path', { class: 'cab__surveys' });
   const drilled = svg('rect', { class: 'cab__drilled', x: COLUMN / 2 - 3, y: 0, width: 6, height: 0 });
   const shoe = svg('line', { class: 'cab__shoe', x1: 0, x2: W });
   // The next planned casing point, dashed until the casing is set.
@@ -106,7 +172,7 @@ export function createCabWindow(
   const ecdAhead = svg('line', { class: 'cab__ecd cab__ecd--ahead' });
   const bitRow = svg('line', { class: 'cab__bitrow', x1: 0, x2: W });
   const bit = svg('path', { class: 'cab__bitmark' });
-  hole.append(layersGroup, drilled, shoe, casingPlan, bitRow, ecdAbove, ecdAhead, bit);
+  hole.append(rockColumn, layersGroup, drilled, sectionHole, sectionTicks, shoe, casingPlan, bitRow, ecdAbove, ecdAhead, bit);
 
   // Labels are HTML on top of the chart, so text never stretches.
   const holeLabels = el('div', { class: 'cab__labels' });
@@ -252,31 +318,40 @@ export function createCabWindow(
 
   // The ppg scale across the Hole view, set for each well in buildHole.
   let ppgMax = PPG_MAX;
+  /** The rock column's width on this well. */
+  let column = COLUMN;
   const xOf = (ppg: number): number =>
-    COLUMN + ((Math.min(ppgMax, Math.max(PPG_MIN, ppg)) - PPG_MIN) / (ppgMax - PPG_MIN)) * (W - COLUMN);
+    column + ((Math.min(ppgMax, Math.max(PPG_MIN, ppg)) - PPG_MIN) / (ppgMax - PPG_MIN)) * (W - column);
 
   function buildHole(state: TourState): void {
     const well = getWell(state.wellId);
     ppgMax = holeViewMaxPpg(well.layers.map((l) => l.fracPpg));
+    column = well.path ? SECTION : COLUMN;
     layersGroup.replaceChildren();
-    const bottom = chartDepthFt(well);
+    rockColumn.replaceChildren();
+    rockColumn.removeAttribute('transform'); // only a directional well tilts it
     for (const layer of well.layers) {
-      if (layer.topFt >= bottom) continue;
       const y = layer.topFt;
-      const height = Math.min(layer.baseFt, bottom) - y;
+      // The deepest rock carries on below TD, so the chart never runs out under the bit.
+      const height = layer.baseFt - y + (layer === well.layers.at(-1) ? HOLE_SPAN_FT : 0);
       const pore = xOf(layer.porePpg);
       const frac = xOf(layer.fracPpg);
+      rockColumn.append(svg('rect', { class: `cab__rock cab__rock--${layer.rock}`, x: 0, y, width: column, height }));
+      if (layer.target) rockColumn.append(svg('rect', { class: 'cab__target', x: 0, y, width: column, height }));
+      rockColumn.append(svg('line', { class: 'cab__layerline', x1: 0, x2: column, y1: y, y2: y }));
       layersGroup.append(
-        svg('rect', { class: `cab__rock cab__rock--${layer.rock}`, x: 0, y, width: COLUMN, height }),
         // Lighter than pore pressure: the formation pushes in (kick side).
-        svg('rect', { class: 'cab__zone cab__zone--kick', x: COLUMN, y, width: pore - COLUMN, height }),
+        svg('rect', { class: 'cab__zone cab__zone--kick', x: column, y, width: pore - column, height }),
         // Between pore and fracture pressure: the safe mud window.
         svg('rect', { class: 'cab__band', x: pore, y, width: Math.max(0, frac - pore), height }),
         // Heavier than fracture pressure: the rock breaks and takes mud (loss side).
         svg('rect', { class: 'cab__zone cab__zone--loss', x: frac, y, width: W - frac, height }),
-        svg('line', { class: 'cab__layerline', x1: 0, x2: W, y1: y, y2: y }),
+        svg('line', { class: 'cab__layerline', x1: column, x2: W, y1: y, y2: y }),
       );
     }
+    // The straight hole is a bar down the column; a directional one is a line that bends.
+    drilled.style.display = well.path ? 'none' : '';
+    for (const part of [sectionHole, sectionTicks]) part.style.display = well.path ? '' : 'none';
     builtFor = state.wellId;
   }
 
@@ -338,11 +413,19 @@ export function createCabWindow(
       // Depth here is true vertical depth: along a lateral the bit stays in
       // its layer while the measured depth keeps growing.
       const depth = bitTvd(state);
-      const topFt = holeViewTopFt(depth, chartDepthFt(well));
+      const topFt = holeViewTopFt(depth);
       setAttr(hole, 'viewBox', `0 ${topFt.toFixed(1)} ${W} ${HOLE_SPAN_FT}`);
-      setAttr(drilled, 'height', depth.toFixed(1));
-      const tip = HOLE_SPAN_FT * 0.04;
-      setAttr(bit, 'd', `M${COLUMN / 2 - 7} ${depth - tip} L${COLUMN / 2 + 7} ${depth - tip} L${COLUMN / 2} ${depth} Z`);
+      if (state.path) {
+        const section = holeSection(state.path, state.holeDepthFt);
+        setAttr(rockColumn, 'transform', sectionTilt(state.path));
+        setAttr(sectionHole, 'points', section.line);
+        setAttr(sectionTicks, 'd', section.ticks);
+        setAttr(bit, 'd', section.bit);
+      } else {
+        setAttr(drilled, 'height', depth.toFixed(1));
+        const tip = HOLE_SPAN_FT * 0.04;
+        setAttr(bit, 'd', `M${COLUMN / 2 - 7} ${depth - tip} L${COLUMN / 2 + 7} ${depth - tip} L${COLUMN / 2} ${depth} Z`);
+      }
       setAttr(bitRow, 'y1', depth.toFixed(1));
       setAttr(bitRow, 'y2', depth.toFixed(1));
       // The pressure in the hole: solid down to the bit, dashed ahead of it
@@ -363,13 +446,13 @@ export function createCabWindow(
       setText(shoeLabel, labels.hole.shoe);
       setText(poreLabel, labels.hole.pore);
       setText(fracLabel, labels.hole.frac);
-      place(bitLabel, topFt, depth, COLUMN);
+      place(bitLabel, topFt, depth, column);
       place(ecdLabel, topFt, depth, xOf(state.live.wellborePpg));
       // The shoe moves down each time casing is set.
       const shoeFt = state.shoe.ft;
       setAttr(shoe, 'y1', String(shoeFt));
       setAttr(shoe, 'y2', String(shoeFt));
-      place(shoeLabel, topFt, shoeFt, COLUMN);
+      place(shoeLabel, topFt, shoeFt, column);
       // Near the bit a label would sit on the bit label: the line stays.
       if (Math.abs(shoeFt - depth) < HOLE_SPAN_FT * 0.12) shoeLabel.hidden = true;
       const planFt = state.plan.casingPoints[state.casing.next];
@@ -379,7 +462,7 @@ export function createCabWindow(
       else {
         setAttr(casingPlan, 'y1', String(planFt));
         setAttr(casingPlan, 'y2', String(planFt));
-        place(planLabel, topFt, planFt, COLUMN);
+        place(planLabel, topFt, planFt, column);
         if (Math.abs(planFt - depth) < HOLE_SPAN_FT * 0.12) planLabel.hidden = true;
       }
       for (const label of [bitLabel, shoeLabel, planLabel]) keepClearOfChips(label);

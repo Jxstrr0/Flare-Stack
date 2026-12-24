@@ -279,8 +279,10 @@ crew's stars (`docs/rules/OSSARA.md`, section 10).
   to 70, all on the triple.
 - The plan screen and par read true vertical depth: the casing marker stops
   above the kickoff, each section's mud, weakest rock and kick tolerance go
-  by its base's TVD, and the depth chart and the Hole view draw by TVD (down
-  to the target's base), with "Bit 7,512 ft TVD" on the bit.
+  by its base's TVD, and the depth chart (down to the target's base) and the
+  Hole view draw by TVD, with "Bit 7,512 ft TVD" on the bit. The Hole view's
+  rock column shows the hole from the side, scrolling left as the lateral
+  is drilled, with a tick at each survey (`holeSection` in `src/ui/window.ts`).
 - The DD gives up on a slide that hangs (the bit getting under 30% of the
   brake's weight, 10 klb or more set) for 10 minutes: "Forget it, she won't
   slide", rotate on and make it up further along (`dd.giveUpSeconds`). Long

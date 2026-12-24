@@ -403,6 +403,26 @@ button {
   fill: var(--cab-0);
 }
 
+/* A directional well from the side: the target layer, the hole, and a tick
+   across it at each survey. */
+.cab__target {
+  fill: var(--band);
+}
+
+.cab__path,
+.cab__surveys {
+  fill: none;
+  stroke: var(--cab-0);
+  stroke-width: 7;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cab__surveys {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
 .cab__shoe {
   stroke: var(--text);
   stroke-width: 2;
@@ -5908,6 +5928,14 @@ figcaption.overlay__subtitle {
 
 .screen[data-screens='true'] .cab__drilled {
   fill: var(--hmi-track);
+}
+
+.screen[data-screens='true'] .cab__path {
+  stroke: var(--hmi-track);
+}
+
+.screen[data-screens='true'] .cab__surveys {
+  stroke: var(--hmi-ink);
 }
 
 .screen[data-screens='true'] :is(.cab__ecd, .cab__shoe) {
