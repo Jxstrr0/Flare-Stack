@@ -62,15 +62,29 @@ for (const [name, port] of [['before', 4181], ['after', 4182]].filter(([n]) => n
   const last = await js('return __n.last'); off = { x: 200 - last[0], y: 420 - last[1] };
   console.log('offset', off);
   const v = 'return [...document.querySelectorAll("[role=slider]")].map(e=>e.getAttribute("aria-valuenow")).join()';
-  // Every touch event of a double tap: when it came, could it be cancelled, was it.
-  const logger = 'window.__e=[];for(const k of ["touchstart","touchend","touchcancel","pointerdown","pointerup","pointercancel","click"])addEventListener(k,e=>{const r=[k,Math.round(e.timeStamp),Math.round(performance.now()),e.cancelable?"c":"-",e.touches?e.touches.length:"",e.changedTouches?Math.round(e.changedTouches[0].clientX)+","+Math.round(e.changedTouches[0].clientY)+"#"+e.changedTouches[0].identifier:"",e.isTrusted?"":"mine"];__e.push(r);setTimeout(()=>r.push(e.defaultPrevented?"STOPPED":""),0)},true);window.__f=0;(function f(){__f++;requestAnimationFrame(f)})()';
-  for (const [scene, sel, i, n, gap] of [['lateral', '.gauge', 1, 2, 90], ['lateral', '.gauge', 1, 2, 180], ['lateral', '.tab', 1, 4, 90], ['seaPlan', '.plan__step', 1, 2, 90], ['seaPlan', '.plan__step', 1, 4, 180], ['seaPlan', '.plan p', 0, 2, 90]])
-    await step(`tab: ${scene} ${sel} x${n} gap ${gap}`, async () => {
-      await go(scene); await into(sel, i); const b = await box(sel, i); await js(logger); await wait(1000); const fps = await js('const f=__f;__f=0;return f');
-      await touch([mv(b.x, b.y), ...Array.from({ length: n }, () => [dn, p(40), up, p(gap)]).flat()]); await wait(900);
-      const log = await js('const t=__e[0]?__e[0][1]:0;return __e.map(r=>[r[0],r[1]-t,"seen+"+(r[2]-r[1]),...r.slice(3)].join(" "))');
-      console.log(`tab: log\n${log.map((l) => `tab:    ${l}`).join('\n')}`);
-      return { zoom: +(await scale()).toFixed(2), frames: fps };
+  // Double taps, many times, split by whether the second touch reached the page (this simulator drops some).
+  const sum = {}; const add = (k, z) => { sum[k] ??= [0, 0]; sum[k][1]++; if (z) sum[k][0]++; };
+  let clicks = 0, landed = 0;
+  for (const [scene, sel, i] of [['seaPlan', '.plan__step', 1], ['seaPlan', '.plan p', 1], ['lateral', '.gauge', 1], ['lateral', '.tab', 1]]) {
+    await go(scene);
+    for (let k = 0; k < 8; k++) await step(`tab: ${sel} ${k}`, async () => {
+      if ((await scale()) > 1.02) await go(scene);
+      await into(sel, i); const b = await box(sel, i);
+      await js('if(!window.__on){window.__on=1;addEventListener("touchstart",()=>__s++,true);addEventListener("click",()=>__k++,true)}window.__s=0;window.__k=0');
+      const gap = [150, 200, 250, 300][k % 4];
+      await touch([mv(b.x, b.y), dn, p(60), up, p(gap), dn, p(60), up]); await wait(1000);
+      const [seen, k2] = await js('return [__s,__k]'); const z = +(await scale()).toFixed(2);
+      add(`touches seen ${seen}`, z > 1.02); if (seen === 2 && sel !== '.plan p') { landed += 2; clicks += k2; }
+      return { gap, seen, clicks: k2, zoom: z };
+    });
+  }
+  console.log('page: zoomed [times, of]', JSON.stringify(sum), 'clicks', clicks, 'of', landed);
+  for (const [label, scene, sel, i] of [['step', 'seaPlan', '.plan__step', 1], ['nudge', 'lateral', '.fader__nudge--up', 0]]) for (let k = 0; k < 4; k++)
+    await step(`cab: hold ${label} ${k}`, async () => {
+      await go(scene); await into(sel, i); const b = await box(sel, i); const a = await js(v);
+      await js('window.__s=0;addEventListener("touchstart",()=>__s++,true)');
+      await shotsDuring(`${name}-${label}${k}`, () => touch([mv(b.x, b.y), dn, p(60), up, p(200), dn, p(7000), up]));
+      return { seen: await js('return __s'), a, b: await js(v), zoom: await scale() };
     });
 }
 await call('DELETE', S).catch(() => {});
