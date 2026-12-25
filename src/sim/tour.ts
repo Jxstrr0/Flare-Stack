@@ -105,7 +105,7 @@ import { lamps } from './alarms';
 import { influxScale, killCoaching } from './assists';
 import type { Assists } from './assists';
 import { NO_ASSISTS } from './assists';
-import { bounceFactor, hasKit, kitUpkeepPerDay, livePit, mpdHoldPsi, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
+import { bounceFactor, hasKit, kitUpkeepPerDay, livePit, sensesReturns, mpdHoldPsi, mudDriftPpgPer1000Ft, rigWithKit, tripFactor, type KitItem } from './kit';
 import { connectionFactor, keenConnectionFactor, sharpReadFactor, wageDollarsPerDay } from './crewskill';
 import {
   airTempF,
@@ -202,7 +202,7 @@ import {
   type Layer,
   type OpenHoleReading,
 } from './well';
-import { countLateral, crewSliding, directionalDriller, slideDue, slideProgress } from './pathtour';
+import { countLateral, crewSliding, directionalDriller, loseTool, rentTool, slideDue, slideProgress, steersItself, toolTurn } from './pathtour';
 import { gaugesDead, openKick, runKill } from './killtour';
 import { crewCalls } from './crewcalls';
 import { breakShoe, casingJobHours, newBit, startCasingJob, tickMode } from './jobs';
@@ -215,7 +215,7 @@ import { breakShoe, casingJobHours, newBit, startCasingJob, tickMode } from './j
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 32; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds). 29: the plan's bit for each section (plan.bits; left out means one kind all the way). 32: the drillship over the well (tour.station, the station stream)
+export const TOUR_STATE_VERSION = 32; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds). 29: the plan's bit for each section (plan.bits; left out means one kind all the way). 30: the rotary steerable (plan.steering, path.toolDollars), the hybrid bit and the flow sensor's count (pit.sensorSeconds). 32: the drillship over the well (tour.station, the station stream)
 
 /** What the rig is doing. */
 export type Mode =
@@ -494,6 +494,8 @@ export interface TourState {
     lowAt: number;
     /** Seconds in a row that the well has given back well over what the pumps put in. */
     flowingHardSeconds: number;
+    /** Seconds in a row the flow sensor has read more out than in (upgrades.json flowSensor; 0 without one). */
+    sensorSeconds: number;
   };
   /**
    * Gas at the shakers, units. Background wanders; creep is background gas
@@ -652,7 +654,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     column: createColumn(geometry(rig, well.startDepthFt, holeInFor(rig, 0, planned.casingPoints), null, riserOf(well, rig)), startMud),
     surfacePsi: 0,
     dpPsi: 0,
-    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0, lowBbl: 0, lowAt: 0, flowingHardSeconds: 0 },
+    pit: { gainBbl: 0, shownBbl: 0, nextReadAt: drill.pit.readEverySeconds, influxBbl: 0, lossBbl: 0, ventedBbl: 0, kickBaseBbl: 0, lowBbl: 0, lowAt: 0, flowingHardSeconds: 0, sensorSeconds: 0 },
     gas: {
       backgroundUnits: streams.gas.range(g.backgroundMin, g.backgroundMax),
       creepUnits: 0,
@@ -865,8 +867,12 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   updateChoke(state, shut && out.some((sl) => sl.fluid === 'gas' && sl.bbl > 0), airF, dt);
   state.surfacePsi = surfacePsi;
   const outBbl = takeReturns(state, well, out, pumpedBbl, region);
-  const flowingHard = !shut && outBbl - pumpedBbl > drill.calls.flowingHardBblPerMin * minutes;
+  const extraBbl = shut ? 0 : outBbl - pumpedBbl;
+  const flowingHard = extraBbl > drill.calls.flowingHardBblPerMin * minutes;
   state.pit.flowingHardSeconds = flowingHard ? state.pit.flowingHardSeconds + dt : 0;
+  // A flow sensor on the returns counts how long more has come out than the pumps put in.
+  const sensorOver = sensesReturns(state.kit) && extraBbl > upgrades.items.flowSensor.overBblPerMin * minutes;
+  state.pit.sensorSeconds = sensorOver ? state.pit.sensorSeconds + dt : 0;
 
   // 6. Pressure down the hole, and how each open layer takes it.
   const layout = annulusLayout(col, geo);
@@ -945,7 +951,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   const motor = state.path !== null;
   const turning = bitRpm(rpm, gpm, motor);
   const sliding = motor && cutting && rpm <= 0 && !state.stalled && !stoppedWork(state) && !h2sStopped(state);
-  if (state.path) setSliding(state.path, sliding, streams.steer.range(-1, 1));
+  // A rotary steerable has no bent motor: with the rotary stopped it just holds its angle.
+  if (state.path) setSliding(state.path, sliding && !steersItself(state), streams.steer.range(-1, 1));
   // The bit feels the true pore pressure: drilling breaks come from the truth.
   const overPsi = bhp - trueLayerAt(state.truth.layers, layerTvd).porePpg * wellTuning.psiPerFtPerPpg * tvd;
   const weights = stringWeights(state, rig, averagePpg(col.annulus), profile);
@@ -1166,7 +1173,7 @@ export function act(state: TourState, action: Action): boolean {
   switch (action) {
     case 'toolface':
       // The Toolface switch on a directional well: high side builds, low side drops.
-      if (!state.path) return false;
+      if (!state.path || steersItself(state)) return false;
       state.path.toolface = state.path.toolface === 'high' ? 'low' : 'high';
       return true;
 
@@ -1335,7 +1342,9 @@ function casingRefused(state: TourState): boolean {
 
 /** What the tour has cost so far, dollars. */
 export function spent(state: TourState): number {
-  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars + (state.riser?.dollars ?? 0) + (state.arctic?.dollars ?? 0);
+  // On daywork the rotary steerable is Sundog's own bill, so it isn't on the operator's budget.
+  const tool = state.plan.contract === 'daywork' ? 0 : (state.path?.toolDollars ?? 0);
+  return state.money.rig + state.money.bits + state.money.mud + state.money.casing + state.stuck.dollars + (state.riser?.dollars ?? 0) + (state.arctic?.dollars ?? 0) + tool;
 }
 
 /** The plan's budget minus what's spent, dollars. */
@@ -1645,7 +1654,8 @@ function drillAhead(
   if (state.path) {
     countLateral(state, well, ft);
     slideProgress(state, ft);
-    drillPath(state.path, state.holeDepthFt, ft);
+    drillPath(state.path, state.holeDepthFt, ft, toolTurn(state, well, c.sliding !== true));
+    rentTool(state, well, ft);
   }
   state.holeDepthFt += ft;
   // The new hole and the new pipe fill with mud (the mud hand tops up the pits).
@@ -1918,6 +1928,7 @@ function updateStuck(state: TourState, well: WellSpec, hole: OpenHoleReading, gp
         pipe.fishLeft = sidetrackSeconds();
         stuck.dollars += stuckTuning.sidetrack.dollars;
         stuck.sidetracks += 1;
+        loseTool(state, well);
         say(state.radio, t, 'toolpush', 'radio.sidetrack', 'danger', { hours: Math.round(pipe.fishLeft / 3600) }, 0);
         return;
       }

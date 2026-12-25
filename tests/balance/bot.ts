@@ -31,7 +31,7 @@ import { disconnected, disconnectOffered } from '../../src/sim/riser';
 import { ROCKS, useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
-import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem } from '../../src/sim/plan';
+import { defaultChoices, makePlan, plannedMudPpg, sectionsOf, type MudSystem, type PlanChoices } from '../../src/sim/plan';
 import { act, createTour, holePct, rigOf, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { settle, type Settlement } from '../../src/game/economy';
 import { buyKit, finishWell, jobBoard, newCareer, wellForOffer, type Career, type UpgradeId } from '../../src/game/career';
@@ -253,10 +253,12 @@ export function playWell(
   mud?: MudSystem,
   /** Changes to the driver's style, to test one habit at a time (weight and rotary, crew pace). */
   habits: Partial<Style> = {},
+  /** Plan screen picks to test (the bit, the steering tool). */
+  picks: Partial<PlanChoices> = {},
 ): WellRun {
   useSavedWell(well);
   const style = { ...STYLES[driver], ...habits };
-  const choices = { ...defaultChoices(well), ...(mud ? { mud } : {}) };
+  const choices = { ...defaultChoices(well), ...(mud ? { mud } : {}), ...picks };
   // The crew's stars and the named hands' working traits (the whole-career run passes them; 3 stars and none otherwise).
   const tour = createTour(well.id, seed, makePlan(well, contract ? { ...choices, contract } : choices), kit, crew.stars, crew.traits);
   tour.crew.pace = style.pace;

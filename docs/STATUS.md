@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.51.0 (the backup reminder waits for a few wells; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.52.0 (the next step in reach on the well report; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1168,3 +1168,9 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## The backup reminder waits for a few wells (1.2.51.0)
 
 - [x] The backup reminder waits for three career wells handed over (`reminderWells`), not an hour into any tour, and says "No backup yet" when there has never been one
+
+## The next step in reach on the well report (1.2.52.0)
+
+- [x] The well report scrolls inside its card and the button to go on (Start your career, Drill another, Pick the
+  next job) stands still under it, about two screens nearer on a phone. What went wrong stays at the top. Taps in the
+  report's first 0.7 s are ignored, so a tap meant for the cab can't close it unread.

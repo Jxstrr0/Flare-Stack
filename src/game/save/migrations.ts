@@ -16,8 +16,8 @@
 // old shape no longer exists in the code.
 
 import { getWell, TOUR_STATE_VERSION, type TourState } from '../../sim/tour';
-import type { BitType, WellSpec } from '../../sim/data';
-import { defaultChoices, makePlan } from '../../sim/plan';
+import { BIT_TYPES, REGIONS, type BitType, type WellSpec } from '../../sim/data';
+import { defaultChoices, makePlan, STEERINGS, type Steering } from '../../sim/plan';
 import type { GuideState } from '../guide';
 import careerTuning from '../../data/tuning/career.json';
 import drillingTuning from '../../data/tuning/drilling.json';
@@ -29,7 +29,6 @@ import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
 import { STATION_EVENTS } from '../../sim/station';
 import { CREW_TRAITS, drawWeather, newCrew, newFreeze, PACES, type CrewTrait, type Pace } from '../../sim/crew';
-import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
 import { newH2s } from '../../sim/h2s';
@@ -485,15 +484,26 @@ export const MIGRATIONS: readonly Migration[] = [
     },
   },
   {
+    // The return flow sensor's count (pit.sensorSeconds). The rotary steerable
+    // and the hybrid bit are left out of an older plan: a motor, and the old bits.
+    from: 29,
+    to: 30,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.pit)) throw new SaveFormatError('v29 tour');
+      return { ...raw, tour: { ...tour, version: 30, pit: { ...tour.pit, sensorSeconds: 0 } } };
+    },
+  },
+  {
     // The drillship over the well (tour.station). No tour before this version
     // could be on one, so every one gets none; the new random stream (station)
     // starts from its seed as a new tour's would.
-    from: 29,
+    from: 30,
     to: 32,
     up(raw) {
       const { tour } = raw;
-      if (!isRecord(tour) || !isRecord(tour.rng)) throw new SaveFormatError('v29 tour');
-      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v29 tour');
+      if (!isRecord(tour) || !isRecord(tour.rng)) throw new SaveFormatError('v30 tour');
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v30 tour');
       const station = Rng.fromSeed(`${tour.wellId}:${tour.seed}:station`);
       return { ...raw, tour: { ...tour, version: 32, rng: { ...tour.rng, station: station.getState() }, station: null } };
     },
@@ -588,10 +598,13 @@ function check(raw: Raw): SaveData {
   const picks = isRecord(tour.plan) ? tour.plan.mudPpg : undefined;
   if (picks !== undefined && (!Array.isArray(picks) || picks.some((p) => p !== null && !(isNumber(p) && p > 0)))) throw new SaveFormatError('tour plan mud weights');
   const bits = isRecord(tour.plan) ? tour.plan.bits : undefined;
-  if (bits !== undefined && (!Array.isArray(bits) || bits.some((b) => b !== null && b !== 'pdc' && b !== 'tricone'))) throw new SaveFormatError('tour plan bits');
+  if (bits !== undefined && (!Array.isArray(bits) || bits.some((b) => b !== null && !BIT_TYPES.includes(b as BitType)))) throw new SaveFormatError('tour plan bits');
+  if (isRecord(tour.plan) && tour.plan.steering !== undefined && !STEERINGS.includes(tour.plan.steering as Steering)) throw new SaveFormatError('tour plan steering');
+  if (isRecord(tour.pit) && !isNumber(tour.pit.sensorSeconds)) throw new SaveFormatError('tour pit sensor');
   if (tour.path !== null && (!isRecord(tour.path) || !Array.isArray(tour.path.stations) || !isNumber(tour.path.incDeg) || !isNumber(tour.path.tvdFt))) {
     throw new SaveFormatError('tour path');
   }
+  if (isRecord(tour.path) && tour.path.toolDollars !== undefined && !isNumber(tour.path.toolDollars)) throw new SaveFormatError('tour path tool');
   if (tour.path !== null && !(isRecord(well) && isRecord(well.path))) throw new SaveFormatError('tour path without a planned path');
   if (!Array.isArray(tour.kit) || !tour.kit.every((k) => isRecord(k) && KIT_IDS.includes(k.id as string))) throw new SaveFormatError('tour kit');
   // Offshore (Grey Banks): the sea's blocks and the weather wait, only on a well with water under it.

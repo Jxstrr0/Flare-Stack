@@ -12,7 +12,7 @@
 
 import t from '../data/tuning/alarms.json';
 import { crewLamp, freezeWarning } from './crew';
-import { hasKit, kickWarnBbl } from './kit';
+import { hasKit, kickWarnBbl, sensorFlags } from './kit';
 import { budgetLeft, dragPct, holePct, type TourState } from './tour';
 
 /** The nine lamps on the main panel, in their fixed places. */
@@ -44,9 +44,10 @@ export function lamps(state: TourState): Record<LampId, LampLevel> {
   const stringOut = state.mode === 'casing';
   // A flow check that finds flow lights KICK amber at once, whatever the pit says.
   const flowing = state.mode === 'flowCheck' && state.flowCheck.sawFlow;
-  // Managed pressure drilling's flow meter lights it sooner (src/sim/kit.ts).
+  // Managed pressure drilling's flow sensor lights it sooner (src/sim/kit.ts).
   const kickByGain = high(gain, kickWarnBbl(state.kit, t.kick.warnGainBbl), t.kick.dangerGainBbl);
-  const kick = flowing && kickByGain === 'off' ? 'warn' : kickByGain;
+  // So does a flow sensor reading more out than in, before the pits show it.
+  const kick = (flowing || sensorFlags(state.pit.sensorSeconds)) && kickByGain === 'off' ? 'warn' : kickByGain;
   const budget = state.plan.budget;
   const spentShare = budget > 0 ? (budget - budgetLeft(state)) / budget : 0;
   const shoeShare = live.maaspPsi > 0 ? live.casingPsi / live.maaspPsi : live.casingPsi > 0 ? Infinity : 0;

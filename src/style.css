@@ -2879,7 +2879,33 @@ button {
   stroke-dasharray: 5 4;
 }
 
-/* Share sits above Drill another, which stays the big button. */
+/* The report scrolls inside its card; the button to go on stays at the foot,
+   in reach from the start. */
+.overlay__card.report {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.report__body {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.report__foot {
+  display: grid;
+  flex: none;
+  padding: 10px 20px;
+  border-top: 1px solid var(--cab-line);
+}
+
+/* Share, the leaderboard, Try again. */
 .report__actions {
   display: grid;
   gap: 8px;

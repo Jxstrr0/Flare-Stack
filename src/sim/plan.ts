@@ -14,6 +14,7 @@ import drill from '../data/tuning/drilling.json';
 import economy from '../data/tuning/economy.json';
 import legendTuning from '../data/tuning/legends.json';
 import { REGIONS, RIGS, ROCKS, canFlow, layerAt, tvdOfMd, type BitType, type RigSpec, type RockType, type WellLayer, type WellSpec } from './data';
+import { pathTuning } from './path';
 import { bitEdge, bitWearPct, ropFtPerHr } from './drilling';
 import { expectedWeatherShare } from './sea';
 import { annulusCapacityBblPerFt, hydrostaticPsi, maaspPsi } from './well';
@@ -24,6 +25,10 @@ export type ContractType = (typeof CONTRACTS)[number];
 /** What the player picks on the plan screen. */
 /** The mud system: water-based, or oil-based where the region offers it (regions.json oilMud). */
 export type MudSystem = 'water' | 'oil';
+
+/** What turns the bit round the curve: a bent motor that slides, or a rented rotary steerable (path.json steerable). */
+export const STEERINGS = ['motor', 'steerable'] as const;
+export type Steering = (typeof STEERINGS)[number];
 
 export interface PlanChoices {
   contract: ContractType;
@@ -45,6 +50,8 @@ export interface PlanChoices {
    * finding 10, 21 Dec 2026). Left out of every plan before save version 29.
    */
   bits?: (BitType | null)[];
+  /** A directional well's steering tool (left out: the motor, as every plan before save version 30). */
+  steering?: Steering;
 }
 
 /** A plan as the tour carries it: the choices and what they were priced at. */
@@ -119,6 +126,18 @@ export function rigHourDollars(rig: RigSpec): number {
 /** The mud systems the plan screen offers on a well: oil-based only where its region has it. */
 export function mudChoices(well: WellSpec): MudSystem[] {
   return REGIONS[well.region]?.oilMud ? ['water', 'oil'] : ['water'];
+}
+
+/** The steering tools the plan screen offers: only a directional well has a choice. */
+export function steeringChoices(well: WellSpec): readonly Steering[] {
+  return well.path ? STEERINGS : [];
+}
+
+/** The rotary steerable's rental for a whole well, dollars (0 on a motor). Sundog pays it on any contract. */
+export function steeringDollars(well: WellSpec, plan: Pick<PlanChoices, 'steering'>): number {
+  if (!well.path || plan.steering !== 'steerable') return 0;
+  const { mobDollars, dollarsPerFt } = pathTuning.steerable;
+  return mobDollars + (well.tdFt - well.path.kopFt) * dollarsPerFt;
 }
 
 /** The mud weights the plan screen's stepper may pick, ppg: the rig's mud range, in tenths. */
@@ -501,10 +520,10 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   const m = markupScale(well);
   const mud: MudSystem = choices.mud === 'oil' && mudChoices(well).includes('oil') ? 'oil' : 'water';
   const casingPoints = tidyCasingPoints(well, choices.casingPoints);
-  const { mudPpg: picks, bits: bitPicks, ...rest } = choices;
+  const { mudPpg: picks, bits: bitPicks, steering, ...rest } = choices;
   const mudPpg = tidyMudPicks(well, picks, casingPoints.length + 1);
   const bits = bitPicks ? tidyBits(choices, casingPoints.length + 1) : undefined;
-  const tidy: PlanChoices = { ...rest, casingPoints, mud, ...(mudPpg ? { mudPpg } : {}), ...(bits ? { bits } : {}) };
+  const tidy: PlanChoices = { ...rest, casingPoints, mud, ...(mudPpg ? { mudPpg } : {}), ...(bits ? { bits } : {}), ...(steering === 'steerable' && well.path ? { steering } : {}) };
   const par = parFor(well, tidy);
   const cost = parCost(par);
   // The operator prices the well on its own plan: the well file's casing and
@@ -513,6 +532,7 @@ export function makePlan(well: WellSpec, choices: PlanChoices): TourPlan {
   // they never raise the price; casing past the operator's plan is paid back at cost, less
   // Sundog's share (economy.json extraCasing). A plan with less casing than
   // the operator's is still priced lower.
+  // The rotary steerable's rental is Sundog's too: never in the price, the par cost or the budget.
   // Offshore, the operator's footage and turnkey prices also allow for the
   // weather the month should bring (docs/rules/GREYBANKS.md, section 4).
   const ownCasing = tidyCasingPoints(well, well.casingPoints);
@@ -619,7 +639,7 @@ export function parProfit(well: WellSpec, plan: TourPlan, hours = plan.parHours)
   const cost = plan.parCost + (hours - plan.parHours) * rigRate;
   if (plan.contract === 'daywork') {
     const { fee, bonus, early } = dayworkPay(well, plan, { worked: hours, weatherHours: 0, clean: cost <= plan.budget });
-    return fee + bonus + early - hours * rigRate;
+    return fee + bonus + early - hours * rigRate - steeringDollars(well, plan);
   }
-  return plan.budget - cost;
+  return plan.budget - cost - steeringDollars(well, plan);
 }

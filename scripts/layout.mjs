@@ -235,6 +235,18 @@ const SCENES = [
   { name: 'section gauges, second page', query: '?scene=lateral', open: async (page) => gaugePage(page, 1) },
   { name: 'section gauges, metric', query: '?scene=lateral', units: 'metric', open: async (page) => gaugePage(page, 3) },
   { name: 'lateral, hole view', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=1') },
+  // Fireweed: the plan's steering cards with the rotary steerable picked, and its section gauges.
+  { name: 'steering plan', query: '?scene=steerPlan', root: '.plan', open: async (page) => page.click('.plan button:has-text("Rotary steerable")') },
+  {
+    name: 'section gauges, rotary steerable',
+    query: '?scene=steerPlan',
+    open: async (page) => {
+      await page.click('.plan button:has-text("Rotary steerable")');
+      await page.click('.plan .big-button');
+      await page.waitForTimeout(400);
+      await gaugePage(page, 1);
+    },
+  },
   // Grey Banks: the plan screen's sea lines, and the cab waiting on weather at a casing point.
   { name: 'offshore plan', query: '?scene=seaPlan', root: '.plan', open: async () => {} },
   { name: 'offshore plan, metric', query: '?scene=seaPlan', units: 'metric', root: '.plan', open: async () => {} },
@@ -499,6 +511,9 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
     isMobile: !viewport.mouse,
     reducedMotion: 'reduce',
   });
+  // Music and voices stay off the network: this check reads words and boxes,
+  // and its hundreds of fresh profiles would each download them again.
+  await context.route('https://assets.longlight.games/**', (route) => route.abort());
   const page = await context.newPage();
   // The plain cab scenes drill the practice well, past its plan screen: a new
   // player's first tour opens on the toolpush's cards instead.

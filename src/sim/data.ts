@@ -16,7 +16,9 @@ import { plannedTvdAt, type PathPlan } from './path';
 import type { SeaClimate } from './sea';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
-export type BitType = 'pdc' | 'tricone';
+/** Every bit the plan screen offers. The hybrid has PDC blades and rolling cones: dear, and hard to wear out. */
+export const BIT_TYPES = ['pdc', 'tricone', 'hybrid'] as const;
+export type BitType = (typeof BIT_TYPES)[number];
 export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi' | 'drillship' | 'arctic';
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
@@ -31,6 +33,8 @@ export interface RockSpec {
   /** ft/hr for a new PDC at 40 klb and 180 rpm. */
   rPdc: number;
   triconeFactor: number;
+  /** The hybrid bit's rate against a PDC's in this rock. */
+  hybridFactor: number;
   /** Bit life lost per 100 ft, in percent. */
   wearPer100Ft: number;
   permeable: boolean;

@@ -332,6 +332,11 @@ from the kickoff point:
   pipe not moving at all) he calls off sooner, once it has sat still as long
   as the toolpush's sticking call (`well.json` `sticking.stillMinutes`).
 
+A **rotary steerable** (`plan.steering`, `toolTurn` and `steerableTurn`)
+replaces the slides: the same two sums, the curve's needed build and the
+lateral's wanted inclination, turn the hole while the string rotates at 60
+rpm or more. Its rental adds up in `tour.path.toolDollars`.
+
 The **Toolface** switch is an action (`act(state, 'toolface')`, the TF gauge
 on the section page, H on a keyboard, the left stick press on a gamepad) or
 `inputs.toolface` for bots. The **DD slides for you** assist takes each called
@@ -631,7 +636,7 @@ Plan v2's twelve lamps, thresholds in `src/data/tuning/alarms.json`:
 
 | Lamp | Amber | Red | Slows the clock |
 | --- | --- | --- | --- |
-| KICK | 5 bbl gain, or flow on a flow check | 10 bbl gain | yes |
+| KICK | 5 bbl gain, flow on a flow check, or a return flow sensor reading 0.4 bbl/min over the pumps for a minute | 10 bbl gain | yes |
 | GAS | 50 units over background | 200 over | yes |
 | H2S | 10 ppm | 15 ppm | yes (no sour gas in Esker Plains) |
 | LOSS | 5 bbl an hour lost | 20 bbl an hour | yes |

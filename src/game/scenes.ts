@@ -16,6 +16,7 @@
 //                      most machinery to draw (scripts/render-check.mjs)
 //   ?scene=handTrip    the same with no upgrades, tripping by hand: the most
 //                      crew at work to draw
+//   ?scene=steerPlan   the plan screen for that horizontal: mud and steering cards
 //   ?scene=seaPlan     the plan screen for a Grey Banks well on the jackup
 //                      in December (the sea, the outlook, the jack-up wait)
 //   ?scene=weather     the same well at its casing point, waiting on weather
@@ -71,7 +72,7 @@ import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'shipPlan', 'drift', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'steerPlan', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'shipPlan', 'drift', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -242,6 +243,10 @@ function playShip(id: 'shipPlan' | 'drift'): { tour: TourState; inputs: Inputs }
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'frostPlan' || id === 'roadGone') return playFrost(id);
   if (id === 'lateral' || id === 'fitted' || id === 'handTrip') return playLateral(id);
+  if (id === 'steerPlan') {
+    useSavedWell({ ...generateWell(templateById('fireweed-01')!, 'scene'), id: 'scene-steer' });
+    return { tour: createTour('scene-steer', 'scene'), inputs: { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 } };
+  }
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
   if (id === 'shipPlan' || id === 'drift') return playShip(id);
@@ -390,7 +395,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
   const { tour, inputs } = playTo(id);
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
   const frost = id === 'frostPlan' || id === 'roadGone';
-  const land = id === 'lateral' || id === 'fitted' || id === 'handTrip';
+  const land = id === 'lateral' || id === 'fitted' || id === 'handTrip' || id === 'steerPlan';
   const ship = id === 'shipPlan' || id === 'drift';
   const offshore = semi || ship || id === 'seaPlan' || id === 'weather';
   return {
@@ -414,7 +419,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
       ...settings,
       view: id === 'done' || land || offshore || frost || id === 'rigMove' ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
-    planning: id === 'seaPlan' || id === 'semiPlan' || id === 'shipPlan' || id === 'frostPlan' || id === 'rigMove',
+    planning: id === 'steerPlan' || id === 'seaPlan' || id === 'semiPlan' || id === 'shipPlan' || id === 'frostPlan' || id === 'rigMove',
     // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
     guide: id === 'lesson' ? { seen: GUIDE_ORDER.slice(0, GUIDE_ORDER.indexOf('killHold')), showing: null } : null,
     tips: null,

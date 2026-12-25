@@ -31,7 +31,7 @@ function well(change: number, outcome: Settlement['outcome'] = 'handedOver'): We
     fee: 0,
     bonus: 0, early: 0,
     standby: 0,
-    costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+    costs: { rig: 0, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0, steering: 0 },
     consumablesPaidBy: 'operator',
     profit: 0,
     reputation: { change, reasons: [] },
