@@ -15,7 +15,8 @@ import { treatDue } from '../sim/h2s';
 import { chattering, pastEdge } from '../sim/drilling';
 import { NO_MARGIN, bitTvd, budgetLeft, edgeNow, geometryOf, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
 import { driftOver, killedAndDead, killSettling } from '../sim/killtour';
-import { crewSliding, slideDue, sectionReading, type SectionReading } from '../sim/pathtour';
+import { pathTuning } from '../sim/path';
+import { crewSliding, slideDue, sectionReading, steersItself, type SectionReading } from '../sim/pathtour';
 import render from '../data/tuning/render.json';
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, REGIONS } from '../sim/data';
@@ -460,6 +461,8 @@ function sectionGauges(
   const pending = call !== null && call.kind === 'slide' && call.leftFt > 0;
   const wrongSide = pending && s !== null && s.toolface !== call.toolface;
   const side = (tf: 'high' | 'low'): string => t(tf === 'high' ? 'gauge.tf.high' : 'gauge.tf.low');
+  // A rotary steerable picks its own side.
+  const face = s?.steersItself ? t('gauge.tf.tool') : side(s?.toolface ?? 'high');
   const ddUnit = !call ? t('gauge.dd.none') : pending ? `${f.depth.unit} ${side(call.toolface)}` : t('gauge.dd.rotate');
   // The MWD over its temperature rating (docs/rules/OSSARA.md, section 4): no inclination, no gamma.
   if (s?.dark) {
@@ -467,14 +470,14 @@ function sectionGauges(
     return {
       inc: g('gauge.inc', 0, blank, t('unit.deg'), 'warn'),
       zone: g('gauge.zone', 0, blank, f.depth.unit, 'warn'),
-      tf: g('gauge.tf', s.toolface === 'low' ? 0 : 1, side(s.toolface), t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
+      tf: g('gauge.tf', s.toolface === 'low' ? 0 : 1, face, t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
       dd: g('gauge.dd', pending ? call.leftFt : 0, pending ? f.depth.value(call.leftFt) : '0', ddUnit, 'off'),
     };
   }
   return {
     inc: g('gauge.inc', inc, num(inc, 1), t('unit.deg'), 'off'),
     zone: g('gauge.zone', off, `${off > 0 ? '+' : ''}${f.depth.value(off)}`, f.depth.unit, zoneLevel),
-    tf: g('gauge.tf', s?.toolface === 'low' ? 0 : 1, side(s?.toolface ?? 'high'), t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
+    tf: g('gauge.tf', s?.toolface === 'low' ? 0 : 1, face, t('gauge.tf.unit'), wrongSide ? 'warn' : 'off'),
     dd: g('gauge.dd', pending ? call.leftFt : 0, pending ? f.depth.value(call.leftFt) : '0', ddUnit, 'off'),
   };
 }
@@ -570,8 +573,10 @@ function helperLine(
       return t(s.aboveCentreFt >= 0 ? 'help.zone.above' : 'help.zone.below', { away, half: f.full(f.depth, s.halfFt) });
     }
     case 'tf':
+      if (steersItself(state)) return t('help.tf.tool');
       return t(state.path?.toolface === 'low' ? 'help.tf.low' : 'help.tf.high');
     case 'dd': {
+      if (steersItself(state)) return t('help.dd.tool', { rpm: num(pathTuning.steerable.minRpm) });
       const s = sectionReading(state);
       const call = s?.call;
       if (!s || !call) return t('help.dd.none', { kop: f.full(f.depth, s?.kopFt ?? 0) });

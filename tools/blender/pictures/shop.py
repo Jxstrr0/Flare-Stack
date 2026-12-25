@@ -676,6 +676,50 @@ def gas_detector() -> dict:
     return {"camera": (5.6, -4.2, 3.2), "target": (0.7, 0.5, 1.35), "lens": 36, "scale": 0.55}
 
 
+def flow_sensor() -> dict:
+    """The return flow sensor: a run of flowline on its supports with a
+    twin-tube (Coriolis) meter in it, a transmitter on top reading flow in
+    against flow out (the flowSensor upgrade)."""
+    Z = 1.5
+    # The flowline either side of the meter, flanged, on two pipe stands.
+    for s in (-1, 1):
+        rod((s * 1.25, 0, Z), (s * 4.2, 0, Z), 0.24, "steelDark", 40)
+        for x in (1.2, 1.32):
+            cyl(0.4, 0.09, (s * x, 0, Z), "steel", axis="x", n=40)
+        for k in range(8):
+            a = k * math.pi / 4 + math.pi / 8
+            cyl(0.03, 0.34, (s * 1.26, 0.33 * math.cos(a), Z + 0.33 * math.sin(a)), "chrome", axis="x", n=10, bevel=0)
+        box((0.9, 0.9, 0.08), (s * 2.5, 0, 0.04), "steelDark", 0.01)
+        rod((s * 2.5, 0, 0.08), (s * 2.5, 0, Z - 0.24), 0.08, "derrick", 20)
+        torus(0.26, 0.05, (s * 2.5, 0, Z), "derrick", axis="x")
+    # The meter's body, and its two curved tubes hanging below.
+    box((2.2, 0.62, 0.56), (0, 0, Z), "blue", 0.08)
+    for y in (-0.17, 0.17):
+        torus(0.66, 0.1, (0, y, Z - 0.5), "steel", axis="y")
+    # The brace between the tubes, with the pick-up coils.
+    for x in (-0.55, 0.0, 0.55):
+        box((0.12, 0.5, 0.14), (x, 0, Z - 0.5 - (0.66 if x == 0.0 else 0.4)), "machine", 0.02)
+    # The transmitter on its neck: flow in and flow out drawing apart.
+    cyl(0.09, 0.5, (0, 0, Z + 0.5), "steel", n=24)
+    box((1.15, 0.34, 0.8), (0, 0, Z + 1.12), "white", 0.05)
+
+    def draw(px):
+        grid(px)
+        h, w, _ = px.shape
+        px[int(h * 0.38) : int(h * 0.38) + 4, 8 : w - 8] = (0.7, 0.75, 0.75)
+        for i in range(8, w - 8):
+            u = i / w
+            y = int(h * (0.38 + 0.4 * max(0.0, u - 0.5) ** 1.4 * 2.2))
+            px[y : y + 5, i] = (1.0, 0.68, 0.15)
+
+    plane(0.96, 0.6, (0, -0.176, Z + 1.13), (math.pi / 2, 0, 0), screen_mat("flowScreen", draw))
+    lamp = lamp_mat("flowBeacon", "#ffab3a", 40)
+    cyl(0.08, 0.16, (0.42, 0, Z + 1.62), lamp, n=24)
+    cyl(0.1, 0.05, (0.42, 0, Z + 1.54), "steelDark", n=24)
+    rod((-0.45, 0.1, Z + 0.75), (-2.5, 0.12, Z + 0.3), 0.02, "rubber", 8)
+    return {"camera": (3.4, -5.4, 2.9), "target": (0.05, 0, 1.55), "lens": 38, "scale": 0.5}
+
+
 def shakers() -> dict:
     """Better shakers and centrifuge: a shale shaker with its screens tilted
     up toward the discharge and vibrator motors on its sides, and a
@@ -946,6 +990,7 @@ def mud_chiller() -> dict:
 ITEMS = {
     "pvt": pvt,
     "gasDetector": gas_detector,
+    "flowSensor": flow_sensor,
     "ironRoughneck": iron_roughneck,
     "pipeHandler": pipe_handler,
     "heatedFloor": heated_floor,

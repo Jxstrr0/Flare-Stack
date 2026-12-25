@@ -18,15 +18,15 @@
 // tour. The words and numbers come from planview.ts.
 
 import { t, tDynamic } from '../data/strings';
-import { REGIONS, chartDepthFt, tvdOfMd, type BitType, type WellSpec } from '../sim/data';
-import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices } from '../sim/plan';
+import { BIT_TYPES, REGIONS, chartDepthFt, tvdOfMd, type BitType, type WellSpec } from '../sim/data';
+import { defaultChoices, mudRange, sectionsOf, type ContractType, type MudSystem, type PlanChoices, STEERINGS, type Steering } from '../sim/plan';
 import { getWell } from '../sim/tour';
 import { loadRecord } from '../game/daily';
 import { canPutBack, type Session } from '../game/session';
 import { dailyPlan } from './daily';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { axisTicks, formatter } from './format';
-import { BITS, iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
+import { iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
   root: HTMLElement;
@@ -220,7 +220,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const value = el('output', { class: 'plan__mudvalue', 'aria-live': 'polite' });
     const group = el('div', { class: 'plan__mudset', role: 'group' }, [name, lighter, value, heavier, auto]);
     // The casing job before a section runs in a new bit: pick which.
-    const bits = BITS.map((b) => {
+    const bits = BIT_TYPES.map((b) => {
       const button = el('button', { class: 'choice', type: 'button' }, [tDynamic(`plan.bit.${b}`)]);
       button.addEventListener('click', () => setBit(i, b));
       return button;
@@ -235,7 +235,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const li = el('li', { class: 'plan__section' }, [text, warn, advice, group, bitRow]);
     return { li, text, warn, advice, bitRow, bits, group, name, lighter, value, heavier, auto };
   }
-  const card = (kind: 'bit' | 'mud' | 'contract', id: string): HTMLButtonElement => {
+  const card = (kind: 'bit' | 'steering' | 'mud' | 'contract', id: string): HTMLButtonElement => {
     const button = el('button', { class: 'choice plan-card', type: 'button', 'data-id': id }, [
       el('span', { class: 'plan-card__title' }),
       el('span', { class: 'plan-card__note' }),
@@ -245,17 +245,25 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       change(
         kind === 'bit'
           ? { bit: id as PlanChoices['bit'], bits: [] } // one bit for the whole well
-          : kind === 'mud'
-            ? { mud: id as MudSystem }
-            : { contract: id as ContractType },
+          : kind === 'steering'
+            ? { steering: id as Steering }
+            : kind === 'mud'
+              ? { mud: id as MudSystem }
+              : { contract: id as ContractType },
       ),
     );
     return button;
   };
-  const bitCards = BITS.map((b) => card('bit', b));
+  const bitCards = BIT_TYPES.map((b) => card('bit', b));
   const bitGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('plan.bit') }, [
     el('span', { class: 'choices__label' }, [t('plan.bit')]),
     ...bitCards,
+  ]);
+  // Steering cards only on a horizontal well (Fireweed).
+  const steeringCards = STEERINGS.map((s) => card('steering', s));
+  const steeringGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('plan.steering'), hidden: true }, [
+    el('span', { class: 'choices__label' }, [t('plan.steering')]),
+    ...steeringCards,
   ]);
   // Mud cards only where the region offers oil-based mud (Fireweed, Ossara).
   let mudCards: HTMLButtonElement[] = [];
@@ -299,6 +307,7 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         ]),
         el('div', { class: 'split__col split__col--right' }, [
           bitGroup,
+          steeringGroup,
           mudGroup,
           contractGroup,
           el('h3', { class: 'overlay__subtitle' }, [t('plan.numbers')]),
@@ -474,9 +483,11 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
       r.auto.hidden = !s.mud.set;
       // One section, one bit: the bit cards already say it.
       r.bitRow.hidden = v.sections.length < 2;
-      r.bits.forEach((button, b) => setAttr(button, 'aria-pressed', BITS[b] === s.bit ? 'true' : 'false'));
+      r.bits.forEach((button, b) => setAttr(button, 'aria-pressed', BIT_TYPES[b] === s.bit ? 'true' : 'false'));
     });
     v.bits.forEach((b, i) => fillCard(bitCards[i] as HTMLButtonElement, b));
+    steeringGroup.hidden = v.steerings.length === 0;
+    v.steerings.forEach((s, i) => fillCard(steeringCards[i] as HTMLButtonElement, s));
     mudGroup.hidden = v.muds.length === 0;
     if (mudCards.length !== v.muds.length) {
       mudCards = v.muds.map((m2) => card('mud', m2.id));
@@ -510,8 +521,8 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
         well = getWell(tour.wellId);
         // The tour already carries a plan (the default one, or the player's
         // own if the page closed just after spud): start from it.
-        const { contract, bit, bits, casingPoints, mud, mudPpg } = tour.plan;
-        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(bits ? { bits: [...bits] } : {}), ...(mudPpg ? { mudPpg: [...mudPpg] } : {}) };
+        const { contract, bit, bits, casingPoints, mud, mudPpg, steering } = tour.plan;
+        choices = { contract, bit, casingPoints: [...casingPoints], mud: mud ?? 'water', ...(bits ? { bits: [...bits] } : {}), ...(mudPpg ? { mudPpg: [...mudPpg] } : {}), ...(steering ? { steering } : {}) };
         const today = dailyPlan(tour.wellId, well.template ?? '', loadRecord());
         setText(title, today?.title ?? t('plan.title'));
         daily.hidden = !today;

@@ -29,9 +29,12 @@
     "bouncePctPer10Ft": 1,
     "tripHoursPer1000Ft": 1,
     "hardTriconeWearShare": 0.5,
+    "hybridAbout": "The hybrid bit (Kelbo, 25 Dec 2026: tougher bits): PDC blades with rolling cones between them. It wears hybridWearShare as fast as the other two, takes hard rock as a tricone does and never bounces, for about two and a half times a PDC's price. Its rate by rock is rock.json hybridFactor. It pays where it saves a bit trip in a deep or hard hole, not on a short well. My picks, not yet reviewed.",
+    "hybridWearShare": 0.5,
     "price": {
       "pdc": 18000,
-      "tricone": 8000
+      "tricone": 8000,
+      "hybrid": 45000
     }
   },
   "flowCheck": {

@@ -172,6 +172,7 @@ two taps on the career screen) costs `quitReputation` (5).
 | --- | --- | --- | --- |
 | Electronic pit sensors | $40k | travels | live pit gauge, 5 bbl alarm |
 | Gas detector | $60k | travels | gas units live |
+| Return flow sensor | $95k + $2k a day upkeep | rig | KICK amber once the well gives back 0.4 bbl/min more than the pumps put in for a minute, usually before the pits show it |
 | Iron roughneck | $120k | rig | connections take half the time, half the connection incidents |
 | Automatic pipe handler | $130k | rig | trips and casing runs ×0.75, connections ×0.85, trip and casing incidents ×0.4 |
 | Heated floor | $70k | rig | freeze-ups build half as fast, half the slips |
@@ -189,6 +190,15 @@ played (`src/sim/tour.ts` step 12, `kitUpkeepPerDay`) or off screen
 shop shows the upkeep on the item. The plan screen's par estimate doesn't
 include it.
 
+- **Return flow sensor** (`flowSensor`, Kelbo, 25 Dec 2026): a meter on the
+  flowline sets the returns against the pumps. More than `overBblPerMin`
+  (0.4) over the pumps for `overSeconds` (60) in a row lights KICK amber and
+  the mud logger says so. It only notices sooner: the flow check, the
+  shut-in and the kill stay the driller's, and a seep slower than that still
+  only shows in the pits. In bot runs the mean kick came out 0.3 to 0.8 bbl
+  smaller than with the pit sensors and gas detector alone (2 to 6 wells
+  each). Managed pressure drilling has the same meter built in. Price,
+  upkeep and thresholds are my picks, not yet reviewed.
 - **Managed pressure drilling** (`mpd`): a rotating control device seals
   the annulus and an automatic choke holds surface back-pressure. On a
   connection or a trip the choke holds back the annular friction the pumps

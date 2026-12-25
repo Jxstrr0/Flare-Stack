@@ -84,6 +84,9 @@
 //                  practice well shut in half an hour into a bit trip
 //   v29.json       the first save with a bit for each section: a free-play
 //                  Coldspring well planned with a tricone below the casing
+//   v30.json       the first save with the downhole tools: the hand-made
+//                  lateral on a hybrid bit and a rotary steerable, halfway
+//                  round the curve, with a return flow sensor on the rig
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -637,6 +640,36 @@ describe('the depth log (version 7)', () => {
     bent.tour.plan.bits = ['pdc', 'diamond'];
     expect(() => migrate(bent)).toThrow(SaveFormatError);
   });
+
+  it('loads v30.json with its tools and steers on, and every older save on a motor', () => {
+    const { tour } = sessionFromSave(migrate(JSON.parse(fixture('v30.json'))), settings());
+    expect(tour.plan).toMatchObject({ bit: 'hybrid', steering: 'steerable' });
+    expect(tour.pit.sensorSeconds).toBe(0);
+    const { incDeg, toolDollars } = tour.path!;
+    for (let i = 0; i < 600; i++) step(tour, { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 }, 1);
+    expect(tour.path!.incDeg).toBeGreaterThan(incDeg);
+    expect(tour.path!.slidFt).toBe(0);
+    expect(tour.path!.toolDollars).toBeGreaterThan(toolDollars!);
+    for (const name of ['v29.json', 'v14.json', 'v12.json', 'v6.json']) {
+      const old = migrate(JSON.parse(fixture(name))).tour;
+      expect(old.plan.steering, name).toBeUndefined();
+      expect(old.pit.sensorSeconds, name).toBe(0);
+    }
+  });
+
+  it('refuses a bent bit, steering tool or flow sensor', () => {
+    for (const bend of [
+      (tour: Record<string, Record<string, unknown>>) => (tour.plan!.steering = 'rudder'),
+      (tour: Record<string, Record<string, unknown>>) => (tour.plan!.bits = ['diamond']),
+      (tour: Record<string, Record<string, unknown>>) => (tour.pit!.sensorSeconds = 'long'),
+      (tour: Record<string, Record<string, unknown>>) => (tour.path!.toolDollars = 'lots'),
+    ]) {
+      const bent = JSON.parse(fixture('v30.json'));
+      bend(bent.tour);
+      expect(() => migrate(bent)).toThrow(SaveFormatError);
+    }
+  });
+
   it('loads v28.json and finishes its bit trip, and every older save with no job', () => {
     const session = sessionFromSave(migrate(JSON.parse(fixture('v28.json'))), settings());
     const { tour } = session;

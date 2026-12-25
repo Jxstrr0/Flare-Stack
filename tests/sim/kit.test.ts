@@ -88,6 +88,43 @@ describe('the gas detector', () => {
   });
 });
 
+describe('the return flow sensor', () => {
+  /** Drills into the practice well's pay sand on light mud until KICK lights or 40 minutes pass: the gain by then, bbl. */
+  function gainAtLamp(items: KitItem[], seed: string, ppg = 10.9): { gain: number; heard: string[] } {
+    const s = createTour('practice', seed, undefined, items);
+    placeAt(s, 4650, ppg);
+    for (let i = 0; i < 2400 && lamps(s).kick === 'off'; i++) step(s, { ...GOOD, mudTargetPpg: ppg }, 1);
+    step(s, { ...GOOD, mudTargetPpg: ppg }, 1);
+    return { gain: s.pit.gainBbl, heard: s.radio.calls.map((c) => c.key).filter((k) => k.startsWith('radio.flowSensor')) };
+  }
+
+  it('lights KICK and calls it at a smaller gain than the pits, its own or managed pressure drilling\u2019s', () => {
+    const pits = gainAtLamp(kit('pvt', 'gasDetector'), 'flow');
+    const sensor = gainAtLamp(kit('pvt', 'gasDetector', 'flowSensor'), 'flow');
+    expect(pits.gain).toBeGreaterThanOrEqual(5);
+    expect(pits.heard).toEqual([]);
+    expect(sensor.gain).toBeLessThan(pits.gain / 2);
+    // The sand first flows on the connection, with the pumps off.
+    expect(sensor.heard).toEqual(['radio.flowSensorOff']);
+    // Managed pressure drilling holds that sand to a seep, so it takes lighter mud to make it flow.
+    expect(gainAtLamp(kit('mpd'), 'flow', 10.3).heard).toEqual(['radio.flowSensor']);
+  });
+
+  it('never calls a quiet well, through connections and pumps going on and off', () => {
+    const s = createTour('practice', 'flow-quiet', undefined, kit('flowSensor'));
+    let connections = 0;
+    let was = s.mode;
+    for (let i = 0; i < 3 * 3600; i++) {
+      const pumpsOff = i % 1800 > 1500;
+      step(s, { ...GOOD, wobKlb: pumpsOff ? 0 : 20, gpm: pumpsOff ? 0 : 850, mudTargetPpg: 9.5 }, 1);
+      if (s.mode === 'connection' && was !== 'connection') connections += 1;
+      was = s.mode;
+      expect(s.radio.calls.some((c) => c.key.startsWith('radio.flowSensor')), `at ${i} s`).toBe(false);
+    }
+    expect(connections).toBeGreaterThan(5);
+  });
+});
+
 describe('rig kit', () => {
   it('the iron roughneck halves the connection, the extra pump raises the pump range', () => {
     const s = createTour('practice', 'rn', undefined, kit('ironRoughneck', 'extraPump'));

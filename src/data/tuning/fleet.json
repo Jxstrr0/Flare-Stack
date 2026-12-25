@@ -41,6 +41,7 @@
   "kitWriteUps": {
     "pvt": 0.6,
     "gasDetector": 0.8,
+    "flowSensor": 0.8,
     "mpd": 0.5
   },
   "kitBlowouts": {
