@@ -58,6 +58,9 @@ async function open(browser, query = '', viewport = { width: 360, height: 560 })
     isMobile: true,
     hasTouch: true,
   });
+  // Nothing else is loaded from the assets host (music, voices): this check
+  // is about the picture. The packs' own route below, added later, wins.
+  await context.route('https://assets.longlight.games/**', (route) => route.abort());
   // The rig v2 packs: fetched here and handed over with an open CORS header,
   // since the assets host only answers the game's own address.
   // Fetched with Node's own fetch, not the test browser's (its headless

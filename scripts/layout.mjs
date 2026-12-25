@@ -496,6 +496,9 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
     isMobile: !viewport.mouse,
     reducedMotion: 'reduce',
   });
+  // Music and voices stay off the network: this check reads words and boxes,
+  // and its hundreds of fresh profiles would each download them again.
+  await context.route('https://assets.longlight.games/**', (route) => route.abort());
   const page = await context.newPage();
   // The plain cab scenes drill the practice well, past its plan screen: a new
   // player's first tour opens on the toolpush's cards instead.
