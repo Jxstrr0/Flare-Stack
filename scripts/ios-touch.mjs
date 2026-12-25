@@ -61,33 +61,14 @@ for (const [name, port] of [['before', 4181], ['after', 4182]].filter(([n]) => n
   await touch([mv(200, 420), dn, p(40), up]); await wait(500);
   const last = await js('return __n.last'); off = { x: 200 - last[0], y: 420 - last[1] };
   console.log('offset', off);
-  // Double and quadruple taps, each on a fresh page: does the page zoom, and do the clicks arrive?
-  const spots = [['lateral', '.gauge', 0], ['lateral', '.gauge', 1], ['lateral', '.tab', 1], ['lateral', '.readouts', 0], ['lateral', '.radio-log, .radio', 0], ['seaPlan', '.plan p', 0], ['seaPlan', '.plan__step', 1], ['seaPlan', '.plan h2, .plan h3', 0]];
-  let zoomed = 0, tries = 0;
-  for (const [scene, sel, i] of spots) for (const n of [2, 4]) await step(`tab: ${scene} ${sel} x${n}`, async () => {
-    await go(scene); if (!(await into(sel, i))) return 'missing';
-    const b = await box(sel, i); await js('__n.click=0;__n.t=[]'); await taps(b.x, b.y, n); await wait(900);
-    const z = await scale(); tries++; if (z > 1.02) zoomed++;
-    return { zoom: +z.toFixed(2), clicks: await js('return __n.click') };
-  });
-  console.log('page: zoomed', zoomed, 'of', tries);
   const v = 'return [...document.querySelectorAll("[role=slider]")].map(e=>e.getAttribute("aria-valuenow")).join()';
-  await go('lateral'); await into('.fader__nudge--up');
-  await step('nudge: 5 quick taps', async () => { const b = await box('.fader__nudge--up', 0); const a = await js(v); await taps(b.x, b.y, 5); await wait(600); return [Math.round(b.y), a, await js(v), await scale()]; });
-  await go('lateral'); await into('.fader__track');
-  await step('fader: drag right after a tap', async () => { const b = await box('.fader__track', 0); const a = await js(v); await touch([mv(b.x, b.y), dn, p(40), up, p(90), dn, mv(b.x, b.y - b.h * 0.3, 300), up]); await wait(300); return [a, await js(v), await scale()]; });
-  // Holds, filmed: is the magnifier there?
-  const film = async (label, act) => { const c = spawn('xcrun', ['simctl', 'io', dev.udid, 'recordVideo', '--codec=h264', '--force', `shots/${name}-${label}.mov`], { stdio: 'ignore' }); await wait(2500); await act(); await wait(500); const end = new Promise((r) => c.on('close', r)); c.kill('SIGINT'); await end; };
-  const tapHold = (b) => touch([mv(b.x, b.y), dn, p(40), up, p(90), dn, p(2500), up]);
-  for (const [label, scene, sel, i] of [['hold-nudge', 'lateral', '.fader__nudge--up', 0], ['hold-gauge', 'lateral', '.gauge', 1], ['hold-tab', 'lateral', '.tab', 1], ['hold-step', 'seaPlan', '.plan__step', 1]])
-    await step(`cab: film ${label}`, async () => { await go(scene); await into(sel, i); const b = await box(sel, i); const a = await js(v); await film(label, () => tapHold(b)); return [a, await js(v), await scale()]; });
-  await go('lateral'); await step('page: film pull', async () => { await film('pull', () => touch([mv(200, 200), dn, mv(200, 520, 500), p(1200), up])); return js('return scrollY'); });
-  await go('seaPlan');
-  await step('page: plan swipe scrolls', async () => { const g = 'return Math.max(...[...document.querySelectorAll("*")].map(e=>e.scrollTop))'; const a = await js(g); await touch([mv(200, 550), dn, mv(200, 250, 250), up]); await wait(900); const m = await js(g); await touch([mv(200, 550), dn, mv(200, 350, 150), up, p(60), dn, mv(200, 150, 150), up]); await wait(1200); return [a, m, await js(g), await scale()]; });
-  await go('lateral');
-  await js('const t=document.createElement("textarea");t.id="tt";t.value="FLR1:somecode somecode";t.style.cssText="position:fixed;top:200px;left:40px;width:300px;height:80px;z-index:9999;font-size:20px";document.body.append(t)');
-  await step('text box: double tap still selects', async () => { await touch([mv(110, 218), dn, p(40), up]); await wait(1500); await taps(110, 218, 2); await wait(800); return js('const t=document.getElementById("tt");return [document.activeElement===t,t.selectionStart,t.selectionEnd]'); });
-  await go('lateral');
-  await step('pinch still zooms', async () => { await call('POST', `${S}/context`, { name: 'NATIVE_APP' }); const w = await call('POST', `${S}/element`, { using: 'class name', value: 'XCUIElementTypeWebView' }); await call('POST', `${S}/execute/sync`, { script: 'mobile: pinch', args: [{ elementId: Object.values(w)[0], scale: 2, velocity: 2 }] }); await wait(900); return scale(); });
+  // Holds, photographed: is the magnifier there, and does the phone cancel the touch?
+  for (const [label, scene, sel, i] of [['nudge', 'lateral', '.fader__nudge--up', 0], ['gauge', 'lateral', '.gauge', 1], ['tab', 'lateral', '.tab', 1], ['step', 'seaPlan', '.plan__step', 1]])
+    await step(`cab: tap then hold ${label}`, async () => {
+      await go(scene); await into(sel, i); const b = await box(sel, i); const a = await js(v);
+      await js('window.__c=0;addEventListener("pointercancel",()=>__c++,true);window.__s=[];document.addEventListener("selectionchange",()=>__s.push(String(getSelection())))');
+      await shotsDuring(`${name}-${label}`, () => touch([mv(b.x, b.y), dn, p(40), up, p(90), dn, p(9000), up]));
+      return { before: a, after: await js(v), cancelled: await js('return __c'), selected: await js('return __s') };
+    });
 }
 await call('DELETE', S).catch(() => {});
