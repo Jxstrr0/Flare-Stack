@@ -49,6 +49,46 @@ function shutInOnAKick(): TourState {
   return s;
 }
 
+/** Pumps at the kill rate for a while, the choke where it's put. */
+function pump(s: TourState, chokeOpen: number, seconds: number): Inputs {
+  const inputs: Inputs = { ...STILL, gpm: slowRateGpm(), chokeOpen };
+  for (let i = 0; i < seconds; i++) step(s, inputs, 1);
+  return inputs;
+}
+
+describe('the kill advice says one thing at a time', () => {
+  it('gives the kill mud on the sheet, not a second weight', () => {
+    const s = shutInOnAKick();
+    const v = cabView(s, 'oilfield', STILL, 'spp');
+    expect(v.helper).toContain(`Kill mud about ${formatter('oilfield').full(formatter('oilfield').density, s.killSheet!.mixPpg)}`);
+  });
+
+  it('asks for no choke move while the pumps come up and the casing holds', () => {
+    const s = shutInOnAKick();
+    const inputs = pump(s, 0.9, 5);
+    expect(s.live.sppPsi).toBeLessThan(s.live.killTargetPsi! - 50);
+    expect(cabView(s, 'oilfield', inputs, 'spp').helper).toContain('still settling');
+    // Past the settling time the reading counts.
+    pump(s, 0.9, 120);
+    expect(cabView(s, 'oilfield', inputs, 'spp').helper).toContain('close the choke');
+  });
+
+  it('drops "open the choke" from the strip once the drillpipe is back on the line', () => {
+    const s = shutInOnAKick();
+    let inputs = pump(s, 0.2, 400);
+    expect(s.radio.calls.some((c) => c.key === 'radio.killHigh')).toBe(true);
+    // Off the shoe's limit for the check: only the drillpipe matters here.
+    let choke = 0.2;
+    for (let i = 0; i < 3000 && Math.abs(s.live.sppPsi - s.live.killTargetPsi!) > 15; i++) {
+      choke += s.live.sppPsi > s.live.killTargetPsi! ? 0.0005 : -0.0005;
+      inputs = pump(s, choke, 1);
+    }
+    s.live.maaspPsi = Math.max(s.live.maaspPsi, s.live.casingPsi + 1);
+    const { radio } = cabView(s, 'oilfield', inputs, 'spp');
+    expect(radio?.text ?? '').not.toMatch(/schedule says/);
+  });
+});
+
 describe('the Kill tab', () => {
   it('says there is no sheet before a kick', () => {
     const v = cabView(createTour('practice', 'calm'), 'oilfield', GOOD, 'spp');

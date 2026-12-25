@@ -1138,6 +1138,7 @@ export const en = {
   'kill.method.none': 'no kill',
   'kill.verdict.on': 'on schedule',
   'kill.verdict.high': 'high, open the choke a touch',
+  'kill.verdict.settling': 'still settling, leave the choke',
   'kill.verdict.low': 'low, close the choke a touch',
   'kill.grade.good': 'Good',
   'kill.grade.fair': 'Fair',
