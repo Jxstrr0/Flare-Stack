@@ -200,6 +200,25 @@ describe('the report card in words', () => {
     checkWords(v);
   });
 
+  it('says in plain words what went wrong and what to do next time', () => {
+    const f = formatter('oilfield');
+    const noteFor = (kicks: KickRecord[], lost = false): string | null => {
+      const s = handedOver();
+      s.kicks = kicks;
+      if (lost) {
+        s.mode = 'lost';
+        s.lost = { reason: 'openFlow', atSeconds: s.seconds };
+      }
+      return reportView(report(s), f).note;
+    };
+    expect(noteFor([kick()])).toBeNull();
+    expect(noteFor([kick({ maxCasingPsi: 310, maaspPsi: 240 })])).toMatch(/hit 310 psi and the shoe could take 240 psi.*open the choke/);
+    expect(noteFor([kick({ ignored: true, sizeBbl: 80 })])).toMatch(/gained 80\.0 bbl.*hold Shut in/);
+    expect(noteFor([kick({ sizeBbl: 40 })])).toMatch(/flow check/);
+    // Opened up live, then left to flow: the opening up is the story.
+    expect(noteFor([kick({ openedLive: true }), kick({ ignored: true, sizeBbl: 80 })], true)).toMatch(/^The well blew out.*pressure still on her/);
+  });
+
   it('says how a lost well went, in red, in metric too', () => {
     const s = handedOver();
     s.mode = 'lost';

@@ -1054,8 +1054,13 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   const maasp = shoeMaaspPsi(state.shoe, stringPpg);
   const kick = shut ? openKick(state) : undefined;
   if (kick) {
-    kick.maxCasingPsi = Math.max(kick.maxCasingPsi, casingPsi);
-    kick.maaspPsi = Math.min(kick.maaspPsi, maasp);
+    // The two are kept from the same moment, the one nearest (or furthest past)
+    // the limit: heavier mud lowers the limit later in a kill, and an early
+    // peak under the old limit was written up against the new one.
+    if (casingPsi * kick.maaspPsi > kick.maxCasingPsi * maasp || (maasp <= 0 && casingPsi > kick.maxCasingPsi)) {
+      kick.maxCasingPsi = casingPsi;
+      kick.maaspPsi = maasp;
+    }
   }
   state.live = {
     wobKlb: wob,

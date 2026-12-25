@@ -323,6 +323,24 @@ describe('kills in the tour (by-the-book bot)', () => {
     expect(kickNeedsMud(s)).toBe(false);
   });
 
+  it('judges the casing against the limit it had at the time, not a lower one later', () => {
+    const { s, still } = kickAndShutIn('limit');
+    const kick = s.kicks.at(-1)!;
+    // An early peak, inside the limit of that moment; then the limit comes down below it.
+    kick.maaspPsi = 1000;
+    kick.maxCasingPsi = 800;
+    s.shoe.testedPpg! -= (s.live.maaspPsi - 700) / (0.052 * s.shoe.ft);
+    for (let i = 0; i < 60; i++) step(s, still, 1);
+    expect(s.live.maaspPsi).toBeLessThan(800);
+    expect(s.live.casingPsi).toBeLessThan(s.live.maaspPsi);
+    expect(kick).toMatchObject({ maxCasingPsi: 800, maaspPsi: 1000 });
+    expect(kickGrade(kick)).not.toBe('writeUp');
+    // Over the limit now is a write-up, whatever the peak was.
+    s.shoe.testedPpg! -= (s.live.maaspPsi - s.live.casingPsi + 100) / (0.052 * s.shoe.ft);
+    step(s, still, 1);
+    expect(kickGrade(kick)).toBe('writeUp');
+  });
+
   it('leaves the pumps alone while they come off to weight up', () => {
     const { s } = kickAndShutIn('weight-up');
     circulate(s, 10.9, () => s.kill?.phase === 'weightUp');

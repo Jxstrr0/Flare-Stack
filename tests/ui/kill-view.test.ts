@@ -215,7 +215,7 @@ describe('the kick report', () => {
 
   it('writes one line per kick (its grade is a chip beside it)', () => {
     const line = kickLine(kick, 1, formatter('oilfield'));
-    expect(line).toBe('Kick 1: 8.4 bbl, Wait and weight, casing peaked at 520 psi of 640 psi MAASP, dead in 5.5 h.');
+    expect(line).toBe('Kick 1: 8.4 bbl, Wait and weight, casing peaked at 520 psi, limit 640 psi, dead in 5.5 h.');
   });
 
   it('calls a live opening a write-up', () => {
