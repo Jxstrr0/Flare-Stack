@@ -18,7 +18,7 @@
     "turnkey"
   ],
   "needs": {
-    "reputation": 93
+    "reputation": 90
   },
   "vary": {
     "depthPct": 0.04,

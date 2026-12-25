@@ -141,8 +141,8 @@ describe('the career screen', () => {
 
   it('offers the double from Driller, less the single as a trade-in', () => {
     const relief = careerView(newCareer('test'), formatter('oilfield'));
-    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple', 'heavy', 'jackup', 'semi', 'arctic']);
-    const [double, triple, heavy, jackup, semi, arctic] = relief.shop.rigs;
+    expect(relief.shop.rigs.map((r) => r.rig)).toEqual(['double', 'triple', 'heavy', 'jackup', 'semi', 'drillship', 'arctic']);
+    const [double, triple, heavy, jackup, semi, drillship, arctic] = relief.shop.rigs;
     expect(double?.rig).toBe('double');
     expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
     // What it's for, counted from the well templates.
@@ -158,7 +158,8 @@ describe('the career screen', () => {
     expect(jackup?.note).toMatch(/^Opens at Toolpush\./);
     // The semi-submersible (deep water) is the Rig manager's.
     expect(semi?.note).toMatch(/^Opens at Rig manager\./);
-    // So is the Arctic winter rig (Frostbank), with its mud chiller.
+    // So are the drillship (ultra-deep water) and the Arctic winter rig (Frostbank), with its mud chiller.
+    expect(drillship?.note).toMatch(/^Opens at Rig manager\./);
     expect(arctic?.note).toMatch(/^Opens at Rig manager\..*mud chiller/);
 
     const driller = careerView({ ...newCareer('test'), rank: 'driller', money: 500000 }, formatter('oilfield'));

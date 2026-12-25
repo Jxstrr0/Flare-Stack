@@ -186,7 +186,7 @@
     "pipeOdIn": 5.5,
     "pipeIdIn": 4.778,
     "bopPsi": 15000,
-    "price": 36000000,
+    "price": 28000000,
     "comesWith": ["autodriller", "ironRoughneck", "pvt", "gasDetector"],
     "offshore": { "bop": "subsea", "waterDepthFt": [4000, 12000], "airGapFt": 90, "chokeLineIdIn": 4.5, "thrusters": true }
   },

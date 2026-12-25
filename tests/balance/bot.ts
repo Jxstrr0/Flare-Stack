@@ -9,7 +9,7 @@
 //             on the semi, disconnects as soon as a storm is called; on
 //             Frostbank, chills the mud while the permafrost is open
 //   (every driver presses Glycol when the choke plugs, and opens up once
-//   the semi's riser is latched again after a storm)
+//   the riser is latched again after a storm or a drift off)
 //   greedy    fast mode everywhere on Push crew pace, thin mud, heavy weight, shuts in late,
 //             ignores freeze warnings until the lines freeze
 //   beginner  never changes the mud from the start, reacts late, a rough
@@ -28,6 +28,7 @@ import { freezeWarning, linesFrozen, type CrewTrait, type Pace } from '../../src
 import { h2sStopped, treatDue } from '../../src/sim/h2s';
 import { TEACH_OFF_SECONDS, chillUseful, glycolOffered } from '../../src/sim/arctictour';
 import { disconnected, disconnectOffered } from '../../src/sim/riser';
+import { nextRing, watchOf } from '../../src/sim/station';
 import { ROCKS, useSavedWell, type WellSpec } from '../../src/sim/data';
 import type { KitItem } from '../../src/sim/kit';
 import { slowRateGpm } from '../../src/sim/kill';
@@ -120,6 +121,10 @@ export interface WellRun {
   /** Offshore: the share of the tour's hours spent waiting on weather, and the semi's riser unloads. */
   weatherShare: number;
   riserUnloads: number;
+  /** The drillship: blackouts, squalls and drive-offs, times it came off the well, and times the shear rams cut the pipe to do it. */
+  stationEvents: number;
+  driftOffs: number;
+  shears: number;
   /** The semi: gas got past the subsea stack into the riser at least once. */
   gasPast: boolean;
   /** The semi: riser unloads with the diverter not lined up (mud and gas onto the floor). */
@@ -177,6 +182,15 @@ function riserStep(tour: TourState, style: Style, floor: { unloads: number }, go
   const diverting = tour.riser?.diverting ?? false;
   go();
   if ((tour.riser?.unloads ?? 0) > before && !diverting) floor.unloads += 1;
+}
+
+/** Rig minutes to the red below which a careful hand on the drillship lets go: longer than the pipe takes to hang off. */
+const LET_GO_MINUTES = 8;
+
+/** The drillship in trouble: outside the green and going, with little time left to hang the pipe off, it is time to unlatch. */
+function letGo(tour: TourState, well: WellSpec): boolean {
+  const next = nextRing(tour, well);
+  return watchOf(tour, well) !== 'green' && next !== null && next.minutes < LET_GO_MINUTES;
 }
 
 /** Runs a kill by the book from a fresh shut-in. Returns the kill mud weight it ended on. */
@@ -288,6 +302,8 @@ export function playWell(
   let chokePlugs = 0;
   let mwdDark = false;
   let gasPast = false;
+  let [stationEvents, driftOffs, shears] = [0, 0, 0];
+  let [wasPushed, wasOff, wasCut] = [false, false, false];
   const floor = { unloads: 0 };
 
   while (!ended(tour) && tour.seconds < limitHours * 3600) {
@@ -320,12 +336,17 @@ export function playWell(
     if (glycolOffered(tour) && act(tour, 'glycol')) chokePlugs += 1;
     if (tour.heat.mwdDark) mwdDark = true;
     if (tour.riser?.gas) gasPast = true;
-    // The semi in a storm: disconnect on the call (careful), and open up
-    // again once the riser is latched back on.
-    if (style.heedsCalls && disconnectOffered(tour, well)) {
+    // A storm, or the drillship going off: disconnect on the call (careful),
+    // and open up again once the riser is latched back on.
+    if (style.heedsCalls && disconnectOffered(tour, well) && (tour.riser?.calledAt !== null || letGo(tour, well))) {
       act(tour, 'disconnect');
       stormShut = true;
     }
+    const eds = tour.riser?.eds ?? null;
+    if (tour.station?.event && !wasPushed) stationEvents += 1;
+    if (eds?.adrift && !wasOff) driftOffs += 1;
+    if (eds?.cut && !wasCut) shears += 1;
+    [wasPushed, wasOff, wasCut] = [!!tour.station?.event, !!eds?.adrift, !!eds?.cut];
     if (disconnected(tour)) stormShut = true;
     else if (stormShut && tour.mode === 'shutIn' && (tour.kill === null || killedAndDead(tour)) && act(tour, 'openUp')) stormShut = false;
     // Riding out the storm shut in: pumps off and the choke shut (pumping
@@ -376,6 +397,8 @@ export function playWell(
       mudTargetPpg: losing && driver === 'careful' ? Math.max(well.startMudPpg, mud - 0.2) : mud,
       chokeOpen: 0,
     };
+    // The drillship short of power (a drive-off isn't): the rotary and pumps off, so the thrusters get it all.
+    if (style.heedsCalls && tour.station?.event && tour.station.event.kind !== 'driveOff') Object.assign(inputs, { wobKlb: 0, rpm: 0, gpm: 0 });
     clock.real += TICK;
     tally(clock, tour, TICK);
     riserStep(tour, style, floor, () => advance(tour, inputs, TICK, style.speed));
@@ -415,6 +438,9 @@ export function playWell(
     weatherShare: tour.seconds > 0 ? (tour.sea?.waitSeconds ?? 0) / tour.seconds : 0,
     riserUnloads: tour.riser?.unloads ?? 0,
     gasPast,
+    stationEvents,
+    driftOffs,
+    shears,
     floorUnloads: floor.unloads,
     thawPct: tour.arctic?.thawPct ?? 0,
     chokePlugs,
