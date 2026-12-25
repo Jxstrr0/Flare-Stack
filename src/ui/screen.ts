@@ -1244,7 +1244,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // The kill console up with a kick to kill: on a short phone it takes the gauges' room (style.css).
       setData(root, 'killing', settings.view === 'kill' && tour.mode === 'shutIn' && tour.killSheet !== null ? 'true' : 'false');
 
-      const plain = !!getWell(tour.wellId).guide;
+      const guided = !!getWell(tour.wellId).guide;
+      // The first tour's plain names stay while the player is still a Relief driller.
+      const plain = guided || session.career?.rank === 'relief';
       if (plain !== plainShown) {
         plainShown = plain;
         for (const id of ['spp', 'ecd'] as const) {
@@ -1511,7 +1513,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         assists.sync(session);
         dev.sync(session);
         // The plan you spudded on, while its well is being drilled (the guided tour has none to show).
-        planItem.button.hidden = planning || plain || view.done !== null;
+        planItem.button.hidden = planning || guided || view.done !== null;
         if (menu.current() === 'plan') planPage.sync(session);
         // No other well part-way through a career well: finish it, or start it over.
         const tour = session.tour;

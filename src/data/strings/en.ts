@@ -686,6 +686,7 @@ export const en = {
   'title.schoolDetail': 'Short kicks to practise on, against the clock',
   'title.careerNew': 'Hire on with Sundog',
   'title.careerWells': '{rank} · {n} wells',
+  'title.careerWellsOne': '{rank} · 1 well',
   'title.credits': 'Credits',
   'settings.tab.game': 'Game',
   'settings.tab.sound': 'Sound',
