@@ -676,6 +676,9 @@ The bridge is a voice of its own on the radio ("Bridge"), text only. The
 panel has a watch circle over the cab window: the rings, the ship as a
 dot, how far off, and on a tall screen the engines' share.
 
+In the 3D window she is a rig kit style of her own (`docs/RIG.md`), and between
+wells she sails there herself, with no tugs (`docs/MOVE.md`).
+
 ## 13. Save
 
 Grey Banks and the fleet were planned as save version 14; the jackup's

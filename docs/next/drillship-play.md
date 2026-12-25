@@ -6,4 +6,4 @@
       share the engines with the drilling, blackouts, squalls and drive-offs,
       the watch circle, and an emergency disconnect that is clean in time and
       cuts the pipe when late. Four ultra-deep wells, greybanks-10 to 13. Not in
-      the shop yet: her own 3D ship and the balance runs come first.
+      the shop yet: the balance runs come first.

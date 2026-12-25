@@ -27,6 +27,8 @@ const LAYERS = S.layers as Record<MoveLayer, { file: string; seconds: number; mi
 /** Level, rate, and the share of the level that is there with nothing moving. */
 const SHOTS = S.shots as unknown as Record<ShotName, Partial<Record<MoveLayer, [number, number, number]>>>;
 const HITS = S.hits as unknown as Partial<Record<ShotName, [number, MoveHit, number][]>>;
+/** What moves in each sea shot: the ship, a jackup's legs, or else the water up the hull. */
+const SEA_RUNS: Record<string, number[]>[] = [tuning.sea.shipM, tuning.sea.legsM, tuning.sea.upM];
 const STRIDE = S.stride as unknown as [number, MoveHit, number][];
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -63,7 +65,7 @@ export function workAt(name: ShotName, s: number): number {
     case 'semiTow':
       return 1;
     default: {
-      const table: Record<string, number[]> = name in tuning.sea.legsM ? tuning.sea.legsM : tuning.sea.upM;
+      const table = SEA_RUNS.find((t) => name in t) ?? {};
       return clamp01(speed((x) => seaRun(name, table, Math.min(tuning.shots[name].seconds, Math.max(0, x))), 0.1) / S.fullMps);
     }
   }

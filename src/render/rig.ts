@@ -60,7 +60,7 @@ import { autoCamera, createShakerCam, nextCamera, type CameraName, type MonitorB
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
-import { createSite, siteOf, type SiteKind, type SiteView } from './site';
+import { atSea, createSite, siteOf, type SiteKind, type SiteView } from './site';
 import { REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { jobDone } from '../sim/crew';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
@@ -510,7 +510,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     siteRegion = region;
     latitudeDeg = region?.latitudeDeg ?? tuning.sun.latitudeDeg;
     siteKind = well ? siteOf(well.rig) : 'land';
-    const offshore = siteKind === 'jackup' || siteKind === 'semi';
+    const offshore = atSea(siteKind);
     for (const old of [site, sea, seaLife]) {
       if (!old) continue;
       scene.remove(old.group);
@@ -520,7 +520,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     const seaM = offshore && well ? -airGapM(well) : 0;
     site = siteKind === 'land' ? null : createSite(siteKind, seaM, R);
     sea = offshore ? createSea(seaM, small) : null;
-    seaLife = offshore ? createSeaLife(siteKind as 'jackup' | 'semi', -R.floorHeight, seaM) : null;
+    seaLife = atSea(siteKind) ? createSeaLife(siteKind, -R.floorHeight, seaM) : null;
     if (site) scene.add(site.group);
     if (sea) scene.add(sea.group);
     if (seaLife) {
@@ -953,7 +953,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     // The ground's season (season.ts): breakup mud, summer grass, autumn gold; Ossara's sand.
     const season = seasonAt(clock.month, clock.day, siteWell?.region ?? null);
     // Frostbank is drilled only in winter: the pad is always under snow. Ossara's desert never sees it.
-    const offshoreSite = siteKind === 'jackup' || siteKind === 'semi';
+    const offshore = atSea(siteKind);
     const base = siteKind === 'arctic' ? { ...drawn, cover: 1 } : season.desert ? { ...drawn, snowfall: 0, cover: 0, rain: 0, storm: 0, fog: 0, blow: 0 } : drawn;
     // Rain turns to sleet as the air on the floor nears freezing, and to snow below that.
     const airF = state.live.airTempF;
@@ -966,7 +966,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       snowfall: toSnow ? Math.max(base.snowfall, base.rain) : base.snowfall,
       rain: toSnow ? 0 : base.rain,
       // Nothing lies on a deck at sea to blow about.
-      blow: offshoreSite ? 0 : base.blow,
+      blow: offshore ? 0 : base.blow,
     };
     // A rig moves in a fair spell: no rain or fog, a light snow at most.
     if (moveOn) Object.assign(w, { rain: 0, storm: 0, fog: 0, blow: 0, snowfall: Math.min(w.snowfall, 0.25), cloud: Math.min(w.cloud, 0.7) });
@@ -1160,7 +1160,6 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     nightTint.copy(sodium.floodColour).multiply(floodWhite).lerp(fireColour, Math.min(1, fire));
     baked?.setLight(bakedDay, Math.max(floodsOn, flicker), w.cover, nightTint);
     // Breakup's mud and puddles on the pad, and snow drifting up the rig (rig v2's surfaces).
-    const offshore = siteKind === 'jackup' || siteKind === 'semi';
     baked?.setSeason({
       wet: offshore ? 0 : season.wet * (1 - w.cover),
       driftM: offshore ? 0 : w.cover * tuning.season.driftM,
@@ -1179,7 +1178,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
       ground: skyUniforms.uGround.value,
       sunDir,
       sun: machineSun.copy(sun.color).multiplyScalar(Math.min(1, look.sun * 0.5)),
-      snow: siteKind === 'jackup' || siteKind === 'semi' ? w.cover * 0.5 : w.cover,
+      snow: offshore ? w.cover * 0.5 : w.cover,
       mud: mudNow,
       floods: leaseFloods,
     };

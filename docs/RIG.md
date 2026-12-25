@@ -360,6 +360,7 @@ bakes each one:
 | triple | 44 m | 7.6 m | 28.8 m | 15 m | 3, 3, 4 | the triple |
 | heavy | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 4 | the heavy desert rig |
 | offshore | 46 m | 9.0 m | 28.8 m | 17 m | 4, 3, 3 | the jackup and the semi |
+| drillship | 54 m | 9.0 m | 28.8 m | 17 m | 5, 3, 2 | the drillship |
 
 Each racking board sits a stand up (62 ft for the double, 93 ft for the
 triple and heavy), with room for the top drive and block above it. Every rig
@@ -373,6 +374,16 @@ its pack is named in `kit-packs.json`; until then it draws as the single),
 `stage.ts` builds a new scene when a well is on a different style. The seat
 moves back with a bigger floor (the doghouse walk stays the same), the floods,
 flare, pipe handler and name banner follow the style's sizes.
+
+The drillship style (`afloat` and `ship`, `tools/blender/rigkit/ship.py`) is a
+ship's deck, 226 m from the stern to the bow, with a taller, wider derrick
+amidships: forward, riser joints in their floats, five storeys of cabins with
+the bridge across the top, and the helideck over the bow; aft, more riser, the
+engine casing and two funnels; three cranes, six lifeboats and the burner boom
+out to port. The deck's outline is `render.json` `site.ship.deck` (the starboard
+half), read by the bake and by the game's hull alike, so a change to it needs a
+new bake. The helideck stands where `site.ship.heli` says; its `upM` repeats the height `ship.py` works out. Look at the whole
+of it with `--look-at bow` or `aft`.
 
 The offshore style is the heavy's floor and mast on a deck of its own
 (`afloat` in `kit.json`, `tools/blender/rigkit/afloat.py`): steel plate with a
@@ -574,9 +585,9 @@ baked in.
 
 ## Life round an offshore rig
 
-`src/render/sealife.ts` (render.json `seaLife`) adds, on the jackup and the
-semi: spray bursting up the legs or columns on the swell's side, more with a
-bigger sea; the supply boat standing off through the working day (it leaves
+`src/render/sealife.ts` (render.json `seaLife`) adds, on the jackup, the
+semi and the drillship: spray bursting up the legs or columns on the swell's side, more with a
+bigger sea (along the drillship's side); the supply boat standing off through the working day (it leaves
 when the sea gets past `maxHsM`), riding the same waves the water draws
 (`sea.ts` `waveHeight`), nav lights on after dark; the crew change
 helicopter, which flies in half an hour before each crew change, sits on the

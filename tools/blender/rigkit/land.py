@@ -653,7 +653,7 @@ def lease_kit(r: Rig, lm: Builder, vl: Builder) -> None:
         for sx in (-0.7, -0.25, 0.25, 0.7):
             lm.box(0.4, 0.35, 0.2, x + sx, G + 9.25, z, "steelDark")
     # Windsocks on poles (an H2S habit: everyone knows which way the gas goes).
-    for (x, z) in ((-27.0, 27.0), (27.0, -27.0), (4.0, 14.0)):
+    for (x, z) in ((-23.0, 27.0), (23.0, -21.0), (4.0, 14.0)) if r.s.get("ship") else ((-27.0, 27.0), (27.0, -27.0), (4.0, 14.0)):
         vl.pipe((x, G, z), (x, G + 7.5, z), 0.05, "steel")
         lm.cylinder(0.32, 1.6, x + 0.8, G + 7.3, z, "orange", axis="x", n=12, r2=0.16)
     if r.afloat:
