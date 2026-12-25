@@ -1,0 +1,42 @@
+# TEMPORARY: before and after of the touch fixes in iOS Safari (simulator). Not for main.
+name: iOS touch test
+on:
+  push:
+    branches: [claude/project-thread-7885kx]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Build both
+        run: |
+          npm ci --ignore-scripts
+          npm run build && mv dist /tmp/after
+          git checkout -q origin/main -- src index.html && npm run build && mv dist /tmp/before
+          git checkout -q HEAD -- src index.html
+      - name: Appium
+        run: |
+          mkdir /tmp/ap && cd /tmp/ap && npm init -y >/dev/null && npm i appium >/dev/null 2>&1
+          npx appium driver install xcuitest 2>&1 | tail -2
+      - name: Test
+        run: |
+          (cd /tmp/before && python3 -m http.server 4181 >/dev/null 2>&1 &)
+          (cd /tmp/after && python3 -m http.server 4182 >/dev/null 2>&1 &)
+          (cd /tmp/ap && npx appium --log-level error > /tmp/appium.log 2>&1 &)
+          sleep 15
+          mkdir -p shots
+          node scripts/ios-touch.mjs || (tail -40 /tmp/appium.log; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
