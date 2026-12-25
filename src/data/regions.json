@@ -144,7 +144,7 @@
     "offsetPpg": 0.5,
     "sectionCheck": true,
     "transitionChance": 0.4,
-    "depthFt": [12000, 22000],
+    "depthFt": [12000, 28000],
     "climate": {
       "monthMeanF": [34, 33, 35, 39, 44, 49, 53, 54, 50, 45, 40, 36],
       "daySpreadF": 5,

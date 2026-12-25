@@ -5,6 +5,7 @@
 
 import tuning from '../../data/tuning/move.json';
 import type { Shot } from '../shot';
+import type { SiteKind } from '../site';
 
 const T = tuning;
 /** The longest a move waits for its rig to load, seconds. */
@@ -20,9 +21,9 @@ interface View {
   fovDeg: number[];
 }
 
-/** The way a rig goes: offshore ones float, land rigs go by road or walk their pad. */
-export function moveWay(rig: string, pad: boolean): MoveWay {
-  return rig === 'jackup' || rig === 'semi' ? rig : pad ? 'pad' : 'road';
+/** The way a rig goes, by what it stands on: offshore ones float, land rigs go by road or walk their pad. */
+export function moveWay(site: SiteKind, pad: boolean): MoveWay {
+  return site === 'jackup' || site === 'semi' ? site : pad ? 'pad' : 'road';
 }
 
 /** How dark the picture is, 0 to 1: it opens from black, dips between shots and goes out at the end. */

@@ -13,12 +13,14 @@
 
 import type { RadioCall } from './radio';
 import calls from '../data/tuning/drilling.json';
+import offshore from '../data/tuning/offshore.json';
 import time from '../data/tuning/time.json';
 import { lampAcked, lamps, slowingLamp, slowsClock, type Acked, type LampId } from './alarms';
 import { dateAfter } from './arctic';
 import { callThresholds } from './assists';
 import { stoppedWork } from './crew';
 import { REGIONS } from './data';
+import { drifting } from './station';
 import { fishing } from './stuck';
 import { getWell, shownGasUnits, step, type Inputs, type TourState } from './tour';
 import { killOnSchedule } from './killtour';
@@ -168,6 +170,8 @@ function crewClockScale(base: number, speed: Speed): number {
 
 /** Game seconds per real second right now. */
 export function timeScale(state: TourState, speed: Speed, acked?: Acked): number {
+  // The drillship drifting off comes first: the pace of a shut-in, so there's time to act.
+  if (drifting(state, getWell(state.wellId))) return time.shutIn;
   // A lost-time stop: the clock runs on to the next crew change at the
   // crew's casing pace, unless the well shows a sign.
   if (stoppedWork(state) && !warningSign(state, true, acked)) return time.crew.casing;
@@ -179,7 +183,7 @@ export function timeScale(state: TourState, speed: Speed, acked?: Acked): number
       // The semi with its riser off in a storm: a day in a minute, as any weather wait.
       if (state.riser?.eds && !warningSign(state, true, acked)) return time.crew.waitOnWeather;
       // Gas past the stack on its way up the riser: slow, so there's time to divert.
-      if (state.riser?.gas && !state.riser.diverting) return time.shutIn;
+      if (state.riser?.gas && !state.riser.diverting && state.riser.gas.ft <= offshore.riserGasWatchFt) return time.shutIn;
       // Circulating a kill at 30x, and Fast runs it four times that while the
       // drillpipe is on schedule (Kelbo, 21 Dec 2026); waiting on kill mud at
       // 60x once the pressures are read (back to 10x if the shoe is getting close).

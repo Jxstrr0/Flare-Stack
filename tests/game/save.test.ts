@@ -87,6 +87,8 @@
 //   v30.json       the first save with the downhole tools: the hand-made
 //                  lateral on a hybrid bit and a rotary steerable, halfway
 //                  round the curve, with a return flow sensor on the rig
+//   v32.json       the first save with a drillship: a free-play ultra-deep
+//                  well with half the engines tripped, the ship drifting off
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -638,6 +640,18 @@ describe('the depth log (version 7)', () => {
     for (const name of ['v28.json', 'v14.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.plan.bits, name).toBeUndefined();
     const bent = JSON.parse(fixture('v29.json'));
     bent.tour.plan.bits = ['pdc', 'diamond'];
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
+  });
+  it('loads v32.json with the ship still drifting off, and every older save with no ship', () => {
+    const { tour } = sessionFromSave(migrate(JSON.parse(fixture('v32.json'))), settings());
+    expect(tour.station!.event).toMatchObject({ kind: 'blackout' });
+    const off = tour.station!.offsetFt;
+    expect(off).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) step(tour, { wobKlb: 30, rpm: 140, gpm: 1000, mudTargetPpg: 9.2, chokeOpen: 0 }, 1);
+    expect(tour.station!.offsetFt).toBeGreaterThan(off);
+    for (const name of ['v30.json', 'v17.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.station, name).toBeNull();
+    const bent = JSON.parse(fixture('v32.json'));
+    bent.tour.station.event.kind = 'whale';
     expect(() => migrate(bent)).toThrow(SaveFormatError);
   });
 

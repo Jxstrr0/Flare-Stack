@@ -206,9 +206,9 @@ export function expectedJackHours(climate: SeaClimate, month: number): number {
   return hours;
 }
 
-/** The rig's heave, crest to trough, ft: only the semi-submersible floats. */
+/** The rig's heave, crest to trough, ft: only the rigs that float have a row (the jackup stands on legs). */
 export function heaveFt(rig: string, hs: number): number {
-  return rig === 'semi' ? tuning.raoHeave * hs : 0;
+  return ((tuning.raoHeave as Record<string, number>)[rig] ?? 0) * hs;
 }
 
 /** How far weight on bit swings either way with the heave compensator working, klb. */

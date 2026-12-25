@@ -4,6 +4,7 @@ import tuning from '../../src/data/tuning/move.json';
 import { en } from '../../src/data/strings/en';
 import { fadeAt, mastDeg, moveSeconds, moveWay, seaRun, shotAt, walkAt, type MoveKind, type MoveWay, type ShotName } from '../../src/render/move/plan';
 import { PARTS, partOf, sortCorners } from '../../src/render/move/parts';
+import { siteOf } from '../../src/render/site';
 import { kitSizes, type KitStyle } from '../../src/render/rigkit/style';
 
 const WAYS = Object.keys(tuning.runs) as MoveWay[];
@@ -11,10 +12,11 @@ const KINDS: MoveKind[] = ['full', 'short'];
 
 describe('the running order of a rig move', () => {
   it('sends each rig its own way', () => {
-    expect(moveWay('jackup', false)).toBe('jackup');
-    expect(moveWay('semi', false)).toBe('semi');
-    expect(moveWay('triple', true)).toBe('pad');
-    expect(moveWay('arctic', false)).toBe('road');
+    expect(moveWay(siteOf('jackup'), false)).toBe('jackup');
+    expect(moveWay(siteOf('semi'), false)).toBe('semi');
+    expect(moveWay(siteOf('drillship'), false)).toBe('semi');
+    expect(moveWay(siteOf('triple'), true)).toBe('pad');
+    expect(moveWay(siteOf('arctic'), false)).toBe('road');
   });
 
   it('keeps the whole move under 45 seconds and the short one under 12', () => {

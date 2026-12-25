@@ -29,6 +29,9 @@
 //   ?scene=eerie       another rig's flare on the horizon (add &at=1 for night)
 //   ?scene=disconnect  that well with a storm over the latch limit called:
 //                      Disconnect on the button
+//   ?scene=shipPlan    the plan screen for the drillship's first well
+//   ?scene=drift       that well with half the engines tripped in a rough sea:
+//                      the ship heading off the well, Unlatch on the button
 //   ?scene=frostPlan   the plan screen for Frostbank's hardest well on a
 //                      late-season start (the ice road's line and warning)
 //   ?scene=roadGone    that well started an hour before this winter's
@@ -59,15 +62,17 @@ import { slowRateGpm } from '../sim/kill';
 import { say } from '../sim/radio';
 import { sectionsOf } from '../sim/plan';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import { act, createTour, step, type Inputs, type TourState } from '../sim/tour';
+import { monthMeanHsFt } from '../sim/sea';
+import { act, createTour, getWell, step, type Inputs, type TourState } from '../sim/tour';
 import { newCareer, type Career, type CareerWell } from './career';
+import { startEvent } from '../sim/station';
 import { KIT, kitFits, type KitId } from '../sim/kit';
 import { GUIDE_ORDER } from './guide';
 import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'steerPlan', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'steerPlan', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'shipPlan', 'drift', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -114,6 +119,14 @@ function playLateral(id: 'lateral' | 'fitted' | 'handTrip'): { tour: TourState; 
   return { tour, inputs: drill };
 }
 
+/** Sets the sea by hand, `hsFt` now and through the outlook. */
+function setSea(tour: TourState, hsFt: number): void {
+  const well = getWell(tour.wellId);
+  const { sea } = tour.sea!;
+  sea.prevX = Math.log(hsFt / monthMeanHsFt(REGIONS[well.region]!.sea!, well.start.month));
+  sea.x = sea.x.map(() => sea.prevX);
+}
+
 /**
  * Grey Banks' first jackup well in a December sea. The weather scene picks
  * it up just above the casing point, sets a 16 ft winter sea by hand (as the
@@ -131,10 +144,7 @@ function playSea(id: 'seaPlan' | 'weather'): { tour: TourState; inputs: Inputs }
   }
   useSavedWell({ ...well, id: 'scene-sea', startDepthFt: casingFt - 30, startMudPpg: 9.6, truthIsForecast: true });
   const tour = createTour('scene-sea', 'scene');
-  const sea = tour.sea!.sea;
-  const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
-  sea.prevX = Math.log(16 / meanFt);
-  sea.x = sea.x.map(() => sea.prevX);
+  setSea(tour, 16);
   runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.mode === 'casingPoint');
   act(tour, 'runCasing');
   return { tour, inputs: idle };
@@ -165,10 +175,7 @@ function playSemi(id: SemiScene): { tour: TourState; inputs: Inputs } {
     // A minute on bottom, then a 24 ft winter storm set by hand (as the stuck
     // scene sets its stuck pipe): the wait, the lamp and the call are the sim's own.
     runUntil(tour, () => drill, () => tour.seconds >= 60);
-    const sea = tour.sea!.sea;
-    const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
-    sea.prevX = Math.log(24 / meanFt);
-    sea.x = sea.x.map(() => sea.prevX);
+    setSea(tour, 24);
     runUntil(tour, () => (tour.mode === 'connection' ? idle : drill), () => tour.sea?.waitingFor === 'drill');
   }
   if (id === 'riserGas' || id === 'disconnect') {
@@ -178,7 +185,7 @@ function playSemi(id: SemiScene): { tour: TourState; inputs: Inputs } {
     runUntil(tour, () => drill, () => tour.seconds >= 60);
     if (id === 'disconnect') {
       // Calm now, a 34 ft storm from the next block on: the toolpush calls it.
-      const meanFt = REGIONS.greyBanks!.sea!.monthMeanHsFt[well.start.month - 1]!;
+      const meanFt = monthMeanHsFt(REGIONS.greyBanks!.sea!, well.start.month);
       sea.x = sea.x.map((x, i) => (i === 0 ? x : Math.log(34 / meanFt)));
       step(tour, drill, 1);
       return { tour, inputs: drill };
@@ -214,6 +221,24 @@ function playFrost(id: 'frostPlan' | 'roadGone'): { tour: TourState; inputs: Inp
   return { tour, inputs: drill };
 }
 
+/**
+ * The drillship's first well. The plan scene opens its plan; the drift scene
+ * drills a minute in a rough autumn sea, then half the engines trip (set by
+ * hand; the drift and the calls are the sim's own).
+ */
+function playShip(id: 'shipPlan' | 'drift'): { tour: TourState; inputs: Inputs } {
+  const well = generateWell(templateById('greybanks-10')!, 'scene');
+  useSavedWell({ ...well, id: 'scene-ship' });
+  const tour = createTour('scene-ship', 'scene');
+  const drill: Inputs = { wobKlb: 30, rpm: 140, gpm: 1000, mudTargetPpg: 9.2, chokeOpen: 0 };
+  if (id === 'drift') {
+    setSea(tour, 14);
+    runUntil(tour, () => drill, () => tour.seconds >= 60);
+    startEvent(tour, { kind: 'blackout', secondsLeft: 15 * 60, totalSeconds: 15 * 60, size: 0.15 });
+  }
+  return { tour, inputs: drill };
+}
+
 /** The guided well, played by the book up to the scene's moment. */
 function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'frostPlan' || id === 'roadGone') return playFrost(id);
@@ -224,6 +249,7 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   }
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
+  if (id === 'shipPlan' || id === 'drift') return playShip(id);
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   // The fleet scene is about the career screen: the guided well, not yet begun.
@@ -370,7 +396,8 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
   const semi = id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect';
   const frost = id === 'frostPlan' || id === 'roadGone';
   const land = id === 'lateral' || id === 'fitted' || id === 'handTrip' || id === 'steerPlan';
-  const offshore = semi || id === 'seaPlan' || id === 'weather';
+  const ship = id === 'shipPlan' || id === 'drift';
+  const offshore = semi || ship || id === 'seaPlan' || id === 'weather';
   return {
     tour,
     // A Senior driller's career, so the player fills in the kill sheet (src/ui/killform.ts);
@@ -379,7 +406,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
       id === 'seniorSheet'
         ? { ...newCareer('scene'), rank: 'senior' }
         : offshore
-          ? { ...newCareer('scene'), rank: semi ? 'manager' : 'toolpush', rig: semi ? 'semi' : 'jackup', reputation: semi ? 92 : 75 }
+          ? { ...newCareer('scene'), ...(semi || ship ? { rank: 'manager', reputation: 92 } : { rank: 'toolpush', reputation: 75 }), rig: getWell(tour.wellId).rig }
           : frost
             ? { ...newCareer('scene'), rank: 'manager', rig: 'arctic', reputation: 92 }
             : id === 'rigMove'
@@ -392,7 +419,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
       ...settings,
       view: id === 'done' || land || offshore || frost || id === 'rigMove' ? settings.view : id === 'blowout' ? 'rig' : 'kill',
     },
-    planning: id === 'steerPlan' || id === 'seaPlan' || id === 'semiPlan' || id === 'frostPlan' || id === 'rigMove',
+    planning: id === 'steerPlan' || id === 'seaPlan' || id === 'semiPlan' || id === 'shipPlan' || id === 'frostPlan' || id === 'rigMove',
     // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
     guide: id === 'lesson' ? { seen: GUIDE_ORDER.slice(0, GUIDE_ORDER.indexOf('killHold')), showing: null } : null,
     tips: null,

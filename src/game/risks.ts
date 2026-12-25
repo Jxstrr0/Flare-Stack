@@ -11,7 +11,7 @@ import { sectionsOf } from '../sim/plan';
 import { wellTempF } from '../sim/seatour';
 
 /** Every risk the board can name, the ones that change how you drill first. */
-export const RISKS = ['iceRoad', 'riser', 'helium', 'sour', 'transition', 'narrowWindow', 'thinZone', 'heat', 'hydrate', 'highPressure', 'shallowWater', 'seas', 'salt', 'hardRock', 'gas'] as const;
+export const RISKS = ['iceRoad', 'station', 'riser', 'helium', 'sour', 'transition', 'narrowWindow', 'thinZone', 'heat', 'hydrate', 'highPressure', 'shallowWater', 'seas', 'salt', 'hardRock', 'gas'] as const;
 export type Risk = (typeof RISKS)[number];
 
 /** The gap between the plan's own mud and the weakest rock it touches, ppg, at the well's narrowest section. */
@@ -33,6 +33,7 @@ export function risksOf(well: WellSpec): Risk[] {
   const target = well.layers.find((l) => l.target);
   const is: Record<Risk, boolean> = {
     iceRoad: region?.iceRoad === true,
+    station: rig.offshore?.thrusters === true,
     riser: rig.offshore?.bop === 'subsea',
     helium: well.helium === true,
     sour: well.layers.some((l) => (l.sour ?? 0) > 0),

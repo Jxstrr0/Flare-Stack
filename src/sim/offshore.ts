@@ -35,19 +35,21 @@ export function riserAnnulusBblPerFt(pipeOdIn: number): number {
 }
 
 /** The choke line's capacity, bbl per ft. */
-export function chokeLineBblPerFt(): number {
-  return tuning.chokeLineIdIn ** 2 / CAPACITY;
+export function chokeLineBblPerFt(idIn: number = tuning.chokeLineIdIn): number {
+  return idIn ** 2 / CAPACITY;
 }
 
 /**
  * Choke line friction, psi, while circulating up the choke line with the BOP
  * shut (rules page, section 6):
- *   CLF = kChokeLine × MW × (Q / 1000)^1.8 × mudline / 1000
+ *   CLF = kChokeLine × MW × (Q / 1000)^1.8 × mudline / 1000 × (3 in / ID)^4.8
+ * kChokeLine is for the semi's 3 in line; turbulent friction goes as ID^-4.8,
+ * so the drillship's 4.5 in line has a seventh of it a foot.
  */
-export function chokeLineFrictionPsi(mudPpg: number, flowGpm: number, mudline: number): number {
+export function chokeLineFrictionPsi(mudPpg: number, flowGpm: number, mudline: number, idIn: number = tuning.chokeLineIdIn): number {
   if (flowGpm <= 0 || mudline <= 0) return 0;
   const { flowExponent, referenceFlowGpm } = well.annularFriction;
-  return tuning.kChokeLine * mudPpg * Math.pow(flowGpm / referenceFlowGpm, flowExponent) * (mudline / 1000);
+  return tuning.kChokeLine * mudPpg * Math.pow(flowGpm / referenceFlowGpm, flowExponent) * (mudline / 1000) * Math.pow(tuning.chokeLineIdIn / idIn, tuning.lineExponent);
 }
 
 /**

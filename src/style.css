@@ -83,6 +83,7 @@
   --speaker-derrickhand: #cdbff5;
   --speaker-floorhand: #c9d6c2;
   --speaker-directional: #9fe8dc;
+  --speaker-bridge: #b9c8ff;
 
   /* Gauge colours (Kelbo, 19 Dec 2026): each gauge's own soft colour on its
      label, fill and trend line, so the gauges are told apart at a glance.
@@ -930,6 +931,102 @@ button {
   transform: translate(-50%, -235%);
 }
 
+/* The drillship's watch circle (src/ui/watchcircle.ts): the rings, the ship as
+   a dot, how far off and the engines. On a short window it is one more chip
+   between the clock and the mode; with room, it hangs under the mode chip
+   with a bigger chart. Off the well its edge takes the ring's colour. */
+.watch {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 2px;
+  border: 1px solid var(--cab-line);
+  border-radius: var(--radius);
+  background: var(--glass);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.watch__chart {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+}
+
+.watch__power {
+  display: none;
+}
+
+@media (min-height: 800px) {
+  .watch {
+    top: calc(12px + 1.7rem);
+    left: auto;
+    right: 6px;
+    transform: none;
+    gap: 6px;
+    padding: 3px 8px 3px 3px;
+  }
+
+  .watch__chart {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .watch[data-trouble='true'] .watch__chart {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .watch__power {
+    display: inline;
+    color: var(--text-dim);
+  }
+}
+
+.watch[data-watch='yellow'] {
+  border: 2px solid var(--warn);
+}
+
+.watch[data-watch='red'] {
+  border: 3px solid var(--danger);
+}
+
+.watch__ring {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 1;
+}
+
+.watch__ring--yellow {
+  stroke: var(--warn);
+}
+
+.watch__ring--red {
+  stroke: var(--danger);
+  stroke-dasharray: 3 1.5;
+}
+
+.watch__well {
+  stroke: var(--text-dim);
+  stroke-width: 1;
+}
+
+.watch__ship {
+  fill: var(--text);
+}
+
+.watch__text {
+  display: grid;
+  white-space: nowrap;
+}
+
 .cab__top,
 .cab__bottom {
   position: absolute;
@@ -1281,6 +1378,11 @@ button {
 .radio[data-speaker='directional'] .radio__speaker,
 .radio__speaker[data-speaker='directional'] {
   color: var(--speaker-directional);
+}
+
+.radio[data-speaker='bridge'] .radio__speaker,
+.radio__speaker[data-speaker='bridge'] {
+  color: var(--speaker-bridge);
 }
 
 /* Guided tour: the toolpush's card takes the place of the lamps and the

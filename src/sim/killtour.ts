@@ -9,6 +9,7 @@ import alarmTuning from '../data/tuning/alarms.json';
 import drill from '../data/tuning/drilling.json';
 import wellTuning from '../data/tuning/well.json';
 import { annulusCapacityBbl } from './column';
+import { RIGS } from './data';
 import { chokeLineFrictionPsi, killRateShare } from './offshore';
 import {
   advanceKill,
@@ -146,7 +147,7 @@ export function fillKillSheet(state: TourState, sizeBbl: number): void {
   // On the semi with the BOP shut, the choke line's friction at the slow rate.
   const line = state.riser?.isolated ? geo.riser ?? null : null;
   const mudPpg = stringPpgOf(state.column);
-  const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt) : 0;
+  const clfPsi = line ? chokeLineFrictionPsi(mudPpg, slowRateGpm(), line.bottomFt, RIGS[getWell(state.wellId).rig].offshore?.chokeLineIdIn) : 0;
   // A tight zone a hair over the mud builds pressure so slowly that the
   // drillpipe still reads nothing. With the mud already on a mixing step the
   // sheet asked for the same mud again, and the well flowed as soon as it was

@@ -24,6 +24,8 @@ import { sectionsOf } from '../sim/plan';
 import { annulusLayout } from '../sim/column';
 import type { KillChart } from './killconsole';
 import { seaNowFt } from '../sim/seatour';
+import { disconnectOffered } from '../sim/riser';
+import { minutesLeft, nextRing, powerHelps, powerShare, stationTrouble, watchCircle, watchOf, type Watch } from '../sim/station';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Measure, type Units } from './format';
 import { buildReport } from '../game/report';
@@ -127,6 +129,17 @@ export interface ActionView {
   lit?: boolean;
 }
 
+/** The drillship over the well, for the watch circle (src/ui/watchcircle.ts). */
+export interface StationView {
+  watch: Watch;
+  /** How far off, a share of the riser's limit. */
+  share: number;
+  offset: string;
+  power: string;
+  trouble: boolean;
+  spoken: string;
+}
+
 export interface CabView {
   depth: string;
   rate: string;
@@ -149,6 +162,8 @@ export interface CabView {
   ecdBand: { pore: number | null; frac: number | null };
   /** The SPP gauge's band during a kill: the schedule, give or take the coach's tolerance, psi. */
   sppBand: { from: number | null; to: number | null };
+  /** The drillship's watch circle (null on every other rig). */
+  station: StationView | null;
   /** A directional well: the section gauge page shows, and its zone gauge's band (ft about the centre line). */
   directional: boolean;
   zoneBand: { from: number | null; to: number | null };
@@ -295,6 +310,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
       live.killTargetPsi === null
         ? { from: null, to: null }
         : { from: live.killTargetPsi - wellTuning.kill.coachTolerancePsi, to: live.killTargetPsi + wellTuning.kill.coachTolerancePsi },
+    station: stationView(state, f),
     directional: section !== null,
     zoneBand: section ? { from: -section.halfFt, to: section.halfFt } : { from: null, to: null },
     zones: gaugeZones(state, pore, frac, section),
@@ -331,8 +347,51 @@ export function radioView(call: RadioCall, f: Formatter, time = ''): RadioView {
   };
 }
 
+/** The drillship's watch circle: how far off the well, and the engines. */
+function stationView(state: TourState, f: Formatter): StationView | null {
+  const s = state.station;
+  if (!s) return null;
+  const well = getWell(state.wellId);
+  const watch = watchOf(state, well);
+  const offset = f.full(f.depth, Math.round(s.offsetFt));
+  const pct = `${num(powerShare(s.event) * 100)}%`;
+  return {
+    watch,
+    share: s.offsetFt / watchCircle(well).limitFt,
+    offset: t('station.offset', { offset }),
+    power: t('station.power', { pct }),
+    trouble: stationTrouble(state, well),
+    spoken: t('station.spoken', { offset, watch: t(`station.${watch}`), pct }),
+  };
+}
+
+/** The helper line while the drillship is in trouble or off the well: what to do about it, and how long there is. */
+function stationLine(state: TourState, f: Formatter): string | null {
+  const s = state.station;
+  if (!s) return null;
+  const well = getWell(state.wellId);
+  const offset = f.full(f.depth, Math.round(s.offsetFt));
+  const eds = state.riser?.eds;
+  if (eds?.phase === 'off') return t('help.station.off', { offset });
+  if (eds?.phase === 'relatching') return t('help.station.latching', { hours: num(Math.ceil(eds.secondsLeft / 3600)) });
+  if (!stationTrouble(state, well)) return null;
+  if (eds) return t('help.station.hangOff', { offset, minutes: num(Math.ceil(eds.secondsLeft / 60)) });
+  const event = s.event ? t(`help.station.event.${s.event.kind}`, { minutes: num(minutesLeft(s.event)) }) : t('help.station.event.none');
+  const next = nextRing(state, well);
+  if (!next) return t('help.station.hold', { offset, event });
+  if (powerHelps(state, well)) return t('help.station.power', { offset, event });
+  return t('help.station.drift', {
+    offset,
+    rate: f.full(f.depth, Math.round(s.driftFtMin)),
+    ring: t(`help.station.ring.${next.ring}`),
+    minutes: num(Math.max(1, Math.round(next.minutes))),
+    event,
+  });
+}
+
 function modeKey(state: TourState): StringKey {
   const live = state.live;
+  if (!state.riser?.eds && watchOf(state, getWell(state.wellId)) !== 'green') return 'mode.offStation';
   if (state.mode === 'drilling') {
     if (state.sea?.waitingFor === 'drill') return 'mode.weatherWait';
     if (live.wobKlb > 0 && live.ropFtHr > 0) return 'mode.drilling';
@@ -494,6 +553,8 @@ function helperLine(
   faders: FaderSettings,
 ): string {
   const live = state.live;
+  const station = stationLine(state, f);
+  if (station) return station;
   if (own === 'open') {
     return live.gpm > 0 || !live.shutInSettled
       ? t('help.sheetFirst')
@@ -908,14 +969,15 @@ function chillDue(state: TourState): boolean {
 }
 
 /**
- * What the flow check button does now on the semi (docs/rules/GREYBANKS.md,
- * section 6): Disconnect when a storm is called, Divert with gas in the
+ * What the flow check button does now on the semi and the drillship
+ * (docs/rules/GREYBANKS.md, sections 6 and 12): Disconnect when a storm is
+ * called or the ship is in trouble on station, Divert with gas in the
  * riser, else a flow check.
  */
 export function flowCheckAction(state: TourState): 'disconnect' | 'divert' | 'glycol' | 'flowCheck' {
   if (glycolOffered(state)) return 'glycol';
   const r = state.riser;
-  if (r && r.calledAt !== null && !r.eds) return 'disconnect';
+  if (disconnectOffered(state, getWell(state.wellId))) return 'disconnect';
   if (r?.gas) return 'divert';
   return 'flowCheck';
 }
@@ -926,10 +988,16 @@ function riserAction(state: TourState): ActionView | null {
   if (!r) return null;
   const over = state.mode === 'done' || state.mode === 'lost';
   if (r.eds) {
-    const key = r.eds.phase === 'unlatching' ? 'action.unlatching' : r.eds.phase === 'off' ? 'action.riserOff' : 'action.relatching';
-    return { label: t(key), enabled: false, hold: false };
+    const { phase, cut } = r.eds;
+    const key = { unlatching: cut ? 'action.shearing' : 'action.unlatching', off: 'action.riserOff', relatching: 'action.relatching' } as const;
+    return { label: t(key[phase]), enabled: false, hold: false };
   }
-  if (r.calledAt !== null) return { label: t('action.disconnect'), enabled: !over, hold: true };
+  const well = getWell(state.wellId);
+  if (disconnectOffered(state, well)) {
+    // On the drillship in the red there is no time to hang off: the button says what it will do.
+    const watch = watchOf(state, well);
+    return { label: t(watch === 'red' ? 'action.shear' : 'action.disconnect'), enabled: true, hold: true, ...(watch !== 'green' ? { lit: true } : {}) };
+  }
   if (r.gas) return { label: t(r.diverting ? 'action.diverting' : 'action.divert'), enabled: !r.diverting && !over, hold: false };
   return null;
 }
