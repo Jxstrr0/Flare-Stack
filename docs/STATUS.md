@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 24 Dec 2026: 1.2.49.0 (start this well over; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.50.0 (the first career wells keep the plain names; one order at a time in a kill; the report says what went wrong; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1151,3 +1151,16 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 ## Start this well over (1.2.49.0)
 
 - [x] The pause card's **Start this well over** restarts the well in progress on the same seed, kit and crew (`startOver` in `src/game/session.ts`). A career well stays the paid one and the career isn't touched; a call-out starts from when it came in. Not on the daily tour, at Kill school, or once a well is handed over or lost
+
+## The first career wells keep the plain names (1.2.50.0)
+
+- [x] A Relief driller's gauges read Pump psi, Hole weight and Bit weight, as on the guided tour; SPP, ECD and WOB come with the Driller rank (playtest, 25 Dec 2026). A new well opens on the rig when the last one ended on the Kill tab, and the start screen says "1 well"
+
+## One order at a time in a kill (1.2.50.0)
+
+- [x] Kill advice agrees with itself (playtest, 25 Dec 2026): the line under the gauges says "still settling, leave the choke" while the pumps come up (it said close it, and doing so broke the shoe), the strip drops "open the choke" once the drillpipe is back on schedule, the kill mud is the sheet's number everywhere, and nobody asks for pump rate while the pumps come off to weight up or a kick is flowing open. Words and timing only; no recorded line changed.
+
+## The report says what went wrong (1.2.50.0)
+
+- [x] The end-of-well report opens on what went wrong (playtest, 25 Dec 2026): opened up live, never shut in, past what the shoe can take, or shut in late, each with what to do next time (`whyLine`, `src/ui/report.ts`)
+- [x] A kick's peak casing pressure is judged against the shoe's limit at that moment, not against the lowest limit later in the kill: heavier mud lowers the limit, so a kill that never went past it could be written up
