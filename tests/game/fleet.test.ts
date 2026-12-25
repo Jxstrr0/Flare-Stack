@@ -49,7 +49,7 @@ function played(career: Career, hours = 60): WellResult {
       fee: 1_000_000,
       bonus: 0, early: 0,
       standby: 0,
-      costs: { rig: 800_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+      costs: { rig: 800_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0, steering: 0 },
       consumablesPaidBy: 'operator',
       profit: 200_000,
       reputation: { change: 4, reasons: [] },

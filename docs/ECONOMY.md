@@ -88,6 +88,13 @@ Daywork is the safe one and earns least; turnkey earns most and pays nothing
 for a lost well; footage sits between. Footage and turnkey pay for speed and
 punish trouble. Every contract makes money on a par well (a test checks it).
 
+Two picks on the plan screen are Sundog's own bet and never move the
+operator's price or budget (Kelbo, 25 Dec 2026). A **hybrid bit** ($45,000,
+against $18,000 for a PDC) wears half as fast, so it pays where it saves a
+bit trip: seven of the deep Coldspring, Fireweed and Ossara wells at par, by
+$70k to $300k, and costs $25k to $110k elsewhere. A **rotary steerable** on a
+horizontal well is rented (docs/rules/FIREWEED.md, section 3).
+
 A region can thin the margin: `markupScale` in `src/data/regions.json`
 multiplies all three markups and both daywork bonuses. Coldspring Foothills
 uses 0.5. Its deep wells on the triple run up four or five times Esker's rig

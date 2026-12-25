@@ -53,7 +53,8 @@ export interface Settlement {
   standby: number;
   /** What the well cost, dollars. Rig time is Sundog's own cost of running the rig. */
   /** repairs: a blowout's fire damage to the rig, or a stranded Arctic rig's summer barge, paid by Sundog on any contract. */
-  costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number };
+  /** steering: the rotary steerable's rental (and the tool, if it was lost), paid by Sundog on any contract. */
+  costs: { rig: number; repairs: number; bits: number; mud: number; casing: number; other: number; steering: number };
   /** Who paid the bits, mud and casing: the operator on daywork, Sundog otherwise. */
   consumablesPaidBy: 'operator' | 'sundog';
   /** The job's special term, if it had one: whether it was met and what it paid or cost (src/game/twists.ts). */
@@ -80,7 +81,7 @@ export function settle(tour: TourState): Settlement {
   // Other: fishing tools, string left in the hole and whipstocks after stuck
   // pipe; mud lost off the semi's riser; the Arctic rig's chiller, glycol and
   // a rig stranded by the ice road.
-  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars + (tour.riser?.dollars ?? 0) + (tour.arctic?.dollars ?? 0) };
+  const costs = { rig: tour.money.rig, repairs, bits: tour.money.bits, mud: tour.money.mud, casing: tour.money.casing, other: tour.stuck.dollars + (tour.riser?.dollars ?? 0) + (tour.arctic?.dollars ?? 0), steering: tour.path?.toolDollars ?? 0 };
   const consumables = costs.bits + costs.mud + costs.casing + costs.other;
   const wellCost = costs.rig + consumables;
 
@@ -108,7 +109,7 @@ export function settle(tour: TourState): Settlement {
   }
   const standby = weatherStandby(well, plan, weatherHours);
   const consumablesPaidBy = plan.contract === 'daywork' ? 'operator' : 'sundog';
-  const paid = costs.rig + costs.repairs + (consumablesPaidBy === 'sundog' ? consumables : 0);
+  const paid = costs.rig + costs.repairs + costs.steering + (consumablesPaidBy === 'sundog' ? consumables : 0);
   const term = termResult(well, tour, outcome === 'handedOver');
   return {
     contract: plan.contract,

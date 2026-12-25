@@ -81,6 +81,8 @@ export interface PathState {
   call: DdCall | null;
   /** The DD has called the landing: the curve is done and the lateral calls begin. */
   landed?: boolean;
+  /** What the rotary steerable has cost so far, dollars: its rental, and the tool itself if it was left in the hole. */
+  toolDollars?: number;
   /**
    * How the rock really dips along the lateral, degrees (+ the layers get
    * deeper away from the pad), drawn once from the truth (Fireweed section 4).
@@ -119,17 +121,36 @@ function roundSlide(ft: number): number {
  * The whole stand if the hole is already as deep as the zone.
  */
 export function curveSlideFt(path: PathState, plan: PathPlan, zone: Zone, standLeftFt: number): number {
+  if (standLeftFt <= 0) return 0;
+  const need = curveBuildPer100Ft(path, plan, zone);
+  if (need === Infinity) return standLeftFt;
+  const ft = roundSlide((standLeftFt * need) / tuning.slideYieldPer100Ft);
+  return ft >= standLeftFt - dd.roundFt / 2 ? standLeftFt : Math.max(0, ft);
+}
+
+/** The build that lands the hole flat at the zone's centre line, degrees per 100 ft (Infinity once it is as deep as the zone). */
+function curveBuildPer100Ft(path: PathState, plan: PathPlan, zone: Zone): number {
   const inc = path.incDeg * DEG;
   const room = 1 - Math.sin(inc);
-  if (room <= 1e-9 || standLeftFt <= 0) return 0;
+  if (room <= 1e-9) return 0;
   // The planned curve still has R x cos(inc) to go sideways before it lands.
   const landDepart = path.departFt + curveRadiusFt(plan.burPer100Ft) * Math.cos(inc);
   const centre = (zone.topFt + zone.baseFt) / 2 + landDepart * Math.tan(path.dipDeg * DEG);
   const toGo = centre - path.tvdFt;
-  if (toGo <= 0) return standLeftFt;
-  const need = (18000 / Math.PI) * (room / toGo);
-  const ft = roundSlide((standLeftFt * need) / tuning.slideYieldPer100Ft);
-  return ft >= standLeftFt - dd.roundFt / 2 ? standLeftFt : Math.max(0, ft);
+  return toGo <= 0 ? Infinity : (18000 / Math.PI) * (room / toGo);
+}
+
+/**
+ * How a rotary steerable turns the hole here, degrees per 100 ft (+ builds):
+ * the curve's needed build up to its limit, then in the lateral a steady turn
+ * toward the angle that brings the hole back to the zone's centre line.
+ */
+export function steerableTurn(path: PathState, plan: PathPlan, zone: Zone, md: number): number {
+  if (md < plan.kopFt) return 0;
+  const s = tuning.steerable;
+  if (!path.landed) return Math.min(s.turnPer100Ft, curveBuildPer100Ft(path, plan, zone));
+  const turn = wantedIncDeg(path, projectedOffsetFt(path, zone)) - path.incDeg;
+  return Math.min(s.lateralTurnPer100Ft, Math.max(-s.lateralTurnPer100Ft, turn));
 }
 
 /**
@@ -152,16 +173,24 @@ export function sensorOffsetFt(path: PathState, zone: Zone): number {
  *   slide ft   = |wanted - inc| / slide yield x 100, rounded, 10 to 60 ft
  */
 export function lateralCall(path: PathState, zone: Zone): { toolface: Toolface; ft: number } | null {
-  const inc = path.incDeg * DEG;
-  const tanDip = Math.tan(path.dipDeg * DEG);
-  const ahead = dd.gammaLagFt + dd.projectFt;
-  const projected = sensorOffsetFt(path, zone) + ahead * (Math.cos(inc) - Math.sin(inc) * tanDip);
+  const projected = projectedOffsetFt(path, zone);
   if (Math.abs(projected) <= (zone.baseFt - zone.topFt) / 4) return null;
-  const wanted = 90 - path.dipDeg + Math.atan(projected / dd.backToCentreFt) / DEG;
-  const turn = wanted - path.incDeg;
+  const turn = wantedIncDeg(path, projected) - path.incDeg;
   const raw = (Math.abs(turn) / tuning.slideYieldPer100Ft) * 100;
   if (raw < dd.minSlideFt / 2) return null; // already turning back: let it come
   return { toolface: turn > 0 ? 'high' : 'low', ft: Math.min(dd.maxSlideFt, Math.max(dd.minSlideFt, roundSlide(raw))) };
+}
+
+/** The hole carried on at its angle to projectFt past the bit: how far below the zone's centre line it gets, ft TVD. */
+function projectedOffsetFt(path: PathState, zone: Zone): number {
+  const inc = path.incDeg * DEG;
+  const ahead = dd.gammaLagFt + dd.projectFt;
+  return sensorOffsetFt(path, zone) + ahead * (Math.cos(inc) - Math.sin(inc) * Math.tan(path.dipDeg * DEG));
+}
+
+/** The inclination that brings the hole back to the centre line over backToCentreFt, degrees. */
+function wantedIncDeg(path: PathState, projectedFt: number): number {
+  return 90 - path.dipDeg + Math.atan(projectedFt / dd.backToCentreFt) / DEG;
 }
 
 /** The radius of a curve built at `burPer100Ft`, ft: R = 5,729.6 / BUR. */
@@ -353,8 +382,9 @@ export function openFtBetween(
  * yield; rotating holds in the curve and sags in the lateral), the TVD and
  * departure follow by the average angle, and a survey goes in every
  * surveyEveryFt. `md` is the bit's measured depth before this footage.
+ * `turnPer100Ft` is a rotary steerable's turn (null: no tool steering).
  */
-export function drillPath(path: PathState, md: number, ft: number): void {
+export function drillPath(path: PathState, md: number, ft: number, turnPer100Ft: number | null = null): void {
   if (ft <= 0) return;
   const before = path.incDeg;
   let after = before;
@@ -363,6 +393,8 @@ export function drillPath(path: PathState, md: number, ft: number): void {
     after = before + (sign * path.slide.yieldPer100Ft * ft) / 100;
     path.slide.ft += ft;
     path.slidFt += ft;
+  } else if (turnPer100Ft !== null) {
+    after = before + (turnPer100Ft * ft) / 100;
   } else if (before >= tuning.rotateDropAboveDeg) {
     after = before - (tuning.rotateDropPer100Ft * ft) / 100;
   }

@@ -23,6 +23,13 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // The return flow sensor and the rotary steerable (Kelbo, 25 Dec 2026): text, as the voice stays modest.
+  'radio.flowSensor',
+  'radio.flowSensorOff',
+  'radio.steerableStart',
+  'radio.steerableSlow',
+  'radio.steerableLanded',
+  'radio.steerableLost',
   // Swab and surge on trips (sim audit, 21 Dec 2026).
   'radio.tripThin',
   'radio.tripFill',

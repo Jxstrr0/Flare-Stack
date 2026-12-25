@@ -128,6 +128,27 @@ The DD reads the gamma at the sensor, `gammaLagFt` (50 ft) behind the bit,
 so he sees the zone's edge after the bit does. A slide taken late, the
 wrong toolface, or rotating through a call lets the bit drift out of zone.
 
+**The rotary steerable** (Kelbo, 25 Dec 2026), a pick on the plan screen in
+place of the bent motor (`steerable` in `path.json`). It steers while the
+string turns, so there is nothing to slide and the DD calls no slides:
+
+- In the curve it builds what lands the hole at the zone's centre line, at
+  most `turnPer100Ft` (10°). In the lateral it turns back toward the centre
+  line at up to `lateralTurnPer100Ft` (3°).
+- It only steers with the rotary at `minRpm` (60) or more and the MWD alive.
+  Slower than that the hole holds or sags as it does rotating on a motor,
+  and the DD asks for more rotary. The Toolface switch does nothing.
+- Sundog rents it on every contract: `mobDollars` ($30,000) at the kickoff
+  point and `dollarsPerFt` ($3) for each foot below. It isn't in the
+  operator's price, par or daywork budget. A sidetrack leaves it in the hole
+  for `lostDollars` ($300,000).
+
+A careful bot, four seeds a well, profit on footage: about $33k worse than
+the motor on fireweed-01 (a short lateral, 1.1 h saved), $11k worse on
+fireweed-06 (4.2 h) and $28k better on fireweed-08 (7.4 h, two of the motor's
+four wells took a kick and none of the tool's did). In-zone 100% against 88
+to 100%.
+
 **In zone.** The target is the pay shale itself (a layer flagged
 `target` in the template, 30 to 60 ft thick). The share of lateral ft
 drilled inside it is the well's **in-zone %**, on the well report and its

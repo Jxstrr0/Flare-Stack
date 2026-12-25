@@ -29,7 +29,7 @@ export function ropFtPerHr(p: {
   const t = tuning.rop;
   if (p.wobKlb <= 0 || p.rpm <= 0) return 0;
   const rock = ROCKS[p.rock];
-  const fBit = p.bit === 'pdc' ? 1 : rock.triconeFactor;
+  const fBit = p.bit === 'pdc' ? 1 : p.bit === 'hybrid' ? rock.hybridFactor : rock.triconeFactor;
   const life = clamp(p.bitLifePct, 0, 100) / 100;
   const fWear = t.wornBitFactor + (1 - t.wornBitFactor) * life;
   const fOver = Math.exp(-t.overbalanceDecay * Math.max(0, p.overbalancePsi));
@@ -123,6 +123,8 @@ export function cleanFactor(holePct: number): number {
 /**
  * Bit life lost (percent) drilling `feet` of a rock. A PDC in dolomite
  * spinning fast with light weight bounces and chips: an extra 1% per 10 ft.
+ * A hybrid's cones carry part of the load: every foot wears it hybridWearShare
+ * as much, and it never bounces.
  */
 export function bitWearPct(p: {
   rock: RockType;
@@ -137,10 +139,10 @@ export function bitWearPct(p: {
 }): number {
   const b = tuning.bit;
   // Hard rock wears a PDC `hard` times as fast; a tricone's rolling cones
-  // take it better, feeling only hardTriconeWearShare of the extra wear.
+  // (and a hybrid's) take it better, feeling only hardTriconeWearShare of the extra wear.
   const hard = Math.max(1, p.hard ?? 1);
-  const hardWear = p.bit === 'tricone' ? 1 + (hard - 1) * b.hardTriconeWearShare : hard;
-  let wear = (ROCKS[p.rock].wearPer100Ft * p.feet * hardWear) / 100;
+  const hardWear = p.bit === 'pdc' ? hard : 1 + (hard - 1) * b.hardTriconeWearShare;
+  let wear = (ROCKS[p.rock].wearPer100Ft * p.feet * hardWear * (p.bit === 'hybrid' ? b.hybridWearShare : 1)) / 100;
   if (p.bit === 'pdc' && p.rock === b.bounceRock && p.rpm > b.bounceRpm && p.wobKlb < b.bounceWobKlb) {
     wear += ((p.bounceScale ?? 1) * b.bouncePctPer10Ft * p.feet) / 10;
   }

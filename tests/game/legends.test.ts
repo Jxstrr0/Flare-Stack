@@ -35,7 +35,7 @@ function handedOver(wellId: string, outcome: Settlement['outcome'] = 'handedOver
     fee: 3_000_000,
     bonus: 0, early: 0,
       standby: 0,
-    costs: { rig: 1_000_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0 },
+    costs: { rig: 1_000_000, repairs: 0, bits: 0, mud: 0, casing: 0, other: 0, steering: 0 },
     consumablesPaidBy: 'sundog',
     profit: 2_000_000,
     reputation: { change: 14, reasons: [] },

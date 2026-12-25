@@ -37,7 +37,9 @@ import {
   type PathPlan,
   type Profile,
 } from '../../src/sim/path';
-import { act, bitTvd, createTour, step, type Inputs, type TourState } from '../../src/sim/tour';
+import { settle } from '../../src/game/economy';
+import { defaultChoices, makePlan } from '../../src/sim/plan';
+import { act, bitTvd, createTour, getWell, spent, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { LATERAL } from './helpers/lateral';
 
 afterEach(() => forgetSavedWells());
@@ -461,4 +463,90 @@ describe('the directional driller', () => {
     expect(t.path!.call!.leftFt).toBe(0);
     expect(ddKeys(t)).toContain('radio.ddDone');
   });
+});
+
+describe('the rotary steerable', () => {
+  const ROTATE: Inputs = { wobKlb: 30, rpm: 120, gpm: 600, mudTargetPpg: 11.2, chokeOpen: 0 };
+
+  /** The hand-made lateral with a 40 ft target, planned with a rotary steerable (or not). */
+  function tour(steering: 'motor' | 'steerable', seed: string, dip = 0): TourState {
+    useSavedWell({
+      ...LATERAL,
+      layers: LATERAL.layers.map((l) =>
+        l.target ? { ...l, topFt: 7860, baseFt: 7900 } : l.topFt === 7000 ? { ...l, baseFt: 7860 } : l.topFt === 8010 ? { ...l, topFt: 7900 } : l,
+      ),
+    });
+    const well = getWell('lateral-test');
+    const t = createTour('lateral-test', seed, makePlan(well, { ...defaultChoices(well), steering }));
+    t.path!.dipDeg = dip;
+    return t;
+  }
+  /** Drills to a depth, up to 40 hours. */
+  function drillTo(t: TourState, inputs: Inputs, ft: number): string[] {
+    const heard = new Set<string>();
+    for (let i = 0; i < 40 * 3600 && t.holeDepthFt < ft; i++) {
+      step(t, inputs, 1);
+      for (const c of t.radio.calls) heard.add(c.key);
+    }
+    return [...heard];
+  }
+
+  it('lands in the zone and holds it with the string turning: no slide called or drilled', () => {
+    for (const dip of [0.6, -0.6]) {
+      const t = tour('steerable', `rss-${dip}`, dip);
+      const heard = drillTo(t, ROTATE, 7264 + 1125 + 1500);
+      expect(t.path!.landed).toBe(true);
+      expect(t.path!.slidFt).toBe(0);
+      expect(t.path!.inZoneFt / t.path!.lateralFt).toBeGreaterThan(0.95);
+      expect(heard).toEqual(expect.arrayContaining(['radio.steerableStart', 'radio.steerableLanded']));
+      expect(heard.filter((k) => /^radio\.dd(Slide|High|Low)/.test(k))).toEqual([]);
+    }
+  });
+
+  it('stops steering, and says so, under its lowest rotary speed; the toolface switch does nothing', () => {
+    const t = tour('steerable', 'rss-slow');
+    drillTo(t, ROTATE, 7500);
+    const inc = t.live.incDeg;
+    expect(inc).toBeGreaterThan(5);
+    expect(drillTo(t, { ...ROTATE, rpm: tuning.steerable.minRpm - 10 }, 7560)).toContain('radio.steerableSlow');
+    // Holds its angle, or sags: it never builds.
+    expect(t.live.incDeg).toBeLessThanOrEqual(inc + 0.5);
+    const face = t.path!.toolface;
+    expect(act(t, 'toolface')).toBe(false);
+    expect(t.path!.toolface).toBe(face);
+  });
+
+  it('rents from the kickoff point down, for Sundog: off the operator\u2019s budget on daywork, in the report\u2019s costs', () => {
+    const motor = tour('motor', 'rss-rent');
+    drillTo(motor, ROTATE, 7400);
+    expect(settle(motor).costs.steering).toBe(0);
+    const t = tour('steerable', 'rss-rent');
+    drillTo(t, ROTATE, 7260);
+    expect(t.path!.toolDollars).toBeUndefined();
+    drillTo(t, ROTATE, 7764);
+    const bill = t.path!.toolDollars!;
+    const { mobDollars, dollarsPerFt } = tuning.steerable;
+    expect(bill).toBeGreaterThan(mobDollars + 480 * dollarsPerFt);
+    expect(bill).toBeLessThan(mobDollars + 520 * dollarsPerFt);
+    expect(settle(t).costs.steering).toBe(bill);
+    t.plan.contract = 'footage';
+    const footage = spent(t);
+    t.plan.contract = 'daywork';
+    expect(footage - spent(t)).toBeCloseTo(bill, 6);
+  });
+
+  it('is bought when a sidetrack leaves it in the hole', () => {
+    // A failed fishing job ends in a sidetrack: the first of these seeds to fail.
+    for (const seed of ['fish-1', 'fish-2', 'fish-3', 'fish-4']) {
+      const t = tour('steerable', seed);
+      drillTo(t, ROTATE, 7300);
+      const before = t.path!.toolDollars!;
+      t.stuck.pipe = { kind: 'differential', atSeconds: t.seconds, depthFt: Math.round(t.holeDepthFt), hits: 0, jarLeft: 0, fishLeft: 0, sidetrack: false };
+      act(t, 'fish');
+      for (let i = 0; i < 48 * 3600 && t.stuck.pipe && t.stuck.sidetracks === 0; i++) step(t, { ...ROTATE, wobKlb: 0, rpm: 0 }, 1);
+      expect(t.path!.toolDollars! - before).toBe(t.stuck.sidetracks * tuning.steerable.lostDollars);
+      if (t.stuck.sidetracks > 0) return expect(t.radio.calls.some((c) => c.key === 'radio.steerableLost')).toBe(true);
+    }
+    throw new Error('no seed sidetracked');
+  }, 30000);
 });

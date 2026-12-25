@@ -11,6 +11,7 @@ import { callThresholds } from './assists';
 import { callFactor, feelBitFactor, steadyCallFactor } from './crewskill';
 import tripTuning from '../data/tuning/trip.json';
 import { type KillSheet } from './kill';
+import { sensorFlags } from './kit';
 import { say } from './radio';
 import { overloaded } from './hookload';
 import { coachKill, fillKillSheet, gaugesDead, kickNeedsMud, openIgnoredKick, openKick, trackOpenKick } from './killtour';
@@ -39,6 +40,8 @@ export function crewCalls(state: TourState, sheetYours: boolean, chokeOpen: numb
   // The floorhand sees the flowline: his call when the well gives back far
   // more than the pumps put in, however late the pits are read.
   if (state.pit.flowingHardSeconds >= a.flowingHardSeconds) say(state.radio, t, 'floorhand', 'radio.flowingHard', 'danger');
+  // The flow sensor's call: more out than in, before the pits have gained enough to show.
+  if (sensorFlags(state.pit.sensorSeconds)) say(state.radio, t, 'mudLogger', live.gpm > 0 ? 'radio.flowSensor' : 'radio.flowSensorOff', 'warn');
   // More weight is no answer to gas while the hole is taking mud.
   const gas = shownGasUnits(state);
   if (gas >= at.gasUnits) say(state.radio, t, 'mudLogger', live.lossBblMin > 0 ? 'radio.gasLosing' : 'radio.gas', 'warn', { units: Math.round(gas) });
