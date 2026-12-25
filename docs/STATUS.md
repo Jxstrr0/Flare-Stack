@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.50.0 (the first career wells keep the plain names; one order at a time in a kill; the report says what went wrong; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.51.0 (the backup reminder waits for a few wells; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1164,3 +1164,7 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 
 - [x] The end-of-well report opens on what went wrong (playtest, 25 Dec 2026): opened up live, never shut in, past what the shoe can take, or shut in late, each with what to do next time (`whyLine`, `src/ui/report.ts`)
 - [x] A kick's peak casing pressure is judged against the shoe's limit at that moment, not against the lowest limit later in the kill: heavier mud lowers the limit, so a kill that never went past it could be written up
+
+## The backup reminder waits for a few wells (1.2.51.0)
+
+- [x] The backup reminder waits for three career wells handed over (`reminderWells`), not an hour into any tour, and says "No backup yet" when there has never been one

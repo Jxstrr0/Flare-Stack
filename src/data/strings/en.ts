@@ -586,6 +586,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.backupReminderWaits': 'The backup reminder waits until you\u2019ve handed over three career wells.',
   'news.firstCareerWells': 'Your first career wells keep the plain gauge names from the first tour.',
   'news.oneKillOrder': 'Killing a kick: the crew gives one order at a time, and lets the gauges settle before asking for the choke.',
   'news.reportSaysWhy': 'A lost or written-up well now says why in plain words, and what to do next time.',
