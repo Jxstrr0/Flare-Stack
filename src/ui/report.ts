@@ -372,6 +372,9 @@ export interface ReportCard {
   show(view: ReportView): void;
 }
 
+/** Taps on the button to go on are ignored for this long after the report opens. */
+const GO_ON_GUARD_MS = 700;
+
 /** The end-of-well card: it covers the cab once the well is handed over or lost. */
 export function createReport(hooks: {
   onAgain: () => void;
@@ -452,7 +455,14 @@ export function createReport(hooks: {
   const explainList = el('div', { class: 'report__explain' });
   const explainBox = el('section', { class: 'report__explain-box', hidden: true }, [explainTitle, explainNote, explainList]);
   const again = el('button', { class: 'big-button', type: 'button' }, [t('done.next.again')]);
-  again.addEventListener('click', () => hooks.onAgain());
+  // The button to go on stands still at the foot of the card, near where the
+  // cab's own buttons were, so a tap meant for the cab doesn't close a report
+  // that has only just opened.
+  let openedAt = 0;
+  const goOn = (go?: () => void) => (): void => {
+    if (performance.now() - openedAt >= GO_ON_GUARD_MS) go?.();
+  };
+  again.addEventListener('click', goOn(hooks.onAgain));
   const toBoard = el('button', { class: 'choice report__retry', type: 'button', hidden: true }, [t('board.title')]);
   toBoard.addEventListener('click', () => hooks.onBoard?.());
   // Try again: the same well and rock, for a lost well (a practice run on the career).
@@ -461,8 +471,9 @@ export function createReport(hooks: {
   // The first tour and the lessons lead into the career (play audit, 21 Dec 2026).
   const careerNote = el('p', { class: 'overlay__note' }, [t('done.careerNote')]);
   const career = el('button', { class: 'big-button', type: 'button' }, [t('done.career')]);
-  career.addEventListener('click', () => hooks.onCareer?.());
-  const careerBox = el('div', { class: 'report__actions', hidden: true }, [careerNote, career]);
+  career.addEventListener('click', goOn(hooks.onCareer));
+  // The foot of the card holds the one button to go on, so it is in reach without scrolling the report.
+  const foot = el('div', { class: 'report__foot' });
   // Share: the report as a picture (src/ui/shareCard.ts), loaded only when asked for.
   const share = el('button', { class: 'choice report__share', type: 'button' }, [t('share.button')]);
   const shareNote = el('p', { class: 'overlay__fine', 'aria-live': 'polite' });
@@ -482,32 +493,38 @@ export function createReport(hooks: {
     }
   });
 
+  const actions = el('div', { class: 'report__actions' }, [share, toBoard, retry]);
+
   const root = el(
     'div',
     { class: 'overlay overlay--backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-title', hidden: true },
     [
       // Two columns on a wide screen (style.css, "Wide menus"): the well on
       // the left, the money, reputation and safety on the right.
-      el('div', { class: 'overlay__card overlay__card--wide report split' }, [
-        el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'report__head' }, [kicker, assisted]), title, note]),
-        el('div', { class: 'split__col' }, [heroBox, curve, list]),
-        el('div', { class: 'split__col split__col--right' }, [
-          dailyBox,
-          moneyTitle,
-          moneyList,
-          repTitle,
-          repList,
-          safetyTitle,
-          safetySummary,
-          safetyList,
-          kicksTitle,
-          kicks,
-          runsTitle,
-          runsList,
-          explainBox,
-          el('div', { class: 'report__actions' }, [careerBox, share, toBoard, retry, again]),
-          shareNote,
+      el('div', { class: 'overlay__card overlay__card--wide report' }, [
+        el('div', { class: 'report__body split' }, [
+          el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'report__head' }, [kicker, assisted]), title, note]),
+          el('div', { class: 'split__col' }, [heroBox, curve, list]),
+          el('div', { class: 'split__col split__col--right' }, [
+            dailyBox,
+            moneyTitle,
+            moneyList,
+            repTitle,
+            repList,
+            safetyTitle,
+            safetySummary,
+            safetyList,
+            kicksTitle,
+            kicks,
+            runsTitle,
+            runsList,
+            explainBox,
+            careerNote,
+            actions,
+            shareNote,
+          ]),
         ]),
+        foot,
       ]),
     ],
   );
@@ -518,10 +535,13 @@ export function createReport(hooks: {
     root,
     show(view) {
       shown = view;
+      openedAt = performance.now();
       retry.hidden = !(hooks.canRetry?.() ?? false);
       // With the career on offer, another lesson steps down to a plain button.
       const offer = hooks.offerCareer?.() ?? false;
-      careerBox.hidden = !offer;
+      careerNote.hidden = !offer;
+      foot.replaceChildren(offer ? career : again);
+      if (offer) actions.append(again);
       again.className = offer ? 'choice report__retry' : 'big-button';
       setText(again, offer ? t('done.lesson') : tDynamic(`done.next.${hooks.next?.() ?? 'again'}`));
       toBoard.hidden = !view.daily || !board.available || !hooks.onBoard;
