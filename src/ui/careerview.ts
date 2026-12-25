@@ -43,7 +43,7 @@ import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
 import { ownedRigs, fleetSlots, idleRigsFor, stackedShare, type FleetResult } from '../game/fleet';
 import { companyPerDay, SPONSORS, type SponsorId } from '../game/company';
-import { generateWell, templateById } from '../sim/templates';
+import { generateWell, templateById, TEMPLATES } from '../sim/templates';
 import { KIT_DATA, kitFits } from '../sim/kit';
 import { wellName } from '../game/wellname';
 import { lookOf, rigName, type RigLook } from '../game/rigLook';
@@ -242,6 +242,8 @@ export interface RigOfferView {
   title: string;
   /** The price, the trade-in and what's left to pay. */
   facts: string;
+  /** The wells made for this rig, by region: what it's for. */
+  work: string;
   /** Null while the rank can't own it yet. */
   buy: ShopButton | null;
   /** A Rig manager with a free slot buys it into the fleet outright (no trade-in); null otherwise. */
@@ -526,7 +528,7 @@ function fleetCard(career: Career, f: Formatter): CareerView['fleet'] {
 /** A rig's kit in words, for the Fleet card: "Kit: iron roughneck and shakers." */
 function kitLine(kit: readonly OwnedUpgrade[]): string {
   if (kit.length === 0) return t('career.fleet.noKit');
-  return t('career.fleet.kit', { kit: KIT_LIST.format(kit.map((k) => tDynamic(`upgrade.${k.id}.name`).toLowerCase())) });
+  return t('career.fleet.kit', { kit: LIST.format(kit.map((k) => tDynamic(`upgrade.${k.id}.name`).toLowerCase())) });
 }
 
 /** The Name and paint button for rig `uid` (src/ui/rigLook.ts opens with it). */
@@ -641,6 +643,7 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
         current: tDynamic(`career.rig.${career.rig}`),
         cost: f.money(Math.abs(cost)),
       }),
+      work: rigWork(rig),
       buy: allowed
         ? { label: t('career.rig.buy', { rig: tDynamic(`career.rig.${rig}`) }), price: cost, affordable: canPayForRig(career, rig) }
         : null,
@@ -649,11 +652,20 @@ function rigOffers(career: Career, f: Formatter): RigOfferView[] {
         allowed || !opensAt ? t('career.rig.kitNote') : t('career.rig.opensAt', { rank: tDynamic(`career.rank.${opensAt}`) }),
         // One sentence for everything built in: "Comes with its own autodriller, iron roughneck and gas detector, new."
         ...(RIGS[rig].comesWith?.length
-          ? [t('career.rig.comesWith', { kit: KIT_LIST.format(RIGS[rig].comesWith!.map((id) => tDynamic(`upgrade.${id}.name`).toLowerCase())) })]
+          ? [t('career.rig.comesWith', { kit: LIST.format(RIGS[rig].comesWith!.map((id) => tDynamic(`upgrade.${id}.name`).toLowerCase())) })]
           : []),
       ].join(' '),
     };
   });
+}
+
+/** The wells made for a rig, counted region by region: "Its own wells: 4 types in Esker Plains and 3 types in Fireweed Basin." */
+function rigWork(rig: RigId): string {
+  const regions = Object.entries(TEMPLATES)
+    .map(([region, list]) => ({ region, n: list.filter((x) => x.rig === rig).length }))
+    .filter((x) => x.n > 0);
+  if (regions.length === 0) return '';
+  return t('career.rig.work', { wells: LIST.format(regions.map((x) => t('career.rig.workIn', { n: num(x.n), region: tDynamic(`region.${x.region}`) }))) });
 }
 
 /** A Rig manager with a free fleet slot can buy a rig outright into the fleet. */
@@ -663,8 +675,8 @@ function fleetButton(career: Career, rig: RigId, f: Formatter): ShopButton | nul
   return { label: t('career.rig.addFleet', { price: f.money(price) }), price, affordable: career.money >= price };
 }
 
-/** Joins kit names the Canadian English way: "a, b and c". */
-const KIT_LIST = new Intl.ListFormat('en-CA', { style: 'long', type: 'conjunction' });
+/** Joins kit names, or regions, the Canadian English way: "a, b and c". */
+const LIST = new Intl.ListFormat('en-CA', { style: 'long', type: 'conjunction' });
 
 function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
   const take = playerCanDrill(career, offer);

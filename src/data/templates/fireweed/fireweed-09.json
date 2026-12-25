@@ -1,0 +1,121 @@
+{
+  "about": "The double's way into the basin: a shallow pad on Fireweed's south edge, where the shale comes up to 4,300 ft TVD. A 60 ft zone at normal pressure and a short 3,000 to 4,000 ft lateral: the first curve and the DD's first calls.",
+  "id": "fireweed-09",
+  "region": "fireweed",
+  "operator": "copperline",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 8710,
+  "shoeFt": 900,
+  "startDepthFt": 900,
+  "startMudPpg": 9.3,
+  "path": {
+    "burPer100Ft": 8,
+    "lateralFt": [3000, 4000]
+  },
+  "casingAboveLayer": [5],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 40
+  },
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 10,
+    "ppg": 0.1,
+    "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1250,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1250,
+      "baseFt": 2000,
+      "porePpg": 9,
+      "fracPpg": 13.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2000,
+      "baseFt": 2150,
+      "porePpg": 9.1,
+      "fracPpg": 13.2,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2150,
+      "baseFt": 2520,
+      "porePpg": 9.2,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 2520,
+      "baseFt": 2920,
+      "porePpg": 9.4,
+      "fracPpg": 13.9,
+      "cPerm": 0.015,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2920,
+      "baseFt": 3270,
+      "porePpg": 9.5,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 3270,
+      "baseFt": 4270,
+      "porePpg": 9.4,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 4270,
+      "baseFt": 4330,
+      "porePpg": 10,
+      "fracPpg": 15,
+      "cPerm": 0.004,
+      "fluid": "gas",
+      "target": true
+    },
+    {
+      "rock": "limestone",
+      "topFt": 4330,
+      "baseFt": 5030,
+      "porePpg": 9.6,
+      "fracPpg": 15.2,
+      "cPerm": 0.004,
+      "fluid": "water"
+    }
+  ]
+}

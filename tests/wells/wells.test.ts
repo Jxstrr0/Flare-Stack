@@ -31,8 +31,8 @@ describe('the well checker', () => {
     for (const t of coldspring) expect(checkTemplate(t)).toEqual([]);
   });
 
-  it('passes all eight Fireweed templates over 50 seeds each', () => {
-    expect(fireweed).toHaveLength(8);
+  it('passes all eleven Fireweed templates over 50 seeds each', () => {
+    expect(fireweed).toHaveLength(11);
     for (const t of fireweed) expect(checkTemplate(t)).toEqual([]);
   });
 
