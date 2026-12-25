@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.53.0 (the checks leave the assets host alone; downhole tools and an earlier kick warning; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.54.0 (the double gets Fireweed's shallow pads; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1185,3 +1185,11 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 - [x] Rotary steerable on horizontal wells: steers itself at 60 rpm or more, rented by Sundog ($30k and $3 a foot), $300k if a sidetrack leaves it behind
 - [x] Return flow sensor in the shop ($95k and $2k a day): KICK amber and a radio call after a minute of extra returns; managed pressure drilling has one built in
 - [x] Save version 30
+
+## The double gets Fireweed's shallow pads (1.2.54.0)
+
+- [x] Three shallow Fireweed pad templates for the double (`fireweed-09` to
+      `11`, reputation 40, 46 and 54): the rig could reach 12,000 ft but had
+      nothing past 6,600 (docs/rules/FIREWEED.md section 11). Rig prices
+      unchanged
+- [x] The shop's rig cards count each rig's own wells by region

@@ -595,6 +595,8 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.doublePads': 'The double opens three new Fireweed pads: shallow horizontal wells, two to four in a row, before you own a triple.',
+  'news.doublePads2': 'Each rig in the shop now says which wells were made for it.',
   'news.downholeTools': 'Plan a hybrid bit: it lasts about twice as long and never bounces, for deep or hard holes.',
   'news.downholeTools2': 'Rent a rotary steerable on horizontal wells: no slides, and it holds the zone while you drill.',
   'news.downholeTools3': 'The shop has a return flow sensor: it lights KICK when the well gives back more than you pump.',
