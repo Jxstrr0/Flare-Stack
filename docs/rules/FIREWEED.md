@@ -278,10 +278,11 @@ crew's stars (`docs/rules/OSSARA.md`, section 10).
 
 Added 25 Dec 2026 (Kelbo picked "a better double rig"). The double can reach
 12,000 ft, but its deepest job was 6,600 ft, and its usual wells paid little
-more than the single's best. In the test careers it took about 12 wells to
-pay for itself, against 2 for the triple. Its price stays; it has work of its
-own instead: three pads on the south edge, where a double's reach is enough
-(`docs/WELLS.md`, `fireweed-09` to `11`).
+more than the single's best. Its price stays; it has work of its own instead:
+three pads on the south edge, where a double's reach is enough
+(`docs/WELLS.md`, `fireweed-09` to `11`). In 15 test careers, same seeds
+before and after, the double took 8 wells to pay for itself before and about
+2 after; the triple took about 3 before and 2.4 after.
 
 They play by every rule on this page. What is different:
 
