@@ -13,7 +13,7 @@ import tuning from '../data/tuning/wells.json';
 import { CONTRACTS, casingRange, defaultChoices, sectionsOf } from './plan';
 import { landingTvdFt, plannedTdFt } from './path';
 import { dayOfYear, deadlineDay, forecastSeason } from './arctic';
-import { HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, deepestTvd, layerAt, tvdOfMd, type RegionSpec, type WellLayer, type WellSpec } from './data';
+import { BIT_TYPES, HAZARDS, LESSONS, OPERATORS, REGIONS, RIGS, ROCKS, canFlow, deepestTvd, layerAt, tvdOfMd, type RegionSpec, type WellLayer, type WellSpec } from './data';
 import { generateWell, type WellTemplate } from './templates';
 import { sourWell } from './h2s';
 
@@ -60,7 +60,7 @@ export function checkWell(w: WellSpec): string[] {
   const rig = RIGS[w.rig];
   if (!region || typeof region !== 'object') say(`unknown region ${w.region}`);
   if (!rig) say(`unknown rig ${w.rig}`);
-  if (!['pdc', 'tricone'].includes(w.bit)) say(`unknown bit ${w.bit}`);
+  if (!BIT_TYPES.includes(w.bit)) say(`unknown bit ${w.bit}`);
   if (w.operator !== undefined && !(OPERATORS as readonly string[]).includes(w.operator)) say(`operator ${w.operator} is not in docs/NAMES.md`);
   if (!region || !rig) return out;
 

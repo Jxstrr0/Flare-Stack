@@ -265,6 +265,7 @@ function moneyView(s: Settlement, f: Formatter): ReportView['money'] {
   if (s.term) rows.push([t(s.term.met ? 'report.term.met' : 'report.term.missed', { term: tDynamic(`career.twist.${s.term.id}.name`) }), f.money(s.term.dollars)]);
   rows.push([t('report.cost.rig'), f.money(-s.costs.rig)]);
   if (s.costs.repairs !== 0) rows.push([t(s.outcome === 'suspended' ? 'report.cost.stranded' : 'report.cost.repairs'), f.money(-s.costs.repairs)]);
+  if (s.costs.steering !== 0) rows.push([t('report.cost.steering'), f.money(-s.costs.steering)]);
   if (s.consumablesPaidBy === 'operator') {
     rows.push([t('report.cost.consumables'), t('report.operatorPays')]);
   } else {

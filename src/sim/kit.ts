@@ -13,7 +13,7 @@ import { RIGS, type RigId, type RigSpec } from './data';
  * choke, BOP upgrades and managed pressure drilling come with the regions
  * and cab views that need them.
  */
-export const KIT = ['pvt', 'gasDetector', 'ironRoughneck', 'pipeHandler', 'heatedFloor', 'extraPump', 'shakers', 'autodriller', 'hiTempMwd', 'mpd'] as const;
+export const KIT = ['pvt', 'gasDetector', 'flowSensor', 'ironRoughneck', 'pipeHandler', 'heatedFloor', 'extraPump', 'shakers', 'autodriller', 'hiTempMwd', 'mpd'] as const;
 export type KitId = (typeof KIT)[number];
 
 /** Travels: moves with the player to a new rig. Rig: stays bolted to the rig it was bought for. */
@@ -105,12 +105,22 @@ export function mpdHoldPsi(kit: readonly KitItem[], frictionPsi: number): number
   return hasKit(kit, 'mpd') ? frictionPsi * upgrades.items.mpd.holdShare : 0;
 }
 
-/** The pit gain that lights KICK amber, bbl: sooner with managed pressure drilling's flow meter. */
+/** The pit gain that lights KICK amber, bbl: sooner with managed pressure drilling's flow sensor. */
 export function kickWarnBbl(kit: readonly KitItem[], base: number): number {
   return hasKit(kit, 'mpd') ? Math.min(base, upgrades.items.mpd.warnGainBbl) : base;
 }
 
-/** True when the pit gain reads live: electronic pit sensors, or managed pressure drilling's flow meter. */
+/** True when a meter on the flowline compares the returns with the pumps: its own, or managed pressure drilling's. */
+export function sensesReturns(kit: readonly KitItem[]): boolean {
+  return hasKit(kit, 'flowSensor') || hasKit(kit, 'mpd');
+}
+
+/** True when the meter has read more coming out than going in for long enough to call it (upgrades.json flowSensor). */
+export function sensorFlags(overSeconds: number): boolean {
+  return overSeconds >= upgrades.items.flowSensor.overSeconds;
+}
+
+/** True when the pit gain reads live: electronic pit sensors, or managed pressure drilling's flow sensor. */
 export function livePit(kit: readonly KitItem[]): boolean {
   return hasKit(kit, 'pvt') || hasKit(kit, 'mpd');
 }

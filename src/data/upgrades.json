@@ -16,6 +16,14 @@
       "kind": "travels",
       "callMinutes": 15
     },
+    "flowSensor": {
+      "about": "Return flow sensor (Kelbo, 25 Dec 2026: a better kick detector): a meter on the flowline compares what comes out of the well with what the pumps put in. More than overBblPerMin over the pumps for overSeconds in a row lights KICK amber and the mud logger calls it, before the pits have gained enough to show. It only notices: flow checks, shutting in and the kill stay the driller's. A slow flow under overBblPerMin still has to show in the pits. It needs a technician to keep it true: upkeepPerDay. Managed pressure drilling has the same meter built in. Price, thresholds and upkeep are my picks, not yet reviewed.",
+      "price": 95000,
+      "kind": "rig",
+      "overBblPerMin": 0.4,
+      "overSeconds": 60,
+      "upkeepPerDay": 2000
+    },
     "ironRoughneck": {
       "about": "Connections take connectionFactor of the rig's time (2 game minutes instead of 4 on the single), and connection incidents happen incidentFactor as often.",
       "price": 120000,
@@ -75,7 +83,7 @@
       ]
     },
     "mpd": {
-      "about": "Managed pressure drilling kit (plan v2.1, Rig upgrades: $1.5M, late game): a rotating control device seals the annulus at the rig floor and an automated choke holds surface back-pressure, so the bottom of the hole keeps the pressure it had while drilling. On a connection or a trip (pumps off) the choke holds back holdShare of the annular friction the pump fader was giving (src/sim/tour.ts step 5), so the hole doesn't lose its ECD and a sand the mud only just holds doesn't flow. Its flow meter (a Coriolis meter on the return line) reads the pit gain live and lights KICK amber at warnGainBbl instead of alarms.json's 5. Fits only the big rigs (rigs). Running it takes a service crew: upkeepPerDay. Price from the plan; holdShare, warnGainBbl and upkeepPerDay are my picks.",
+      "about": "Managed pressure drilling kit (plan v2.1, Rig upgrades: $1.5M, late game): a rotating control device seals the annulus at the rig floor and an automated choke holds surface back-pressure, so the bottom of the hole keeps the pressure it had while drilling. On a connection or a trip (pumps off) the choke holds back holdShare of the annular friction the pump fader was giving (src/sim/tour.ts step 5), so the hole doesn't lose its ECD and a sand the mud only just holds doesn't flow. Its flow sensor (a Coriolis meter on the return line) reads the pit gain live and lights KICK amber at warnGainBbl instead of alarms.json's 5. Fits only the big rigs (rigs). Running it takes a service crew: upkeepPerDay. Price from the plan; holdShare, warnGainBbl and upkeepPerDay are my picks.",
       "price": 1500000,
       "kind": "rig",
       "rigs": [

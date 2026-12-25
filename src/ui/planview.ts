@@ -8,7 +8,7 @@
 import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
-import { REGIONS, RIGS, deepestTvd, isSuperDeep, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
+import { BIT_TYPES, REGIONS, RIGS, deepestTvd, isSuperDeep, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
 import careerTuning from '../data/tuning/career.json';
 import { daysSinceLostTime, healBack, type Career } from '../game/career';
 import { lineFor } from '../game/hands';
@@ -28,6 +28,8 @@ import {
   mudChoices,
   offeredContracts,
   parFor,
+  steeringChoices,
+  steeringDollars,
   parProfit,
   earlyRate,
   mudRange,
@@ -38,12 +40,11 @@ import {
   type PlanChoices,
   type Section,
 } from '../sim/plan';
+import { pathTuning } from '../sim/path';
 import { swabPpg } from '../sim/trip';
 import { formatter, num, type Formatter, type Units } from './format';
 import { paceFactors, type Pace } from '../sim/crew';
 import { wellName } from '../game/wellname';
-
-export const BITS: readonly BitType[] = ['pdc', 'tricone'];
 
 /** A bit or contract card: a name, a one-line trade-off and a number to compare. */
 export interface PlanCard {
@@ -104,6 +105,8 @@ export interface PlanView {
   sections: PlanSectionView[];
   bits: PlanCard[];
   /** Water-based or oil-based mud: empty where the region offers only water-based. */
+  /** The steering tools: only a horizontal well has a choice. */
+  steerings: PlanCard[];
   muds: PlanCard[];
   contracts: PlanCard[];
   rows: [string, string][];
@@ -217,7 +220,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
   const range = casingRange(well);
   const markerFt = plan.casingPoints[0] ?? null;
 
-  const bits: PlanCard[] = BITS.map((bit) => {
+  const bits: PlanCard[] = BIT_TYPES.map((bit) => {
     const p = parFor(well, { ...plan, bit, bits: [] });
     return {
       id: bit,
@@ -243,6 +246,17 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
           figure: t('plan.mud.cost', { dollars: f.money(parFor(well, { ...plan, mud }).mudDollars) }),
           picked: mud === (plan.mud ?? 'water'),
         }));
+  // The steering tool (Kelbo, 25 Dec 2026): the rig's own motor, or a rotary steerable Sundog rents.
+  const steerings: PlanCard[] = steeringChoices(well).map((steering) => ({
+    id: steering,
+    title: tDynamic(`plan.steering.${steering}`),
+    note: tDynamic(`plan.steering.note.${steering}`),
+    figure:
+      steering === 'motor'
+        ? t('plan.steering.free')
+        : t('plan.steering.cost', { rental: f.money(steeringDollars(well, { steering })), lost: f.money(pathTuning.steerable.lostDollars) }),
+    picked: steering === (plan.steering ?? 'motor'),
+  }));
   const contracts: PlanCard[] = offeredContracts(well).map((contract) => ({
     id: contract,
     title: tDynamic(`contract.${contract}`),
@@ -252,6 +266,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
   }));
 
   const consumables = par.bitDollars + par.mudDollars + par.casingDollars;
+  const rental = steeringDollars(well, plan);
   const operatorPays = plan.contract === 'daywork';
   let fee: string;
   switch (plan.contract) {
@@ -294,6 +309,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
         plan.bit === defaults.bit &&
         plan.bits === undefined &&
         plan.mudPpg === undefined &&
+        plan.steering === undefined &&
         same(plan.casingPoints, tidyCasingPoints(well, defaults.casingPoints)),
       noCasing: defaults.casingPoints.length === 0 ? null : plan.casingPoints.length === 0,
     },
@@ -311,6 +327,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
           (extraCost > 0 ? ` ${t('plan.casing.extra', { cost: f.money(extraCost) })}` : ''),
     sections: sectionText(f, well, plan, pace),
     bits,
+    steerings,
     muds,
     contracts,
     rows: [
@@ -320,6 +337,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
         t('plan.row.consumables'),
         t(operatorPays ? 'plan.paidBy.operator' : 'plan.paidBy.sundog', { dollars: f.money(consumables) }),
       ],
+      ...(rental > 0 ? [[t('plan.row.steering'), t('plan.paidBy.sundog', { dollars: f.money(rental) })] as [string, string]] : []),
       [t('plan.row.fee'), fee],
       [t('plan.row.profit'), f.money(profit)],
     ],

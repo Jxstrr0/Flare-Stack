@@ -8,7 +8,7 @@
 import wellTuning from '../data/tuning/well.json';
 import { layerAt, type WellSpec } from './data';
 import { say } from './radio';
-import { bitLayerTvd, curveSlideFt, lateralCall, type PathState, pathTuning, sensorOffsetFt, type Toolface, type Zone } from './path';
+import { bitLayerTvd, curveSlideFt, lateralCall, type PathState, pathTuning, sensorOffsetFt, steerableTurn, type Toolface, type Zone } from './path';
 import { getWell, type TourState } from './tour';
 
 /** What the section gauge shows on a directional well (docs/rules/FIREWEED.md, section 3). */
@@ -24,6 +24,8 @@ export interface SectionReading {
   call: PathState['call'];
   landed: boolean;
   kopFt: number;
+  /** A rotary steerable does the steering: nothing to slide. */
+  steersItself: boolean;
 }
 
 /** The section gauge's readings, or null on a vertical well. */
@@ -41,7 +43,46 @@ export function sectionReading(state: TourState): SectionReading | null {
     call: path.call,
     landed: path.landed === true,
     kopFt: well.path.kopFt,
+    steersItself: steersItself(state),
   };
+}
+
+/** True on a directional well drilled with a rotary steerable (the plan's pick). */
+export function steersItself(state: TourState): boolean {
+  return state.path !== null && state.plan.steering === 'steerable';
+}
+
+/**
+ * The rotary steerable's turn at the bit, degrees per 100 ft, or null when no
+ * tool is steering: a motor in the hole, the string not turning fast enough,
+ * or the MWD dark (it can't tell which way is up).
+ */
+export function toolTurn(state: TourState, well: WellSpec, rotating: boolean): number | null {
+  const zone = targetZone(well);
+  if (!steersItself(state) || !state.path || !well.path || !zone || state.heat.mwdDark) return null;
+  if (!rotating || state.live.rpm < pathTuning.steerable.minRpm) return null;
+  return steerableTurn(state.path, well.path, zone, state.holeDepthFt);
+}
+
+/** The path of a hole the rotary steerable is down (it goes in at the kickoff point), or null. */
+function toolPath(state: TourState, well: WellSpec): PathState | null {
+  return steersItself(state) && well.path && state.holeDepthFt >= well.path.kopFt ? state.path : null;
+}
+
+/** The tool's bill for `ft` just drilled past the kickoff point: bringing it out, once, then the footage. */
+export function rentTool(state: TourState, well: WellSpec, ft: number): void {
+  const path = toolPath(state, well);
+  if (!path) return;
+  const { mobDollars, dollarsPerFt } = pathTuning.steerable;
+  path.toolDollars = (path.toolDollars ?? mobDollars) + ft * dollarsPerFt;
+}
+
+/** A sidetrack leaves the tool in the hole: Sundog buys it. */
+export function loseTool(state: TourState, well: WellSpec): void {
+  const path = toolPath(state, well);
+  if (!path) return;
+  path.toolDollars = (path.toolDollars ?? 0) + pathTuning.steerable.lostDollars;
+  say(state.radio, state.seconds, 'directional', 'radio.steerableLost', 'warn', {}, 0);
 }
 
 /** True while a slide the DD called is still to do, with the bit on bottom to do it. */
@@ -99,7 +140,8 @@ export function directionalDriller(state: TourState, well: WellSpec, now: { slid
   if (!path || !plan || !zone || state.mode !== 'drilling') return;
   const dd = pathTuning.dd;
   const md = state.holeDepthFt;
-  const hanging = now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
+  const tool = steersItself(state);
+  const hanging = !tool && now.sliding && now.setKlb >= dd.wontSlideMinKlb && now.bitKlb < dd.wontSlideShare * now.setKlb;
   if (hanging) say(state.radio, state.seconds, 'directional', 'radio.ddWontSlide', 'info', {}, dd.outQuietSeconds);
   // A called slide that hangs up (the drag holds the weight off the bit) for
   // giveUpSeconds of sliding: he calls it off. He calls it off sooner if the
@@ -120,13 +162,25 @@ export function directionalDriller(state: TourState, well: WellSpec, now: { slid
   const at = state.seconds;
   if (!path.landed && path.incDeg >= dd.landMinDeg) {
     path.landed = true;
-    path.call = null;
+    if (!tool) path.call = null;
     const inZone = layerAt(well, bitLayerTvd(path, md)).target === true;
-    say(state.radio, at, 'directional', inZone ? 'radio.ddLanded' : 'radio.ddLandedOut', inZone ? 'info' : 'warn', { inc: Math.round(path.incDeg) }, 0);
+    const landedKey = tool ? 'radio.steerableLanded' : inZone ? 'radio.ddLanded' : 'radio.ddLandedOut';
+    say(state.radio, at, 'directional', landedKey, inZone ? 'info' : 'warn', { inc: Math.round(path.incDeg) }, 0);
     return;
+  }
+  if (tool) {
+    // Nothing to call: the tool follows the plan while the string turns.
+    if (!path.call) {
+      path.call = { kind: 'rotate', ft: 0, leftFt: 0, toolface: 'high', atSeconds: at, untilMd: well.tdFt };
+      say(state.radio, at, 'directional', 'radio.steerableStart', 'info', {}, 0);
+    }
+    if (state.live.gpm > 0 && state.live.wobKlb > 0 && state.live.rpm < pathTuning.steerable.minRpm) {
+      say(state.radio, at, 'directional', 'radio.steerableSlow', 'warn', { rpm: pathTuning.steerable.minRpm }, dd.nagQuietSeconds);
+    }
   }
   const call = path.call;
   if (!path.landed) {
+    if (tool) return;
     // The curve: one call a stand, the slide for the rest of it.
     if (call && md < call.untilMd) return;
     // At the end of a stand the call waits for the connection.
@@ -147,7 +201,7 @@ export function directionalDriller(state: TourState, well: WellSpec, now: { slid
   if (Math.abs(off) > half) {
     say(state.radio, at, 'directional', off > 0 ? 'radio.ddOutBelow' : 'radio.ddOutAbove', 'warn', {}, dd.outQuietSeconds);
   }
-  if (call && (call.leftFt > 0 || md < call.untilMd)) return;
+  if (tool || (call && (call.leftFt > 0 || md < call.untilMd))) return;
   const fix = lateralCall(path, zone);
   if (!fix) return;
   path.call = { kind: 'slide', ft: fix.ft, leftFt: fix.ft, toolface: fix.toolface, atSeconds: at, untilMd: md + fix.ft + dd.settleFt };

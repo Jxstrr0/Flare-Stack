@@ -2,9 +2,10 @@
 // "at par" table say for a plan, in either units.
 
 import { describe, expect, it } from 'vitest';
+import { steerable } from '../../src/data/tuning/path.json';
 import { WELLS, useSavedWell, forgetSavedWells } from '../../src/sim/data';
 import { generateWell, templateById } from '../../src/sim/templates';
-import { defaultChoices, kickHelp, makePlan, parProfit, sectionsOf, startMudOf } from '../../src/sim/plan';
+import { defaultChoices, kickHelp, makePlan, parProfit, sectionsOf, startMudOf, steeringDollars } from '../../src/sim/plan';
 import { formatter } from '../../src/ui/format';
 import { planView } from '../../src/ui/planview';
 
@@ -12,7 +13,7 @@ const practice = WELLS.practice!;
 const first = WELLS.first!;
 
 describe('the plan screen', () => {
-  it('shows the default plan: casing, two sections, both bits and every contract', () => {
+  it('shows the default plan: casing, two sections, the three bits and every contract', () => {
     const v = planView(practice, defaultChoices(practice), 'oilfield');
     expect(v.presets).toEqual({ default: true, noCasing: false });
     expect(v.marker.ft).toBe(2950);
@@ -21,6 +22,7 @@ describe('the plan screen', () => {
     expect(v.bits.map((b) => [b.id, b.picked])).toEqual([
       ['pdc', true],
       ['tricone', false],
+      ['hybrid', false],
     ]);
     expect(v.contracts.map((c) => c.id)).toEqual(['daywork', 'footage', 'turnkey']);
     expect(v.rows).toHaveLength(5);
@@ -106,6 +108,30 @@ describe('a horizontal well on the plan screen', () => {
     expect(chartDepthFt(well)).toBeLessThan(well.tdFt - 3000);
     // A vertical well's chart still runs to TD.
     expect(chartDepthFt(practice)).toBe(practice.tdFt);
+  });
+
+  it('offers a rotary steerable there and only there, with its rental in the profit', async () => {
+    const { generateWell, templateById } = await import('../../src/sim/templates');
+    expect(planView(practice, defaultChoices(practice), 'oilfield').steerings).toEqual([]);
+    // A vertical well drops the pick: there is nothing to steer.
+    expect(makePlan(practice, { ...defaultChoices(practice), steering: 'steerable' }).steering).toBeUndefined();
+    const well = generateWell(templateById('fireweed-04')!, 'steer');
+    const motor = makePlan(well, defaultChoices(well));
+    const tool = makePlan(well, { ...defaultChoices(well), steering: 'steerable' });
+    const v = planView(well, tool, 'oilfield');
+    expect(v.steerings.map((s) => [s.id, s.picked])).toEqual([
+      ['motor', false],
+      ['steerable', true],
+    ]);
+    expect(v.presets.default).toBe(false);
+    const rental = steeringDollars(well, tool);
+    expect(rental).toBe(steerable.mobDollars + (well.tdFt - well.path!.kopFt) * steerable.dollarsPerFt);
+    // Sundog's own bill: the operator's price and budget don't move, the profit does.
+    expect([tool.parHours, tool.parCost, tool.budget]).toEqual([motor.parHours, motor.parCost, motor.budget]);
+    for (const contract of ['daywork', 'footage', 'turnkey'] as const) {
+      expect(parProfit(well, { ...motor, contract }) - parProfit(well, { ...tool, contract }), contract).toBeCloseTo(rental, 6);
+    }
+    expect(v.rows.some(([, value]) => value.includes(formatter('oilfield').money(rental)))).toBe(true);
   });
 
   it('offers water- or oil-based mud in Fireweed, and no mud choice on Esker Plains', async () => {
