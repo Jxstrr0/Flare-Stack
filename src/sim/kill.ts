@@ -331,7 +331,7 @@ export interface KickRecord {
   sizeBbl: number;
   sidppPsi: number;
   sicpPsi: number;
-  /** Highest casing pressure while shut in, psi, against the lowest MAASP meanwhile. */
+  /** Casing pressure and the MAASP, psi, at the moment the casing came nearest the limit (or went furthest past it). */
   maxCasingPsi: number;
   maaspPsi: number;
   method: KillMethod | null;

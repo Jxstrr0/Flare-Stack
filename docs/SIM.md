@@ -173,7 +173,7 @@ psi past its reading, the call is to bleed a little through the choke (the
 volumetric method, run on the drillpipe gauge).
 
 **Kick report.** Each kick records its size at shut-in, the shut-in
-pressures, the highest casing pressure against the lowest MAASP meanwhile,
+pressures, the casing pressure and MAASP when they came closest,
 the method, when the well was dead and whether it was opened up live. Plan
 v2's grading: under 10 bbl, under MAASP and killed is good; over 25 bbl,
 past MAASP or opened live is a write-up; anything else is fair.

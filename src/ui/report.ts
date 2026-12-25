@@ -37,7 +37,7 @@ export interface ReportView {
   assisted: string | null;
   /** A horizontal well's in-zone share for the share card's chip (amber under the operator's bar), or null. */
   inZone: { chip: string; level: ReportLevel } | null;
-  /** How the well was lost, or null. */
+  /** How the well was lost and why, or what earned the write-up, or null. */
   note: string | null;
   /** The stamp on the profit box for a well that went well ("Clean well"), or null. */
   stamp: string | null;
@@ -103,6 +103,22 @@ export function kickLine(kick: KickRecord, n: number, f: Formatter): string {
   });
 }
 
+/**
+ * What went wrong with the kick that marked the well, and what to do next
+ * time, in plain words: the last write-up, or null. A kick left flowing by
+ * opening up live is told as the opening up, which is where it started.
+ */
+export function whyLine(kicks: WellReport['kicks'], f: Formatter): string | null {
+  const bad = kicks.filter((k) => k.grade === 'writeUp').map((k) => k.kick);
+  const last = bad.at(-1);
+  if (!last) return null;
+  const before = bad.at(-2);
+  if (last.openedLive || (last.ignored && before?.openedLive)) return t('report.why.openedLive');
+  if (last.ignored) return t('report.why.ignored', { size: f.full(f.volume, last.sizeBbl) });
+  if (last.maxCasingPsi > last.maaspPsi) return t('report.why.overShoe', { casing: f.full(f.pressure, last.maxCasingPsi), limit: f.full(f.pressure, last.maaspPsi) });
+  return t('report.why.big', { size: f.full(f.volume, last.sizeBbl) });
+}
+
 /** The outcomes that get a stamp on the report (not a write-up, a wait or a loss). */
 const STAMPED: readonly string[] = ['clean', 'handedOver', 'handedBack'];
 
@@ -132,13 +148,7 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
       report.inZonePct === null || report.inZonePct === undefined
         ? null
         : { chip: t('report.inZoneChip', { pct: num(report.inZonePct) }), level: report.inZonePct < economy.reputation.outOfZoneUnderPct ? 'warn' : 'ok' },
-    note: report.lostReason
-      ? tDynamic(`done.lost.${report.lostReason}`)
-      : report.verdict === 'suspended'
-        ? t('done.suspended')
-        : report.verdict === 'handedBack'
-          ? t('done.handedBack')
-          : null,
+    note: [outcomeNote(report), lost || report.verdict === 'writeUp' ? whyLine(report.kicks, f) : null].filter(Boolean).join(' ') || null,
     hero: hero(report, f),
     heroNote: heroNote(report),
     rows: rows(report, f),
@@ -162,6 +172,13 @@ export function reportView(report: WellReport, f: Formatter, rigName: string | n
     })),
     daily: dailyView(report, record),
   };
+}
+
+/** How the well was lost, suspended or handed back, or null for one that went to plan. */
+function outcomeNote(report: WellReport): string | null {
+  if (report.lostReason) return tDynamic(`done.lost.${report.lostReason}`);
+  if (report.verdict === 'suspended') return t('done.suspended');
+  return report.verdict === 'handedBack' ? t('done.handedBack') : null;
 }
 
 /** One line of the well history: a run on this well, with a chip for this run or the best one. */

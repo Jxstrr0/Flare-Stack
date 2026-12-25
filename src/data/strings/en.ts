@@ -1302,7 +1302,11 @@ export const en = {
   'report.inZone': 'Lateral in zone',
   'report.inZoneChip': 'In zone {pct}%',
   'report.kickIgnored': 'Kick {n}: never shut in, {size} gained at the pits.',
-  'report.kick': 'Kick {n}: {size}, {method}, casing peaked at {casing} of {maasp} MAASP, {ending}.',
+  'report.kick': 'Kick {n}: {size}, {method}, casing peaked at {casing}, limit {maasp}, {ending}.',
+  'report.why.openedLive': 'She was opened up with pressure still on her. Next time, wait for \u201cWell\u2019s dead\u201d first.',
+  'report.why.ignored': 'The pits gained {size} with the well open. Next time, hold Shut in as soon as the Pit gauge climbs.',
+  'report.why.overShoe': 'Casing pressure hit {casing} and the shoe could take {limit}. Next time, open the choke in small moves as it climbs.',
+  'report.why.big': 'The kick was {size} by the time the well was shut in. Next time, flow check at the first sign and shut in sooner.',
   // The daily tour (milestone 12, docs/DAILY.md)
   // Kill school (src/ui/school.ts)
   'school.title': 'Kill school',
