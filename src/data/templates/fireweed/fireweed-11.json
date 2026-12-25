@@ -1,0 +1,126 @@
+{
+  "about": "The most a double can reach: a 44 ft shale at 5,300 ft TVD under a flagged transition, and a 5,000 to 5,800 ft lateral. Hard limestone over the curve wears the bit, and with 60 klb of weight the last slides need a clean hole.",
+  "id": "fireweed-11",
+  "region": "fireweed",
+  "operator": "copperline",
+  "rig": "double",
+  "bit": "pdc",
+  "tdFt": 11510,
+  "shoeFt": 900,
+  "startDepthFt": 900,
+  "startMudPpg": 9.3,
+  "path": {
+    "burPer100Ft": 8,
+    "lateralFt": [5000, 5800]
+  },
+  "casingAboveLayer": [3, 7],
+  "contracts": [
+    "daywork",
+    "footage"
+  ],
+  "needs": {
+    "reputation": 54
+  },
+  "possibleTransition": {
+    "topFt": 4878,
+    "baseFt": 5278
+  },
+  "vary": {
+    "depthPct": 0.03,
+    "boundaryFt": 10,
+    "ppg": 0.1,
+    "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  },
+  "start": {
+    "minute": 360
+  },
+  "layers": [
+    {
+      "rock": "shale",
+      "topFt": 0,
+      "baseFt": 1100,
+      "porePpg": 8.7,
+      "fracPpg": 12.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 1100,
+      "baseFt": 1250,
+      "porePpg": 8.9,
+      "fracPpg": 12.8,
+      "cPerm": 0.012,
+      "fluid": "water"
+    },
+    {
+      "rock": "shale",
+      "topFt": 1250,
+      "baseFt": 2000,
+      "porePpg": 9,
+      "fracPpg": 13.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "sandstone",
+      "topFt": 2000,
+      "baseFt": 2150,
+      "porePpg": 9.1,
+      "fracPpg": 13.2,
+      "cPerm": 0.015,
+      "fluid": "gas"
+    },
+    {
+      "rock": "shale",
+      "topFt": 2150,
+      "baseFt": 3528,
+      "porePpg": 9.2,
+      "fracPpg": 13.6,
+      "cPerm": 0
+    },
+    {
+      "rock": "limestone",
+      "topFt": 3528,
+      "baseFt": 3928,
+      "porePpg": 9.4,
+      "fracPpg": 13.9,
+      "cPerm": 0.015,
+      "fluid": "water",
+      "hard": [1.2, 1.4]
+    },
+    {
+      "rock": "shale",
+      "topFt": 3928,
+      "baseFt": 4278,
+      "porePpg": 9.5,
+      "fracPpg": 14.2,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 4278,
+      "baseFt": 5278,
+      "porePpg": 10.2,
+      "fracPpg": 14.8,
+      "cPerm": 0
+    },
+    {
+      "rock": "shale",
+      "topFt": 5278,
+      "baseFt": 5322,
+      "porePpg": 10.8,
+      "fracPpg": 15,
+      "cPerm": 0.004,
+      "fluid": "gas",
+      "target": true
+    },
+    {
+      "rock": "limestone",
+      "topFt": 5322,
+      "baseFt": 6022,
+      "porePpg": 10.4,
+      "fracPpg": 15.2,
+      "cPerm": 0.004,
+      "fluid": "water"
+    }
+  ]
+}

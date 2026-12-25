@@ -73,7 +73,8 @@ seeds still make the same wells). Rules: `docs/rules/COLDSPRING.md`.
 
 ## The Fireweed Basin templates
 
-All horizontals on the triple: a vertical hole to the kickoff, an 8° per
+All horizontals, `fireweed-01` to `08` on the triple and `09` to `11` on the
+double: a vertical hole to the kickoff, an 8° per
 100 ft curve, then a lateral along one target shale (`target: true`, the
 only layer on the well that flows from shale). The intermediate casing goes
 above the limestone over the target; the generator draws the lateral length
@@ -95,8 +96,12 @@ goes by TVD. Rules: `docs/rules/FIREWEED.md`.
 | fireweed-06 | Copperline | 18,410 | 8,000 to 10,000 | 8,000 ft, 36 ft, 11.6 ppg | 60 | the long lateral: weight transfer, cleaning, the triple's reach |
 | fireweed-07 | Red Coulee | 16,610 | 6,000 to 8,000 | 8,200 ft, 30 ft, 12.4 ppg | 65 | a thin, hot zone under a transition: every slide counts |
 | fireweed-08 | Copperline | 18,010 | 9,000 to 10,000 | 7,600 ft, 44 ft, 11.0 ppg | 70 | footage or turnkey only, for the best crews |
+| fireweed-09 | Copperline | 8,710 | 3,000 to 4,000 | 4,300 ft, 60 ft, 10.0 ppg | 40 | the double's first pad: a gentle curve and a short lateral |
+| fireweed-10 | Red Coulee | 10,210 | 4,000 to 5,000 | 4,800 ft, 50 ft, 10.4 ppg | 46 | shallow water, then shallow gas: two casing strings |
+| fireweed-11 | Copperline | 11,510 | 5,000 to 5,800 | 5,300 ft, 44 ft, 10.8 ppg | 54 | the double's reach: a flagged transition in the curve, hard limestone |
 
-TD in the table is the template's own; each seed scales depths by up to 3%
+The last three are in the list first (`TEMPLATES` in `src/sim/templates.ts`),
+as the region's easiest. TD in the table is the template's own; each seed scales depths by up to 3%
 and draws its own lateral, so TD moves with it.
 
 ## The Ossara Dunes templates

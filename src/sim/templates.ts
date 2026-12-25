@@ -54,6 +54,9 @@ import fireweed05 from '../data/templates/fireweed/fireweed-05.json';
 import fireweed06 from '../data/templates/fireweed/fireweed-06.json';
 import fireweed07 from '../data/templates/fireweed/fireweed-07.json';
 import fireweed08 from '../data/templates/fireweed/fireweed-08.json';
+import fireweed09 from '../data/templates/fireweed/fireweed-09.json';
+import fireweed10 from '../data/templates/fireweed/fireweed-10.json';
+import fireweed11 from '../data/templates/fireweed/fireweed-11.json';
 import ossara01 from '../data/templates/ossara/ossara-01.json';
 import ossara02 from '../data/templates/ossara/ossara-02.json';
 import ossara03 from '../data/templates/ossara/ossara-03.json';
@@ -157,7 +160,8 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     coldspring07,
     coldspring08,
   ] as WellTemplate[],
-  fireweed: [fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
+  // The double's shallow pads first: a region's list runs from its easiest wells to its hardest.
+  fireweed: [fireweed09, fireweed10, fireweed11, fireweed01, fireweed02, fireweed03, fireweed04, fireweed05, fireweed06, fireweed07, fireweed08] as WellTemplate[],
   ossara: [ossara01, ossara02, ossara03, ossara04, ossara05, ossara06, ossara07, ossara08, ossara09, ossara10, ossara11, ossara12] as WellTemplate[],
   greyBanks: [
     greybanks01,

@@ -87,11 +87,11 @@
     "offsetPpg": 0.3,
     "transitionChance": 0.3,
     "depthFt": [
-      6500,
+      4000,
       8500
     ],
     "lateralFt": [
-      4000,
+      3000,
       10000
     ],
     "climate": {

@@ -145,6 +145,8 @@ describe('the career screen', () => {
     const [double, triple, heavy, jackup, semi, arctic] = relief.shop.rigs;
     expect(double?.rig).toBe('double');
     expect(double?.facts).toBe('$600,000, less $150,000 for the single: $450,000 to pay.');
+    // What it's for, counted from the well templates.
+    expect(double?.work).toBe('Its own wells: 4 types in Esker Plains and 3 types in Fireweed Basin.');
     // A relief driller can't own the double yet, and the screen says when.
     expect(double?.buy).toBeNull();
     expect(double?.note).toBe('Opens at Driller.');

@@ -9,7 +9,8 @@ Fireweed Basin is northern Tallgrass shale gas: the bit goes down about
 8,000 ft, turns through a curve and runs a **horizontal lateral** of up to
 10,000 ft along a thin shale. The wells are drilled from **pads** by the
 **triple pad rig**, which walks from one well to the next, and a **Senior
-driller** runs them. The troubles are **hole cleaning** in the long
+driller** runs them. On the basin's south edge the shale comes up to 4,300 to
+5,300 ft, and those **shallow pads** are the **double's** (section 11). The troubles are **hole cleaning** in the long
 lateral, **torque and drag**, and **keeping the bit in the zone**, with a
 directional driller calling the slides (Kelbo, 18 Dec 2026, decision card:
 "Slide when the DD calls it"). Freeze-ups, crew incidents and the CREW lamp
@@ -24,8 +25,8 @@ inclination is degrees from vertical, pressures psi, mud weights ppg.
 
 | Tuning (`regions.json`, `fireweed`) | Value | Why |
 | --- | --- | --- |
-| `depthFt` | 6,500 to 8,500 TVD | plan v2: about 8,000 ft down |
-| `lateralFt` | 4,000 to 10,000 | plan v2: up to 10,000 ft laterals |
+| `depthFt` | 4,000 to 8,500 TVD | plan v2: about 8,000 ft down; from 4,000 for the double's shallow pads (section 11) |
+| `lateralFt` | 3,000 to 10,000 | plan v2: up to 10,000 ft laterals; from 3,000 on the shallow pads |
 | `offsetPpg` | 0.3 | plan v2: Fireweed Basin ±0.3 |
 | `transitionChance` | 0.3 | the shale is overpressured more often than the forecast says |
 | `tempGradientPer100Ft` | 1.1 | plan v2: 8,000 ft TVD is 138 °F at the bottom |
@@ -35,8 +36,9 @@ inclination is degrees from vertical, pressures psi, mud weights ppg.
 | `shallowWater.chance` | 0.2 | |
 
 The operators are Copperline Gas and Red Coulee Resources (`docs/NAMES.md`);
-no new names are needed. Fireweed wells need the triple and reputation 45
-and up on the job board.
+no new names are needed. The long laterals need the triple and reputation 45
+and up on the job board; the shallow pads need the double and reputation 40
+and up.
 
 ## 2. The well path
 
@@ -250,7 +252,7 @@ drilled one after another from one surface spot, each with its own seed,
 report and pay. Taking a pad takes all of its wells; walking away from a
 pad part-way costs `pads.quitReputation` (5).
 
-Between pad wells the triple **walks** to the next well's spot on its own
+Between pad wells the rig **walks** to the next well's spot on its own
 hydraulic feet: `walkHours` (3) of game time at the day rate in place of
 the rig move day (`career.json` `rigMoveDays`), and the operator pays
 `pads.bonusDollars` ($30,000) for each well after the first, the move it
@@ -293,11 +295,33 @@ it loads with no path (TVD = MD) and nothing to steer. The pad (template,
 seed, wells, wells done) lives in the career: save version 13, with the
 crew's stars (`docs/rules/OSSARA.md`, section 10).
 
+## 11. The double's shallow pads
+
+Added 25 Dec 2026 (Kelbo picked "a better double rig"). The double can reach
+12,000 ft, but its deepest job was 6,600 ft, and its usual wells paid little
+more than the single's best. Its price stays; it has work of its own instead:
+three pads on the south edge, where a double's reach is enough
+(`docs/WELLS.md`, `fireweed-09` to `11`). In 15 test careers, same seeds
+before and after, the double took 8 wells to pay for itself before and about
+2 after; the triple took about 3 before and 2.4 after.
+
+They play by every rule on this page. What is different:
+
+- The holes are 8,700 to 11,500 ft long, so drag is lighter, but the double
+  has 60 klb of weight to the triple's 80.
+- They open before the triple, so they are where a player meets the curve,
+  the DD and a pad for the first time. `fireweed-09` is the gentle one.
+- The two better-paying ones case off the shallow gas sand, then set a second
+  string just above the kickoff. That is most of why they pay more: a price
+  follows the operator's plan.
+- A triple can drill them too, and still has the rest of the basin,
+  Coldspring and two of the legends to itself.
+
 ## As built (Fireweed region and templates)
 
 - Region `fireweed` in `regions.json` as in section 1; eight templates in
   `src/data/templates/fireweed/` (table in `docs/WELLS.md`), reputation 45
-  to 70, all on the triple.
+  to 70, all on the triple; three more for the double since (section 11).
 - The plan screen and par read true vertical depth: the casing marker stops
   above the kickoff, each section's mud, weakest rock and kick tolerance go
   by its base's TVD, and the depth chart (down to the target's base) and the
