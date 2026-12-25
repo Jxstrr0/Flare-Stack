@@ -94,6 +94,20 @@
       "fovDeg": 52,
       "month": 7
     },
+    "drillship": {
+      "position": [
+        -138,
+        16,
+        -182
+      ],
+      "target": [
+        2,
+        11,
+        -34
+      ],
+      "fovDeg": 48,
+      "month": 7
+    },
     "arctic": {
       "position": [
         -46,

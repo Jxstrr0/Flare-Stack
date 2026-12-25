@@ -78,6 +78,9 @@ export const en = {
   'move.deballast': 'Rig move day. Ballast out, and the hull rises.',
   'move.semiTow': 'Under tow to {well}.',
   'move.ballast': '{well}: ballast in, down to drilling depth.',
+  'move.shipAway': 'Rig move day. Riser up, and the ship pulls off the old well.',
+  'move.shipSail': 'Under her own power to {well}.',
+  'move.shipArrive': '{well}: thrusters down, holding over the new well.',
 
   'window.views': 'Cab window view',
   'window.shoe': 'Shoe {depth}',

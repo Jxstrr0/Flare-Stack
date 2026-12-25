@@ -26,7 +26,7 @@ describe('rig kit styles', () => {
     for (const id of RIG_IDS) {
       const standFt = (rigs as Record<string, { standFt?: number }>)[id]!.standFt;
       if (!standFt) continue;
-      const style = (({ single: 'single', double: 'double', triple: 'triple', heavy: 'heavy', jackup: 'offshore', semi: 'offshore', drillship: 'offshore', arctic: 'double' }) as Record<string, keyof typeof kit.rigs>)[id]!;
+      const style = (({ single: 'single', double: 'double', triple: 'triple', heavy: 'heavy', jackup: 'offshore', semi: 'offshore', drillship: 'drillship', arctic: 'double' }) as Record<string, keyof typeof kit.rigs>)[id]!;
       const k = kitSizes(style);
       const standM = standFt * FT;
       expect(k.rackingBoardY).toBeGreaterThan(standM * 0.95);

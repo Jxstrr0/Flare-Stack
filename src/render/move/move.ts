@@ -5,7 +5,8 @@
 //   - by road: laid down, trucked to the next lease and stood up (road.ts);
 //   - on a pad: walked to the next well with its mast up (walk.ts);
 //   - offshore: the jackup's hull comes down into the sea, its legs go up and
-//     tugs tow it; the semi pumps out its ballast and is towed (afloat.ts).
+//     tugs tow it; the semi pumps out its ballast and is towed; the drillship
+//     steams there herself (afloat.ts).
 //
 // plan.ts has the running order and the cameras, src/data/tuning/move.json
 // every number. rig.ts draws what `update` says.
@@ -61,6 +62,6 @@ export interface RigMove {
 /** Sets up a move the given `way`, for a rig drawn as `style` in `region`; `seaM` is the water's height at work offshore. */
 export function createRigMove(kit: MachineKit, way: MoveWay, style: KitStyle, region: string | null, seaM: number, small: boolean): RigMove {
   if (way === 'pad') return createPadWalk(kit, style, small);
-  if (way === 'jackup' || way === 'semi') return createSeaMove(kit, way, style, seaM, small);
+  if (way !== 'road') return createSeaMove(kit, way, style, seaM, small);
   return createRoadMove(kit, style, region, small);
 }

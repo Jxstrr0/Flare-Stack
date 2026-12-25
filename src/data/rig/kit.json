@@ -1,5 +1,5 @@
 {
-  "about": "The rig kit (rig v2, tools/blender/rigkit/): one entry per rig style. Lengths in metres in the game's frame (y up, the well centre at x 0 z 0 on the rig floor, the doghouse toward +z, the V-door toward -z). floorHalf, floorHeight, mastHeight, mastBaseHalf, mastTopHalf and mastPanel match src/data/tuning/render.json's rig block for the single, so the parts the game moves (top drive, block, pipe, slips) still line up. rackingBoardY is the monkeyboard's height (a stand's length plus a little), guideRailZ where the top drive's rails run, standpipeTop the gooseneck's height, doghouseGap the walkway from the floor's edge to the driller's cabin, padHalf the lease pad's half-width, flare where the flare stack stands (x, z), floods the floodlights (the same as render.json's floods for the single). bopRams, mudPumps and genSets size the BOP stack, the pump row and the power house (2, 2 and 2 when left out); rampRun is how far the V-door ramp runs out to the catwalk (11 when left out), longer on a high floor. vertexSegment is how often the thin steel is cut for its vertex light (0.8 m when left out): longer on the tall rigs, so each rig stays near 100k triangles for phones. The double carries 62 ft stands, the triple and heavy 93 ft (src/data/rigs.json), so their racking boards sit a stand up and their masts have room for the top drive above it.",
+  "about": "The rig kit (rig v2, tools/blender/rigkit/): one entry per rig style. Lengths in metres in the game's frame (y up, the well centre at x 0 z 0 on the rig floor, the doghouse toward +z, the V-door toward -z). floorHalf, floorHeight, mastHeight, mastBaseHalf, mastTopHalf and mastPanel match src/data/tuning/render.json's rig block for the single, so the parts the game moves (top drive, block, pipe, slips) still line up. rackingBoardY is the monkeyboard's height (a stand's length plus a little), guideRailZ where the top drive's rails run, standpipeTop the gooseneck's height, doghouseGap the walkway from the floor's edge to the driller's cabin, padHalf the lease pad's half-width, flare where the flare stack stands (x, z), floods the floodlights (the same as render.json's floods for the single). bopRams, mudPumps and genSets size the BOP stack, the pump row and the power house (2, 2 and 2 when left out); rampRun is how far the V-door ramp runs out to the catwalk (11 when left out), longer on a high floor. vertexSegment is how often the thin steel is cut for its vertex light (0.8 m when left out): longer on the tall rigs, so each rig stays near 100k triangles for phones. The double carries 62 ft stands, the triple and heavy 93 ft (src/data/rigs.json), so their racking boards sit a stand up and their masts have room for the top drive above it. afloat puts a steel deck round the rig in place of the lease (tools/blender/rigkit/afloat.py, or ship.py with ship: its outline is render.json's site.ship.deck).",
   "rigs": {
     "single": {
       "floorHalf": 5,
@@ -116,6 +116,32 @@
         { "x": 0, "y": 26, "z": -2.42 }
       ],
       "afloat": true
+    },
+    "drillship": {
+      "floorHalf": 7.5,
+      "floorHeight": 9.0,
+      "mastHeight": 54,
+      "mastBaseHalf": 5.0,
+      "mastTopHalf": 1.7,
+      "mastPanel": 3.8,
+      "rackingBoardY": 28.8,
+      "guideRailZ": -0.75,
+      "standpipeTop": 33.0,
+      "doghouseGap": 5.4,
+      "padHalf": 38,
+      "flare": [-60, -42],
+      "bopRams": 5,
+      "mudPumps": 3,
+      "genSets": 2,
+      "rampRun": 17,
+      "vertexSegment": 1.6,
+      "floods": [
+        { "x": -4.76, "y": 6, "z": 4.76 },
+        { "x": 4.76, "y": 6, "z": 4.76 },
+        { "x": 0, "y": 26, "z": -3.28 }
+      ],
+      "afloat": true,
+      "ship": true
     }
   }
 }

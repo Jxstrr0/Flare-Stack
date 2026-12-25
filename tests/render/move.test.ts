@@ -4,7 +4,8 @@ import tuning from '../../src/data/tuning/move.json';
 import { en } from '../../src/data/strings/en';
 import { fadeAt, mastDeg, moveSeconds, moveWay, seaRun, shotAt, walkAt, type MoveKind, type MoveWay, type ShotName } from '../../src/render/move/plan';
 import { PARTS, partOf, sortCorners } from '../../src/render/move/parts';
-import { siteOf } from '../../src/render/site';
+import render from '../../src/data/tuning/render.json';
+import { shipOutline, siteOf } from '../../src/render/site';
 import { kitSizes, type KitStyle } from '../../src/render/rigkit/style';
 
 const WAYS = Object.keys(tuning.runs) as MoveWay[];
@@ -14,7 +15,7 @@ describe('the running order of a rig move', () => {
   it('sends each rig its own way', () => {
     expect(moveWay(siteOf('jackup'), false)).toBe('jackup');
     expect(moveWay(siteOf('semi'), false)).toBe('semi');
-    expect(moveWay(siteOf('drillship'), false)).toBe('semi');
+    expect(moveWay(siteOf('drillship'), false)).toBe('ship');
     expect(moveWay(siteOf('triple'), true)).toBe('pad');
     expect(moveWay(siteOf('arctic'), false)).toBe('road');
   });
@@ -86,6 +87,27 @@ describe('how the heavy things move', () => {
     expect(seaRun('jackUp', S.upM, tuning.shots.jackUp.seconds)).toBeCloseTo(0, 5);
     expect(seaRun('ballast', S.upM, tuning.shots.ballast.seconds)).toBeCloseTo(0, 5);
     expect(Math.min(...S.legsM.jackupTow!)).toBeGreaterThan(Math.max(...S.legsM.legsUp!));
+  });
+});
+
+describe('the drillship', () => {
+  it('sails to the new well and stops over it', () => {
+    const { shipM } = tuning.sea as { shipM: Record<string, number[]> };
+    expect(seaRun('shipArrive', shipM, tuning.shots.shipArrive.seconds)).toBeCloseTo(0, 5);
+    expect(seaRun('shipAway', shipM, 0)).toBe(0);
+  });
+
+  it('has one hull from the deck to the water, drawn in and raked back at the bow', () => {
+    const [deck, water] = [shipOutline(1), shipOutline(0)];
+    const at = (o: [number, number][], pick: (...n: number[]) => number, k: 0 | 1): number => pick(...o.map((p) => p[k]));
+    // The same on both sides, and as wide at the water amidships.
+    for (const o of [deck, water]) expect(at(o, Math.min, 0)).toBe(-at(o, Math.max, 0));
+    expect(at(water, Math.max, 0)).toBe(at(deck, Math.max, 0));
+    expect(at(water, Math.min, 1)).toBeGreaterThan(at(deck, Math.min, 1));
+    // The helideck stands inside the bow, ahead of the rig and its pad.
+    const { heli } = render.site.ship;
+    expect(heli.z).toBeGreaterThan(at(deck, Math.min, 1));
+    expect(heli.z).toBeLessThan(-kitSizes('drillship').padHalf);
   });
 });
 

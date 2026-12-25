@@ -1,7 +1,7 @@
 // Life round an offshore rig (Kelbo's pick, 20 Dec 2026), in the 3D window:
 //
-//   - Spray: white water bursting up the jackup's legs or the semi's columns
-//     on the side the swell comes from, more and higher the bigger the sea.
+//   - Spray: white water bursting up the jackup's legs, the semi's columns
+//     or the ship's side where the swell comes from, more and higher the bigger the sea.
 //   - The supply boat standing off the rig through the working day, riding
 //     the same waves the water draws; it heads for shelter when the sea gets
 //     up past what it can work in. Its navigation lights burn after dark.
@@ -24,6 +24,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import tuning from '../data/tuning/render.json';
 import safety from '../data/tuning/safety.json';
 import { SWELL } from './sea';
+import { shipOutline, type SeaSite } from './site';
 
 const L = tuning.seaLife;
 const S = tuning.site;
@@ -172,7 +173,7 @@ const GULL_FRAGMENT = /* glsl */ `
  * Builds the life round an offshore rig of `kind` whose lease deck is
  * `deckY` and sea `seaY` (both m in the rig's frame, at rest).
  */
-export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: number): SeaLife {
+export function createSeaLife(kind: SeaSite, deckY: number, seaY: number): SeaLife {
   const group = new THREE.Group();
   group.name = 'sea-life';
   const owned: { dispose(): void }[] = [];
@@ -182,7 +183,13 @@ export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: numb
   };
 
   // --- Spray at each leg or column, on the swell's side.
-  const legs = kind === 'jackup' ? S.jackupLegs.map((p) => ({ ...p, r: S.legSideM * 0.6 })) : S.semiColumns.map((p) => ({ ...p, r: S.columnR }));
+  // A ship has none: the seas burst along her side where they come from, at a few places.
+  const legs =
+    kind === 'jackup'
+      ? S.jackupLegs.map((p) => ({ ...p, r: S.legSideM * 0.6 }))
+      : kind === 'semi'
+        ? S.semiColumns.map((p) => ({ ...p, r: S.columnR }))
+        : shipOutline(0).filter(([x, z], i) => i % 2 === 0 && x * SWELL.x + z * SWELL.z < 0).map(([x, z]) => ({ x, z, r: 3 }));
   const positions: number[] = [];
   const seeds: number[] = [];
   let n = 1;
@@ -253,7 +260,8 @@ export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: numb
   };
   const navs = [nav('#ff3020', -beam * 0.45, 10, len * 0.33), nav('#30ff60', beam * 0.45, 10, len * 0.33), nav('#ffffff', 0, 17, len * 0.33)];
   const navOn = navs.map((m) => m.color.clone());
-  boat.rotation.y = B.headingDeg * DEG;
+  const berth = kind === 'ship' ? S.ship.boat : B;
+  boat.rotation.y = berth.headingDeg * DEG;
   boat.visible = false;
   group.add(boat);
 
@@ -291,7 +299,8 @@ export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: numb
   heli.add(beacon);
   heli.visible = false;
   group.add(heli);
-  const pad = new THREE.Vector3(S.heli.x, deckY + S.heli.upM, S.heli.z);
+  const deckHeli = kind === 'ship' ? S.ship.heli : S.heli;
+  const pad = new THREE.Vector3(deckHeli.x, deckY + deckHeli.upM, deckHeli.z);
   const far = new THREE.Vector3(H.far[0]!, deckY + H.far[1]!, H.far[2]!);
   const over = pad.clone().add(new THREE.Vector3(0, 25, 0));
   const heliAt = new THREE.Vector3();
@@ -371,11 +380,11 @@ export function createSeaLife(kind: 'jackup' | 'semi', deckY: number, seaY: numb
       // The boat rides the waves at its spot, rolling and pitching with them.
       boat.visible = boatOnStation(input.hourOfDay, input.hsM);
       if (boat.visible) {
-        const y = input.sea.heightAt(B.x, B.z);
-        const roll = (input.sea.heightAt(B.x, B.z + beam / 2) - input.sea.heightAt(B.x, B.z - beam / 2)) / beam;
-        const pitch = (input.sea.heightAt(B.x + len / 2, B.z) - input.sea.heightAt(B.x - len / 2, B.z)) / len;
-        boat.position.set(B.x, y - 1, B.z);
-        boat.rotation.set(-pitch, B.headingDeg * DEG, roll * B.rollDeg, 'YXZ');
+        const y = input.sea.heightAt(berth.x, berth.z);
+        const roll = (input.sea.heightAt(berth.x, berth.z + beam / 2) - input.sea.heightAt(berth.x, berth.z - beam / 2)) / beam;
+        const pitch = (input.sea.heightAt(berth.x + len / 2, berth.z) - input.sea.heightAt(berth.x - len / 2, berth.z)) / len;
+        boat.position.set(berth.x, y - 1, berth.z);
+        boat.rotation.set(-pitch, berth.headingDeg * DEG, roll * B.rollDeg, 'YXZ');
         const on = Math.min(1, input.dark * 1.5);
         navs.forEach((m, i) => m.color.copy(navOn[i]!).multiplyScalar(0.15 + 0.85 * on));
       }

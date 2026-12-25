@@ -1,6 +1,6 @@
 // What the rig stands on, away from the prairie (milestone 11): the jackup's
-// hull and legs or the semi-submersible's deck box and columns under the kit's
-// deck offshore (docs/rules/GREYBANKS.md, section 10), and the Arctic rig's
+// hull and legs, the semi-submersible's deck box and columns or the drillship's
+// hull under the kit's deck offshore (docs/rules/GREYBANKS.md, section 10), and the Arctic rig's
 // windwalls round the floor and the lower derrick (docs/rules/FROSTBANK.md,
 // section 8). Code-built, plain lit shapes in a few draw calls: each kind is
 // one merged mesh per paint.
@@ -18,12 +18,17 @@ import { RIGS, isArctic, type RigId } from '../sim/data';
 
 const S = tuning.site;
 
-export type SiteKind = 'land' | 'jackup' | 'semi' | 'arctic';
+/** The rigs that stand in the sea: on legs, on columns, or a ship. */
+export type SeaSite = 'jackup' | 'semi' | 'ship';
+export type SiteKind = 'land' | 'arctic' | SeaSite;
 
-/** What a rig stands on: afloat with its BOP on the seabed, on legs with it on deck, Frostbank's walls, or the lease. */
+/** Whether a rig stands in the sea. */
+export const atSea = (kind: SiteKind): kind is SeaSite => kind !== 'land' && kind !== 'arctic';
+
+/** What a rig stands on: a ship's hull on thrusters, afloat on anchors with its BOP on the seabed, on legs with it on deck, Frostbank's walls, or the lease. */
 export function siteOf(rig: RigId): SiteKind {
   const { offshore } = RIGS[rig];
-  if (offshore) return offshore.bop === 'subsea' ? 'semi' : 'jackup';
+  if (offshore) return offshore.thrusters ? 'ship' : offshore.bop === 'subsea' ? 'semi' : 'jackup';
   return isArctic(rig) ? 'arctic' : 'land';
 }
 
@@ -80,6 +85,35 @@ function paint(hex: string): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) });
 }
 
+/** The drillship's outline at `up` of the way from the waterline (0) to the deck (1), all the way round: the bow rakes back and draws in toward the water. */
+export function shipOutline(up: number): [number, number][] {
+  const { deck, flare, rakeM } = S.ship;
+  const wide = Math.max(...deck.map(([x]) => x!));
+  const from = deck.filter(([x]) => x === wide).pop()![1]!;
+  const tip = deck[deck.length - 1]![1]!;
+  const half = deck.map(([x, z]): [number, number] => {
+    // 0 where the bow begins to 1 at its tip.
+    const fore = Math.min(1, Math.max(0, (z! - from) / (tip - from)));
+    const keep = 1 - (1 - flare) * (1 - up) * fore;
+    return [x! * keep, z! + rakeM * (1 - up) * fore];
+  });
+  return [...half, ...half.slice(0, -1).reverse().map(([x, z]): [number, number] => [-x, z])];
+}
+
+/** The hull's skin between two outlines, from y0 up to y1; `open` leaves out the side from the last point back to the first. */
+function skin(low: [number, number][], y0: number, high: [number, number][], y1: number, open = false): THREE.BufferGeometry {
+  const at: number[] = [];
+  low.forEach((a, i) => {
+    const j = (i + 1) % low.length;
+    if (open && j === 0) return;
+    const [b, c, d] = [low[j]!, high[i]!, high[j]!];
+    at.push(a[0], y0, a[1], b[0], y0, b[1], c[0], y1, c[1], b[0], y0, b[1], d[0], y1, d[1], c[0], y1, c[1]);
+  });
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The rig floor's sizes the site fits under and round, m. */
 export interface FloorSize {
   floorHalf: number;
@@ -134,6 +168,24 @@ export function createSite(kind: SiteKind, seaM: number, R: FloorSize = tuning.r
     ]);
     const braces = [tube(a!, b!, 1.1), tube(c!, e!, 1.1), tube(a!, e!, 1.1), tube(b!, c!, 1.1)];
     add([...cols, ...braces, ...pontoons], S.columnColour);
+  } else if (kind === 'ship') {
+    // The hull from the deck to the keel: dark topsides with a pale band
+    // under the rail, the red bottom showing just over the sea, and a
+    // bulwark round the bow.
+    const P = S.ship;
+    const top = DECK - 0.05;
+    const upAt = (y: number): number => (y - seaM) / (top - seaM);
+    const boot = seaM + P.bootM;
+    const ring = (y: number): [number, number][] => shipOutline(Math.max(0, upAt(y)));
+    add([skin(ring(top - 1.5), top - 1.5, ring(top), top)], P.bandColour);
+    // A plain deck, for the stand-in rig: the baked one lies over it.
+    add([new THREE.ShapeGeometry(new THREE.Shape(ring(top).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, top - 0.1, 0)], S.hullColour);
+    add([skin(ring(seaM - P.draftM), seaM - P.draftM, ring(seaM), seaM), skin(ring(seaM), seaM, ring(boot), boot)], P.bootColour);
+    const bow = shipOutline(1).filter(([, z]) => z <= P.bulwarkFromZ);
+    const wall = skin(bow, top, bow.map(([x, z]) => [x * 1.01, z - 0.4]), top + P.bulwarkM, true);
+    add([skin(ring(boot), boot, ring(top - 1.5), top - 1.5), wall], P.hullColour);
+    // The bulwark is seen from the deck too.
+    materials[materials.length - 1]!.side = THREE.DoubleSide;
   } else if (kind === 'arctic') {
     // Windwalls: tarped panels on the floor's two sides and the V-door end
     // up the lower derrick, with the V-door open, and skirts round the

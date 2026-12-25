@@ -1,9 +1,9 @@
 // Which rig kit style (src/data/rig/kit.json) draws each of the game's rigs
 // (src/data/rigs.json) under rig v2. The land rigs have their own; the
-// two offshore rigs share one, the heavy's floor and mast on a rig's deck
+// jackup and the semi share one, the heavy's floor and mast on a rig's deck
 // (tools/blender/rigkit/afloat.py) with the hull under it (src/render/site.ts),
-// and the Arctic rig uses the
-// double's, as its rules page says (docs/rules/FROSTBANK.md).
+// the drillship has its own (ship.py), and the Arctic rig uses the double's,
+// as its rules page says (docs/rules/FROSTBANK.md).
 //
 // A style shows only once its pack is on the assets host (kit-packs.json
 // names it); until then the rig draws as the single, as before.
@@ -21,7 +21,7 @@ const STYLE_OF: Record<string, KitStyle> = {
   heavy: 'heavy',
   jackup: 'offshore',
   semi: 'offshore',
-  drillship: 'offshore',
+  drillship: 'drillship',
   arctic: 'double',
 };
 

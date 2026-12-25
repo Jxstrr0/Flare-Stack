@@ -46,16 +46,22 @@ def deck(r: Rig, lm: Builder, vl: Builder) -> None:
     ring = [(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1), (X0, Z0)]
     for (xa, za), (xb, zb) in zip(ring[:-1], ring[1:]):
         lm.slab(min(xa, xb) - 0.15, max(xa, xb) + 0.15, g, g + 0.25, min(za, zb) - 0.15, max(za, zb) + 0.15, "steelDark")
+    deck_rail(vl, g, ring)
+    # Walkways painted on the deck, from the cabins forward to the accommodation.
+    for x0, x1, z0, z1 in ((25.0, 25.15, -38.0, 21.0), (26.8, 26.95, -38.0, 21.0), (-26.95, -26.8, -14.0, 21.0), (-25.15, -25.0, -14.0, 21.0)):
+        lm.slab(x0, x1, g, g + 0.012, z0, z1, "rail", skip_bottom=True)
+
+
+def deck_rail(vl: Builder, g: float, ring: list[tuple[float, float]]) -> None:
+    """The handrail along a deck's edge: two rails and a post every 4 m."""
+    for (xa, za), (xb, zb) in zip(ring[:-1], ring[1:]):
         long = math.dist((xa, za), (xb, zb))
         for h in (0.6, 1.15):
-            vl.sweep(prof_square(0.05), (xa, g + h, za), (xb, g + h, zb), "rail", segments=round(long / 12), caps=False)
+            vl.sweep(prof_square(0.05), (xa, g + h, za), (xb, g + h, zb), "rail", segments=max(1, round(long / 12)), caps=False)
         for k in range(round(long / 4)):
             t = k * 4 / long
             x, z = xa + (xb - xa) * t, za + (zb - za) * t
             vl.sweep(prof_square(0.06), (x, g + 0.2, z), (x, g + 1.15, z), "rail", segments=1, caps=False)
-    # Walkways painted on the deck, from the cabins forward to the accommodation.
-    for x0, x1, z0, z1 in ((25.0, 25.15, -38.0, 21.0), (26.8, 26.95, -38.0, 21.0), (-26.95, -26.8, -14.0, 21.0), (-25.15, -25.0, -14.0, 21.0)):
-        lm.slab(x0, x1, g, g + 0.012, z0, z1, "rail", skip_bottom=True)
 
 
 def accommodation(r: Rig, lm: Builder, vl: Builder) -> None:
@@ -89,9 +95,12 @@ def accommodation(r: Rig, lm: Builder, vl: Builder) -> None:
     vl.path([(x0 + 1.2, top, z0 + 1.6), (x0 + 1.2, top + 11.0, z0 + 1.6)], 0.09, "steel")
     lm.sphere(1.0, x0 + 3.6, top + 1.4, z0 + 2.4, "whitePlain", n=14)
 
-    # The helideck: eight-sided, on struts from the roof, a net round it.
-    hx, hz, rad = HELI
-    y = heli_y(r)
+    helideck(lm, vl, HELI, heli_y(r), lambda x, z: (min(x1, max(x0, x)), top + 0.1, min(z1, max(z0, z))))
+
+
+def helideck(lm: Builder, vl: Builder, at: tuple[float, float, float], y: float, foot) -> None:
+    """Eight-sided, a net round it, on struts down to `foot(x, z)`, the nearest thing under it that holds."""
+    hx, hz, rad = at
     lm.cylinder(rad, 0.4, hx, y - 0.2, hz, "hullDeck", n=16)
     lm.cylinder(rad * 0.5, 0.012, hx, y + 0.006, hz, "rail", n=28)
     lm.cylinder(rad * 0.45, 0.014, hx, y + 0.02, hz, "hullDeck", n=28)
@@ -103,8 +112,8 @@ def accommodation(r: Rig, lm: Builder, vl: Builder) -> None:
     for k in range(16):
         lm.poly([(edge[k][0], y - 0.1, edge[k][1]), (net[k][0], y + 0.12, net[k][1]), (net[k + 1][0], y + 0.12, net[k + 1][1]), (edge[k + 1][0], y - 0.1, edge[k + 1][1])], "grating")
         if k % 2 == 0:
-            inner = (min(x1, max(x0, hx + (edge[k][0] - hx) * 0.55)), min(z1, max(z0, hz + (edge[k][1] - hz) * 0.55)))
-            vl.sweep(prof_square(0.22), (edge[k][0], y - 0.4, edge[k][1]), (inner[0], top + 0.1, inner[1]), "steel", segments=2)
+            inner = foot(hx + (edge[k][0] - hx) * 0.55, hz + (edge[k][1] - hz) * 0.55)
+            vl.sweep(prof_square(0.22), (edge[k][0], y - 0.4, edge[k][1]), inner, "steel", segments=2)
 
 
 def crane(r: Rig, lm: Builder, vl: Builder, x: float, z: float, aim: tuple[float, float, float]) -> None:
@@ -154,10 +163,10 @@ def crane(r: Rig, lm: Builder, vl: Builder, x: float, z: float, aim: tuple[float
     lm.box(0.5, 0.9, 0.5, tip[0], tip[1] - drop - 0.4, tip[2], "red")
 
 
-def lifeboat(r: Rig, lm: Builder, vl: Builder, side: int, z: float) -> None:
-    """An enclosed lifeboat hung outboard on its davits (side -1 left, 1 right)."""
+def lifeboat(r: Rig, lm: Builder, vl: Builder, side: int, z: float, half: float = X1) -> None:
+    """An enclosed lifeboat hung outboard on its davits (side -1 left, 1 right) from a deck `half` wide each way."""
     g = r.ground
-    edge = X1 if side > 0 else X0
+    edge = side * half
     x = edge + side * 2.0
     y = g + 2.4
     lm.vessel(1.35, 7.6, x, y, z, "orange", axis="z", n=14)
@@ -183,8 +192,13 @@ def pipe_deck(r: Rig, lm: Builder, vl: Builder) -> None:
                 px = x + (k - (count - row - 1) / 2) * size * 2.02
                 vl.pipe((px, g + 0.36 + size * (1 + row * 1.76), -43.5), (px, g + 0.36 + size * (1 + row * 1.76), -27.5), size, mat, n=7, segments=2)
     # Containers and open baskets.
-    for x, z, y, mat, turn in ((9.6, -31.0, 0, "blue", 0), (9.6, -37.4, 0, "orange", 0), (9.6, -31.0, 1, "whitePlain", 0), (12.6, -31.0, 0, "red", 0), (35.4, 20.0, 0, "blue", 0), (35.4, 27.0, 0, "tank", 0), (-34.6, 29.0, 0, "orange", 0)):
-        lm.box(2.44, 2.5, 6.0, x, g + 1.3 + y * 2.55, z, mat, rot_y=turn)
+    containers(lm, g, ((9.6, -31.0, 0, "blue"), (9.6, -37.4, 0, "orange"), (9.6, -31.0, 1, "whitePlain"), (12.6, -31.0, 0, "red"), (35.4, 20.0, 0, "blue"), (35.4, 27.0, 0, "tank"), (-34.6, 29.0, 0, "orange")))
+
+
+def containers(lm: Builder, g: float, items) -> None:
+    """Containers along the deck: x, z, how many up the stack, paint."""
+    for x, z, y, mat in items:
+        lm.box(2.44, 2.5, 6.0, x, g + 1.3 + y * 2.55, z, mat)
         for dz in (-2.95, 2.95):
             lm.box(2.5, 2.56, 0.12, x, g + 1.3 + y * 2.55, z + dz, "steelDark")
 
@@ -193,26 +207,31 @@ def burner_boom(r: Rig, lm: Builder, vl: Builder) -> None:
     """The flare boom: a three-sided lattice out over the water ahead, its line inside it and the burner at the end."""
     g = r.ground
     fx, fz = r.s["flare"]
-    root = (fx, g + 1.2, Z0 + 0.5)
-    tip = (fx, g + 9.6, fz + 0.6)
+    line = [(-8.5, g + 0.8, 8.4), (-8.0, g + 0.3, 11.0), (-37.0, g + 0.3, 11.0), (-37.0, g + 0.3, -54.5), (fx, g + 0.3, -54.5)]
+    boom(lm, vl, g, (fx, g + 1.2, Z0 + 0.5), (fx, g + 9.6, fz + 0.6), (fx, fz), (fx, Z0 + 1.5), 9, line)
+
+
+def boom(lm: Builder, vl: Builder, g: float, root, tip, burner, post, bays: int, line) -> None:
+    """A burner boom from `root` out to `tip`, straight ahead or straight to one side, held from a king post at `post` (x, z); `line` is its pipe's way over the deck."""
+    fx, fz = burner
+    ahead = root[0] == tip[0]
 
     def at(t: float, c: int) -> tuple[float, float, float]:
         k = 1 - 0.65 * t
-        dx, dy = ((0.0, 1.5), (-1.1, 0.0), (1.1, 0.0))[c]
-        return tuple(root[i] + (tip[i] - root[i]) * t + (dx * k, dy * k, 0)[i] for i in range(3))
+        across, dy = ((0.0, 1.5), (-1.1, 0.0), (1.1, 0.0))[c]
+        return tuple(root[i] + (tip[i] - root[i]) * t + (across * k if ahead else 0, dy * k, 0 if ahead else across * k)[i] for i in range(3))
 
-    bays = 9
     for k in range(bays):
         for c in range(3):
             a, b = c, (c + 1) % 3
             vl.sweep(prof_square(0.12), at(k / bays, c), at((k + 1) / bays, c), "rail", segments=1, caps=False)
             vl.sweep(prof_square(0.07), at(k / bays, a if k % 2 else b), at((k + 1) / bays, b if k % 2 else a), "rail", segments=1, caps=False)
-    vl.path([(-8.5, g + 0.8, 8.4), (-8.0, g + 0.3, 11.0), (-37.0, g + 0.3, 11.0), (-37.0, g + 0.3, -54.5), (fx, g + 0.3, -54.5), root, tip, (fx, g + 10.2, fz)], 0.1, "steel", n=6)
+    vl.path([*line, root, tip, (fx, g + 10.2, fz)], 0.1, "steel", n=6)
     lm.cylinder(0.35, 0.8, fx, g + 10.3, fz, "steelDark")
     # Its lines back to a king post on the deck.
-    lm.cylinder(0.25, 14.0, fx, g + 7.0, Z0 + 1.5, "steelDark")
+    lm.cylinder(0.25, 14.0, post[0], g + 7.0, post[1], "steelDark")
     for t in (0.55, 1.0):
-        vl.pipe((fx, g + 14.0, Z0 + 1.5), at(t, 0), 0.025, "dark", n=4, segments=3, caps=False)
+        vl.pipe((post[0], g + 14.0, post[1]), at(t, 0), 0.025, "dark", n=4, segments=3, caps=False)
 
 
 def build(r: Rig, lm: Builder, vl: Builder) -> None:
@@ -224,6 +243,13 @@ def build(r: Rig, lm: Builder, vl: Builder) -> None:
         lifeboat(r, lm, vl, side, z)
     pipe_deck(r, lm, vl)
     burner_boom(r, lm, vl)
+
+
+def heli_lamps(b: Builder, at: tuple[float, float, float], y: float) -> None:
+    hx, hz, rad = at
+    for k in range(16):
+        a = math.pi * k / 8
+        b.box(0.22, 0.16, 0.22, hx + math.cos(a) * (rad - 0.4), y + 0.08, hz + math.sin(a) * (rad - 0.4), "lamp")
 
 
 def lamps(r: Rig, b: Builder) -> None:
@@ -243,11 +269,12 @@ def lamps(r: Rig, b: Builder) -> None:
                 b.box(0.03, 0.8, 1.0, x0 - 0.02, y, z0 + 2.0 + i * 2.5, "window")
             if (i * 2 + k * 3) % 5 != 1:
                 b.box(0.03, 0.8, 1.0, x1 + 0.02, y, z0 + 2.0 + i * 2.5, "window")
-    hx, hz, rad = HELI
-    for k in range(16):
-        a = math.pi * k / 8
-        b.box(0.22, 0.16, 0.22, hx + math.cos(a) * (rad - 0.4), heli_y(r) + 0.08, hz + math.sin(a) * (rad - 0.4), "lamp")
-    for x, z, _aim in CRANES:
+    heli_lamps(b, HELI, heli_y(r))
+    crane_lamps(b, g, CRANES)
+
+
+def crane_lamps(b: Builder, g: float, cranes) -> None:
+    for x, z, _aim in cranes:
         for s in (-1.2, 1.2):
             b.box(0.5, 0.3, 0.3, x + s, g + PEDESTAL_M - 0.6, z + 1.4, "lamp")
 
