@@ -159,7 +159,8 @@ body {
  * It is on every element, not just html, because Safari forgets the page's
  * touch-action inside any box that scrolls, so a double tap on the career,
  * plan or report screens still zoomed (Kelbo, 25 Dec 2026). The star counts
- * for nothing against a class, so the rules above still win.
+ * for nothing against a class, so the rules above still win. Safari doesn't
+ * always obey it even so: src/ui/gestures.ts catches the taps that slip by.
  */
 * {
   touch-action: manipulation;
