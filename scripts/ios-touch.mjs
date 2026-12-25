@@ -1,5 +1,5 @@
 // TEMPORARY: drives iOS Safari in the simulator through Appium. Not for main.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 const sims = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).devices;
 const runtime = Object.keys(sims).filter((k) => /iOS/.test(k) && sims[k].some((d) => /^iPhone/.test(d.name))).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop();
 const dev = sims[runtime].find((d) => /^iPhone \d+$/.test(d.name)) ?? sims[runtime].find((d) => /^iPhone/.test(d.name));
@@ -7,8 +7,9 @@ console.log('DEVICE', runtime, dev.name);
 execFileSync('xcrun', ['simctl', 'bootstatus', dev.udid, '-b'], { stdio: 'ignore' });
 const B = 'http://127.0.0.1:4723';
 async function call(method, path, body) {
-  const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json();
+  // curl, not fetch: fetch gives up after 5 minutes and the first session builds the test driver.
+  const out = await new Promise((ok, no) => execFile('curl', ['-s', '--max-time', '1200', '-X', method, '-H', 'content-type: application/json', ...(body ? ['-d', JSON.stringify(body)] : []), B + path], { maxBuffer: 1e8 }, (e, o) => (e ? no(e) : ok(o))));
+  const j = JSON.parse(out);
   if (j.value?.error) throw new Error(`${path}: ${j.value.message}`.slice(0, 400));
   return j.value;
 }
@@ -35,11 +36,13 @@ const scale = () => js('return visualViewport.scale');
 const box = (sel, i = 0) => js('const e=[...document.querySelectorAll(arguments[0])].filter(e=>e.offsetParent!==null&&e.getClientRects().length)[arguments[1]]; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,t:e.className}', sel, i);
 async function open(url) {
   await call('POST', `${S}/context`, { name: web });
-  await call('POST', `${S}/url`, { url }); await wait(5000);
+  await call('POST', `${S}/url`, { url }); await wait(1500);
+  await js('localStorage.setItem("flarestack.analytics","off");localStorage.setItem("flarestack.settings.v1",JSON.stringify({gloves:true}))');
+  await call('POST', `${S}/url`, { url }); await wait(4000);
   await js('window.__n={click:0,ptr:0,t:[]};addEventListener("click",e=>{__n.click++;__n.t.push([e.isTrusted,e.detail])},true);addEventListener("pointerdown",e=>{__n.ptr++;__n.last=[e.clientX,e.clientY]},true)');
 }
 async function step(name, f) { try { console.log(name, JSON.stringify(await f())); } catch (e) { console.log(name, 'ERROR', e.message); } }
-for (const [name, port] of [['before', 4181], ['after', 4182]]) {
+for (const [name, port] of [['before', 4181], ['after', 4182]].filter(([n]) => n === process.env.BUILD)) {
   const U = `http://localhost:${port}/`;
   console.log('=====', name);
   await open(`${U}?scene=fleet&gfx=flat`);
@@ -56,7 +59,6 @@ for (const [name, port] of [['before', 4181], ['after', 4182]]) {
   await step('career: swipe scrolls', async () => { const g = 'return Math.max(...[...document.querySelectorAll("*")].map(e=>e.scrollTop))'; const a = await js(g); await touch([mv(200, 450), dn, mv(200, 200, 250), up]); await wait(1200); return [a, await js(g), await scale()]; });
   await open(`${U}?scene=lateral&gfx=flat`);
   await js('const b=[...document.querySelectorAll("button")].find(b=>/^Continue/.test(b.textContent)&&b.offsetParent); if(b) b.click()'); await wait(1500);
-  await js('document.documentElement.dataset.gloves="true"'); await wait(500);
   await step('cab: double tap on a gauge, scale', async () => { const b = await box('.gauge', 0); await taps(b.x, b.y, 2); await wait(900); return [b, await scale()]; });
   await step('cab: tap then hold on a gauge (see shots)', async () => { const b = await box('.gauge', 0); await shotsDuring(`${name}-gaugehold`, () => touch([mv(b.x, b.y), dn, p(40), up, p(90), dn, p(3000), up])); return [b, await scale()]; });
   await step('cab: hold on a gauge (see shots)', async () => { const b = await box('.gauge', 0); await shotsDuring(`${name}-plainhold`, () => touch([mv(b.x, b.y), dn, p(3000), up])); return String(await js('return String(getSelection())')); });

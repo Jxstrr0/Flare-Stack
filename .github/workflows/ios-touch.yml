@@ -8,6 +8,12 @@ permissions:
 jobs:
   ios:
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [before, after]
+    env:
+      BUILD: ${{ matrix.build }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,5 +44,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.build }}
           path: shots

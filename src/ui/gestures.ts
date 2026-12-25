@@ -11,8 +11,10 @@
 // does on a nudge button: tap, tap, hold. Only script can stop it, by
 // cancelling the second touch as it lands (Kelbo, 25 Dec 2026).
 
+/** Boxes to type in or pick from, where the phone's own touch behaviour stays. */
+const FIELDS = 'input, textarea, select, [contenteditable="true"]';
 /** Where the phone's own long-press menu still opens. */
-const KEEP_MENU = 'input, textarea, select, [contenteditable="true"], .photo__thumb';
+const KEEP_MENU = `${FIELDS}, .photo__thumb`;
 
 /** True when this long-press menu or drag should be stopped. Pure, for the tests. */
 export function blocksGesture(kind: 'contextmenu' | 'dragstart', inKeptPlace: boolean, pointerType: string | undefined): boolean {
@@ -40,7 +42,7 @@ const TAP_SLOP_PX = 10;
 /** A touch held longer than this, ms, was a hold: the phone sends no click for it either. */
 const CLICK_MS = 700;
 /** Controls the phone handles itself: typing, sliders, links. */
-const NATIVE = 'input, textarea, select, label, a, [contenteditable="true"]';
+const NATIVE = `${FIELDS}, label, a`;
 
 /** True when a touch follows a tap closely enough to open the magnifier. Pure, for the tests. */
 export function isSecondTap(now: number, lastTapAt: number, fingers: number): boolean {
@@ -78,8 +80,10 @@ export function stopMagnifier(root: HTMLElement): void {
     const target = e.target;
     if (e === seen || !touch || !(target instanceof Element)) return;
     seen = e;
-    const second = isSecondTap(e.timeStamp, lastTapAt, e.touches.length);
-    const stopped = second && e.cancelable && !target.closest(NATIVE) && (target.closest('button, [role="slider"]') !== null || !scrolls(target));
+    const stopped = isSecondTap(e.timeStamp, lastTapAt, e.touches.length)
+      && e.cancelable
+      && !target.closest(NATIVE)
+      && (target.closest('button, [role="slider"]') !== null || !scrolls(target));
     if (stopped) e.preventDefault();
     down = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: e.timeStamp, stopped };
   }, { passive: false });
