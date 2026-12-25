@@ -14,10 +14,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import tuning from '../data/tuning/render.json';
+import { RIGS, isArctic, type RigId } from '../sim/data';
 
 const S = tuning.site;
 
 export type SiteKind = 'land' | 'jackup' | 'semi' | 'arctic';
+
+/** What a rig stands on: afloat with its BOP on the seabed, on legs with it on deck, Frostbank's walls, or the lease. */
+export function siteOf(rig: RigId): SiteKind {
+  const { offshore } = RIGS[rig];
+  if (offshore) return offshore.bop === 'subsea' ? 'semi' : 'jackup';
+  return isArctic(rig) ? 'arctic' : 'land';
+}
 
 export interface SiteView {
   group: THREE.Group;

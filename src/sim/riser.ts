@@ -22,6 +22,7 @@ import { say } from './radio';
 import type { Rng } from './rng';
 import { limitFt, seaAllows } from './sea';
 import { seaNowFt, seaOutlook } from './seatour';
+import { disconnectSeconds, fishHours, latched, onStation, pastLimit, shearPipe, stationTrouble, watchOf } from './station';
 import drilling from '../data/tuning/drilling.json';
 import tuning from '../data/tuning/offshore.json';
 import type { TourState } from './tour';
@@ -29,7 +30,7 @@ import type { TourState } from './tour';
 /** The emergency disconnect's stages: unlatching (the crew hangs off and unlatches), off (riding out the storm), relatching. */
 export type DisconnectPhase = 'unlatching' | 'off' | 'relatching';
 
-/** The semi's riser through a tour, saved with it (null on every other rig). */
+/** The riser through a tour, saved with it (null on a rig without a subsea BOP: all but the semi and the drillship). */
 export interface RiserState {
   /** The BOP is shut and the riser cut off from the hole: the annulus above the seabed is the choke line. */
   isolated: boolean;
@@ -37,8 +38,11 @@ export interface RiserState {
   gas: { pv: number; ft: number } | null;
   /** The diverter is lined up: what comes up the riser goes overboard, not onto the floor. */
   diverting: boolean;
-  /** The emergency disconnect under way, or null while latched. */
-  eds: { phase: DisconnectPhase; secondsLeft: number } | null;
+  /**
+   * The emergency disconnect under way, or null while latched. `adrift`: the
+   * drillship came off the well, not a storm; `cut`: the shear rams cut the pipe.
+   */
+  eds: { phase: DisconnectPhase; secondsLeft: number; adrift?: boolean; cut?: boolean } | null;
   /** When the toolpush called a disconnect for a storm in the outlook (game seconds), or null. */
   calledAt: number | null;
   /** The riser bent: the rig stayed latched past the latch limit after the call. */
@@ -55,6 +59,11 @@ export function newRiser(well: WellSpec, rig: RigSpec): RiserState | null {
   return { isolated: false, gas: null, diverting: false, eds: null, calledAt: null, bent: false, unloads: 0, dollars: 0 };
 }
 
+/** The rig's choke line, bbl per ft. */
+function lineBblPerFt(rig: RigSpec): number {
+  return chokeLineBblPerFt(rig.offshore?.chokeLineIdIn);
+}
+
 /** RKB to the seabed on this well, ft (0 without water). */
 function mudlineOf(well: WellSpec, rig: RigSpec): number {
   return rig.offshore && well.waterDepthFt !== undefined ? mudlineFt(rig.offshore.airGapFt, well.waterDepthFt) : 0;
@@ -68,7 +77,7 @@ export function riserShape(state: TourState, well: WellSpec, rig: RigSpec): { bo
   if (!state.riser) return null;
   const bottomFt = mudlineOf(well, rig);
   if (bottomFt <= 0) return null;
-  return { bottomFt, bblPerFt: state.riser.isolated ? chokeLineBblPerFt() : riserAnnulusBblPerFt(rig.pipeOdIn) };
+  return { bottomFt, bblPerFt: state.riser.isolated ? lineBblPerFt(rig) : riserAnnulusBblPerFt(rig.pipeOdIn) };
 }
 
 /** What a barrel of lost mud costs: oil-based is dearer. */
@@ -109,11 +118,12 @@ export function isolateRiser(state: TourState, well: WellSpec, rig: RigSpec, col
     } else liquid.push(s);
     at += ft;
   }
-  if (pv > 0) {
+  // (With the riser already off, what was in it went over the side.)
+  if (pv > 0 && r.eds?.phase !== 'off') {
     r.gas = { pv, ft: weighted / pv };
     say(state.radio, state.seconds, 'mudLogger', 'radio.gasPastStack', 'danger', {}, 0);
   }
-  addAtTop(col, mud(averagePpg(liquid) || state.mud.ppg, mudline * chokeLineBblPerFt()));
+  addAtTop(col, mud(averagePpg(liquid) || state.mud.ppg, mudline * lineBblPerFt(rig)));
   r.isolated = true;
 }
 
@@ -125,7 +135,7 @@ export function isolateRiser(state: TourState, well: WellSpec, rig: RigSpec, col
 export function reconnectRiser(state: TourState, well: WellSpec, rig: RigSpec, col: Column, belowBbl: number): void {
   const r = state.riser;
   if (!r || !r.isolated) return;
-  const line = mudlineOf(well, rig) * chokeLineBblPerFt();
+  const line = mudlineOf(well, rig) * lineBblPerFt(rig);
   const out = takeTop(col, Math.max(0, Math.min(line, volumeBbl(col.annulus) - belowBbl)));
   for (const s of out) if (s.fluid === 'gas') state.pit.ventedBbl += s.bbl;
   addAtTop(col, mud(state.mud.ppg, riserBbl(well, rig)));
@@ -147,21 +157,41 @@ export function disconnected(state: TourState): boolean {
   return !!state.riser?.eds;
 }
 
-/** True when the Disconnect button is offered: a storm is called and the riser is still latched. */
-export function disconnectOffered(state: TourState): boolean {
+/** True when the Disconnect button is offered: a storm is called or the drillship is in trouble on station, and the riser is still latched. */
+export function disconnectOffered(state: TourState, well: WellSpec): boolean {
   const r = state.riser;
-  return !!r && r.calledAt !== null && !r.eds && state.mode !== 'done' && state.mode !== 'lost';
+  return !!r && !r.eds && (r.calledAt !== null || stationTrouble(state, well)) && state.mode !== 'done' && state.mode !== 'lost';
 }
 
 /**
  * Starts the emergency disconnect (the caller has shut the well in first):
- * the crew hangs the pipe off on the rams and unlatches the riser.
+ * the crew hangs the pipe off on the rams and unlatches the riser. With the
+ * drillship drifting it is the quick way: hung off in minutes, or the pipe
+ * cut by the shear rams once she's in the red (station.ts).
  */
-export function beginDisconnect(state: TourState, phase: DisconnectPhase = 'unlatching'): void {
+export function beginDisconnect(state: TourState, well: WellSpec): void {
   const r = state.riser;
   if (!r || r.eds) return;
-  r.eds = { phase, secondsLeft: phase === 'unlatching' ? tuning.disconnectHours * 3600 : 0 };
-  if (phase === 'unlatching') say(state.radio, state.seconds, 'toolpush', 'radio.disconnecting', 'warn', {}, 0);
+  if (!stationTrouble(state, well)) {
+    r.eds = { phase: 'unlatching', secondsLeft: tuning.disconnectHours * 3600 };
+    say(state.radio, state.seconds, 'toolpush', 'radio.disconnecting', 'warn', {}, 0);
+    return;
+  }
+  const shear = watchOf(state, well) === 'red';
+  r.eds = { phase: 'unlatching', secondsLeft: disconnectSeconds(shear), adrift: true };
+  if (shear) shearPipe(state);
+  else say(state.radio, state.seconds, 'toolpush', 'radio.station.hangOff', 'warn', {}, 0);
+}
+
+/** Still latched past what the riser can take: it bends, and the emergency system tears it off the stack. */
+function bendRiser(state: TourState, well: WellSpec, rig: RigSpec, key: string): void {
+  const r = state.riser;
+  if (!r) return;
+  r.bent = true;
+  r.dollars += tuning.riserDamageShare * rig.price;
+  say(state.radio, state.seconds, 'toolpush', key, 'danger', {}, 0);
+  r.eds = { ...r.eds, phase: 'off', secondsLeft: 0 };
+  riserOff(state, well, rig);
 }
 
 /** The riser coming off: its mud goes overboard, and any gas still in it with it. */
@@ -199,8 +229,8 @@ function unload(state: TourState, well: WellSpec, rig: RigSpec, gasBbl: number, 
 
 /**
  * The riser each step. Returns 'disconnectNow' when the sea has passed the
- * latch limit with the riser still on: the caller shuts in (if it isn't) and
- * the riser comes off by itself.
+ * latch limit, or the drillship the riser's own, with the riser still on: the caller shuts in (if it isn't) and the riser comes off
+ * by itself.
  */
 export function updateRiser(state: TourState, well: WellSpec, region: RegionSpec, rng: Rng, dtSeconds: number): 'disconnectNow' | null {
   const r = state.riser;
@@ -220,20 +250,36 @@ export function updateRiser(state: TourState, well: WellSpec, region: RegionSpec
     }
   }
 
+  // The drillship ran out of room still latched, whatever the crew was part-way through.
+  if (latched(state) && pastLimit(state, well)) {
+    r.eds ??= { phase: 'unlatching', secondsLeft: 0, adrift: true };
+    shearPipe(state);
+    bendRiser(state, well, rig, 'radio.station.bent');
+    return 'disconnectNow';
+  }
+
   // The disconnect under way.
   if (r.eds) {
     const hs = seaNowFt(state, well, region);
     if (r.eds.phase === 'off') {
-      if (seaAllows(well.rig, 'drill', hs)) {
-        r.eds = { phase: 'relatching', secondsLeft: tuning.relatchHours * 3600 };
-        say(state.radio, t, 'toolpush', 'radio.relatching', 'info', { hsFt: Math.round(hs) }, 0);
+      if (seaAllows(well.rig, 'drill', hs) && onStation(state)) {
+        const hours = tuning.relatchHours + fishHours(r.eds.cut);
+        r.eds = { ...r.eds, phase: 'relatching', secondsLeft: hours * 3600 };
+        if (r.eds.cut) say(state.radio, t, 'toolpush', 'radio.station.relatchFish', 'info', { hours }, 0);
+        else if (r.eds.adrift) say(state.radio, t, 'toolpush', 'radio.station.relatch', 'info', { hours }, 0);
+        else say(state.radio, t, 'toolpush', 'radio.relatching', 'info', { hsFt: Math.round(hs) }, 0);
       }
       return null;
     }
     r.eds.secondsLeft -= dtSeconds;
+    // In the red before the pipe is hung off: no time left to do it cleanly.
+    if (!r.eds.cut && r.eds.phase === 'unlatching' && watchOf(state, well) === 'red') {
+      shearPipe(state);
+      r.eds.secondsLeft = Math.min(r.eds.secondsLeft, disconnectSeconds(true));
+    }
     if (r.eds.secondsLeft > 0) return null;
     if (r.eds.phase === 'unlatching') {
-      r.eds = { phase: 'off', secondsLeft: 0 };
+      r.eds = { ...r.eds, phase: 'off', secondsLeft: 0 };
       riserOff(state, well, rig);
     } else {
       r.eds = null;
@@ -261,13 +307,8 @@ export function updateRiser(state: TourState, well: WellSpec, region: RegionSpec
   // riser bends; a storm that came up too fast to call, the crew just gets it off.
   if (hs > latch && state.mode !== 'done' && state.mode !== 'lost') {
     if (r.calledAt !== null && t - r.calledAt >= tuning.disconnectHours * 3600) {
-      // The riser bends and the emergency system tears it off the stack.
-      r.bent = true;
-      r.dollars += tuning.riserDamageShare * rig.price;
-      say(state.radio, t, 'toolpush', 'radio.riserBent', 'danger', {}, 0);
-      r.eds = { phase: 'off', secondsLeft: 0 };
-      riserOff(state, well, rig);
-    } else beginDisconnect(state);
+      bendRiser(state, well, rig, 'radio.riserBent');
+    } else beginDisconnect(state, well);
     return 'disconnectNow';
   }
   return null;

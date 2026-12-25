@@ -26,6 +26,7 @@ import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import type { Jolt } from './pose';
+import { siteOf } from './site';
 import { fadeAt, MOVE_WAIT_S, moveSeconds, moveWay, shotAt, type MoveKind, type MoveWay, type ShotName } from './move/plan';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import { t } from '../data/strings';
@@ -377,7 +378,7 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
     },
     playMove(state, kind, pad, onStart) {
       if (!rig || rig.rigKind === 'stand-in' || lost || tier === 'flat' || noGl || reducedMotion.matches) return;
-      move = { state, way: moveWay(getWell(state.wellId).rig, pad), kind, pad, t: 0, onStart };
+      move = { state, way: moveWay(siteOf(getWell(state.wellId).rig), pad), kind, pad, t: 0, onStart };
       moveWaits = performance.now();
     },
     get moving() {

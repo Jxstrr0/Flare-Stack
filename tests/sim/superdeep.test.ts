@@ -4,7 +4,6 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import heatTuning from '../../src/data/tuning/heat.json';
-import wellsTuning from '../../src/data/tuning/wells.json';
 import { gelBasePsi } from '../../src/sim/arctic';
 import { updateGel } from '../../src/sim/arctictour';
 import { REGIONS, deepestTvd, forgetSavedWells, isSuperDeep, useSavedWell, type RegionSpec } from '../../src/sim/data';
@@ -93,7 +92,7 @@ describe('the super-deep templates', () => {
 
   it('leaves every other well short of super-deep', () => {
     for (const templates of Object.values(TEMPLATES)) {
-      for (const tpl of templates) if (!DEEP.includes(tpl.id)) expect(tpl.tdFt, tpl.id).toBeLessThan(wellsTuning.superDeepFt);
+      for (const tpl of templates) if (!DEEP.includes(tpl.id)) expect(isSuperDeep(generateWell(tpl, 'label')), tpl.id).toBe(false);
     }
   });
 });

@@ -37,7 +37,7 @@ import {
   type OwnedUpgrade,
   type UpgradeId,
 } from '../game/career';
-import { RIGS, isSuperDeep, type RigId, type WellSpec } from '../sim/data';
+import { RIGS, wellKind, type RigId, type WellSpec } from '../sim/data';
 import legendTuning from '../data/tuning/legends.json';
 import { breakupOn, breakupSoon, careerDate } from '../game/calendar';
 import fleetTuning from '../data/tuning/fleet.json';
@@ -683,7 +683,7 @@ function offerCard(career: Career, offer: Offer, f: Formatter): OfferCard {
     send: sends,
     offer,
     title: wellName(well),
-    facts: t(isSuperDeep(well) ? 'career.offer.factsDeep' : well.helium ? 'career.offer.factsHelium' : 'career.offer.facts', {
+    facts: t(`career.offer.facts${wellKind(well)}`, {
       region: tDynamic(`region.${well.region}`),
       td: f.full(f.depth, well.tdFt),
       rig: tDynamic(`report.rig.${well.rig}`),

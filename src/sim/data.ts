@@ -17,7 +17,7 @@ import type { SeaClimate } from './sea';
 
 export type RockType = 'shale' | 'sandstone' | 'limestone' | 'dolomite' | 'salt' | 'anhydrite' | 'coal';
 export type BitType = 'pdc' | 'tricone';
-export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi' | 'arctic';
+export type RigId = 'single' | 'double' | 'triple' | 'heavy' | 'jackup' | 'semi' | 'drillship' | 'arctic';
 
 /** The operators that hire Sundog's rigs (docs/NAMES.md). */
 export const OPERATORS = ['gullwing', 'redCoulee', 'copperline', 'skarholt', 'ossara'] as const;
@@ -99,6 +99,10 @@ export interface RigOffshore {
   waterDepthFt: [number, number];
   /** From the rig floor down to the sea, ft. */
   airGapFt: number;
+  /** The choke and kill lines' inside diameter, in, where it isn't offshore.json's (the drillship's are wider). */
+  chokeLineIdIn?: number;
+  /** Held over the well by thrusters, not legs or anchors (section 12; src/sim/station.ts). */
+  thrusters?: boolean;
 }
 
 /** True for an offshore rig. */
@@ -389,9 +393,20 @@ export function deepestTvd(well: WellSpec): number {
   return tvdOfMd(well, well.tdFt);
 }
 
-/** A super-deep well (docs/rules/OSSARA.md, section 11): TD at wells.json superDeepFt TVD or deeper. */
+/** A super-deep well (docs/rules/OSSARA.md, section 11): wells.json superDeepFt or more of rock over TD's TVD (deep water isn't rock). */
 export function isSuperDeep(well: WellSpec): boolean {
-  return deepestTvd(well) >= wellsTuning.superDeepFt;
+  return deepestTvd(well) - (well.waterDepthFt ?? 0) >= wellsTuning.superDeepFt;
+}
+
+/**
+ * What the job board and the plan screen call a well out of the ordinary, as
+ * the ending of its string key: super-deep, in ultra-deep water
+ * (wells.json ultraDeepWaterFt; docs/rules/GREYBANKS.md, section 12), or helium.
+ */
+export function wellKind(well: WellSpec): 'Deep' | 'UltraDeep' | 'Helium' | '' {
+  if (isSuperDeep(well)) return 'Deep';
+  if ((well.waterDepthFt ?? 0) >= wellsTuning.ultraDeepWaterFt) return 'UltraDeep';
+  return well.helium ? 'Helium' : '';
 }
 
 /**

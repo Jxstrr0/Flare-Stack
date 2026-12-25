@@ -27,6 +27,7 @@ import { cleanHands, firstHands } from '../hands';
 import { newCompany, SPONSORS, type SponsorId } from '../company';
 import { NO_ASSISTS } from '../../sim/assists';
 import { KIT } from '../../sim/kit';
+import { STATION_EVENTS } from '../../sim/station';
 import { CREW_TRAITS, drawWeather, newCrew, newFreeze, PACES, type CrewTrait, type Pace } from '../../sim/crew';
 import { REGIONS } from '../../sim/data';
 import { Rng } from '../../sim/rng';
@@ -483,6 +484,20 @@ export const MIGRATIONS: readonly Migration[] = [
       return { ...raw, tour: { ...tour, version: 29 } };
     },
   },
+  {
+    // The drillship over the well (tour.station). No tour before this version
+    // could be on one, so every one gets none; the new random stream (station)
+    // starts from its seed as a new tour's would.
+    from: 29,
+    to: 32,
+    up(raw) {
+      const { tour } = raw;
+      if (!isRecord(tour) || !isRecord(tour.rng)) throw new SaveFormatError('v29 tour');
+      if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string') throw new SaveFormatError('v29 tour');
+      const station = Rng.fromSeed(`${tour.wellId}:${tour.seed}:station`);
+      return { ...raw, tour: { ...tour, version: 32, rng: { ...tour.rng, station: station.getState() }, station: null } };
+    },
+  },
 ];
 
 /**
@@ -623,6 +638,24 @@ function check(raw: Raw): SaveData {
         (!isRecord(riser.eds) || (riser.eds.phase !== 'unlatching' && riser.eds.phase !== 'off' && riser.eds.phase !== 'relatching') || !isNumber(riser.eds.secondsLeft)))
     ) {
       throw new SaveFormatError('tour riser');
+    }
+  }
+  // The drillship over the well: how far off, and what is pushing it.
+  const station = tour.station;
+  if (!Array.isArray(tour.rng.station)) throw new SaveFormatError('tour rng station');
+  if (station !== null) {
+    const event = isRecord(station) ? station.event : null;
+    if (
+      !isRecord(station) ||
+      ['offsetFt', 'driftFtMin', 'nextIn'].some((k) => !isNumber(station[k])) ||
+      (event !== null &&
+        (!isRecord(event) ||
+          !(STATION_EVENTS as unknown[]).includes(event.kind) ||
+          !isNumber(event.secondsLeft) ||
+          !isNumber(event.totalSeconds) ||
+          !isNumber(event.size)))
+    ) {
+      throw new SaveFormatError('tour station');
     }
   }
   // The Arctic winter rig: the season clock, the cold, the ground, the chiller, the choke and the gel.

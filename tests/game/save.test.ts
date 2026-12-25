@@ -84,6 +84,8 @@
 //                  practice well shut in half an hour into a bit trip
 //   v29.json       the first save with a bit for each section: a free-play
 //                  Coldspring well planned with a tricone below the casing
+//   v32.json       the first save with a drillship: a free-play ultra-deep
+//                  well with half the engines tripped, the ship drifting off
 
 import { readFileSync } from 'node:fs';
 import { newCompany } from '../../src/game/company';
@@ -637,6 +639,19 @@ describe('the depth log (version 7)', () => {
     bent.tour.plan.bits = ['pdc', 'diamond'];
     expect(() => migrate(bent)).toThrow(SaveFormatError);
   });
+  it('loads v32.json with the ship still drifting off, and every older save with no ship', () => {
+    const { tour } = sessionFromSave(migrate(JSON.parse(fixture('v32.json'))), settings());
+    expect(tour.station!.event).toMatchObject({ kind: 'blackout' });
+    const off = tour.station!.offsetFt;
+    expect(off).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) step(tour, { wobKlb: 30, rpm: 140, gpm: 1000, mudTargetPpg: 9.2, chokeOpen: 0 }, 1);
+    expect(tour.station!.offsetFt).toBeGreaterThan(off);
+    for (const name of ['v29.json', 'v17.json', 'v6.json']) expect(migrate(JSON.parse(fixture(name))).tour.station, name).toBeNull();
+    const bent = JSON.parse(fixture('v32.json'));
+    bent.tour.station.event.kind = 'whale';
+    expect(() => migrate(bent)).toThrow(SaveFormatError);
+  });
+
   it('loads v28.json and finishes its bit trip, and every older save with no job', () => {
     const session = sessionFromSave(migrate(JSON.parse(fixture('v28.json'))), settings());
     const { tour } = session;

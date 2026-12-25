@@ -320,7 +320,7 @@ export function playWell(
     if (tour.riser?.gas) gasPast = true;
     // The semi in a storm: disconnect on the call (careful), and open up
     // again once the riser is latched back on.
-    if (style.heedsCalls && disconnectOffered(tour)) {
+    if (style.heedsCalls && disconnectOffered(tour, well)) {
       act(tour, 'disconnect');
       stormShut = true;
     }

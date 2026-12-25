@@ -76,6 +76,11 @@ import greybanks06 from '../data/templates/greybanks/greybanks-06.json';
 import greybanks07 from '../data/templates/greybanks/greybanks-07.json';
 import greybanks08 from '../data/templates/greybanks/greybanks-08.json';
 import greybanks09 from '../data/templates/greybanks/greybanks-09.json';
+// Ultra-deep water, from the drillship (docs/rules/GREYBANKS.md, section 12).
+import greybanks10 from '../data/templates/greybanks/greybanks-10.json';
+import greybanks11 from '../data/templates/greybanks/greybanks-11.json';
+import greybanks12 from '../data/templates/greybanks/greybanks-12.json';
+import greybanks13 from '../data/templates/greybanks/greybanks-13.json';
 import frostbank01 from '../data/templates/frostbank/frostbank-01.json';
 import frostbank02 from '../data/templates/frostbank/frostbank-02.json';
 import frostbank03 from '../data/templates/frostbank/frostbank-03.json';
@@ -169,6 +174,10 @@ export const TEMPLATES: Record<string, readonly WellTemplate[]> = {
     greybanks07,
     greybanks08,
     greybanks09,
+    greybanks10,
+    greybanks11,
+    greybanks12,
+    greybanks13,
   ] as WellTemplate[],
   frostbank: [frostbank01, frostbank02, frostbank03, frostbank04, frostbank05, frostbank06] as WellTemplate[],
 };

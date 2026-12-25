@@ -21,6 +21,7 @@ const STYLE_OF: Record<string, KitStyle> = {
   heavy: 'heavy',
   jackup: 'offshore',
   semi: 'offshore',
+  drillship: 'offshore',
   arctic: 'double',
 };
 

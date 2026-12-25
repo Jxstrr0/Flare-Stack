@@ -13,6 +13,7 @@
     "heavy": { "ft": 1500, "odIn": 6.75, "idIn": 2.8125 },
     "jackup": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
     "semi": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
+    "drillship": { "ft": 900, "odIn": 8, "idIn": 2.8125 },
     "arctic": { "ft": 930, "odIn": 6.5, "idIn": 2.8125 }
   },
   "blockKlb": {
@@ -23,6 +24,7 @@
     "heavy": 75,
     "jackup": 80,
     "semi": 90,
+    "drillship": 110,
     "arctic": 40
   },
   "brake": {

@@ -378,8 +378,8 @@ On land `tour.sea` is null and nothing below happens.
   bonus. The jackup's wait to jack up on a new location
   (`jackupMoveWait`, at most 36 hours, half the day rate) is paid by Sundog
   when the well is done, in `finishWell`.
-- **Heave (the semi).** `heaveNowFt` is `raoHeave × Hs` on the semi, 0 on
-  the jackup. While drilling, weight at the bit swings by
+- **Heave (the semi and the drillship).** `heaveNowFt` is the rig's
+  `raoHeave × Hs`, 0 on the jackup. While drilling, weight at the bit swings by
   `wobSwingKlb(heave)` on a 12 s sine and bit wear is multiplied by
   `heaveWearFactor`; while the slips are set the surge (`surgeAt`) is
   added to the annular friction, so bottomhole pressure rocks with the sea.
@@ -388,6 +388,13 @@ On land `tour.sea` is null and nothing below happens.
   zero, the clock runs at the crew's weather-wait speed and the mode reads
   "Weather wait". A mode change ends the wait; so does the sea dropping
   back under the limit.
+- **Station-keeping (the drillship, `station.ts`, `tour.station`).**
+  `updateStation` runs before `updateRiser`: the event (its own `station`
+  stream), the shortfall of thrust, the drift. Outside the green the weight
+  on bit is held at zero; at the limit still latched (`pastLimit`)
+  `updateRiser` bends the riser. `act('disconnect')` goes to
+  `beginDisconnect`, which picks the storm's hour, the four-minute hang-off
+  or the shear. `timeScale` gives a drifting ship `time.shutIn`.
 - **The riser.** `riserOf(well, rig)` gives a subsea-BOP rig's riser (from
   the seabed up, `riserAnnulusBblPerFt`); the column and the hole volumes
   use it (`annulusBblBetween`, `annulusBblPerFtAt` in `column.ts`).

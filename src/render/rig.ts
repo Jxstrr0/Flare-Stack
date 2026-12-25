@@ -60,8 +60,8 @@ import { autoCamera, createShakerCam, nextCamera, type CameraName, type MonitorB
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
-import { createSite, type SiteKind, type SiteView } from './site';
-import { isArctic, isOffshore, REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
+import { createSite, siteOf, type SiteKind, type SiteView } from './site';
+import { REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { jobDone } from '../sim/crew';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';
 import { limitFt } from '../sim/sea';
@@ -509,7 +509,7 @@ export function createRigScene(renderer: THREE.WebGLRenderer, small: boolean, st
     siteWell = well;
     siteRegion = region;
     latitudeDeg = region?.latitudeDeg ?? tuning.sun.latitudeDeg;
-    siteKind = !well ? 'land' : isOffshore(well.rig) ? (well.rig === 'semi' ? 'semi' : 'jackup') : isArctic(well.rig) ? 'arctic' : 'land';
+    siteKind = well ? siteOf(well.rig) : 'land';
     const offshore = siteKind === 'jackup' || siteKind === 'semi';
     for (const old of [site, sea, seaLife]) {
       if (!old) continue;

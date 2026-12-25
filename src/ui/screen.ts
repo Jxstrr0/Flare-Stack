@@ -19,6 +19,7 @@
 // sim's state itself. All words come from the string table.
 
 import { t, tDynamic, type StringKey } from '../data/strings';
+import { createWatchCircle } from './watchcircle';
 import { LAMPS, MAIN_LAMPS, MORE_LAMPS, type LampId } from '../sim/alarms';
 import { PACES } from '../sim/crew';
 import { speedNow, type HeldBy, type KickSign, type SkipStop } from '../sim/clock';
@@ -1011,6 +1012,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   // A rig move's cuts to black, and a line on what is going on.
   const sceneFade = el('div', { class: 'scene-fade', hidden: true });
   const sceneCaption = el('p', { class: 'scene-caption', role: 'status', hidden: true });
+  // The drillship's watch circle, over the window on every view.
+  const watchCircle = createWatchCircle();
+  cab.root.append(watchCircle.root);
   cab.root.append(sceneFade, sceneCaption, skipScene);
 
   const root = el('main', { class: 'screen' }, [
@@ -1422,6 +1426,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       (gauges.get('spp') as Gauge).band(view.sppBand.from, view.sppBand.to);
       (gauges.get('zone') as Gauge).band(view.zoneBand.from, view.zoneBand.to);
       setText(helper, before?.[settings.gauge] ? t('help.held') : view.helper);
+      watchCircle.update(view.station);
 
       for (const spec of FADERS) {
         const fader = faders.get(spec.id) as Fader;

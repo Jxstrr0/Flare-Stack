@@ -107,6 +107,7 @@ like.
 | 27 | 1.2.35.0 | Kicks nobody shut in: a record in `tour.kicks` may carry `ignored: true` (the KICK lamp went red with the well left open), with its biggest gain and no pressures. Every kick in an older save was shut in; one still open in the hole goes on the record on the next step. |
 | 28 | 1.2.38.0 | `tour.shutIn.job`: the connection or bit trip a shut-in stopped, with the seconds left (null when none), and the pit count's `tour.pit.lowBbl`, `lowAt` and `flowingHardSeconds`. An older tour's shut-in has no job to go back to, and any loss still on its count is its low, zeroed once it has held steady. |
 | 29 | 1.2.41.0 | A bit for each section: `plan.bits`, `pdc` or `tricone` per section (null, or left out: the plan's own bit). An older plan has none, so it runs one kind of bit all the way; a well under way still gets a new one at its next casing job. |
+| 32 | next | The drillship over the well: `tour.station` (how far off the well and how fast, the event pushing it and the time to the next one; null on every other rig), whether a disconnect in `tour.riser.eds` was the ship's (`adrift`) and cut the pipe (`cut`), and its random stream, `station`. No older tour could be on one, so all get null. (30 and 31 were claimed by other work under way and may land later under other numbers.)
 
 ## A save that won't open
 

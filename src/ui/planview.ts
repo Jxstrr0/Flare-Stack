@@ -8,7 +8,7 @@
 import { t, tDynamic } from '../data/strings';
 import economy from '../data/tuning/economy.json';
 import drilling from '../data/tuning/drilling.json';
-import { REGIONS, RIGS, deepestTvd, isSuperDeep, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
+import { REGIONS, RIGS, deepestTvd, isSuperDeep, wellKind, type BitType, type RegionSpec, type WellSpec } from '../sim/data';
 import careerTuning from '../data/tuning/career.json';
 import { daysSinceLostTime, healBack, type Career } from '../game/career';
 import { lineFor } from '../game/hands';
@@ -16,6 +16,7 @@ import seaTuning from '../data/tuning/sea.json';
 import { casingLimitFt, expectedJackHours, limitFt } from '../sim/sea';
 import { hasRiserMargin, mudlineFt } from '../sim/offshore';
 import { seaNowFt, seaOutlook, wellTempF } from '../sim/seatour';
+import { watchCircle } from '../sim/station';
 import arcticTuning from '../data/tuning/arctic.json';
 import { deadlineDay, forecastSeason, monthDay } from '../sim/arctic';
 import { forecastDaysLeft } from '../sim/arctictour';
@@ -271,7 +272,7 @@ export function planView(well: WellSpec, choices: PlanChoices, units: Units, pac
   return {
     // A legend well says so up front (docs/rules/LEGENDS.md).
     // A super-deep or helium well too (OSSARA.md section 11, ESKER.md section 8).
-    well: t(well.legend ? 'plan.wellLegend' : superDeep ? 'plan.wellDeep' : well.helium ? 'plan.wellHelium' : 'plan.well', { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
+    well: t(well.legend ? 'plan.wellLegend' : `plan.well${wellKind(well)}`, { well: wellName(well), region: tDynamic(`region.${well.region}`) }),
     facts: well.path
       ? t('plan.factsHorizontal', {
           kop: f.full(f.depth, well.path.kopFt),
@@ -419,6 +420,11 @@ export function seaLines(tour: TourState, well: WellSpec, units: Units): string[
           })
         : t('plan.jackCalm'),
     );
+  }
+  // The drillship: how far she may drift, and what the thrusters share the engines with.
+  if (RIGS[well.rig].offshore?.thrusters) {
+    const { yellowFt, redFt } = watchCircle(well);
+    lines.push(t('plan.station', { yellow: f.full(f.depth, yellowFt), red: f.full(f.depth, redFt) }));
   }
   lines.push(t('plan.weatherClause', { hours: num(economy.weather.carryHours) }));
   return lines;

@@ -88,6 +88,7 @@ import {
   type ArcticTour,
 } from './arctictour';
 import { beginDisconnect, disconnected, disconnectOffered, divert, isolateRiser, mudDollarsPerBbl, newRiser, reconnectRiser, riserShape, updateRiser, type RiserState } from './riser';
+import { newStation, stationTrouble, updateStation, watchOf, type StationState } from './station';
 import {
   annularVelocityFtMin,
   annulusBbl,
@@ -214,7 +215,7 @@ import { breakShoe, casingJobHours, newBit, startCasingJob, tickMode } from './j
 export const NO_MARGIN = 99;
 
 /** Bump when the shape of TourState changes, and add a migration. */
-export const TOUR_STATE_VERSION = 29; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds). 29: the plan's bit for each section (plan.bits; left out means one kind all the way)
+export const TOUR_STATE_VERSION = 32; // 3: the fluid column (plan v2). 4: forecast and truth, casing points, shoe tests. 5: kill sheet and kills. 6: the well plan (contract, bit, casing points, par, rate, budget). 7: the depth log for the report's drilling curve. 8: the rig's kit, the assists, gas readings and auto flow checks. 9: the crew (incidents, stop-work), freeze-ups, the weather, shallow water flows. 10: the string under the brake (bit off bottom, weight on bit) and the hook load. 11: sour gas (H2S: the reading, scavenger, breathing air, the stop). 12: directional wells (the path as drilled, sliding, the top drive stall, the steer stream). 13: the crew's stars (tour.crew.stars), and the career's pad and crew. 14: salt (tour.salt), heat and the MWD (tour.heat), and the plan's mud system (plan.mud). 15: the sea offshore (tour.sea, the sea stream, the well's water depth). 16: stuck pipe (tour.stuck, the stuck stream). 17: the semi's riser and subsea BOP (tour.riser). 18: the Arctic winter rig (tour.arctic: the season clock, the cold, permafrost, the chiller, hydrate plugs, gelled mud). 19: the Rig manager's fleet (career.rigUid, nextRigUid, fleet, callout) and call-outs (tour.chair). 20: rig names and paint (career.looks; the tour itself is unchanged). 21: the legend wells, the finale, the named hands and spring breakup (career.legends, finaleSeen, hands, waitedBreakup), and the hands' traits on the tour (tour.crew.traits). 22: practice runs of a lost career well (tour.practice). 23: the company, training yard and sponsorships (career.company; the tour itself is unchanged). 24: the plan's mud weight per section (plan.mudPpg; left out means the plan's own). 25: the crew's pace (tour.crew.pace, replacing crew.fast), and the career's clean-well streak and the reputation it can win back (career.safety.cleanStreak, repToWin). 26: super-deep wells' hot-gelled mud (tour.heat.offSeconds, heat.gel). 27: kicks nobody shut in (kicks[].ignored). 28: the job a shut-in stopped (shutIn.job) and the pit count's low and flow back (pit.lowBbl, lowAt, flowingHardSeconds). 29: the plan's bit for each section (plan.bits; left out means one kind all the way). 32: the drillship over the well (tour.station, the station stream)
 
 /** What the rig is doing. */
 export type Mode =
@@ -409,6 +410,8 @@ export interface TourState {
   sea: SeaTour | null;
   /** The semi-submersible's riser and subsea BOP (docs/rules/GREYBANKS.md, section 6; src/sim/riser.ts). Null on every other rig. */
   riser: RiserState | null;
+  /** The drillship over the well: how far off, and what is pushing it (GREYBANKS.md, section 12; src/sim/station.ts). Null on every other rig. */
+  station: StationState | null;
   /** The Arctic winter rig on Frostbank (docs/rules/FROSTBANK.md; src/sim/arctictour.ts). Null on every other rig. */
   arctic: ArcticTour | null;
   /**
@@ -617,6 +620,7 @@ export function createTour(wellId: string, seed: string, plan?: TourPlan, kit: r
     // Offshore: the sea from its own stream, so the weather never depends on play.
     sea: newSeaTour(well, regionOf(well), streams.sea),
     riser: newRiser(well, rig),
+    station: newStation(rig, streams.station),
     arctic: newArcticTour(well),
     chair: null,
     rng: saveStreams(streams),
@@ -739,7 +743,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   updateWeather(state, well, region, streams.weather);
   // Offshore: the sea moves on; a casing job waiting on weather starts once it drops.
   if (updateSea(state, well, region, streams.sea, dt) && !casingRefused(state)) startCasingJob(state, well, region, streams);
-  // The semi's riser: gas past the stack, the storm call, the disconnect.
+  // The drillship over the well, and the riser: gas past the stack, the storm call, the disconnect.
+  updateStation(state, well, region, streams.station, dt);
   if (updateRiser(state, well, region, streams.incident, dt) === 'disconnectNow' && state.mode !== 'shutIn') act(state, 'shutIn');
 
   // 1. What the rig is actually doing, after the rig state has its say.
@@ -783,6 +788,8 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   if (linesFrozen(state)) gpm = 0;
   // The semi waiting on weather: off bottom, the pumps circulating.
   if (drillingOnHold(state)) wob = 0;
+  // The drillship out of the green: the bit comes off bottom, ready to hang off.
+  if (watchOf(state, well) !== 'green') wob = 0;
   // The riser off in a storm: the string hung off on the rams, no pumps.
   if (disconnected(state)) gpm = 0;
   // The semi's heave (docs/rules/GREYBANKS.md, section 5).
@@ -834,7 +841,7 @@ export function step(state: TourState, inputs: Inputs, dtSeconds: number, jobRat
   // On the semi, shut in and pumping, the kill comes up the choke line: its
   // friction is on everything below the seabed (rules page, section 6).
   const line = shut && state.riser?.isolated ? geo.riser ?? null : null;
-  const clf = line ? chokeLineFrictionPsi(col.annulus[col.annulus.length - 1]?.ppg ?? state.mud.ppg, gpm, line.bottomFt) : 0;
+  const clf = line ? chokeLineFrictionPsi(col.annulus[col.annulus.length - 1]?.ppg ?? state.mud.ppg, gpm, line.bottomFt, rig.offshore?.chokeLineIdIn) : 0;
   let out: Slug[];
   let surfacePsi = 0;
   if (shut) {
@@ -1279,10 +1286,10 @@ export function act(state: TourState, action: Action): boolean {
     }
 
     case 'disconnect':
-      // The storm call: hang off, shut the BOP and unlatch (it can't be undone).
-      if (!disconnectOffered(state)) return false;
+      // The storm call, or the drillship off station: hang off, shut the BOP and unlatch (it can't be undone).
+      if (!disconnectOffered(state, well)) return false;
       if (state.mode !== 'shutIn') act(state, 'shutIn');
-      beginDisconnect(state);
+      beginDisconnect(state, well);
       return true;
 
     case 'runCasing': {
@@ -1314,13 +1321,16 @@ export function act(state: TourState, action: Action): boolean {
 /**
  * No casing, and no handover, while the well flows: more coming out than the
  * pumps put in (at TD or a casing point they are off), or KICK lit. The
- * toolpush says to shut in first. Returns true if the job is refused.
+ * toolpush says to shut in first. Nor with the drillship in trouble on
+ * station: the rams can't cut casing. Returns true if the job is refused.
  */
 function casingRefused(state: TourState): boolean {
   const { flowOutBblMin, gpm } = state.live;
   const flowing = flowOutBblMin - gpm / 42 > drill.flowCheck.flowingBblPerMin || lamps(state).kick !== 'off';
   if (flowing) say(state.radio, state.seconds, 'toolpush', 'radio.casingFlowing', 'danger', {}, 0);
-  return flowing;
+  const adrift = stationTrouble(state, getWell(state.wellId));
+  if (adrift) say(state.radio, state.seconds, 'toolpush', 'radio.station.noCasing', 'warn', {}, 0);
+  return flowing || adrift;
 }
 
 /** What the tour has cost so far, dollars. */

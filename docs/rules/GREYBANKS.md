@@ -24,7 +24,7 @@ ppg, wave heights ft, temperatures °F.
 
 | Tuning (`regions.json`, `greyBanks`) | Value | Why |
 | --- | --- | --- |
-| `depthFt` | 12,000 to 22,000 | plan v2.1, Regions |
+| `depthFt` | 12,000 to 28,000 | plan v2.1, Regions, to 22,000; deeper with the drillship (section 12) |
 | `offsetPpg` | 0.5 | plan v2.1: Coldspring Foothills and Grey Banks ±0.5 |
 | `transitionChance` | 0.4 | as Coldspring: a flagged transition zone is often real |
 | `tempGradientPer100Ft` | 1.0, counted from the seabed (below) | plan v2.1: Grey Banks 1.0 |
@@ -592,7 +592,91 @@ the kept prices, and the paybacks win. To get there the winter sea came down
 to 11 ft, the crane limit went to 12 ft, jacking waits 6 hours (at most 36),
 and the semi works at half markup (`rigs.json` `markupScale`).
 
-## 12. Save
+## 12. The drillship and ultra-deep water
+
+The rig above the semi (Kelbo, 25 Dec 2026): a ship with a derrick
+amidships that works in 5,000 to 10,500 ft of water, too deep for anchors.
+Thrusters hold it over the well, and the play is what happens when they
+can't.
+
+| Tuning (`rigs.json`, `sea.json`) | `drillship` | `semi`, for comparison |
+| --- | --- | --- |
+| `maxDepthFt` | 35,000 | 30,000 |
+| `hookLoadKlb` | 2,000 | 1,250 |
+| `pumps`, `gpm` | 5, 0 to 1,500 | 4, 0 to 1,400 |
+| `waterDepthFt` | 4,000 to 12,000 | 800 to 3,000 |
+| `airGapFt` | 90 | 80 |
+| `chokeLineIdIn` | 4.5 in | 3 in |
+| `dayRate` | $500,000 | $350,000 |
+| `price` | $36,000,000 | $18,000,000 |
+| Limits: drill, casing, crane, latched | 18, 13, 12, 28 ft | 20, 13, 12, 30 ft |
+| `raoHeave` | 0.4 | 0.35 |
+
+**The wells.** `greybanks-10` to `13`, Rig manager, reputation 92 to 95:
+5,000 to 10,500 ft of water, TD 20,500 to 26,500 ft. The job board and the
+plan screen call them "Ultra-deep water" (`wells.json` `ultraDeepWaterFt`).
+They aren't super-deep: that label counts rock, not sea.
+
+**The choke line.** Through the semi's 3 in line, 10,000 ft of water would
+put thousands of psi on the shoe in a kill. Friction goes with the inside
+diameter to the power `lineExponent` (4.8), so the ship's 4.5 in line
+gives about a seventh of it.
+
+### Holding the well
+
+Everything is a share of the thrusters' full push:
+
+```
+the sea asks for   demandBase (0.15) + (Hs / 34)^2 + a squall's push
+the engines give   the share of the engines running − the drilling's load
+drilling's load    0.10 × rpm / top rpm + 0.20 × gpm / top gpm
+short of it        the ship leaves the well at 160 ft a minute for a whole share, eased into over a minute
+power to spare     it comes back at 40 ft a minute
+```
+
+On a quiet day the thrusters hold through any sea the ship may stay latched
+in, drilling flat out. Three things upset that, after a first 10 hours and
+then every 35 hours of drilling on average, from their own seeded stream:
+
+| Event | What happens | What helps |
+| --- | --- | --- |
+| Blackout (45%) | part of the power plant trips, leaving 5 to 32% of the engines; they come back in three stages over 10 to 22 minutes | pumps and rotary back: the thrusters get their share |
+| Squall (35%) | wind and current push with 0.60 to 0.95 for 15 to 35 minutes | the same |
+| Drive-off (20%) | a bad position fix: the ship drives itself off, 2 to 4 minutes, until it is taken by hand | nothing but the disconnect; more power doesn't stop it |
+
+### The watch circle
+
+The riser leans by the angle, so the rings are shares of the water depth
+and deeper water gives more time:
+
+| Ring | At | In 6,000 ft | What it means |
+| --- | --- | --- | --- |
+| Yellow | 2% | 120 ft | the bit comes off bottom by itself; unlatch now and it's clean |
+| Red | 5% | 300 ft | no time to hang off: unlatching cuts the pipe |
+| Limit | 8% | 480 ft | the riser can take no more |
+
+While the ship is moving off, the clock drops to a shut-in's pace (10x)
+whatever the speed button says. The flow check button turns into
+**Unlatch** (held), and in the red into **Cut and go**.
+
+- **Unlatched in time:** the well is shut in, the pipe hung off on the rams
+  and the riser let go in `hangOffMinutes` (4).
+- **In the red**, or if the ship gets there while hanging off: the shear
+  rams cut the pipe in `shearSeconds` (45). $600,000 for the pipe and tools,
+  and 18 more hours to fish it out before drilling starts again.
+- **Never unlatched:** at the limit the riser bends (5% of the ship's
+  price, reputation −10, as section 6) and the stack lets go by itself.
+
+Either way the riser's mud is lost overboard, the BOP keeps the well shut
+in on the seabed, and the riser goes back on (`relatchHours`) once the ship
+is home and the event is over. No casing is started while the ship is in
+trouble: the rams can't cut casing.
+
+The bridge is a voice of its own on the radio ("Bridge"), text only. The
+panel has a watch circle over the cab window: the rings, the ship as a
+dot, how far off, and on a tall screen the engines' share.
+
+## 13. Save
 
 Grey Banks and the fleet were planned as save version 14; the jackup's
 sea lands as version 15 (milestone 10's salt and heat took 14 first) and
@@ -603,7 +687,7 @@ the riser state (latched, disconnected, re-latching), the diverter, and the
 choke line's slugs. The career gains the fleet (each rig with its kit,
 crew and job), the off-screen wells in progress and any call-out waiting.
 A version 13 save is a land well with one rig, so it loads with no sea, no
-riser and a fleet of one.
+riser and a fleet of one. The drillship's `tour.station` came with version 32.
 
 ## Picks for Kelbo to check
 
@@ -618,4 +702,6 @@ location as the semi's answer to shallow gas; the spill cost and the
 doubled reputation hit offshore; the fleet's off-screen roll and the
 call-out; the third fleet slot at 40 wells and reputation 85 (plan v2.1's
 Rig manager row, read as the fleet's growth since Rig manager is the top
-rank); the 3D look (since redone with its own offshore bake).
+rank); the 3D look (since redone with its own offshore bake); all of the
+drillship's numbers in section 12, above all the $36M, the $500,000 a day
+and how often something upsets it.
