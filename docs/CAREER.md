@@ -90,7 +90,7 @@ The board moves on with the player (Kelbo, 21 Dec 2026; numbers in
   with no triple sees a Coldspring well on a triple lent by the operator
   (`loanOffer`): daywork only, and it waits on the board until it's drilled.
   Another comes three wells after the last, until Sundog has a triple of its
-  own; owning one is what opens footage pay, Fireweed's pads and Coldspring
+  own; owning one is what opens footage pay, Fireweed's long laterals and Coldspring
   wells back to back. The rig comes with its own kit, plus Sundog's kit that
   travels. Losing the well costs the insurance excess (`economy.json`
   `loanExcessShare` of the rig's price) in place of the usual repairs. In the
@@ -114,6 +114,7 @@ shows the same two lines.
 | esker-05 | reputation 32 |
 | esker-06 | the double, reputation 36 |
 | esker-07 | the double, reputation 44 |
+| fireweed-09, 10, 11 | the double, reputation 40, 46, 54 |
 
 A well from a single's template drilled on the double uses the double
 (`wellForOffer`).
@@ -152,7 +153,8 @@ two taps on the career screen) costs `quitReputation` (5).
 
 - Upgrades (`buyKit`) cost the plan's prices, or 60% second-hand. Money on
   hand only, never the bank line. Second-hand kit can be replaced with new.
-- Rigs (`buyRig`): from Driller, the double ($600k); from Senior driller,
+- Rigs (`buyRig`): from Driller, the double ($600k) for Esker's deep and
+  helium wells and Fireweed's shallow pads; from Senior driller,
   the triple pad rig ($1.2M) for Coldspring Foothills; from Toolpush, the
   heavy desert rig ($3.2M) for Ossara Dunes. The old rig is traded
   in for half of what was spent on it (its price plus its rig kit); kit
@@ -161,6 +163,8 @@ two taps on the career screen) costs `quitReputation` (5).
   `rigs.json`). A trade down pays Sundog what is left of the trade-in, and
   goes through at any balance: it is the way out for a career in debt on an
   offshore or Arctic rig with no well on the board (`canTradeDown`).
+- Each rig in the shop says what wells were made for it, by region, counted
+  from the templates (`rigWork` in `src/ui/careerview.ts`).
 - Some kit fits only the big rigs (`rigs` in `upgrades.json`): the shop
   doesn't offer it on a smaller one, and `buyKit` refuses it (`'rig'`).
 

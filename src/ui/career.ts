@@ -541,6 +541,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         return el('li', { class: 'career__offer' }, [
           ...pic('rig', rig.rig),
           el('span', { class: 'career__offer-title' }, [rig.title]),
+          ...(rig.work ? [el('span', { class: 'career__offer-facts' }, [rig.work])] : []),
           el('span', { class: 'career__offer-facts' }, [rig.facts]),
           el('span', { class: 'career__offer-facts' }, [rig.note]),
           // A rig move waits until the well on hand is finished.

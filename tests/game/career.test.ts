@@ -72,14 +72,14 @@ import {
   type WellResult,
 } from '../../src/game/career';
 import type { Settlement } from '../../src/game/economy';
-import { templateById } from '../../src/sim/templates';
+import { generateWell, templateById, TEMPLATES } from '../../src/sim/templates';
+import { defaultChoices, makePlan, parProfit } from '../../src/sim/plan';
 import { checkWell } from '../../src/sim/wellcheck';
 import { lullDays } from '../../src/game/calendar';
 import { rigWithKit, mudDriftPpgPer1000Ft, bounceFactor, freezeFactor } from '../../src/sim/kit';
 import { RIGS } from '../../src/sim/data';
 import { careerView } from '../../src/ui/careerview';
 import { formatter } from '../../src/ui/format';
-import { TEMPLATES } from '../../src/sim/templates';
 
 function settlement(over: Partial<Settlement> = {}): Settlement {
   return {
@@ -238,10 +238,27 @@ describe('the job board', () => {
     expect(lockedTemplates(c).find((l) => l.templateId === 'esker-06')?.needs).toEqual({ rig: 'double', reputation: 36 });
   });
 
-  it('offers a driller footage too, and the double opens the deep and helium wells', () => {
+  it('offers a driller footage too, and the double opens the deep and helium wells and the shallow pads', () => {
     const c: Career = { ...newCareer('d'), rank: 'driller', reputation: 50, rig: 'double', rigSpent: RIGS.double.price };
-    expect(openTemplates(c)).toHaveLength(11);
+    expect(openTemplates(c, 'esker')).toHaveLength(11);
     for (const o of jobBoard(c)) expect(o.contracts).toEqual(['daywork', 'footage']);
+    // Fireweed's shallow pads are the double's; the long laterals still wait for the triple.
+    expect(openTemplates({ ...c, reputation: 60 }, 'fireweed').map((t) => t.id)).toEqual(['fireweed-09', 'fireweed-10', 'fireweed-11']);
+    expect(openTemplates({ ...c, reputation: 60, rig: 'single' }, 'fireweed')).toEqual([]);
+    // A double in Fireweed doesn't stop the operators lending a triple for Coldspring.
+    expect(jobBoard({ ...c, wellsDrilled: 7 }).some((o) => o.loan === 'triple')).toBe(true);
+  });
+
+  it("pays the double's own wells well over the single's best (what the double is for)", () => {
+    const parPay = (id: string, rig: 'single' | 'double'): number => {
+      const profits = [0, 1, 2, 3, 4, 5].map((i) => {
+        const well = { ...generateWell(templateById(id)!, `pay${i}`), rig };
+        return parProfit(well, makePlan(well, { ...defaultChoices(well), contract: 'footage' }));
+      });
+      return profits.reduce((a, b) => a + b, 0) / profits.length;
+    };
+    const best = Math.max(parPay('esker-04', 'single'), parPay('esker-05', 'single'));
+    for (const id of ['fireweed-10', 'fireweed-11']) expect(parPay(id, 'double'), id).toBeGreaterThan(1.5 * best);
   });
 
   it('offers only cheap daywork past the bank line', () => {
