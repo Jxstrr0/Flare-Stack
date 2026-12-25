@@ -1,5 +1,5 @@
 // Turns the balance bot's milestone 11 runs into docs/BALANCE-OFFSHORE.md:
-// Grey Banks (the jackup and the semi) against docs/rules/GREYBANKS.md
+// Grey Banks (the jackup, the semi and the drillship) against docs/rules/GREYBANKS.md
 // section 11, Frostbank (the Arctic winter rig) against
 // docs/rules/FROSTBANK.md section 9, and the price check Kelbo asked for on
 // 19 Dec 2026: does the heavy desert rig pay back in 5 to 8 Ossara wells and
@@ -66,6 +66,8 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
   const fbGreedy = fb.filter((r) => r.driver === 'greedy');
   const jackCareful = gbCareful.filter((r) => r.rig === 'jackup');
   const semiCareful = gbCareful.filter((r) => r.rig === 'semi');
+  const shipCareful = gbCareful.filter((r) => r.rig === 'drillship');
+  const shipGreedy = gbGreedy.filter((r) => r.rig === 'drillship');
   const semiGreedy = gbGreedy.filter((r) => r.rig === 'semi');
   const ossaraProfit = profit(runs.ossara);
   const coldspringProfit = profit(runs.coldspring);
@@ -78,8 +80,8 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
     `Written by \`BALANCE_REGION=offshore npm run balance\` for version ${version}: the careful driver plays every Grey Banks and Frostbank template on ${2 * seeds} seeds and the greedy driver on ${seeds}, and the careful driver plays the Ossara Dunes and Coldspring templates on ${seeds} seed${seeds === 1 ? '' : 's'} for the money comparisons (${total} wells in all). Each well is played on its own rig with only the kit that rig comes with (the Arctic rig's mud chiller), on its normal contract. The drivers are in \`tests/balance/bot.ts\`; the targets come from docs/rules/GREYBANKS.md section 11 and docs/rules/FROSTBANK.md section 9. Every run is seeded, so the same code always writes the same report.`,
   );
   out.push('');
-  out.push('- **careful**: the plan\'s mud, a flow check on every sign, shuts in on the first gain, unlatches the riser when the toolpush calls a storm disconnect, lines up the diverter when the mud logger calls gas past the stack, switches the mud chiller on in the permafrost and off below it, presses Glycol when the choke plugs.');
-  out.push('- **greedy**: fast mode, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, ignores the storm call, the diverter and the chiller (it still presses Glycol, or the kill would stop dead).');
+  out.push('- **careful**: the plan\'s mud, a flow check on every sign, shuts in on the first gain, unlatches the riser when the toolpush calls a storm disconnect, lines up the diverter when the mud logger calls gas past the stack, stops the pumps and rotary while the drillship is short of power and unlatches it in the yellow, switches the mud chiller on in the permafrost and off below it, presses Glycol when the choke plugs.');
+  out.push('- **greedy**: fast mode, mud 0.2 ppg under the plan, heavy weight on bit, shuts in at 12 bbl, ignores the storm call, the drillship\'s drift, the diverter and the chiller (it still presses Glycol, or the kill would stop dead).');
   out.push('Both drivers ride out a storm disconnect with the pumps off and open up once the riser is back.');
   out.push('');
 
@@ -114,6 +116,11 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
   const jackRatio = profit(jackCareful) / ossaraProfit;
   const semiRatio = profit(semiCareful) / ossaraProfit;
   const semi = payback('semi', profit(semiCareful), 6, 9);
+  const ship = payback('drillship', profit(shipCareful), 6, 9);
+  const trouble = mean(shipCareful.map((r) => r.stationEvents));
+  const shearRate = (rs: WellRun[]): number => mean(rs.map((r) => r.shears));
+  const sum = (rs: WellRun[], of: (r: WellRun) => number): number => rs.reduce((n, r) => n + of(r), 0);
+  const drift = (rs: WellRun[]): string => `${sum(rs, (r) => r.stationEvents)} blackouts, squalls and drive-offs: off the well ${sum(rs, (r) => r.driftOffs)} times, the pipe cut in ${sum(rs, (r) => r.shears)} (${rs.length} wells)`;
   const deep = gbCareful.filter((r) => between(r.tdFt, 16000, 20000));
   const deepMinutes = quantile(deep.map((r) => r.realMinutes), 0.5);
 
@@ -130,6 +137,10 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
         ['A jackup well pays', 'about 1.5 Ossara wells', `${jackRatio.toFixed(1)}× (${money(profit(jackCareful))} against ${money(ossaraProfit)})`, yes(between(jackRatio, 1.2, 1.8))],
         ['A semi well pays', 'about 2.5 Ossara wells', `${semiRatio.toFixed(1)}× (${money(profit(semiCareful))})`, yes(between(semiRatio, 2, 3))],
         ['The semi pays back', 'in 6 to 9 wells', semi.text, yes(semi.ok)],
+        ['The drillship pays back', 'in 6 to 9 wells', ship.text, yes(ship.ok)],
+        ['The drillship in trouble, a well', '1 to 2 times', trouble.toFixed(1), yes(between(trouble, 0.8, 2.2))],
+        ['Careful driver, the ship drifting', 'the pipe cut in under 1 well in 10', drift(shipCareful), yes(shearRate(shipCareful) < 0.1)],
+        ['Greedy driver, the ship drifting', 'the pipe cut more often than careful', drift(shipGreedy), yes(shearRate(shipGreedy) > shearRate(shipCareful))],
         ['A 16,000 to 20,000 ft well, careful', '35 to 50 real minutes, weather included', `median ${deepMinutes.toFixed(0)} min (${deep.length} wells)`, deep.length === 0 ? 'no wells that deep' : yes(between(deepMinutes, 35, 50))],
       ],
     ),
@@ -192,6 +203,7 @@ export function offshoreReport(runs: OffshoreRuns, seeds: number): string {
       [
         driverRow('Grey Banks jackup, careful', jackCareful),
         driverRow('Grey Banks semi, careful', semiCareful),
+        driverRow('Grey Banks drillship, careful', shipCareful),
         driverRow('Grey Banks, greedy', gbGreedy),
         driverRow('Frostbank, careful', fbCareful),
         driverRow('Frostbank, greedy', fbGreedy),
