@@ -323,6 +323,15 @@ describe('kills in the tour (by-the-book bot)', () => {
     expect(kickNeedsMud(s)).toBe(false);
   });
 
+  it('leaves the pumps alone while they come off to weight up', () => {
+    const { s } = kickAndShutIn('weight-up');
+    circulate(s, 10.9, () => s.kill?.phase === 'weightUp');
+    const from = s.radio.calls.at(-1)!.id;
+    for (let i = 0; i < 300; i++) step(s, { ...GOOD, wobKlb: 0, rpm: 0, gpm: 60, mudTargetPpg: 10.9, chokeOpen: 0.4 }, 1);
+    const keys = s.radio.calls.filter((c) => c.id > from).map((c) => c.key);
+    for (const key of ['radio.killRate', 'radio.killLow', 'radio.killHigh']) expect(keys).not.toContain(key);
+  });
+
   it('calls a drift once, not every few seconds, and again after it has come back', () => {
     const { s, sheet } = kickAndShutIn('drift');
     circulate(s, 10.9, () => s.kill !== null && s.seconds - s.kill.startedAt > 300);

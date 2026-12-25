@@ -17,7 +17,7 @@
 
 import { annularVelocityFtMin, pastEdge } from '../sim/drilling';
 import type { Lesson } from '../sim/data';
-import { kickNeedsMud } from '../sim/killtour';
+import { kickNeedsMud, openIgnoredKick } from '../sim/killtour';
 import { dragPct, edgeNow, getWell, holeNow, type TourState } from '../sim/tour';
 import alarms from '../data/tuning/alarms.json';
 import drilling from '../data/tuning/drilling.json';
@@ -88,7 +88,8 @@ function sign(id: TipId, tour: TourState): boolean {
   const live = tour.live;
   switch (id) {
     case 'lowFlow':
-      return drillingNow(tour) && (live.gpm > 0 || live.wobKlb > 0) && live.gpm < cleaningGpm(tour);
+      // Not with a kick coming in: the only thing to say then is shut her in.
+      return drillingNow(tour) && (live.gpm > 0 || live.wobKlb > 0) && live.gpm < cleaningGpm(tour) && !openIgnoredKick(tour);
     case 'dirtyHole':
       // The hole stays dirty through a connection, so the tip stays open too.
       return (drillingNow(tour) || tour.mode === 'connection') && dragPct(tour) >= alarms.drag.warnPct;

@@ -14,7 +14,7 @@ import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
 import { chattering, pastEdge } from '../sim/drilling';
 import { NO_MARGIN, bitTvd, budgetLeft, edgeNow, geometryOf, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
-import { killedAndDead } from '../sim/killtour';
+import { driftOver, killedAndDead, killSettling } from '../sim/killtour';
 import { crewSliding, slideDue, sectionReading, type SectionReading } from '../sim/pathtour';
 import render from '../data/tuning/render.json';
 import wellTuning from '../data/tuning/well.json';
@@ -270,8 +270,9 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   const said = (c: RadioCall): string => clockTime(wallClock(state, c.atSeconds));
   const radioLog = calls.slice(-8).reverse().map((c) => radioView(c, f, said(c)));
   // The strip shows the newest call, passing over repeats of a warning the
-  // driller has acknowledged (they go in the log quietly).
-  const stripCall = [...calls].reverse().find((c) => !quietCall(ack, c)) ?? null;
+  // driller has acknowledged (they go in the log quietly) and a kill's drift
+  // that has been put right.
+  const stripCall = [...calls].reverse().find((c) => !quietCall(ack, c) && !driftOver(state, c.key)) ?? null;
 
   return {
     depth: f.full(f.depth, state.holeDepthFt),
@@ -500,7 +501,7 @@ function helperLine(
     return t('help.kill', {
       dp: f.full(f.pressure, live.sppPsi),
       target: f.full(f.pressure, live.killTargetPsi),
-      verdict: t(scheduleVerdict(live.sppPsi, live.killTargetPsi)),
+      verdict: t(killSettling(state) ? 'kill.verdict.settling' : scheduleVerdict(live.sppPsi, live.killTargetPsi)),
       strokes: num(live.killStrokes),
       total: num(sheet.strokesToBit + sheet.strokesBitToSurface),
     });
@@ -512,7 +513,8 @@ function helperLine(
       ? t('help.shutIn', {
           sidpp: f.full(f.pressure, live.sidppPsi),
           sicp: f.full(f.pressure, live.sicpPsi),
-          kmw: f.full(f.density, live.killMudPpg),
+          // The toolpush's sheet once it's in: the two said different weights on a small kick.
+          kmw: f.full(f.density, state.killSheet && state.killSheet.atSeconds >= state.shutIn.startedAt ? state.killSheet.mixPpg : live.killMudPpg),
         })
       : t('help.shutInBuilding', { sidpp: f.full(f.pressure, live.sidppPsi) });
   }

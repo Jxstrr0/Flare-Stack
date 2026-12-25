@@ -208,7 +208,11 @@ export function runKill(state: TourState, pumpedBbl: number): void {
     killMudAtSurface: {},
   };
   // Kill mud round wants the pumps stopped: coachKill repeats that one if they aren't.
-  for (const e of events) say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
+  for (const e of events) {
+    // The guided tour's own card says it, and keeps the pumps on: his "stop the pumps" right after it was two orders at once.
+    if (e === 'kickOut' && getWell(state.wellId).guide) continue;
+    say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
+  }
 }
 
 /** The toolpush's calls for a kill gone off its schedule. */
@@ -274,6 +278,9 @@ export function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolea
     }
     return;
   }
+  // Kick's out and the pumps are coming off to weight up, as he asked: no schedule to hold.
+  const slow = Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare;
+  if (slow && kill.phase === 'weightUp') return;
   // One call for each drift: back on schedule clears it (coachedAt 0), and
   // a drift of another kind is a new one.
   const last = state.radio.calls.filter((c) => DRIFT_CALLS.includes(c.key)).at(-1)?.key;
@@ -281,7 +288,7 @@ export function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolea
     if (key === last && kill.coachedAt > 0 && t - kill.coachedAt < k.coachRepeatSeconds) return;
     if (say(state.radio, t, 'toolpush', key, 'warn', params, k.coachEverySeconds)) kill.coachedAt = t;
   };
-  if (Math.abs(live.spm - sheet.scrSpm) > sheet.scrSpm * k.coachRateShare) {
+  if (slow) {
     // The fader reads gpm, so the call gives both (to the fader's 10 gpm).
     const gpm = Math.round((sheet.scrSpm * wellTuning.geometry.pumpBblPerStroke * 42) / 10) * 10;
     callDrift('radio.killRate', { spm: sheet.scrSpm, gpm });
@@ -293,6 +300,27 @@ export function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolea
     return;
   }
   callDrift(off > 0 ? 'radio.killHigh' : 'radio.killLow', { psi: Math.round(live.sppPsi), target: Math.round(live.killTargetPsi) });
+}
+
+/** The pumps are only just on and the casing is holding: the gauges are still climbing to where the choke will hold them. */
+export function killSettling(state: TourState): boolean {
+  const { kill, killSheet: sheet, live } = state;
+  const k = wellTuning.kill;
+  if (!kill || !sheet || state.seconds - kill.startedAt >= k.coachGraceSeconds) return false;
+  // Casing well over where it started: the choke is too far shut, and coachKill says so.
+  return live.casingPsi <= (sheet.startCasingPsi ?? sheet.sicpPsi) + k.coachTolerancePsi;
+}
+
+/**
+ * Whether a call is about a kill drifting off its schedule, and the drift is
+ * over: the strip drops it, so it never says "open the choke" with the
+ * drillpipe back on the line.
+ */
+export function driftOver(state: TourState, key: string): boolean {
+  if (!DRIFT_CALLS.includes(key)) return false;
+  const { live } = state;
+  if (state.mode !== 'shutIn' || !state.kill || live.gpm <= 0 || live.killTargetPsi === null) return true;
+  return killOnSchedule(state);
 }
 
 /**
