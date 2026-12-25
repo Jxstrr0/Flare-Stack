@@ -105,9 +105,14 @@ export function appleMayClear(nav: AppleNavigator | undefined = globalThis.navig
   return /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 }
 
-/** Should the quiet backup reminder show? Only with real progress, and no backup for a while (sooner on an iPhone's browser). */
-export function backupReminderDue(progress: boolean, last: number | null, now: number, apple = false): boolean {
-  if (!progress) return false;
+/** True once a career has enough wells handed over to be worth a backup reminder (null: free play). */
+export function worthReminder(career: { wellsDrilled: number } | null): boolean {
+  return career !== null && career.wellsDrilled >= saveTuning.reminderWells;
+}
+
+/** Should the quiet backup reminder show? Only with a career worth keeping, and no backup for a while (sooner on an iPhone's browser). */
+export function backupReminderDue(worth: boolean, last: number | null, now: number, apple = false): boolean {
+  if (!worth) return false;
   if (last === null) return true;
   return now - last >= (apple ? saveTuning.appleReminderDays : saveTuning.backupReminderDays) * DAY_MS;
 }

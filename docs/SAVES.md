@@ -145,7 +145,7 @@ December 2026 security round:
   slot. A file holding a single bare code goes in the paste box instead.
 - **Last backup:** copying a save code or saving a backup file counts.
   It's kept in localStorage `flarestack.backup.v1`.
-- **Reminder:** with progress and no backup for `backupReminderDays` (14),
+- **Reminder:** once a career has `reminderWells` (3) wells handed over, and no backup for `backupReminderDays` (14),
   a quiet amber line shows at the top of the pause card. A cloud
   copy counts as a backup. In a browser on an iPhone or iPad it comes after
   `appleReminderDays` (5): WebKit deletes a site's storage after seven days of

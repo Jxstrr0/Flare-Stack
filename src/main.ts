@@ -99,6 +99,7 @@ import {
   backupReminderDue,
   backupText,
   hasProgress,
+  worthReminder,
   keepStorage,
   lastBackupAt,
   saveBackupFile,
@@ -294,8 +295,8 @@ async function boot(): Promise<void> {
     const last = lastBackupAt();
     // A cloud copy counts as a backup too.
     const backed = cloud.state.on ? Math.max(last ?? 0, cloud.state.last) || null : last;
-    const progress = allSlots().some((r) => hasProgress(r.save.tour.seconds));
-    screen.showBackup({ last, kept: await storageKept(), due: backupReminderDue(progress, backed, now, appleMayClear()), now });
+    const worth = allSlots().some((r) => worthReminder(r.save.career));
+    screen.showBackup({ last, kept: await storageKept(), due: backupReminderDue(worth, backed, now, appleMayClear()), now });
   }
   /** Replaces the tour being played (a slot, a code or a backup), paused. */
   function replaceTour(next: Session): void {
