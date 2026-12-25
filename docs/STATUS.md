@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.54.0 (the double gets Fireweed's shallow pads; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.55.0 (a drillship for ultra-deep water; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1193,3 +1193,23 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
       nothing past 6,600 (docs/rules/FIREWEED.md section 11). Rig prices
       unchanged
 - [x] The shop's rig cards count each rig's own wells by region
+
+## The drillship in 3D (1.2.55.0)
+
+- [x] The drillship's own 3D look: a 226 m ship baked in Blender (the
+      drillship style, `docs/RIG.md`), her hull drawn by the game from the same
+      outline, and a rig move under her own power (`docs/MOVE.md`).
+
+## Hold a drillship over the well (1.2.55.0)
+
+- [x] The drillship's rules (GREYBANKS.md section 12, save 32): thrusters that
+      share the engines with the drilling, blackouts, squalls and drive-offs,
+      the watch circle, and an emergency disconnect that is clean in time and
+      cuts the pipe when late. Four ultra-deep wells, greybanks-10 to 13.
+
+## A drillship for ultra-deep water (1.2.55.0)
+
+- [x] The drillship is in the shop from Rig manager at $28M and $500k a day,
+      and her wells open at reputation 88 to 94. Settled by the balance bot on
+      40 careful wells: none lost, $3.6M a well, so she pays back in about 8.
+      Trouble comes 1 to 2 times a well, and the pipe was cut once
