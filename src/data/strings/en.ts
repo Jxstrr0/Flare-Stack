@@ -737,6 +737,7 @@ export const en = {
   'backup.age.days': '{n} days ago',
   'backup.kept': 'This browser has promised to keep your saves.',
   'backup.notKept': 'This browser may clear saves when the phone runs low on space.',
+  'backup.reminderFirst': 'No backup yet. Save a backup file under Saves, so a full phone can\u2019t cost you your career.',
   'backup.reminder': 'No backup in a while. Save a backup file under Saves, so a full phone can\u2019t cost you your tours.',
   'backup.reminderApple': 'This phone can clear a game\u2019s saves after a week away. Turn on Cloud backup under Saves, or save a backup file.',
   'backup.apple': 'On an iPhone or iPad, the browser can clear a game\u2019s saves if you go seven days of browsing without opening it. Cloud backup, below, brings them back. Or play from your Home Screen, where that rule doesn\u2019t apply:',

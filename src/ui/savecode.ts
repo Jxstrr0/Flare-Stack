@@ -145,13 +145,14 @@ export function createSaveControls(
     setText(fileStatus, text);
     setData(fileStatus, 'tone', tone);
   };
-  const reminder = el('p', { class: 'overlay__remind', hidden: true }, [t(APPLE ? 'backup.reminderApple' : 'backup.reminder')]);
+  const reminder = el('p', { class: 'overlay__remind', hidden: true }, [t('backup.reminder')]);
 
   const showBackup = (state: BackupState): void => {
     backupState = state;
     setText(backupStatus, t('backup.last', { age: backupAgeText(state.last, state.now) }));
     keptStatus.hidden = state.kept === null;
     setText(keptStatus, t(state.kept ? 'backup.kept' : 'backup.notKept'));
+    setText(reminder, t(APPLE ? 'backup.reminderApple' : state.last === null ? 'backup.reminderFirst' : 'backup.reminder'));
     reminder.hidden = !state.due;
   };
 

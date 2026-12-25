@@ -10,6 +10,7 @@ import {
   backupReminderDue,
   backupText,
   hasProgress,
+  worthReminder,
   keepStorage,
   lastBackupAt,
   markBackedUp,
@@ -67,6 +68,11 @@ describe('backup files', () => {
 
 describe('the backup reminder', () => {
   const now = 100 * DAY;
+  it('waits for a few career wells, and never asks in free play', () => {
+    expect(worthReminder(null)).toBe(false);
+    expect(worthReminder({ wellsDrilled: 1 })).toBe(false);
+    expect(worthReminder({ wellsDrilled: saveTuning.reminderWells })).toBe(true);
+  });
   it('waits for real progress', () => {
     expect(hasProgress(saveTuning.progressSeconds - 1)).toBe(false);
     expect(hasProgress(saveTuning.progressSeconds)).toBe(true);
