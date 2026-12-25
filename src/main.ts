@@ -654,6 +654,8 @@ async function boot(): Promise<void> {
     },
     onSpud(choices: PlanChoices): void {
       spud(session, choices);
+      // The last well may have ended on the Kill tab: with no kick yet it's an empty screen.
+      if (session.settings.view === 'kill') session.settings.view = 'rig';
       sound.reset();
     haptics.reset();
       paused = false;
@@ -1012,7 +1014,7 @@ async function boot(): Promise<void> {
         ? t('title.firstDetail')
         : t('title.continueDetail', { well: wellName(well), depth: `${fmt.depth.value(session.tour.holeDepthFt)} ${fmt.depth.unit}` }),
       careerDetail: career
-        ? t('title.careerWells', { rank: tDynamic(`career.rank.${career.rank}`), n: career.log.length })
+        ? t(career.log.length === 1 ? 'title.careerWellsOne' : 'title.careerWells', { rank: tDynamic(`career.rank.${career.rank}`), n: career.log.length })
         : t('title.careerNew'),
       daily: !session.scene,
       dailyDetail: dailyDetail(),
