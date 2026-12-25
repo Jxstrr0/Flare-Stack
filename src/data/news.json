@@ -1,6 +1,7 @@
 {
   "about": "What's new, shown once on the start screen after an update (src/ui/title.ts newsSince). Newest first. Each release lists string keys (src/data/strings/en.ts news.*), at most three short lines; only releases a player will notice need an entry.",
   "releases": [
+    { "version": "1.2.52.0", "lines": ["news.reportGoOn"] },
     { "version": "1.2.51.0", "lines": ["news.backupReminderWaits"] },
     { "version": "1.2.50.0", "lines": ["news.firstCareerWells", "news.oneKillOrder", "news.reportSaysWhy"] },
     { "version": "1.2.49.0", "lines": ["news.startOver"] },

@@ -586,6 +586,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.reportGoOn': 'The button to go on now stays at the foot of the well report, so you no longer scroll past everything to find it.',
   'news.backupReminderWaits': 'The backup reminder waits until you\u2019ve handed over three career wells.',
   'news.firstCareerWells': 'Your first career wells keep the plain gauge names from the first tour.',
   'news.oneKillOrder': 'Killing a kick: the crew gives one order at a time, and lets the gauges settle before asking for the choke.',
