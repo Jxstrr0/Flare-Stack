@@ -34,11 +34,20 @@ async function shotsDuring(name, act) {
 }
 const scale = () => js('return visualViewport.scale');
 const box = (sel, i = 0) => js('const e=[...document.querySelectorAll(arguments[0])].filter(e=>e.offsetParent!==null&&e.getClientRects().length)[arguments[1]]; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,t:e.className}', sel, i);
+async function loaded() {
+  for (let i = 0; i < 60; i++) {
+    const at = await js('return [location.href, document.readyState, document.querySelectorAll("button").length]').catch((e) => [e.message]);
+    if (/localhost/.test(at[0]) && at[1] === 'complete' && at[2] > 0) return;
+    if (i % 10 === 9) { console.log('page: waiting', JSON.stringify(at)); web = await call('GET', `${S}/contexts`).then((c) => c.filter((x) => /WEBVIEW/.test(x)).pop() ?? web); }
+    await wait(1000);
+  }
+  throw new Error('page never loaded');
+}
 async function open(url) {
   await call('POST', `${S}/context`, { name: web });
-  await call('POST', `${S}/url`, { url }); await wait(1500);
+  await call('POST', `${S}/url`, { url }); await loaded();
   await js('localStorage.setItem("flarestack.analytics","off");localStorage.setItem("flarestack.settings.v1",JSON.stringify({gloves:true}))');
-  await call('POST', `${S}/url`, { url }); await wait(4000);
+  await call('POST', `${S}/url`, { url }); await loaded(); await wait(3000);
   await js('window.__n={click:0,ptr:0,t:[]};addEventListener("click",e=>{__n.click++;__n.t.push([e.isTrusted,e.detail])},true);addEventListener("pointerdown",e=>{__n.ptr++;__n.last=[e.clientX,e.clientY]},true)');
 }
 async function step(name, f) { try { console.log(name, JSON.stringify(await f())); } catch (e) { console.log(name, 'ERROR', e.message); } }
