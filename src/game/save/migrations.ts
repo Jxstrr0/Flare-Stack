@@ -26,14 +26,15 @@ import { isRigLooks } from '../rigLook';
 import { cleanHands, firstHands } from '../hands';
 import { newCompany, SPONSORS, type SponsorId } from '../company';
 import { NO_ASSISTS } from '../../sim/assists';
-import { KIT } from '../../sim/kit';
+import { KIT_DATA } from '../../sim/kit';
 import { STATION_EVENTS } from '../../sim/station';
 import { CREW_TRAITS, drawWeather, newCrew, newFreeze, PACES, type CrewTrait, type Pace } from '../../sim/crew';
 import { Rng } from '../../sim/rng';
 import { pickedUp } from '../../sim/hookload';
 import { newH2s } from '../../sim/h2s';
 
-const KIT_IDS: readonly string[] = KIT;
+/** Every piece of kit a rig can carry, the ones only built in (the Arctic rig's mud chiller) included: KIT is just what the shop sells. */
+const KIT_IDS: readonly string[] = Object.keys(KIT_DATA);
 
 /** The save version is the tour state's version. */
 export const CURRENT_VERSION = TOUR_STATE_VERSION;
