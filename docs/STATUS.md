@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.55.0 (a drillship for ultra-deep water; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 25 Dec 2026: 1.2.56.0 (no accidental zoom or magnifier on iPhone; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1213,3 +1213,9 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
       and her wells open at reputation 88 to 94. Settled by the balance bot on
       40 careful wells: none lost, $3.6M a well, so she pays back in about 8.
       Trouble comes 1 to 2 times a well, and the pipe was cut once
+
+## No accidental zoom or magnifier on iPhone (1.2.56.0)
+
+- [x] iPhone touch fixes (Kelbo, 25 Dec 2026): no double-tap zoom, no
+      magnifier on a tap then a hold, no page bounce. Pinch zoom, text boxes
+      and copying are unchanged
