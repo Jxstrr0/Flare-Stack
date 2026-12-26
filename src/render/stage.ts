@@ -152,7 +152,12 @@ export function createStage(firstHost: HTMLElement, hooks: StageHooks): Stage {
   const stopSupporter = onSupporter((yes) => rig?.setSupporter(yes));
 
   function dropRenderer(): void {
+    // Not a loss to come back from: the listeners go first.
+    canvas?.removeEventListener('webglcontextlost', onLost);
+    canvas?.removeEventListener('webglcontextrestored', onRestored);
     if (renderer) {
+      // Dispose alone leaves the old context and its picture buffer alive for the visit.
+      renderer.forceContextLoss();
       renderer.dispose();
       renderer = null;
     }
