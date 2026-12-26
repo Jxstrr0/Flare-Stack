@@ -754,12 +754,23 @@ button {
   left: 0;
   right: 0;
   max-height: 100%;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 12px;
   background: var(--cab-1);
   border: 1px solid var(--cab-line);
   border-radius: var(--radius);
   font-size: 0.85rem;
+}
+
+/* It scrolls when the sheet is taller than its room. */
+.kill-sheet__body {
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for a focus ring at the edges. */
+  margin: -4px;
+  padding: 4px;
 }
 
 /* Upright, the action bar is the panel's last row: the sheet stops above it. */
@@ -877,10 +888,8 @@ button {
   display: none;
 }
 
-/* At the sheet's foot, however far it scrolls. */
 .kill-sheet__close {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   min-height: 44px;
   width: 100%;
   border: 1px solid var(--cab-line);
@@ -2132,7 +2141,7 @@ button {
    lifted (Kelbo, 20 Dec 2026). */
 .overlay__card,
 .title,
-.kill-sheet,
+.kill-sheet__body,
 .cab__killview,
 .radio-log {
   overscroll-behavior: contain;

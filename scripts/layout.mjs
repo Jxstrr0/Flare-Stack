@@ -123,7 +123,8 @@ const SCENES = [
   { name: 'cab, rig view, metric', units: 'metric', open: async () => {} },
   // Gloves mode (Settings, Display): faders three to a row with − / + buttons;
   // the page may scroll, like big text, so it only has to show every word.
-  { name: 'cab, gloves mode', gloves: true, scrolls: true, open: async () => {} },
+  // Measured at the foot of the page: anywhere else the action buttons stay on screen, over what scrolls under them.
+  { name: 'cab, gloves mode', gloves: true, scrolls: true, open: async (page) => page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })) },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
   // The guided tour hides the Kill tab until the kill sheet, so this one

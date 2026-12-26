@@ -224,10 +224,13 @@ export function createCabWindow(
   const killForm = createKillForm(onSheetCheck);
   const closeSheet = el('button', { class: 'kill-sheet__close', type: 'button' }, [t('window.killClose')]);
   const sheet = el('section', { class: 'kill-sheet', id: 'kill-sheet', hidden: true, 'aria-label': t('window.killAlt') }, [
-    el('h2', { class: 'kill-sheet__title' }, [t('window.killSheet')]),
-    killNote,
-    killRows,
-    killForm.root,
+    // This part scrolls; Close stays under it, always in sight.
+    el('div', { class: 'kill-sheet__body' }, [
+      el('h2', { class: 'kill-sheet__title' }, [t('window.killSheet')]),
+      killNote,
+      killRows,
+      killForm.root,
+    ]),
     closeSheet,
   ]);
   let killRowsFor = '';
