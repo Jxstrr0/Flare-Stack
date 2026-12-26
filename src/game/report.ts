@@ -11,7 +11,7 @@ import type { KickGrade, KickRecord } from '../sim/kill';
 import { getWell, spent, type LostReason, type TourState } from '../sim/tour';
 import { kickReport } from '../sim/killtour';
 import { inZonePct } from '../sim/pathtour';
-import { parFor } from '../sim/plan';
+import { dayworkCostRate, parFor } from '../sim/plan';
 import type { Settlement } from './economy';
 
 export type { Settlement };
@@ -37,8 +37,10 @@ export interface WellReport {
   /** Rig hours on the well, and par (the hours an expert crew would need for the plan). */
   hours: number;
   parHours: number;
-  /** Hours over (+) or under (-) par. */
+  /** Hours over (+) or under (-) par, less the hours the operator's weather took on daywork, as the pay counts them. */
   vsPar: number;
+  /** Daywork offshore: the hours waited on weather, left out of `vsPar` (absent when there were none). */
+  weatherHours?: number;
   depthFt: number;
   tdFt: number;
   /** Casing strings set on the way down (the surface casing was already in). */
@@ -77,7 +79,8 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
   const kicks = kickReport(tour).map((k, i) => ({ n: i + 1, ...k }));
   const grades: Record<KickGrade, number> = { good: 0, fair: 0, writeUp: 0 };
   for (const k of kicks) grades[k.grade] += 1;
-  const vsPar = hours - parHours;
+  const weatherHours = operatorWeather(tour);
+  const vsPar = hours - weatherHours - parHours;
   const start = well.start;
   const startClock = { month: start.month, day: start.day, hour: Math.floor(start.minute / 60), minute: start.minute % 60 };
   const log =
@@ -95,6 +98,7 @@ export function buildReport(tour: TourState, settlement: Settlement): WellReport
     hours,
     parHours,
     vsPar,
+    ...(weatherHours > 0 ? { weatherHours } : {}),
     depthFt: tour.holeDepthFt,
     tdFt: well.tdFt,
     casingSet: tour.casing.next,
@@ -129,8 +133,16 @@ export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vs
   if (tour.chair) return 'handedBack';
   // A clean well is under par and budget with nobody hurt (a near miss is not an injury).
   const hurt = tour.crew.incidents.some((i) => i.kind !== 'nearMiss');
-  if (!hurt && spent(tour) <= tour.plan.budget && vsPar <= 0) return 'clean';
+  // The operator pays for its weather on daywork, so it isn't in the budget either (settle in economy.ts).
+  const weather = operatorWeather(tour);
+  const cost = spent(tour) - (weather > 0 ? weather * dayworkCostRate(getWell(tour.wellId), tour.plan) : 0);
+  if (!hurt && cost <= tour.plan.budget && vsPar <= 0) return 'clean';
   return 'handedOver';
+}
+
+/** Hours waited on weather that don't count against the crew: daywork's, the operator's sea (docs/ECONOMY.md). */
+function operatorWeather(tour: TourState): number {
+  return tour.plan.contract === 'daywork' ? (tour.sea?.waitSeconds ?? 0) / 3600 : 0;
 }
 
 /** The share card's file name: no player details, just the game, the well and the player's local date. */

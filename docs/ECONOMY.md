@@ -29,7 +29,8 @@ section's line says what to weight up to on the way down; a
 weight-up past the well's own starting mud is charged at spud like any
 other. Later picks are the plan: the driller weights up on the mud fader.
 Par drills and costs the picks; footage and turnkey are still priced on the
-operator's own mud (as with oil-based mud), so heavy picks can't pad a fee.
+operator's own mud (as with oil-based mud), so heavy picks can't pad a fee. On daywork the hours paid at the full rate, and
+the early bonus, stop at par on the operator's own mud when the picks are slower.
 
 ## Rig time
 
@@ -81,7 +82,8 @@ pay a slow driver more than a fast one, because each hour saved gave up its
 markup. Now a clean daywork well (at TD, under budget, no lost-time incident)
 pays `earlyShare` (60%) of the hourly rate for each hour under par, and hours
 past par earn no markup. An hour saved is worth about a third of what it is
-worth on footage. Hours waiting on weather don't count. `dayworkPay` works it
+worth on footage. Hours waiting on weather don't count, here or on the report's
+par line and stamp. `dayworkPay` works it
 out for played wells, the fleet's off-screen ones and the plan's estimate.
 
 Daywork is the safe one and earns least; turnkey earns most and pays nothing
