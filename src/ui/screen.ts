@@ -139,8 +139,9 @@ export interface ScreenHooks {
   onSkipMove?: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
-  /** The player's own tour, for Copy save code (savecode.ts). */
+  /** The player's own tour, for Copy save code, and every slot's (savecode.ts). */
   ownSave: () => SaveData;
+  allSlots: () => SlotRecord[];
   /** Save a backup file of every slot. */
   onBackup: () => Promise<FileResult>;
   /** A backup file's tours, to put in their slots. */
@@ -770,7 +771,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const restartLabel = restart.querySelector('.action__label') as HTMLElement;
   const saveCode = createSaveControls(
     getSession,
-    { onLoad: hooks.onLoadSave, ownSave: hooks.ownSave, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
+    { onLoad: hooks.onLoadSave, ownSave: hooks.ownSave, allSlots: hooks.allSlots, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
     actionButton,
   );
   const slots = createSlotControls(hooks.onSlot);

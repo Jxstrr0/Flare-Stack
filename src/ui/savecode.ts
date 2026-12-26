@@ -19,17 +19,20 @@ import { encodeSaveCode, SaveCodeError } from '../game/save/code';
 import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
 import { appleMayClear, backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
-import type { SlotNo } from '../game/save/slots';
+import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { Session } from '../game/session';
 import { ON_ITCH } from '../game/onItch';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
+import { hereLine, slotLines } from './slots';
 
 export interface SaveHooks {
   /** A pasted code was decoded: replace the tour with it. */
   onLoad: (save: SaveData) => void;
   /** The tour a copied code holds: the player's own, even during a daily tour or a Kill school run. */
   ownSave: () => SaveData;
+  /** Every slot's tour as this phone has it. */
+  allSlots: () => SlotRecord[];
   /** Save a backup file of every slot. */
   onBackup: () => Promise<FileResult>;
   /** A backup file was read and the hold confirmed: put these tours in their slots. */
@@ -218,18 +221,9 @@ export function createSaveControls(
         }
         if (saves.length === 0) return tell(t('backup.fileNone'), 'warn');
         const fmt = formatter(getSession().settings.units);
-        const slots = saves
-          .map(({ slot, save }) =>
-            t('backup.fileSlot', {
-              n: slot,
-              well: wellName(save.well),
-              depth: `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`,
-            }),
-          )
-          .join(', ');
         pending = saves;
         restore.hidden = false;
-        tell(t('backup.fileHolds', { slots }), 'ok');
+        tell(t('backup.fileHolds', { slots: slotLines(saves, fmt) }) + hereLine(saves, hooks.allSlots(), fmt), 'ok');
       },
       (err: unknown) => tell(err instanceof Error ? err.message : t('backup.fileNone'), 'warn'),
     );

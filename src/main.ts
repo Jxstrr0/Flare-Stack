@@ -367,7 +367,10 @@ async function boot(): Promise<void> {
       return cloudCopy(all.map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) })));
     },
     busy: () => !paused,
-    changed: () => cloudControls?.sync(),
+    changed: () => {
+      cloudControls?.sync();
+      if (title.shown) title.show(titleView());
+    },
     restoreOnly: ON_ITCH,
   });
 
@@ -504,6 +507,7 @@ async function boot(): Promise<void> {
     },
     /** What Copy save code copies: the player's own tour, never a daily or a school kick. */
     ownSave: () => ownSave() ?? toSave(session),
+    allSlots: () => allSlots(),
     onBackup(): Promise<FileResult> {
       const now = new Date();
       const codes = allSlots().map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) }));
@@ -551,7 +555,7 @@ async function boot(): Promise<void> {
       if (session.scene) return {};
       const saves: HTMLElement[] = [];
       if (CLOUD_LIVE) {
-        cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
+        cloudControls = createCloudControls(cloud, () => session, allSlots, (saves) => void hooks.onRestore(saves), holdButton);
         saves.push(cloudControls.root);
       }
       if (waiting) {
@@ -1062,7 +1066,7 @@ async function boot(): Promise<void> {
         : t('title.careerNew'),
       daily: !session.scene,
       dailyDetail: dailyDetail(),
-      savesDetail: aside ? t('slots.setAsideShort') : t('slots.slot', { n: slot }),
+      savesDetail: aside ? t('slots.setAsideShort') : cloud.error === 'newer' ? t('cloud.newer.short') : t('slots.slot', { n: slot }),
       news: newsFor(fresh),
     };
   }

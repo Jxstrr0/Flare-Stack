@@ -29,6 +29,17 @@ export function saveLine(save: SaveData, fmt: Formatter): string {
   return parts.join(', ');
 }
 
+/** "Slot 1 (well, depth, 6 wells drilled, $2,680,000), Slot 3 (...)". */
+export function slotLines(saves: { slot: SlotNo; save: SaveData }[], fmt: Formatter): string {
+  return saves.map(({ slot, save }) => t('backup.fileSlot', { n: slot, save: saveLine(save, fmt) })).join(', ');
+}
+
+/** What this phone has in the slots a copy would replace, said beside it (nothing if they're all empty). */
+export function hereLine(saves: { slot: SlotNo }[], here: SlotRecord[], fmt: Formatter): string {
+  const same = here.filter((h) => saves.some((s) => s.slot === h.slot));
+  return same.length === 0 ? '' : ` ${t('backup.here', { slots: slotLines(same, fmt) })}`;
+}
+
 /**
  * A tour put aside earlier that opens again, on the Saves page with a button
  * to bring it back (docs/SAVES.md, "A save that won't open").
