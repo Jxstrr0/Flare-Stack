@@ -640,6 +640,7 @@ export const en = {
   'update.ready': 'New version ready.',
   'news.title': 'New in {version}',
   'news.ok': 'Got it',
+  'news.quietTouches': 'Quick taps and holds no longer zoom the page or bring up the iPhone\u2019s magnifier.',
   'news.drillshipShop': 'A drillship is in the rig shop, from Rig manager: $28M, for four new ultra-deep wells in Grey Banks.',
   'news.drillshipShop2': 'She holds over the well on thrusters. If she drifts off, disconnect before the red ring.',
   'news.drillshipShop3': 'She has her own look, 226 m from bow to stern, and sails to the next well herself.',
