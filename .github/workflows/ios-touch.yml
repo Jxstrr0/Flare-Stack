@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [before, after]
+        build: [none, css, second, every]
     env:
       BUILD: ${{ matrix.build }}
     timeout-minutes: 40
@@ -23,20 +23,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - name: Build both
-        run: |
-          npm ci --ignore-scripts
-          npm run build && mv dist /tmp/after
-          git checkout -q origin/main -- src index.html && npm run build && mv dist /tmp/before
-          git checkout -q HEAD -- src index.html
       - name: Appium
         run: |
           mkdir /tmp/ap && cd /tmp/ap && npm init -y >/dev/null && npm i appium >/dev/null 2>&1
           npx appium driver install xcuitest 2>&1 | tail -2
       - name: Test
         run: |
-          (cd /tmp/before && python3 -m http.server 4181 >/dev/null 2>&1 &)
-          (cd /tmp/after && python3 -m http.server 4182 >/dev/null 2>&1 &)
+          (cd ios-control && python3 -m http.server 4181 >/dev/null 2>&1 &)
           (cd /tmp/ap && npx appium --log-level error > /tmp/appium.log 2>&1 &)
           sleep 15
           mkdir -p shots

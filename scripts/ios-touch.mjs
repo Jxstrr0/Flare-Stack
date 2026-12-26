@@ -51,43 +51,34 @@ async function open(url) {
   await js('window.__n={click:0,ptr:0,t:[]};addEventListener("click",e=>{__n.click++;__n.t.push([e.isTrusted,e.detail])},true);addEventListener("pointerdown",e=>{__n.ptr++;__n.last=[e.clientX,e.clientY]},true)');
 }
 async function step(name, f) { try { console.log(name, JSON.stringify(await f())); } catch (e) { console.log(name, 'ERROR', e.message); } }
-for (const [name, port] of [['before', 4181], ['after', 4182]].filter(([n]) => n === process.env.BUILD)) {
-  const U = `http://localhost:${port}/`;
-  console.log('=====', name);
-  const go = async (scene) => { await open(`${U}?scene=${scene}&gfx=flat`); await js('const b=[...document.querySelectorAll("button")].find(b=>/^Continue/.test(b.textContent)&&b.offsetParent); if(b) b.click()'); await wait(1200); };
-  const into = (sel, i = 0) => js('const e=[...document.querySelectorAll(arguments[0])].filter(e=>e.getClientRects().length)[arguments[1]]; if(e) e.scrollIntoView({block:"center"}); return !!e', sel, i);
-  await go('lateral');
-  off = { x: 0, y: 0 };
-  await touch([mv(200, 420), dn, p(40), up]); await wait(500);
-  const last = await js('return __n.last'); off = { x: 200 - last[0], y: 420 - last[1] };
-  console.log('offset', off);
-  const v = 'return [...document.querySelectorAll("[role=slider]")].map(e=>e.getAttribute("aria-valuenow")).join()';
-  // Double taps, many times, split by whether the second touch reached the page (this simulator drops some).
-  const sum = {}; const add = (k, z) => { sum[k] ??= [0, 0]; sum[k][1]++; if (z) sum[k][0]++; };
-  let clicks = 0, landed = 0;
-  for (const [scene, sel, i] of [['seaPlan', '.plan__step', 1], ['seaPlan', '.plan p', 1], ['lateral', '.gauge', 1], ['lateral', '.tab', 1]]) {
-    await go(scene);
-    for (let k = 0; k < 6; k++) await step(`tab: ${sel} ${k}`, async () => {
-      if ((await scale()) > 1.02) await go(scene);
-      await into(sel, i); const b = await box(sel, i);
-      await js('if(!window.__on){window.__on=1;addEventListener("touchstart",()=>__s++,true);addEventListener("click",()=>__k++,true)}window.__s=0;window.__k=0');
-      // Apple's own double tap, or two taps of ours that each start with a move (the second got lost without it).
-      const gap = k % 2 ? 'ours' : 'apple';
-      if (k % 2) await touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(60), up]);
-      else { await call('POST', `${S}/context`, { name: 'NATIVE_APP' }); await call('POST', `${S}/execute/sync`, { script: 'mobile: doubleTap', args: [{ x: Math.round(b.x + off.x), y: Math.round(b.y + off.y) }] }); }
-      await wait(1000);
-      const [seen, k2] = await js('return [__s,__k]'); const z = +(await scale()).toFixed(2);
-      add(`touches seen ${seen}`, z > 1.02); if (seen === 2 && sel !== '.plan p') { landed += 2; clicks += k2; }
-      return { gap, seen, clicks: k2, zoom: z };
-    });
-  }
-  console.log('page: zoomed [times, of]', JSON.stringify(sum), 'clicks', clicks, 'of', landed);
-  for (const [label, scene, sel, i] of [['step', 'seaPlan', '.plan__step', 1], ['nudge', 'lateral', '.fader__nudge--up', 0]]) for (let k = 0; k < 2; k++)
-    await step(`cab: hold ${label} ${k}`, async () => {
-      await go(scene); await into(sel, i); const b = await box(sel, i); const a = await js(v);
-      await js('window.__s=0;addEventListener("touchstart",()=>__s++,true)');
-      await shotsDuring(`${name}-${label}${k}`, () => touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(6000), up]));
-      return { seen: await js('return __s'), a, b: await js(v), zoom: await scale() };
-    });
-}
+const name = process.env.BUILD;
+const nat = async (script, args) => { await call('POST', `${S}/context`, { name: 'NATIVE_APP' }); return call('POST', `${S}/execute/sync`, { script, args: [args] }); };
+const load = async () => { await call('POST', `${S}/context`, { name: web }); await call('POST', `${S}/url`, { url: `http://localhost:4181/?m=${name}` }); await loaded(); await wait(700); };
+console.log('=====', name);
+await load(); off = { x: 0, y: 0 };
+await js('addEventListener("pointerdown",e=>window.at=[e.clientX,e.clientY],true)');
+await touch([mv(200, 420), dn, p(40), up]); await wait(500);
+const at = await js('return window.at'); off = { x: 200 - at[0], y: 420 - at[1] };
+console.log('offset', off);
+const totals = {};
+for (const sel of ['#para', '#btn']) for (const kind of ['apple', 'ours']) for (let k = 0; k < 6; k++) await step(`tab: ${sel} ${kind} ${k}`, async () => {
+  if ((await scale()) !== 1) await load();
+  const b = await box(sel); await js('s=0;c=0;log=[]'); 
+  if (kind === 'apple') await nat('mobile: doubleTap', { x: Math.round(b.x + off.x), y: Math.round(b.y + off.y) });
+  else await touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(60), up]);
+  await wait(900);
+  const [seen, clicks, log] = await js('return [s,c,log]'); const z = +(await scale()).toFixed(2);
+  const t = (totals[`${sel} ${kind}`] ??= { n: 0, zoomed: 0, seen: 0, clicks: 0 }); t.n++; t.zoomed += z > 1.02 ? 1 : 0; t.seen += seen; t.clicks += clicks;
+  return { seen, clicks, zoom: z, log: log.join(' ') };
+});
+console.log('page: totals', JSON.stringify(totals));
+await load();
+for (const sel of ['#para', '#btn']) for (let k = 0; k < 2; k++) await step(`cab: hold ${sel} ${k}`, async () => {
+  if ((await scale()) !== 1) await load();
+  const b = await box(sel); await js('s=0;log=[]');
+  await shotsDuring(`${name}${sel.slice(1)}${k}`, () => touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(6000), up]));
+  return { seen: await js('return s'), log: (await js('return log')).join(' ') };
+});
+const top = () => js('return scrollY');
+await step('page: swipes scroll', async () => { const a = await top(); await touch([mv(200, 600), dn, mv(200, 400, 250), up]); await wait(900); return [a, await top()]; });
 await call('DELETE', S).catch(() => {});
