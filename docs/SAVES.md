@@ -32,7 +32,8 @@ decoded on the phone only: never send, log or commit a player's code.
   a new tour on the Next well.
 - **Two tabs**: when another tab saves the tour (the `storage` event), this
   tab stops saving and its pause card offers "Load the newer save", so an
-  older copy never lands on top of a newer one.
+  older copy never lands on top of a newer one. On the start screen, the career
+  screen and a well report, which cover that card, the next tap loads it.
 
 ## Saves from when the game was called Doghouse
 

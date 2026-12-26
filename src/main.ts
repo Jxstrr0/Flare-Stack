@@ -1195,6 +1195,19 @@ async function boot(): Promise<void> {
     paused = true;
     screen.setElsewhere(true);
   });
+  // The pause card says so, but the start screen, the career screen and a
+  // finished well's report cover it, and what's done there would be lost:
+  // the next tap loads the newer save instead.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!elsewhere || !(title.shown || careerOpen || ended(session.tour))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      location.reload();
+    },
+    true,
+  );
 
   // Once the slots open: a save from before slots becomes slot 1's tour.
   void storeReady.then(async (opened) => {
