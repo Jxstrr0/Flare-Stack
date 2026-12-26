@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { blocksGesture, isSecondTap } from '../../src/ui/gestures';
+import { blocksGesture, isTap } from '../../src/ui/gestures';
 
 describe('phone gestures', () => {
   it('stops a touch long-press menu and a drag, but not in a text box or on the photo', () => {
@@ -19,11 +19,11 @@ describe('phone gestures', () => {
     expect(blocksGesture('contextmenu', false, 'mouse')).toBe(false);
   });
 
-  it('stops the magnifier on a touch right after a tap, but never a slow one or a pinch', () => {
-    expect(isSecondTap(1200, 1000, 1)).toBe(true);
-    expect(isSecondTap(1600, 1000, 1)).toBe(false);
-    expect(isSecondTap(1000, -Infinity, 1)).toBe(false);
-    expect(isSecondTap(1200, 1000, 2)).toBe(false);
+  it('clicks for a plain tap, but not a swipe, a hold, or a touch that stops a scroll', () => {
+    expect(isTap(3, 80, Infinity)).toBe(true);
+    expect(isTap(30, 80, Infinity)).toBe(false);
+    expect(isTap(3, 1200, Infinity)).toBe(false);
+    expect(isTap(3, 80, 16)).toBe(false);
   });
 
   it('stops the page bouncing in Safari too, which only listens to html', () => {

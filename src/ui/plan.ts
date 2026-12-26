@@ -26,7 +26,6 @@ import { canPutBack, type Session } from '../game/session';
 import { dailyPlan } from './daily';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { axisTicks, formatter } from './format';
-import { stopMagnifier } from './gestures';
 import { iceRoadLines, handHello, planView, safetyLine, seaLines, type PlanCard, type PlanView } from './planview';
 
 export interface PlanScreen {
@@ -214,7 +213,6 @@ export function createPlanScreen(hooks: { onSpud: (choices: PlanChoices) => void
     const lighter = el('button', { class: 'choice plan__step', type: 'button', 'aria-label': t('plan.mudSet.lighter') }, ['\u2212']);
     const heavier = el('button', { class: 'choice plan__step', type: 'button', 'aria-label': t('plan.mudSet.heavier') }, ['+']);
     const auto = el('button', { class: 'choice plan__auto', type: 'button' });
-    for (const b of [lighter, heavier]) stopMagnifier(b);
     lighter.addEventListener('click', () => step(-1));
     heavier.addEventListener('click', () => step(1));
     auto.addEventListener('click', () => setMud(i, null));

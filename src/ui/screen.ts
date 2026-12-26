@@ -63,7 +63,6 @@ import { countsWanted, setCountsOn } from '../game/analytics';
 import { el, setAttr, setData, setText, svg } from './dom';
 import { createFader, type Fader } from './fader';
 import { createGauge, type Gauge } from './gauge';
-import { stopMagnifier } from './gestures';
 import { GaugeHold } from './hold';
 import { TrendRecorder } from './trends';
 import { createTrendPanel } from './trendpanel';
@@ -634,7 +633,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       if (button.dataset.hold !== 'true') onFire();
     });
     button.addEventListener('contextmenu', (e) => e.preventDefault());
-    stopMagnifier(button);
     return button;
   };
   const press = (action: Action): void => {
@@ -1018,8 +1016,6 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const watchCircle = createWatchCircle();
   cab.root.append(watchCircle.root);
   cab.root.append(sceneFade, sceneCaption, skipScene);
-
-  for (const part of [readouts, cab.root, panel]) stopMagnifier(part);
 
   const root = el('main', { class: 'screen' }, [
     el('h1', { class: 'visually-hidden' }, [t('game.title')]),

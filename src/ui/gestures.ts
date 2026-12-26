@@ -6,14 +6,14 @@
 // the photo's thumbnail (Save image). A mouse's right click is left alone.
 //
 // Two more on the iPhone (Kelbo, 25 Dec 2026), both checked in a simulator:
-// - Double-tap zoom. Safari doesn't always obey the CSS that turns it off:
-//   quick taps on the tabs or the gauges still zoomed. So a second tap's
-//   touch is cancelled as it ends, and its click is sent from here instead.
+// - Double-tap zoom. Safari doesn't always obey the CSS that turns it off.
 // - The magnifier. Safari opens it on a tap followed by a hold, even over text
 //   that can't be selected (WebKit bug 296492, fixed in November 2026, so
 //   phones will have it for years). That is just what a thumb does on a nudge
-//   button: tap, tap, hold. Only cancelling the second touch as it lands
-//   stops it, and that is stopMagnifier.
+//   button: tap, tap, hold.
+// Both wait for a first tap, and waiting to cancel the second touch is too
+// late: Safari doesn't always show it to the page. So in Safari every tap's
+// touch is cancelled as it ends, and its click is sent from here instead.
 
 /** Boxes to type in or pick from, where the phone's own touch behaviour stays. */
 const FIELDS = 'input, textarea, select, [contenteditable="true"]';
@@ -28,23 +28,19 @@ export function blocksGesture(kind: 'contextmenu' | 'dragstart', inKeptPlace: bo
   return true;
 }
 
-/** A touch this soon after a tap, ms, is the second half of a double tap. */
-const SECOND_TAP_MS = 400;
+/** Where a tap is left to the phone: typing, sliders, links. */
+const NATIVE = `${FIELDS}, label, a`;
 /** A finger that moved further than this, px, was swiping, not tapping. */
 const TAP_SLOP_PX = 10;
-/** A touch held longer than this, ms, was a hold: the phone sends no click for it either. */
-const CLICK_MS = 700;
-/** Where even a second tap is left to the phone: typing, sliders, links. */
-const NATIVE = `${FIELDS}, a`;
+/** A touch held longer than this, ms, was a hold, and the phone decides if it clicks. */
+const TAP_MS = 700;
+/** A touch this soon after the page last moved, ms, only stops the scroll and must not press anything. */
+const SCROLL_STOP_MS = 100;
 
-/** True when a touch follows a tap closely enough to zoom or open the magnifier. Pure, for the tests. */
-export function isSecondTap(now: number, lastTapAt: number, fingers: number): boolean {
-  // Two fingers are a pinch, and pinch zoom stays.
-  return fingers === 1 && now - lastTapAt < SECOND_TAP_MS;
+/** True when a finger's touch was a plain tap. Pure, for the tests. */
+export function isTap(movedPx: number, heldMs: number, sinceScrollMs: number): boolean {
+  return movedPx <= TAP_SLOP_PX && heldMs <= TAP_MS && sinceScrollMs > SCROLL_STOP_MS;
 }
-
-/** The finger that is down now: where and when it landed, and whether it follows a tap. */
-let down: { id: number; x: number; y: number; at: number; second: boolean } | null = null;
 
 /** Stops the long-press menu, picture dragging and double-tap zoom across the page. */
 export function quietGestures(root: Document = document): void {
@@ -56,13 +52,24 @@ export function quietGestures(root: Document = document): void {
     });
   }
 
-  let lastTapAt = -Infinity;
-  // Capture, so stopMagnifier below already knows about this touch.
+  // Only Safari (and the iPhone's other browsers, which are Safari inside) has
+  // this event. Everywhere else the CSS is enough, so taps are left alone.
+  if ('GestureEvent' in window) sendTapsOurselves(root);
+}
+
+/** Cancels each tap's touch, so Safari never sees the first half of a double tap, and clicks for it. */
+function sendTapsOurselves(root: Document): void {
+  let down: { id: number; x: number; y: number; at: number; sinceScroll: number } | null = null;
+  let scrolledAt = -Infinity;
+  root.addEventListener('scroll', (e) => {
+    scrolledAt = e.timeStamp;
+  }, { capture: true, passive: true });
   root.addEventListener('touchstart', (e) => {
     const touch = e.changedTouches[0];
-    if (!touch) return;
-    const second = isSecondTap(e.timeStamp, lastTapAt, e.touches.length) && !(e.target as Element).closest(NATIVE);
-    down = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: e.timeStamp, second };
+    // Two fingers are a pinch, or a thumb on a fader and another on a button: the phone's own business.
+    down = touch && e.touches.length === 1
+      ? { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: e.timeStamp, sinceScroll: e.timeStamp - scrolledAt }
+      : null;
   }, { capture: true, passive: true });
   root.addEventListener('touchcancel', () => {
     down = null;
@@ -71,37 +78,19 @@ export function quietGestures(root: Document = document): void {
   root.addEventListener('touchend', (e) => {
     const touch = e.changedTouches[0];
     const was = down;
-    if (!touch || touch.identifier !== was?.id) return;
     down = null;
-    if (Math.hypot(touch.clientX - was.x, touch.clientY - was.y) > TAP_SLOP_PX) return;
-    lastTapAt = e.timeStamp;
-    if (!was.second || !e.cancelable) return;
+    if (!e.cancelable || !touch || touch.identifier !== was?.id) return;
+    if (!isTap(Math.hypot(touch.clientX - was.x, touch.clientY - was.y), e.timeStamp - was.at, was.sinceScroll)) return;
+    // A readout redrawn under the finger is no longer on the page: press what took its place.
+    const touched = e.target as Element;
+    const target = touched.isConnected ? touched : root.elementFromPoint(touch.clientX, touch.clientY);
+    if (!target || target.closest(NATIVE)) return;
     e.preventDefault();
-    const target = e.target as Element;
-    if (e.timeStamp - was.at > CLICK_MS || target.closest(':disabled')) return;
+    // Tapping away from a text box closes the keyboard, which a cancelled touch would not.
+    const typing = root.activeElement;
+    if (typing instanceof HTMLElement && typing.matches(FIELDS)) typing.blur();
+    if (target.closest(':disabled')) return;
     // detail 1, as from a finger: 0 would read as the keyboard (fader.ts).
     target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: touch.clientX, clientY: touch.clientY }));
-  }, { passive: false });
-}
-
-/** Something round this element can scroll, so a cancelled touch would lose a swipe. */
-function scrolls(from: Element): boolean {
-  for (let e: Element | null = from; e; e = e.parentElement) {
-    if (e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) continue;
-    if (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflow)) return true;
-  }
-  return false;
-}
-
-/**
- * Keeps the magnifier away from `root`: the cab and the buttons people tap
- * quickly or hold. Not the whole page, because the phone has to ask the page
- * before each scroll that starts on an element listened to like this.
- * Pointer events still arrive, so faders and holds work as ever.
- */
-export function stopMagnifier(root: HTMLElement): void {
-  root.addEventListener('touchstart', (e) => {
-    const target = e.target as Element;
-    if (down?.second && e.cancelable && (target.closest('button, [role="slider"]') || !scrolls(target))) e.preventDefault();
   }, { passive: false });
 }

@@ -6,6 +6,6 @@
 
 ## Status
 
-- [x] iPhone touch fixes (Kelbo, 25 Dec 2026): no double-tap zoom on the
-      screens that scroll, no magnifier on a tap then a hold in the cab, no
-      page bounce. Pinch zoom, text boxes and copying are unchanged
+- [x] iPhone touch fixes (Kelbo, 25 Dec 2026): no double-tap zoom, no
+      magnifier on a tap then a hold, no page bounce. Pinch zoom, text boxes
+      and copying are unchanged
