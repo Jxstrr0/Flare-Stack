@@ -196,6 +196,7 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
     case 'hsFt': // wave height offshore
     case 'limitFt':
     case 'offsetFt': // the drillship off the well
+    case 'ft':
       return f.full(f.depth, value);
     case 'ppg':
     case 'kmw':
@@ -210,6 +211,8 @@ export function radioValue(f: Formatter, name: string, value: number | string): 
     case 'target':
     case 'icp':
     case 'fcp':
+    case 'clf': // the choke line's friction, and the casing to start the kill at
+    case 'start':
       return f.full(f.pressure, value);
     case 'ftHr':
       return f.full(f.rate, value);
