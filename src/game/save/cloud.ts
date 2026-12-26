@@ -15,6 +15,10 @@
 // joined with "$" (cloudCopy): "FLR1:...$1$FLR1:...$3". The same tours a
 // backup file holds, in letters the Worker accepts.
 //
+// Two phones can share one cloud code (Restore makes them). So this phone looks
+// before it sends: a copy it didn't send itself is never replaced until the
+// player picks one of the two ('newer' below).
+//
 // The cloud code: 16 letters and numbers made on this phone (about 79 bits,
 // so nobody can guess one). It is the only key to the copy, so it lives in its
 // own storage key on this phone only (flarestack.cloud): never in a save, a
@@ -44,6 +48,8 @@ const KEEPALIVE_MAX = 60_000; // a keepalive request may carry about 64 KB at mo
 const MAX_TIME = 8.64e15;
 const QUIET_MS = 15_000; // quiet time before a copy goes up
 const RETRY_MS = 60_000;
+const LOOK_MS = 4 * 60_000; // while the tour runs, a look this often
+const FRESH_MS = 5 * 60_000; // a copy goes as the page closes only if a look went well this lately
 
 // ------------------------------------------------------------ the copy
 
@@ -116,7 +122,11 @@ export interface CloudState {
   last: number;
   /** Fingerprint of the last copy sent, so an unchanged copy isn't sent again. */
   fp: string;
+  /** Fingerprint of a copy on its way with no answer yet: the page may close before one comes. */
+  tryFp?: string;
 }
+
+const hex = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '');
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_TIME;
 
@@ -133,7 +143,8 @@ export function readCloudState(raw: string | null): CloudState {
     code: cleanCloudCode(r.code),
     on: r.on === true,
     last: num(r.last) ? r.last : 0,
-    fp: typeof r.fp === 'string' ? r.fp.replace(/[^0-9a-f]/g, '').slice(0, 32) : '',
+    fp: hex(r.fp),
+    ...(hex(r.tryFp) ? { tryFp: hex(r.tryFp) } : {}),
   };
 }
 
@@ -144,6 +155,13 @@ export function cloudAgo(at: number, now: number): string {
   if (m < 60) return t('cloud.when.min', { n: m });
   if (m < 24 * 60) return t('cloud.when.hours', { n: Math.round(m / 60) });
   return t('cloud.when.date', { date: new Date(at).toLocaleDateString('en-CA') });
+}
+
+/** The copy in the Worker's answer, or null if there isn't one in it. */
+function readFound(data: unknown): { copy: string; savedAt: number } | null {
+  const d = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  if (typeof d.code !== 'string' || !d.code) return null;
+  return { copy: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now() };
 }
 
 export type CloudFind = { ok: true; copy: string; savedAt: number } | { ok: false; reason: string };
@@ -170,8 +188,14 @@ export class Cloud {
   private sending = false;
   private dirty = false;
   private force = false;
-  /** '', 'offline', 'failed' or 'big' */
-  error: '' | 'offline' | 'failed' | 'big' = '';
+  /** When a look or a send last went well, ms. */
+  private lookedAt = 0;
+  /** When lookAhead last tried, ms. */
+  private triedAt = 0;
+  /** '', 'offline', 'failed', 'big', or 'newer': the copy online isn't this phone's, and the player hasn't picked yet. */
+  error: '' | 'offline' | 'failed' | 'big' | 'newer' = '';
+  /** The copy online, while `error` is 'newer'. */
+  there: { copy: string; savedAt: number } | null = null;
 
   constructor(private readonly o: CloudOptions) {
     if (typeof window !== 'undefined' && !o.restoreOnly) {
@@ -225,7 +249,7 @@ export class Cloud {
 
   /** The game just saved: a copy goes up once the tour is paused or the page hides. */
   soon(): void {
-    if (!this.state.on) return;
+    if (!this.state.on || this.error === 'newer') return;
     this.dirty = true;
     if (this.timer === undefined) this.timer = setTimeout(() => void this.send(false), QUIET_MS);
   }
@@ -234,6 +258,7 @@ export class Cloud {
     if (this.o.restoreOnly) return;
     this.state.on = on;
     this.error = '';
+    this.there = null;
     this.store();
     if (on) {
       this.dirty = true;
@@ -244,19 +269,71 @@ export class Cloud {
 
   /** "Back up now": send even an unchanged copy. */
   now(): void {
-    if (this.o.restoreOnly) return;
+    if (this.o.restoreOnly || this.error === 'newer') return;
     this.force = true;
     this.dirty = true;
     void this.send(false);
+  }
+
+  /** "Keep this phone's": the copy online was seen and may go. */
+  keepMine(): void {
+    if (!this.there) return;
+    this.state.fp = fingerprint(this.there.copy);
+    this.there = null;
+    this.error = '';
+    this.store();
+    this.now();
+    this.tell();
+  }
+
+  /**
+   * Looks at the copy online. True if a new one may replace it: there is none,
+   * this phone sent it, or it is the copy about to go (`fp`). Otherwise the
+   * player has to pick. Throws if the cloud didn't answer.
+   */
+  private async look(fp = ''): Promise<boolean> {
+    const c = this.state;
+    const code = c.code;
+    const r = await fetch(CLOUD_URL + code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error(`cloud ${r.status}`);
+      const found = readFound(await r.json());
+      if (!found) throw new Error('cloud: no copy in the answer');
+      // Switched off, or on another cloud code, while waiting: this answer is about nothing now.
+      if (this.state !== c || !c.on) return false;
+      const online = fingerprint(found.copy);
+      if (online !== c.fp && online !== c.tryFp && online !== fp) {
+        this.error = 'newer';
+        this.there = found;
+        return false;
+      }
+      if (online === c.tryFp) c.fp = online; // it did arrive
+    }
+    this.lookedAt = Date.now();
+    return this.state === c && c.on;
+  }
+
+  /** A quiet look while the tour runs, so a copy can go the moment the page closes. */
+  private lookAhead(): void {
+    const now = Date.now();
+    if (!this.state.code || now - this.lookedAt < LOOK_MS || now - this.triedAt < RETRY_MS) return;
+    this.triedAt = now;
+    // With no signal, the next one tries again.
+    void this.look()
+      .catch(() => false)
+      .then(() => {
+        if (this.error === 'newer') this.tell();
+      });
   }
 
   async send(leaving: boolean): Promise<void> {
     clearTimeout(this.timer);
     this.timer = undefined;
     const c = this.state;
-    if (!c.on || (!this.dirty && !this.force)) return;
+    if (!c.on || this.error === 'newer' || (!this.dirty && !this.force)) return;
     const busy = this.o.busy();
     if (!leaving && (this.sending || (busy && !this.force))) {
+      if (!this.sending) this.lookAhead();
       this.timer = setTimeout(() => void this.send(false), QUIET_MS);
       return;
     }
@@ -275,16 +352,22 @@ export class Cloud {
       this.dirty = false;
       return;
     }
-    if (leaving && copy.length > KEEPALIVE_MAX) return; // too big to go as the page closes: it goes next time
-    if (!c.code) {
-      c.code = newCloudCode();
-      this.store();
+    // Too big to go as the page closes, or no look lately (there's no time for
+    // one now): it goes next time, or in a moment if the page was only hidden.
+    if (leaving && (copy.length > KEEPALIVE_MAX || (c.code && Date.now() - this.lookedAt > FRESH_MS))) {
+      this.timer = setTimeout(() => void this.send(false), QUIET_MS);
+      return;
     }
+    const isNew = !c.code;
+    if (!c.code) c.code = newCloudCode();
     this.dirty = false;
     this.sending = true;
     const was = this.force;
     this.force = false;
     try {
+      if (!leaving && !isNew && !(await this.look(fp))) return;
+      c.tryFp = fp;
+      this.store();
       const r = await fetch(CLOUD_URL + c.code, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -299,6 +382,8 @@ export class Cloud {
       else {
         c.last = Date.now();
         c.fp = fp;
+        delete c.tryFp;
+        this.lookedAt = c.last;
         this.error = '';
         this.store();
       }
@@ -321,10 +406,8 @@ export class Cloud {
       const r = await fetch(CLOUD_URL + code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
       if (r.status === 404) return { ok: false, reason: t('cloud.notFound') };
       if (!r.ok) throw new Error(`cloud ${r.status}`);
-      const data: unknown = await r.json();
-      const d = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
-      if (typeof d.code !== 'string' || !d.code) return { ok: false, reason: t('cloud.unreadable') };
-      return { ok: true, copy: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now() };
+      const found = readFound(await r.json());
+      return found ? { ok: true, ...found } : { ok: false, reason: t('cloud.unreadable') };
     } catch {
       return { ok: false, reason: t(typeof navigator !== 'undefined' && navigator.onLine === false ? 'cloud.findOffline' : 'cloud.noAnswer') };
     }
@@ -338,6 +421,8 @@ export class Cloud {
     this.s = { code, on: true, last: savedAt, fp: fingerprint(copy) };
     this.dirty = false;
     this.error = '';
+    this.there = null;
+    this.lookedAt = Date.now();
     this.store();
     this.tell();
   }
@@ -349,6 +434,7 @@ export class Cloud {
     if (!c.on) return t(c.code ? 'cloud.status.offWithCode' : 'cloud.status.off');
     if (this.error === 'offline') return t('cloud.status.offline');
     if (this.error === 'big') return t('cloud.status.big');
+    if (this.error === 'newer') return t('cloud.status.newer');
     if (this.error) return t('cloud.status.failed');
     return c.last ? t('cloud.status.done', { when: cloudAgo(c.last, now) }) : t('cloud.status.soon');
   }

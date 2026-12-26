@@ -7,9 +7,11 @@ import { localSlotStore } from '../../src/game/save/slots';
 import { comeBack, dailyTour, inputsFrom, loadSettings, loadWorkingSave, newTour, spud, startCareer, takeOffer, toSave, TOUR_KEY } from '../../src/game/session';
 import { jobBoard } from '../../src/game/career';
 import { advance } from '../../src/sim/clock';
-import { wellById } from '../../src/sim/data';
+import { RIGS, useSavedWell, wellById, type RigId } from '../../src/sim/data';
+import type { KitId } from '../../src/sim/kit';
 import { defaultChoices } from '../../src/sim/plan';
-import { getWell } from '../../src/sim/tour';
+import { generateWell, TEMPLATES } from '../../src/sim/templates';
+import { createTour, getWell } from '../../src/sim/tour';
 import { opens, readSaveCode } from '../../src/ui/trial';
 
 // Saves that would stop the game (security round, 22 Dec 2026): each is made
@@ -58,6 +60,19 @@ describe('a save gets a trial run before it is played', () => {
     const c = career();
     for (const save of Object.values(c)) expect(opens(migrate(save))).toBe(true);
     expect(opens(migrate(copy(toSave(dailyTour(loadSettings(), '2026-12-22')))))).toBe(true);
+  });
+
+  it('a tour on any rig opens with the kit built into it (the Arctic rig has a mud chiller the shop never sells)', () => {
+    const free = newTour();
+    for (const rig of Object.keys(RIGS).filter((id) => id !== 'about') as RigId[]) {
+      const template = Object.values(TEMPLATES).flat().find((w) => w.rig === rig);
+      expect(template, rig).toBeDefined();
+      const well = generateWell(template!, 'kit');
+      useSavedWell(well);
+      const kit = ((RIGS[rig].comesWith ?? []) as KitId[]).map((id) => ({ id, secondHand: false }));
+      const tour = createTour(well.id, 'kit', undefined, kit);
+      expect(opens(migrate(copy(toSave({ ...free, tour })))), rig).toBe(true);
+    }
   });
 
   it('a save with a part missing is refused, not played', () => {

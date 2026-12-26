@@ -18,7 +18,7 @@ import upgrades from '../../src/data/upgrades.json';
 import { formatter } from '../../src/ui/format';
 import fleetTuning from '../../src/data/tuning/fleet.json';
 import { newCompany } from '../../src/game/company';
-import { crewVoicesFor, type Session } from '../../src/game/session';
+import { crewVoicesFor, newTour, sendOfferFor, takeOffer, type Session } from '../../src/game/session';
 
 /** A Rig manager with money, sitting in the jackup. */
 function manager(over: Partial<Career> = {}): Career {
@@ -61,6 +61,33 @@ function played(career: Career, hours = 60): WellResult {
     assisted: false,
   };
 }
+
+describe('the well in hand', () => {
+  it('is off the board while it is drilled, so a fleet rig can\u2019t drill the same hole for a second fee', () => {
+    const c = buyFleetRig(manager({ rig: 'heavy', rigSpent: RIGS.heavy.price, day: 300 }), 'heavy') as Career;
+    const offer = jobBoard(c).find((o) => !o.pad && playerCanDrill(c, o) && idleRigsFor(c, o).length > 0)!;
+    const session = { ...newTour(), career: c };
+    takeOffer(session, offer);
+    const uid = c.fleet[0]!.uid;
+    expect(sendOfferFor(session, offer, uid)).toBe('busy');
+    expect(session.career!.fleet[0]!.job).toBeNull();
+    const shown = careerView(session.career!, formatter('oilfield'), null, null, session.tour.wellId);
+    expect(shown.offers.map((o) => o.offer)).toEqual(jobBoard(c).filter((o) => o.wellSeed !== offer.wellSeed));
+    // Any other well can still go.
+    const other = jobBoard(c).find((o) => o.wellSeed !== offer.wellSeed && idleRigsFor(c, o).length > 0)!;
+    expect(sendOfferFor(session, other, uid)).toBeNull();
+  });
+
+  it('is the one the "Last well" line is about, whatever the fleet brought in', () => {
+    const c = buyFleetRig(manager({ rig: 'heavy', rigSpent: RIGS.heavy.price, day: 300 }), 'heavy') as Career;
+    const sent = sendOffer(c, jobBoard(c).find((o) => idleRigsFor(c, o).length > 0)!, c.fleet[0]!.uid) as Career;
+    for (let i = 0; i < 20; i++) {
+      const change = finishWell({ ...sent, seed: `mine-${i}` }, played(sent));
+      expect(change.well).toMatchObject({ wellId: 'played-0', profit: 200_000 });
+      expect(careerView(change.career, formatter('oilfield'), change).change).toMatch(/^Last well: \+\$200,000/);
+    }
+  });
+});
 
 describe('the fleet', () => {
   it('opens at Rig manager: two rigs, then three at 40 wells and reputation 85', () => {

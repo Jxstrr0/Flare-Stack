@@ -24,10 +24,11 @@ const WARNING_HOLD_MS = 12_000;
  * True while the crew's last warning keeps the radio strip (Kelbo, 22 Dec
  * 2026: tips hid gas and pressure warnings): every warning for its first
  * seconds, and danger for as long as it is the newest call. `sinceMs` is how
- * long ago it came in.
+ * long ago it came in. A lesson well's opening line (`opening`) goes before
+ * a warning, as it says what the warning is about, but never before danger.
  */
-export function crewFirst(urgency: Urgency, sinceMs: number, newest: boolean): boolean {
-  if (urgency === 'info') return false;
+export function crewFirst(urgency: Urgency, sinceMs: number, newest: boolean, opening = false): boolean {
+  if (urgency === 'info' || (opening && urgency === 'warn')) return false;
   return sinceMs < WARNING_HOLD_MS || (urgency === 'danger' && newest);
 }
 

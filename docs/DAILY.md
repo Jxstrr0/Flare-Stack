@@ -27,7 +27,10 @@ button.
 
 - **Play today's tour**: your own tour is kept (localStorage
   `flarestack.daily.home.v1`) and stays in its save slot untouched, then the
-  daily starts. Slots can't be switched during the daily.
+  daily starts. Slots can't be switched during the daily. A backup or a copied
+  save code made during it holds your own tour, and loading a daily's code never
+  replaces it. If storage is too full to keep it, it comes back from memory, or
+  from its slot after a reload.
 - **Back to my own tour** (also New tour, or opening the career): the daily,
   if unfinished, waits in `flarestack.daily.run.v1`, and your tour comes back.
   **Carry on with today's tour** picks the daily up where you left it. It

@@ -2,7 +2,7 @@
 // where it starts when it takes over, and the setting that turns it off.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { brakeInCharge, handleToMatch, inputsFrom, loadSettings, newTour } from '../../src/game/session';
+import { brakeInCharge, faderToMatch, handleToMatch, moveBrake, inputsFrom, loadSettings, newTour } from '../../src/game/session';
 import { feedFtPerSec } from '../../src/sim/hookload';
 import { edgeNow, step } from '../../src/sim/tour';
 
@@ -66,6 +66,40 @@ describe('the handle taking over', () => {
     for (let i = 0; i < 60; i++) step(session.tour, inputsFrom(session), 1);
     expect(session.tour.live.wobKlb).toBeGreaterThan(wob * 0.8);
     expect(session.tour.live.wobKlb).toBeLessThan(wob * 1.2);
+  });
+});
+
+describe('turning the phone back to the fader', () => {
+  /** Drilling at the fader's weight, then the phone turned on its side. */
+  function turned(mode?: 'connection') {
+    const session = practice();
+    for (let i = 0; i < 60; i++) step(session.tour, inputsFrom(session), 1);
+    for (let i = 0; mode && i < 5000 && session.tour.mode !== mode; i++) step(session.tour, inputsFrom(session), 1);
+    const before = session.faders.wob;
+    expect(before).toBeGreaterThan(0);
+    handleToMatch(session);
+    return { session, before };
+  }
+
+  it('keeps the weight the fader had when the crew had the string, so the bit goes back to work', () => {
+    const { session, before } = turned('connection');
+    expect(session.brake).toBe(0);
+    faderToMatch(session);
+    expect(session.faders.wob).toBe(before);
+    expect(session.brake).toBeUndefined();
+  });
+
+  it('hands over the weight the brake had on, and nothing when the player set it', () => {
+    const { session, before } = turned();
+    session.tour.live.wobKlb = 20;
+    faderToMatch(session);
+    expect(inputsFrom(session).wobKlb).toBe(20);
+    expect(session.faders.wob).toBeLessThan(before);
+    const set = turned().session;
+    moveBrake(set, 0);
+    set.tour.live.wobKlb = 0;
+    faderToMatch(set);
+    expect(set.faders.wob).toBe(0);
   });
 });
 

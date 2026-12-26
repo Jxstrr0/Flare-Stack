@@ -345,6 +345,8 @@ function heroNote(report: WellReport): string {
       : report.vsPar < 0
         ? t('report.underPar', { hours: num(off, 1) })
         : t('report.overPar', { hours: num(off, 1) });
+  const weather = report.weatherHours ?? 0;
+  if (weather >= 0.05) return t('report.heroNoteWeather', { hours, weather: num(weather, 1), par });
   return t('report.heroNote', { hours, par });
 }
 

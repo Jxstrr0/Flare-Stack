@@ -193,6 +193,41 @@ describe('the weight-up moment (driller\u2019s method)', () => {
   });
 });
 
+describe('a flow check or a shut in while a fader card is up', () => {
+  it.each(['pumps', 'rotary', 'weight'] as const)('the %s card comes back when the drilling does', (id) => {
+    for (const action of ['flowCheck', 'shutIn'] as const) {
+      const s = createTour('first', `guide-back-${id}`);
+      const g = createGuide(s)!;
+      const faders: Inputs = { ...STILL, gpm: id === 'pumps' ? 0 : 850, rpm: id === 'weight' ? 170 : 0 };
+      let shown = runUntilGuide(s, g, () => faders, 10);
+      // Up to the card, as the player does what each says.
+      while (shown && shown !== id) shown = runUntilGuide(s, g, () => faders, 10);
+      expect(g.showing).toBe(id);
+      expect(act(s, action)).toBe(true);
+      const back = { ...faders };
+      if (action === 'shutIn') Object.assign(faders, STILL); // the faders go down with the BOP
+      expect(runUntilGuide(s, g, () => faders, 1)).toBeNull();
+      expect(g.showing).toBeNull();
+      if (action === 'shutIn') {
+        expect(act(s, 'openUp')).toBe(true);
+        expect(runUntilGuide(s, g, () => faders, 10)).toBe('pumps');
+        Object.assign(faders, back);
+        if (id === 'pumps') g.showing = 'pumps';
+        else {
+          let next = runUntilGuide(s, g, () => faders, 10);
+          while (next && next !== id) next = runUntilGuide(s, g, () => faders, 10);
+        }
+      } else expect(runUntilGuide(s, g, () => faders, 60)).toBe(id);
+      expect(g.showing).toBe(id);
+      // Done for real, it stays done.
+      Object.assign(faders, DRILL);
+      for (let i = 0; i < 20; i++) advance(s, faders, 0.1, 'normal');
+      expect(clearDone(s, g, 0)).toBe(true);
+      expect(g.seen).toContain(id);
+    }
+  });
+});
+
 describe('the brake moment (landscape cab, milestone 9)', () => {
   it('takes the weight step\u2019s place, once the pumps and rotary are up', () => {
     const s = createTour('first', 'guide-brake');

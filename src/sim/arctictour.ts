@@ -127,7 +127,7 @@ export function strand(state: TourState): void {
   const a = state.arctic;
   if (!a || a.stranded) return;
   a.stranded = true;
-  say(state.radio, state.seconds, 'toolpush', 'radio.roadGone', 'danger', { ft: Math.round(state.holeDepthFt) }, 0);
+  say(state.radio, state.seconds, 'toolpush', 'radio.roadGone', 'danger', { ft: Math.round(state.shoe.ft) }, 0);
 }
 
 // ------------------------------------------------- the ground and the chiller

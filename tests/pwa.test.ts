@@ -6,6 +6,29 @@ import { CACHE_PREFIX, MUSIC_STORE, PACKS_STORE, SKIP_MESSAGE, coreFiles, packFo
 import kitPacks from '../src/data/rig/kit-packs.json';
 
 describe('service worker', () => {
+  it('takes the hashed files from the browser\u2019s own copy, and only the plain names afresh', async () => {
+    const source = serviceWorkerSource('b1', ['assets/index-abc12345.js', 'icons/icon-192.png']);
+    const asked: { url: string; cache: string }[] = [];
+    const on: Record<string, (e: { waitUntil(p: Promise<unknown>): void }) => void> = {};
+    const self = { registration: { scope: 'https://x.test/' }, location: { origin: 'https://x.test' }, addEventListener: (type: string, fn: (typeof on)[string]) => void (on[type] = fn) };
+    const caches = { open: async () => ({ add: async (r: { url: string; cache: string }) => void asked.push(r) }) };
+    class Req {
+      cache: string;
+      constructor(public url: string, init: { cache: string }) {
+        this.cache = init.cache;
+      }
+    }
+    new Function('self', 'caches', 'Request', 'URL', source)(self, caches, Req, URL);
+    let done: Promise<unknown> = Promise.resolve();
+    on.install!({ waitUntil: (p) => void (done = p) });
+    await done;
+    expect(asked.map((r) => [r.url, r.cache])).toEqual([
+      ['./', 'reload'],
+      ['assets/index-abc12345.js', 'default'],
+      ['icons/icon-192.png', 'reload'],
+    ]);
+  });
+
   it('keeps the shell on install, not the packs', () => {
     const files = coreFiles([
       'index.html',

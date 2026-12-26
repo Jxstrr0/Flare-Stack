@@ -36,7 +36,9 @@ import { formatter, num, readNumber } from './format';
 import {
   brakeInCharge,
   faderSteps,
+  faderToMatch,
   handleToMatch,
+  moveBrake,
   inputsFrom,
   positionsFor,
   rememberLevers,
@@ -137,6 +139,9 @@ export interface ScreenHooks {
   onSkipMove?: () => void;
   /** A pasted save code was loaded: replace the tour with it. */
   onLoadSave: (save: SaveData) => void;
+  /** The player's own tour, for Copy save code, and every slot's (savecode.ts). */
+  ownSave: () => SaveData;
+  allSlots: () => SlotRecord[];
   /** Save a backup file of every slot. */
   onBackup: () => Promise<FileResult>;
   /** A backup file's tours, to put in their slots. */
@@ -190,6 +195,8 @@ export interface ScreenHooks {
 
 /** Where the studio's groups go on the pause card (src/ui/menu.ts). */
 export interface PauseExtras {
+  /** On the Saves page, right after the slots (a tour put aside that can come back). */
+  aside?: HTMLElement;
   /** On the Saves page, after Backups (cloud backup). */
   saves?: HTMLElement[];
   /** The Daily tour page; no Daily tour row without it. */
@@ -591,7 +598,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     offMark: t('brake.offMark'),
     setMark: t('brake.setMark'),
     onChange: (v) => {
-      getSession().brake = v;
+      moveBrake(getSession(), v);
       hooks.onGuideDone();
     },
   });
@@ -766,7 +773,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const restartLabel = restart.querySelector('.action__label') as HTMLElement;
   const saveCode = createSaveControls(
     getSession,
-    { onLoad: hooks.onLoadSave, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
+    { onLoad: hooks.onLoadSave, ownSave: hooks.ownSave, allSlots: hooks.allSlots, onBackup: hooks.onBackup, onRestore: hooks.onRestore },
     actionButton,
   );
   const slots = createSlotControls(hooks.onSlot);
@@ -881,7 +888,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       pages: {
         newTour: [wellGroup, restart, restartNote, putBackButton, dailyInstead.button],
         startOver: [startOverNote, startOverButton],
-        saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
+        saves: [slots.root, ...(extras.aside ? [extras.aside] : []), saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily.root] : [],
         plan: [planPage.root],
         help: helpPage,
@@ -1117,6 +1124,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     closePages: () => menu.show(null),
     leftOff: () => {
       cameBack = true;
+      // The card may have been left scrolled down to its Main menu button: open it at Resume.
+      menu.root.scrollTop = 0;
+      resume.focus({ preventScroll: true });
     },
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
@@ -1150,7 +1160,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             const by = c.by ?? (c.steps ?? 0) / BRAKE_KEY_STEPS;
             const next = Math.min(1, Math.max(0, (session.brake ?? 0) + by));
             brake.set(next);
-            session.brake = next;
+            moveBrake(session, next);
             hooks.onGuideDone();
             return;
           }
@@ -1166,7 +1176,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         case 'setBrake':
           if (leverIs === 'brake' && layout === 'cab' && brake.root.dataset.disabled !== 'true') {
             brake.set(0);
-            session.brake = 0;
+            moveBrake(session, 0);
           }
           return;
         case 'toolface':
@@ -1215,10 +1225,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         handleToMatch(session);
         brake.set(session.brake ?? 0);
       } else if (!brakeOn && wasBrake) {
-        // Back to the fader: it picks up the weight the brake had on.
-        session.faders.wob = positionsFor(tour, { ...inputsFrom(session), wobKlb: tour.live.wobKlb }).wob;
+        faderToMatch(session);
         (faders.get('wob') as Fader).set(session.faders.wob);
-        delete session.brake;
       }
       if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
@@ -1346,7 +1354,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // A toolpush tip, while one is on, has the radio strip, unless the crew
       // has a warning to give (tips.ts crewFirst). Every call goes in the log.
       if (!view.radio) warned = null; // a new tour
-      const urgent = warned && crewFirst(warned.call.urgency, performance.now() - warned.atMs, warned.call.id === callSeen);
+      const urgent = warned && crewFirst(warned.call.urgency, performance.now() - warned.atMs, warned.call.id === callSeen, !!session.tips?.intro);
       const call = urgent && warned ? warned.call : view.radio;
       const tip = urgent ? null : tipView(session.tips, tour, settings.units);
       if ((tip?.key ?? null) !== tipShown) {

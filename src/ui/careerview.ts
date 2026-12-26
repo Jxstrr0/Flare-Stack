@@ -11,9 +11,11 @@ import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
   breakupWait,
+  iceRoadReputation,
   iceRoadWait,
   jobBoard,
   legendBoard,
+  offerWellId,
   kitPrice,
   pastBankLine,
   playerCanDrill,
@@ -28,6 +30,7 @@ import {
   UPGRADES,
   wellForOffer,
   type Career,
+  type WaitCost,
   type CareerChange,
   type CareerWell,
   type RankId,
@@ -252,9 +255,11 @@ export interface RigOfferView {
   note: string;
 }
 
-/** The career screen in words, in the player's units. `change` is the last well's, if one was just paid. */
-export function careerView(career: Career, f: Formatter, change: CareerChange | null = null, fitUid: number | null = null): CareerView {
-  const offers = jobBoard(career).map((offer) => offerCard(career, offer, f));
+/** The career screen in words, in the player's units. `change` is the last well's, if one was just paid; `wellInHand` is the well being drilled. */
+export function careerView(career: Career, f: Formatter, change: CareerChange | null = null, fitUid: number | null = null, wellInHand: string | null = null): CareerView {
+  const board = jobBoard(career);
+  // The well being drilled is off the board: a fleet rig can't be sent to it too. (A pad's stays: it can't be sent.)
+  const offers = board.filter((offer) => offer.pad || offerWellId(offer) !== wellInHand).map((offer) => offerCard(career, offer, f));
   const target = fitTarget(career, fitUid);
   const bankLine = career.money < 0;
   return {
@@ -270,7 +275,7 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
-    empty: offers.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : canTradeDown(career) ? 'career.board.emptyTrade' : 'career.board.empty') : null,
+    empty: board.length === 0 ? t(breakupOn(career.seed, career.day) ? 'career.board.emptyBreakup' : iceRoadWait(career) ? 'career.board.emptyIceRoad' : canTradeDown(career) ? 'career.board.emptyTrade' : 'career.board.empty') : null,
     map: careerMap(career),
     crew: crewCard(career, f, target),
     hands: handsCard(career),
@@ -393,25 +398,39 @@ function companyCard(career: Career, f: Formatter): CompanyCard | null {
   };
 }
 
+/** A wait's button: its price is everything the days cost, so nothing more comes off the bank. */
+function waitButton(label: 'career.breakup.wait' | 'career.iceRoad.wait', wait: WaitCost, f: Formatter): ShopButton {
+  const price = wait.dollars + wait.others;
+  return { label: t(label, { days: num(wait.days), money: f.money(price) }), price, affordable: true };
+}
+
+/** What of a wait's price isn't the player's own rig, or nothing when it all is. */
+function waitOthers(wait: WaitCost, f: Formatter): string {
+  return wait.others > 0 ? t('career.wait.others', { money: f.money(wait.others) }) : '';
+}
+
 /** Spring breakup on the career screen: the call a week ahead, or the bans and the Wait out button. */
 function breakupCard(career: Career, f: Formatter): CareerView['breakup'] {
   const on = breakupOn(career.seed, career.day);
   if (on) {
     const wait = breakupWait(career);
     return {
-      line: t('career.breakup.on', { date: dateText(on.to) }),
-      wait: wait ? { label: t('career.breakup.wait', { days: num(wait.days), money: f.money(wait.dollars) }), price: wait.dollars, affordable: true } : null,
+      line: [t('career.breakup.on', { date: dateText(on.to) }), wait ? waitOthers(wait, f) : ''].filter(Boolean).join(' '),
+      wait: wait ? waitButton('career.breakup.wait', wait, f) : null,
     };
   }
   // The Arctic rig with the ice road shut: the same wait, for the road's next opening.
   const ice = iceRoadWait(career);
   if (ice) {
     return {
-      line: t('career.iceRoad.shut', { date: dateText(career.day + ice.days) }),
-      wait: { label: t('career.iceRoad.wait', { days: num(ice.days), money: f.money(ice.dollars) }), price: ice.dollars, affordable: true },
+      line: [t('career.iceRoad.shut', { date: dateText(career.day + ice.days) }), waitOthers(ice, f)].filter(Boolean).join(' '),
+      wait: waitButton('career.iceRoad.wait', ice, f),
       waited: t('career.iceRoad.waited'),
     };
   }
+  // Too little reputation for any of the Arctic rig's wells: waiting wouldn't help, so say what would.
+  const needs = iceRoadReputation(career);
+  if (needs !== null) return { line: t('career.iceRoad.reputation', { need: num(needs), have: num(career.reputation) }), wait: null };
   const soon = breakupSoon(career.seed, career.day);
   return soon ? { line: t('career.breakup.soon', { date: dateText(soon.from) }), wait: null } : null;
 }
@@ -808,7 +827,8 @@ function changeLine(change: CareerChange, f: Formatter): string {
       ...(others > 0 ? [t(others === 1 ? 'career.change.fleetOne' : 'career.change.fleetMany', { n: num(others) })] : []),
     ].join(' ');
   }
-  const last = change.career.log[change.career.log.length - 1];
+  // The player's own well: the fleet's go in the log after it. (A call-out's change has only the fleet's.)
+  const last = change.well ?? change.career.log[change.career.log.length - 1];
   const profit = last?.profit ?? 0;
   const parts = [
     t('career.change', {

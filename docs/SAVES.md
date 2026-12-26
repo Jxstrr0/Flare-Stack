@@ -32,7 +32,8 @@ decoded on the phone only: never send, log or commit a player's code.
   a new tour on the Next well.
 - **Two tabs**: when another tab saves the tour (the `storage` event), this
   tab stops saving and its pause card offers "Load the newer save", so an
-  older copy never lands on top of a newer one.
+  older copy never lands on top of a newer one. On the start screen, the career
+  screen and a well report, which cover that card, the next tap loads it.
 
 ## Saves from when the game was called Doghouse
 
@@ -127,7 +128,10 @@ December 2026 security round:
 - A stored save that won't open is **put aside**, never written over
   (`aside.ts`: `flarestack.aside.tour`, and `flarestack.aside.slot.N` before a
   slot is written). The start screen and Saves say so. The tour comes back by
-  itself when an update can open it and nothing else has been played.
+  itself when an update can open it and nothing else has been played (no hour in
+  a well, no career with a well behind it: `worthKeeping`). Otherwise the Saves
+  page shows it with **Bring it back**: into an empty slot, or in exchange for
+  the tour being played, which is put aside instead.
 - If starting still throws, the tour is put aside and the page reloads once
   without it (the end of `src/main.ts`).
 
@@ -136,7 +140,7 @@ December 2026 security round:
 `src/game/save/safety.ts`, adapted from Lombard.
 
 - **Keep my storage:** once a tour reaches `progressSeconds`
-  (`src/data/tuning/save.json`, one game hour), the game asks the browser
+  (`src/data/tuning/save.json`, one game hour) or its career has a well behind it, the game asks the browser
   once a visit to keep its storage (`navigator.storage.persist()`). Chrome
   and Safari decide quietly; Firefox may ask the player. The Backups group
   says whether the browser promised.
@@ -147,6 +151,14 @@ December 2026 security round:
   slot. A file holding a single bare code goes in the paste box instead.
 - **Last backup:** copying a save code or saving a backup file counts.
   It's kept in localStorage `flarestack.backup.v1`.
+- **Cloud backup** (`src/game/save/cloud.ts`): two phones can share a cloud
+  code, so the game looks at the copy online before it sends one. A copy this
+  phone didn't send last stays, and nothing goes up until the player picks on
+  the Saves page: **Get the cloud's copy**, or **Hold to keep this phone's**.
+  A copy goes up as the page closes only if a look went well in the last five
+  minutes. While a tour runs it looks quietly every four.
+- **Which copy is ahead:** before a restore, the line lists each slot's well,
+  depth, wells handed over and money, for the copy and for this phone.
 - **Reminder:** once a career has `reminderWells` (3) wells handed over, and no backup for `backupReminderDays` (14),
   a quiet amber line shows at the top of the pause card. A cloud
   copy counts as a backup. In a browser on an iPhone or iPad it comes after

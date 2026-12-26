@@ -90,7 +90,7 @@ import {
   crewVoicesFor,
   dailyTour,
 } from './game/session';
-import { openSlotStore, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
+import { openSlotStore, SLOT_NUMBERS, switchSlot, type SlotNo, type SlotRecord, type SlotStore } from './game/save/slots';
 import { moveSavesIn } from './game/save/moved';
 import { encodeSaveCode } from './game/save/code';
 import {
@@ -99,6 +99,7 @@ import {
   backupReminderDue,
   backupText,
   hasProgress,
+  worthKeeping,
   worthReminder,
   keepStorage,
   lastBackupAt,
@@ -112,6 +113,7 @@ import { t, tDynamic } from './data/strings';
 import { migrate, type SaveData } from './game/save/migrations';
 import { dropAside, putAside, readAside } from './game/save/aside';
 import { opens } from './ui/trial';
+import { createAsideControls } from './ui/slots';
 import { addResult, dailyDate, dailyDateOf, dailyScore, HOME_KEY, keep, lineOf, loadKept, loadRecord, RUN_KEY, saveRecord } from './game/daily';
 import { board } from './game/board';
 import { createDailyControls, dailyLine, runWaiting } from './ui/daily';
@@ -208,6 +210,8 @@ async function boot(): Promise<void> {
   let session: Session;
   /** A stored tour that wouldn't open waits to one side: the start screen and Saves say so. */
   let aside = false;
+  /** One put aside earlier that opens again, but waits: another tour or career has been going since. The Saves page can bring it back. */
+  let waiting: SaveData | null = null;
   if (scene) session = sceneSession(scene, loadSettings());
   else {
     // The working copy in localStorage is the newest. Only without one (a
@@ -225,15 +229,16 @@ async function boot(): Promise<void> {
     if (record && !slotOpens) putAside('tour', JSON.stringify(record.save));
     let save = working ?? (slotOpens ? record.save : null);
     // A tour put aside before an update that can open it comes back, if nothing has been played since.
-    if (!save || !hasProgress(save.tour.seconds)) {
-      const back = comeBack();
-      if (back && opens(back)) {
+    const back = comeBack();
+    if (back && opens(back)) {
+      if (save && worthKeeping(save)) waiting = back;
+      else {
         save = back;
         dropAside('tour');
       }
     }
-    // Said only until the player has a tour going again.
-    aside = readAside('tour') !== null && !hasProgress(save?.tour.seconds ?? 0);
+    // One that still won't open is said only until the player has a tour going again.
+    aside = waiting !== null || (readAside('tour') !== null && !(save && worthKeeping(save)));
     session = save ? sessionFromSave(save, loadSettings()) : newTour(loadSettings());
   }
   // A resumed tour starts paused, so the player isn't dropped into it mid-kick.
@@ -273,16 +278,20 @@ async function boot(): Promise<void> {
     // Cloud backup (if switched on) sends every slot once the tour is paused.
     cloud.soon();
     // Once there's a tour worth keeping, ask the browser to keep our storage (once a visit).
-    if (hasProgress(session.tour.seconds)) void keepStorage();
+    if (worthKeeping(toSave(session))) void keepStorage();
   }
   // The other slots' tours as last read, so a backup file can be made the
   // moment it's tapped (the share sheet needs the tap, and a database read
   // in between can lose it).
   let otherSlots: SlotRecord[] = [];
+  /** The player's own tour: the one waiting during a daily tour or a Kill school run, otherwise the one on screen. */
+  function ownSave(): SaveData | null {
+    const save = school?.home ?? toSave(session);
+    return dailyDateOf(save.tour.wellId) === null ? save : keptSave(HOME_KEY);
+  }
   /** Every slot's tour: the others as stored, the one being played as it is now. */
   function allSlots(): SlotRecord[] {
-    // During a daily tour this slot's tour is the one the player left for it.
-    const mine = isDaily() ? keptSave(HOME_KEY) : toSave(session);
+    const mine = ownSave();
     const current: SlotRecord[] = mine ? [{ slot, savedAt: Date.now(), save: mine }] : [];
     return [...otherSlots, ...current].sort((a, b) => a.slot - b.slot);
   }
@@ -311,6 +320,30 @@ async function boot(): Promise<void> {
     storeSlot();
     mount();
   }
+  /**
+   * Brings back a tour put aside earlier: into an empty slot, or, with none
+   * empty, in place of the tour being played, which is put aside instead.
+   */
+  async function bringBack(controls: HTMLElement): Promise<void> {
+    if (!waiting || session.scene || elsewhere) return;
+    if (isDaily()) return screen.slotNote(t('daily.slotsWait'));
+    const back = waiting;
+    const filled = store ? (await store.list()).map((r) => r.slot) : [...SLOT_NUMBERS];
+    const empty = SLOT_NUMBERS.find((n) => n !== slot && !filled.includes(n));
+    if (store && empty) {
+      if (!(await store.put({ slot: empty, savedAt: Date.now(), save: back }))) return screen.slotNote(t('slots.switchFailed'));
+      dropAside('tour');
+      waiting = null;
+      aside = false;
+      controls.hidden = true;
+      await refreshSlots();
+      return screen.slotNote(t('slots.asideBack', { n: empty }));
+    }
+    const mine = snapshot(session);
+    if (!putAside('tour', JSON.stringify(mine))) return screen.slotNote(t('slots.switchFailed'));
+    waiting = mine;
+    replaceTour(sessionFromSave(back, session.settings));
+  }
   function pause(): void {
     paused = true;
     // The Longlight Passport's stamp (src/game/passport.ts), from the career.
@@ -324,15 +357,20 @@ async function boot(): Promise<void> {
   // every slot, only from the tab that holds the tour, and only once there's
   // a tour worth keeping; it waits while the clock runs.
   let cloudControls: CloudControls | null = null;
+  // One for every screen: it listens for the Supporter answer as long as the page is open.
+  const studio = createStudioControls(() => session);
   const cloud = new Cloud({
     copy: async () => {
       if (session.scene || elsewhere) return null;
       const all = allSlots();
-      if (!all.some((r) => hasProgress(r.save.tour.seconds))) return null;
+      if (!all.some((r) => worthKeeping(r.save))) return null;
       return cloudCopy(all.map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) })));
     },
     busy: () => !paused,
-    changed: () => cloudControls?.sync(),
+    changed: () => {
+      cloudControls?.sync();
+      if (title.shown) title.show(titleView());
+    },
     restoreOnly: ON_ITCH,
   });
 
@@ -454,17 +492,22 @@ async function boot(): Promise<void> {
     onLoadSave(save: SaveData): void {
       leaveSchool();
       // A code loaded during a daily tour replaces the player's own tour:
-      // the daily waits (if unfinished) and the left tour is let go.
+      // the daily waits (if unfinished) and the left tour is let go. A code
+      // that is itself a daily never replaces it: the player's own tour waits.
+      const daily = dailyDateOf(save.tour.wellId) !== null;
       if (isDaily() && !session.scene) {
         keep(RUN_KEY, ended(session.tour) ? null : snapshot(session));
-        keep(HOME_KEY, null);
-      }
+        if (!daily) keep(HOME_KEY, null);
+      } else if (daily && !session.scene) keep(HOME_KEY, snapshot(session));
       // A loaded code replaces the tour, like starting a new one, but stays
       // paused so the player can look before carrying on. A test scene stays
       // a scene, so it still never writes the player's save.
       replaceTour({ ...sessionFromSave(save, session.settings), ...(session.scene ? { scene: session.scene } : {}) });
       screen.saveLoaded(session);
     },
+    /** What Copy save code copies: the player's own tour, never a daily or a school kick. */
+    ownSave: () => ownSave() ?? toSave(session),
+    allSlots: () => allSlots(),
     onBackup(): Promise<FileResult> {
       const now = new Date();
       const codes = allSlots().map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) }));
@@ -512,13 +555,15 @@ async function boot(): Promise<void> {
       if (session.scene) return {};
       const saves: HTMLElement[] = [];
       if (CLOUD_LIVE) {
-        cloudControls = createCloudControls(cloud, () => session, (saves) => void hooks.onRestore(saves), holdButton);
+        cloudControls = createCloudControls(cloud, () => session, allSlots, (saves) => void hooks.onRestore(saves), holdButton);
         saves.push(cloudControls.root);
       }
+      const aside = waiting && createAsideControls(waiting, session.settings.units, () => aside && void bringBack(aside));
       return {
+        ...(aside ? { aside } : {}),
         saves,
         daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
-        about: [createStudioControls(() => session).root],
+        about: [studio.root],
       };
     },
     onPhoto(back: () => void): void {
@@ -737,7 +782,7 @@ async function boot(): Promise<void> {
     const verdict = buildReport(session.tour, settle(session.tour)).verdict;
     if (verdict === 'clean') sound.event('underPar');
     else if (verdict === 'writeUp') sound.event('writeUp');
-    const last = change.career.log[change.career.log.length - 1];
+    const last = change.well ?? change.career.log[change.career.log.length - 1];
     if (last && last.lostTime > 0) sound.event('lostTimeRecord');
     else if (change.promotedTo) sound.event('promotion');
     saveSession(session);
@@ -958,7 +1003,7 @@ async function boot(): Promise<void> {
     onSaves() {
       hideTitle();
       screen.openPage('saves', showTitle);
-      if (aside) screen.slotNote(t('slots.setAside'));
+      if (aside && !waiting) screen.slotNote(t('slots.setAside'));
     },
     onSettings() {
       hideTitle();
@@ -1019,7 +1064,7 @@ async function boot(): Promise<void> {
         : t('title.careerNew'),
       daily: !session.scene,
       dailyDetail: dailyDetail(),
-      savesDetail: aside ? t('slots.setAsideShort') : t('slots.slot', { n: slot }),
+      savesDetail: aside ? t('slots.setAsideShort') : cloud.error === 'newer' ? t('cloud.newer.short') : t('slots.slot', { n: slot }),
       news: newsFor(fresh),
     };
   }
@@ -1152,10 +1197,28 @@ async function boot(): Promise<void> {
     paused = true;
     screen.setElsewhere(true);
   });
+  // The pause card says so, but the start screen, the career screen and a
+  // finished well's report cover it, and what's done there would be lost:
+  // the next tap loads the newer save instead.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!elsewhere || !(title.shown || careerOpen || ended(session.tour))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      location.reload();
+    },
+    true,
+  );
 
   // Once the slots open: a save from before slots becomes slot 1's tour.
-  void storeReady.then((opened) => {
+  void storeReady.then(async (opened) => {
     store = opened;
+    // A daily tour with no tour kept for later (storage was full): the slot still has the player's own.
+    if (store && isDaily() && !keptSave(HOME_KEY)) {
+      const own = await store.get(slot);
+      if (own && opens(own.save) && isDaily()) keep(HOME_KEY, own.save);
+    }
     storeSlot();
     void refreshSlots();
   });

@@ -14,6 +14,7 @@
 import { t } from '../../data/strings';
 import saveTuning from '../../data/tuning/save.json';
 import { findCode } from './code';
+import type { SaveData } from './migrations';
 import { isSlotNo, type SlotNo } from './slots';
 
 /** When the player last copied a save code or saved a backup file, ms since 1970. */
@@ -87,6 +88,11 @@ export function markBackedUp(now: number): void {
 /** True once a tour has gone far enough to be worth keeping. */
 export function hasProgress(seconds: number): boolean {
   return seconds >= saveTuning.progressSeconds;
+}
+
+/** True for a save worth keeping: a tour with progress, or a career with a well behind it, however new the next well is. */
+export function worthKeeping(save: SaveData): boolean {
+  return hasProgress(save.tour.seconds) || (save.career !== null && (save.career.wellsDrilled > 0 || save.career.log.length > 0));
 }
 
 /** What appleMayClear reads of the browser. */

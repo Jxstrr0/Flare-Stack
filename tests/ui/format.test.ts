@@ -1,7 +1,9 @@
 // The units module: oilfield by default, metric for display only.
 
 import { describe, expect, it } from 'vitest';
+import type { RadioCall } from '../../src/sim/radio';
 import { formatter, num, radioValue, signed } from '../../src/ui/format';
+import { radioView } from '../../src/ui/view';
 
 describe('numbers', () => {
   it('use Canadian English separators and never show -0', () => {
@@ -61,5 +63,18 @@ describe('the metric switch', () => {
     expect(radioValue(f, 'ppg', 11.5)).toBe('1,378 kg/m³');
     expect(radioValue(formatter('oilfield'), 'pct', 25.4)).toBe('25%');
     expect(radioValue(f, 'name', 'shale')).toBe('shale');
+  });
+
+  it('gives a radio call\u2019s depth, pressure and volume their unit once, in the player\u2019s units', () => {
+    const say = (key: string, params: Record<string, number | string>, units: 'metric' | 'oilfield') =>
+      radioView({ id: 1, key, speaker: 'toolpush', urgency: 'warn', params, at: 0 } as unknown as RadioCall, formatter(units)).text;
+    expect(say('radio.chairStart', { rig: 'Sundog 12', ft: 4550 }, 'oilfield')).toContain('a sand at 4,550 ft with');
+    expect(say('radio.chairStart', { rig: 'Sundog 12', ft: 4550 }, 'metric')).toContain('a sand at 1,387 m with');
+    expect(say('radio.roadGone', { ft: 480 }, 'metric')).toContain('the shoe at 146 m and');
+    expect(say('radio.clfRead', { clf: 180, start: 640, spm: 30 }, 'oilfield')).toMatch(/is 180 psi\. .* casing at 640 psi, not/);
+    expect(say('radio.clfRead', { clf: 180, start: 640, spm: 30 }, 'metric')).not.toMatch(/psi| 640/);
+    expect(say('radio.clfSlow', { clf: 180, start: 640, spm: 20 }, 'metric')).toMatch(/casing at 4,4\d\d kPa\./);
+    expect(say('radio.riserUnloadDiverted', { bbl: 120 }, 'oilfield')).toMatch(/About 120(\.0)? bbl of mud/);
+    expect(say('radio.riserUnloadDiverted', { bbl: 120 }, 'metric')).not.toContain('bbl');
   });
 });

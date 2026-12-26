@@ -54,11 +54,18 @@ describe('back to drilling after a kill', () => {
   });
 
   it('falls back to the usual drilling settings after a reload', () => {
-    const session = newTour();
-    const usual = { ...session.faders };
-    Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0 });
-    resumeLevers(session);
-    expect(session.faders).toMatchObject({ wob: usual.wob, rotary: usual.rotary, pumps: usual.pumps });
+    // The guided first tour starts at nothing, but by the kill it has been drilling.
+    for (const well of ['first', 'practice'] as const) {
+      const session = newTour({ ...loadSettings(), well });
+      Object.assign(session.faders, { wob: 0, rotary: 0, pumps: 0 });
+      resumeLevers(session);
+      expect(inputsFrom(session), well).toMatchObject({ wobKlb: 35, rpm: 170, gpm: 850 });
+    }
+    // Shut in before any fader was up (no reload): they go back to nothing.
+    const early = newTour();
+    rememberLevers(early);
+    resumeLevers(early);
+    expect(inputsFrom(early)).toMatchObject({ wobKlb: 0, rpm: 0, gpm: 0 });
   });
 });
 

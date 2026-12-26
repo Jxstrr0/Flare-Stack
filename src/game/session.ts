@@ -15,7 +15,7 @@ import { kickReport } from '../sim/killtour';
 import { releaseFor } from '../sim/hookload';
 import { hasKit } from '../sim/kit';
 import { handVoices, ROLES, workingTraits } from './hands';
-import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, payRent, putBackJob, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { buyKit, buyRig, crewHires, crewStarsFor, crewVoiceSet, finishWell, hireCrew, newCareer, kitForOffer, offerWellId, payRent, putBackJob, quitPad, RANKS, takePad, waitForIceRoad, waitOutBreakup, wellForOffer, type Career, type CareerChange, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { buyFleetRig, chairWell, finishCallout, hireFleetCrew, leaveCallout, outfitFleetRig, sellFleetRig, sendOffer, sitIn, type FleetRefusal, type FleetResult } from './fleet';
 import { buildYard, dropSponsor, sponsor, type CompanyRefusal, type SponsorId } from './company';
 import { settle } from './economy';
@@ -111,6 +111,8 @@ export interface Session {
    * (handleToMatch).
    */
   brake?: number;
+  /** The player has moved the handle since it took over (moveBrake). Not saved. */
+  brakeMoved?: boolean;
   /** Why Skip last stopped, while the time control says so, and for how many more real seconds. Not saved. */
   skipStopped?: { stop: SkipStop; leftS: number };
   /**
@@ -146,7 +148,7 @@ export function rememberLevers(session: Session): void {
 
 /** Back to drilling: the levers go back to where they were at the shut in, the choke shut. */
 export function resumeLevers(session: Session): void {
-  const usual = startingFaders(session.tour);
+  const usual = startingFaders(session.tour, !session.beforeShutIn);
   const before = session.beforeShutIn ?? {};
   for (const id of ['wob', 'rotary', 'pumps'] as const) session.faders[id] = before[id] ?? usual[id];
   session.faders.choke = 0;
@@ -182,14 +184,17 @@ const DEFAULT_SETTINGS: Settings = {
   pace: 'steady',
 };
 
-/** Kick's usual drilling settings, as fader positions on the starter rig. */
-function startingFaders(tour: TourState): FaderPositions {
+/**
+ * Kick's usual drilling settings, as fader positions on the starter rig.
+ * `drilling` is a tour already under way: the guided well's too, past its lesson on the faders.
+ */
+function startingFaders(tour: TourState, drilling = false): FaderPositions {
   const well = getWell(tour.wellId);
   const rig = rigOf(tour);
   // A lesson well may start a fader where the lesson needs it (tuning/tutorial.json).
   // The guided first tour starts with nothing running: the toolpush has the
   // player bring up the pumps, the rotary and the weight one at a time (guide.ts).
-  const lesson = well.guide ? { wobKlb: 0, rpm: 0, gpm: 0 } : lessonFaders(well.tutorial?.lesson);
+  const lesson = well.guide && !drilling ? { wobKlb: 0, rpm: 0, gpm: 0 } : lessonFaders(well.tutorial?.lesson);
   return {
     wob: toPosition(lesson.wobKlb ?? 35, rig.wobKlb),
     rotary: toPosition(lesson.rpm ?? 170, rig.rpm),
@@ -219,6 +224,29 @@ export function handleToMatch(session: Session): void {
   const live = session.tour.live;
   const drilling = session.tour.mode === 'drilling' && live.wobKlb > 0 && live.ropFtHr > 0;
   session.brake = drilling ? releaseFor(live.ropFtHr / (edgeNow(session.tour)?.rate ?? 1) / 3600) : 0;
+  delete session.brakeMoved;
+}
+
+/** The player moves the brake handle. */
+export function moveBrake(session: Session, to: number): void {
+  session.brake = to;
+  session.brakeMoved = true;
+}
+
+/**
+ * Back to the fader (the phone turned upright, the weight picked for it): it
+ * picks up the weight the brake had on. With none on it goes to nothing only
+ * if the player set the brake; while the crew has the string, or the handle
+ * just wasn't touched, the fader keeps the weight it had, so the bit goes
+ * back to work when the crew is done.
+ */
+export function faderToMatch(session: Session): void {
+  const { tour } = session;
+  const setByHand = session.brake === 0 && session.brakeMoved === true;
+  if (tour.live.wobKlb > 0) session.faders.wob = positionsFor(tour, { ...inputsFrom(session), wobKlb: tour.live.wobKlb }).wob;
+  else if (setByHand) session.faders.wob = 0;
+  delete session.brake;
+  delete session.brakeMoved;
 }
 
 /**
@@ -530,6 +558,8 @@ export function setRigLookFor(session: Session, uid: number, look: RigLook): voi
 
 /** Sends a job board offer to a stacked fleet rig (Rig manager): its toolpush drills it off screen. */
 export function sendOfferFor(session: Session, offer: Offer, uid: number): FleetRefusal | null {
+  // The well in hand is one hole with one fee: the player's.
+  if (session.tour.wellId === offerWellId(offer)) return 'busy';
   return changeCareer(session, (career) => sendOffer(career, offer, uid));
 }
 

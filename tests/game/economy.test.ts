@@ -9,6 +9,7 @@ import { forgetSavedWells, useSavedWell, WELLS } from '../../src/sim/data';
 import legendTuning from '../../src/data/tuning/legends.json';
 import { dayworkPay, defaultChoices, makePlan, parFor, parProfit, rigHourDollars, type ContractType } from '../../src/sim/plan';
 import { createPath } from '../../src/sim/path';
+import { generateWell, templateById } from '../../src/sim/templates';
 import { createTour, type TourState } from '../../src/sim/tour';
 import { RIGS } from '../../src/sim/data';
 import type { KickRecord } from '../../src/sim/kill';
@@ -244,5 +245,19 @@ describe('weather days offshore (docs/rules/GREYBANKS.md, section 4)', () => {
     }
     // Daywork already pays every weather hour, so no clause there.
     expect(settle(withWeather('daywork', 72)).standby).toBe(0);
+  });
+});
+
+describe('daywork on a heavier mud pick', () => {
+  it('is paid to the hours of the operator\u2019s own mud, so a pick nobody mixes earns nothing', () => {
+    const well = generateWell(templateById('ossara-03')!, 'mud');
+    const choices = { ...defaultChoices(well), contract: 'daywork' as const };
+    const plain = makePlan(well, choices);
+    const heavy = makePlan(well, { ...choices, mudPpg: [null, ...well.casingPoints.map(() => 16)] });
+    expect(heavy.parHours).toBeGreaterThan(plain.parHours * 1.05);
+    for (const worked of [plain.parHours * 0.9, plain.parHours * 1.1]) {
+      const pay = (plan: typeof plain) => dayworkPay(well, plan, { worked, weatherHours: 0, clean: true });
+      expect(pay(heavy)).toEqual(pay(plain));
+    }
   });
 });

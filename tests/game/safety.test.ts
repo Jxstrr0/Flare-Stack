@@ -1,6 +1,7 @@
 // Save safety: backup files that round-trip every slot, the quiet reminder,
 // and asking the browser to keep storage once (never crashing without it).
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeSaveCode, encodeSaveCode } from '../../src/game/save/code';
 import {
@@ -10,6 +11,7 @@ import {
   backupReminderDue,
   backupText,
   hasProgress,
+  worthKeeping,
   worthReminder,
   keepStorage,
   lastBackupAt,
@@ -17,12 +19,35 @@ import {
   readBackupText,
   storageKept,
 } from '../../src/game/save/safety';
+import { migrate, type SaveData } from '../../src/game/save/migrations';
+import { formatter } from '../../src/ui/format';
+import { saveLine } from '../../src/ui/slots';
 import { newTour, toSave } from '../../src/game/session';
 import saveTuning from '../../src/data/tuning/save.json';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('what is worth keeping', () => {
+  const fixture = (): SaveData => migrate(JSON.parse(readFileSync(new URL('../fixtures/saves/v25.json', import.meta.url), 'utf8')));
+
+  it('counts a career with wells behind it, however new its next well is', () => {
+    const save = fixture();
+    save.tour.seconds = 0;
+    expect(worthKeeping(save)).toBe(true);
+    expect(worthKeeping({ ...save, career: null })).toBe(false);
+    expect(worthKeeping(toSave(newTour()))).toBe(false);
+  });
+
+  it('says which career a save holds: its wells and money, not only this well\u2019s depth', () => {
+    const save = fixture();
+    const line = saveLine(save, formatter('oilfield'));
+    expect(line).toContain(`${save.career!.wellsDrilled} wells handed over`);
+    expect(line).toContain(formatter('oilfield').money(save.career!.money));
+    expect(saveLine({ ...save, career: null }, formatter('oilfield'))).not.toContain('handed over');
+  });
+});
 
 function fakeStorage(): Storage {
   const data = new Map<string, string>();

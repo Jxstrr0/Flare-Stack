@@ -87,6 +87,9 @@ describe('the ice road', () => {
     for (let i = 0; i < 4000 && tour.mode !== 'done'; i++) step(tour, DRILL, 1);
     expect(tour.mode).toBe('done');
     expect(tour.arctic!.stranded).toBe(true);
+    // Cemented back to the shoe, not the bottom of the hole.
+    expect(tour.radio.calls.find((c) => c.key === 'radio.roadGone')?.params.ft).toBe(Math.round(tour.shoe.ft));
+    expect(tour.shoe.ft).toBeLessThan(tour.holeDepthFt);
     // It went at the deadline: an hour in.
     expect(tour.seconds).toBeGreaterThanOrEqual(3600);
     expect(tour.seconds).toBeLessThan(3602);

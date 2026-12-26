@@ -6,6 +6,8 @@ import { settle } from '../../src/game/economy';
 import { buildReport, shareFileName } from '../../src/game/report';
 import type { KickRecord } from '../../src/sim/kill';
 import { createPath } from '../../src/sim/path';
+import { generateWell, templateById } from '../../src/sim/templates';
+import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { act, createTour, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { formatter } from '../../src/ui/format';
 import { reportView, type ReportView } from '../../src/ui/report';
@@ -72,6 +74,27 @@ describe('the well report', () => {
     expect(r.parHours).toBe(s.plan.parHours);
     expect(r.vsPar).toBeLessThan(0);
     expect(r.assisted).toBe(false);
+  });
+
+  it('leaves daywork\u2019s hours waiting on weather out of par, as the pay does', () => {
+    const well = generateWell(templateById('greybanks-01')!, 'weather');
+    useSavedWell(well);
+    const s = createTour(well.id, 'weather');
+    s.plan = { ...s.plan, contract: 'daywork' };
+    s.mode = 'done';
+    s.holeDepthFt = well.tdFt;
+    s.seconds = (s.plan.parHours + 10) * 3600;
+    s.sea!.waitSeconds = 20 * 3600;
+    const r = report(s);
+    expect(r.settlement.early).toBeGreaterThan(0);
+    expect(r.vsPar).toBeCloseTo(-10);
+    expect(r.verdict).toBe('clean');
+    const note = reportView(r, formatter('oilfield')).heroNote;
+    expect(note).toMatch(/ 20\.0 h of it waiting on weather, 10\.0 h under par$/);
+    // On footage the hours are Sundog's own.
+    s.plan = { ...s.plan, contract: 'footage' };
+    expect(report(s).vsPar).toBeCloseTo(10);
+    forgetSavedWells();
   });
 
   it('marks a well with a write-up kick', () => {

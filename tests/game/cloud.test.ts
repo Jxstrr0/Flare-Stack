@@ -133,3 +133,160 @@ describe('sending', () => {
     expect(cloud.status(Date.now())).toContain('itch');
   });
 });
+
+describe('two phones on one cloud code', () => {
+  const CODE = 'K7QF2MXP9WCDHT4R';
+  /** The copy online, and what was asked of it. */
+  let online: { code: string; savedAt: number } | null = null;
+  let asked: string[] = [];
+  let answers = true;
+  /** The storage of the phone in hand. */
+  let phone = new Map<string, string>();
+
+  beforeEach(() => {
+    online = null;
+    asked = [];
+    answers = true;
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 26, 12) });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => phone.get(k) ?? null, setItem: (k: string, v: string) => void phone.set(k, v) });
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      asked.push(init?.method ?? 'GET');
+      if (!answers) throw new Error('no signal');
+      if (init?.method === 'PUT') {
+        online = JSON.parse(String(init.body)) as typeof online;
+        return new Response('{}', { status: 200 });
+      }
+      return online ? new Response(JSON.stringify(online), { status: 200 }) : new Response('{}', { status: 404 });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Opens the game on a phone that holds `tour`. */
+  const open = (storage: Map<string, string>, tour: string, busy = false): Cloud => {
+    phone = storage;
+    return new Cloud({ copy: async () => `FLR1:${tour}.a$1`, busy: () => busy });
+  };
+  const onCode = (last: string): Map<string, string> => {
+    const storage = new Map<string, string>();
+    phone = storage;
+    new Cloud({ copy: async () => null, busy: () => false }).adopt(CODE, 1, `FLR1:${last}.a$1`);
+    return storage;
+  };
+  const wentUp = (): string | undefined => online?.code;
+
+  it('never replaces a copy this phone did not send, and says so', async () => {
+    const old = onCode('one');
+    online = { code: 'FLR1:six.a$1', savedAt: 5 };
+    const cloud = open(old, 'two');
+    cloud.soon();
+    await cloud.send(false);
+    expect(wentUp()).toBe('FLR1:six.a$1');
+    expect(asked).toEqual(['GET']);
+    expect(cloud.error).toBe('newer');
+    expect(cloud.there?.copy).toBe('FLR1:six.a$1');
+    expect(cloud.status(Date.now())).toContain('until you pick');
+    // Nothing sends it later either: not a pause, Back up now, or the page closing.
+    cloud.soon();
+    cloud.now();
+    await cloud.send(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(asked).toEqual(['GET']);
+  });
+
+  it('sends as before when the copy online is its own, or there is none', async () => {
+    const mine = onCode('one');
+    online = { code: 'FLR1:one.a$1', savedAt: 5 };
+    const cloud = open(mine, 'two');
+    cloud.soon();
+    await cloud.send(false);
+    expect(wentUp()).toBe('FLR1:two.a$1');
+    online = null;
+    cloud.now();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wentUp()).toBe('FLR1:two.a$1');
+    expect(cloud.error).toBe('');
+  });
+
+  it('knows a copy that went as the page closed, though no answer came', async () => {
+    const mine = onCode('one');
+    online = { code: 'FLR1:one.a$1', savedAt: 5 };
+    // It reaches the cloud, and the page is gone before the answer.
+    const cloud = open(mine, 'two', true);
+    cloud.soon();
+    await cloud.send(false); // playing: the quiet look
+    await vi.advanceTimersByTimeAsync(0);
+    const put = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      void put(url, init);
+      return new Promise(() => {});
+    });
+    void cloud.send(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wentUp()).toBe('FLR1:two.a$1');
+    vi.stubGlobal('fetch', put);
+    const next = open(mine, 'three');
+    next.soon();
+    await next.send(false);
+    expect(next.error).toBe('');
+    expect(wentUp()).toBe('FLR1:three.a$1');
+    expect(readCloudState(mine.get(CLOUD_KEY)!).tryFp).toBeUndefined();
+  });
+
+  it('sends as the page closes only when a look went well lately', async () => {
+    const old = onCode('one');
+    online = { code: 'FLR1:six.a$1', savedAt: 5 };
+    const cloud = open(old, 'two', true);
+    cloud.soon();
+    await cloud.send(true);
+    expect(asked).toEqual([]);
+    // Playing, the quiet look finds the other phone's copy first.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(cloud.error).toBe('newer');
+    await cloud.send(true);
+    expect(wentUp()).toBe('FLR1:six.a$1');
+  });
+
+  it('takes no answer as a failed backup, never as a yes', async () => {
+    const old = onCode('one');
+    online = { code: 'FLR1:six.a$1', savedAt: 5 };
+    answers = false;
+    const cloud = open(old, 'two');
+    cloud.soon();
+    await cloud.send(false);
+    expect(cloud.error).toBe('failed');
+    expect(asked).toEqual(['GET']);
+    answers = true;
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(cloud.error).toBe('newer');
+  });
+
+  it('keeps this phone\u2019s when the player says so, unless yet another copy came', async () => {
+    const old = onCode('one');
+    online = { code: 'FLR1:six.a$1', savedAt: 5 };
+    const cloud = open(old, 'two');
+    cloud.soon();
+    await cloud.send(false);
+    online = { code: 'FLR1:seven.a$1', savedAt: 6 };
+    cloud.keepMine();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cloud.there?.copy).toBe('FLR1:seven.a$1');
+    cloud.keepMine();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wentUp()).toBe('FLR1:two.a$1');
+    expect(cloud.error).toBe('');
+  });
+
+  it('is settled by restoring the copy', async () => {
+    const old = onCode('one');
+    online = { code: 'FLR1:six.a$1', savedAt: 5 };
+    const cloud = open(old, 'two');
+    cloud.soon();
+    await cloud.send(false);
+    cloud.adopt(CODE, 5, 'FLR1:six.a$1');
+    expect(cloud.error).toBe('');
+    expect(cloud.there).toBeNull();
+  });
+});

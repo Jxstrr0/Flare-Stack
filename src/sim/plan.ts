@@ -579,14 +579,19 @@ const operatorHoursOf = new WeakMap<TourPlan, number>();
 /**
  * Par hours as the operator counts them on daywork: the hours paid with the
  * markup, at most, and the mark the early bonus is measured from. A plan
- * slower than the operator's own (more casing strings, a slower bit) gets the
+ * slower than the operator's own (more casing strings, a slower bit, heavier mud) gets the
  * operator's par hours, so it never earns marked-up hours or an early bonus.
  * Kept per plan, as the settlement asks for it often.
  */
 export function dayworkParHours(well: WellSpec, plan: TourPlan): number {
   let hours = operatorHoursOf.get(plan);
   if (hours === undefined) {
-    const operators = operatorsPar(well, plan).hours;
+    let operators = operatorsPar(well, plan).hours;
+    if (plan.mudPpg) {
+      // Mud picked heavier drills slower on paper, but the driller never has to mix it.
+      const { mudPpg: _picked, ...ownMud } = plan;
+      operators = Math.min(operators, operatorsPar(well, ownMud).hours);
+    }
     // Par worked out afresh: a well under way may have been planned on an older version's par.
     hours = parFor(well, plan).hours > operators + 1e-9 ? Math.min(plan.parHours, operators) : plan.parHours;
     operatorHoursOf.set(plan, hours);

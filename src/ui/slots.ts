@@ -8,13 +8,50 @@ import { t } from '../data/strings';
 import { wellName } from '../game/wellname';
 import { SLOT_NUMBERS, type SlotNo, type SlotRecord } from '../game/save/slots';
 import { el, setAttr, setText } from './dom';
-import { formatter, type Units } from './format';
+import type { SaveData } from '../game/save/migrations';
+import { formatter, type Formatter, type Units } from './format';
 
 export interface SlotControls {
   root: HTMLElement;
   show(records: SlotRecord[], active: SlotNo, units: Units, now: number): void;
   /** A line under the slots (a switch that couldn't save), or null to clear it. */
   note(text: string | null): void;
+}
+
+/** What a save holds, in a few words: its well and depth, then the career's wells and money. */
+export function saveLine(save: SaveData, fmt: Formatter): string {
+  const parts = [wellName(save.well), `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`];
+  const career = save.career;
+  if (career) {
+    const wells = career.wellsDrilled;
+    parts.push(t(wells === 1 ? 'slots.wellsOne' : 'slots.wells', { n: wells }), fmt.money(career.money));
+  }
+  return parts.join(', ');
+}
+
+/** "Slot 1 (well, depth, 6 wells handed over, $2,680,000), Slot 3 (...)". */
+export function slotLines(saves: { slot: SlotNo; save: SaveData }[], fmt: Formatter): string {
+  return saves.map(({ slot, save }) => t('backup.fileSlot', { n: slot, save: saveLine(save, fmt) })).join(', ');
+}
+
+/** What this phone has in the slots a copy would replace, said beside it (nothing if they're all empty). */
+export function hereLine(saves: { slot: SlotNo }[], here: SlotRecord[], fmt: Formatter): string {
+  const same = here.filter((h) => saves.some((s) => s.slot === h.slot));
+  return same.length === 0 ? '' : ` ${t('backup.here', { slots: slotLines(same, fmt) })}`;
+}
+
+/**
+ * A tour put aside earlier that opens again, on the Saves page with a button
+ * to bring it back (docs/SAVES.md, "A save that won't open").
+ */
+export function createAsideControls(save: SaveData, units: Units, onBring: () => void): HTMLElement {
+  const bring = el('button', { class: 'choice', type: 'button' }, [t('slots.asideBring')]);
+  bring.addEventListener('click', onBring);
+  return el('div', { class: 'choices', role: 'group', 'aria-label': t('slots.asideTitle') }, [
+    el('span', { class: 'choices__label' }, [t('slots.asideTitle')]),
+    el('p', { class: 'overlay__fine' }, [t('slots.asideNote', { save: saveLine(save, formatter(units)) })]),
+    bring,
+  ]);
 }
 
 /** "just now", "12 min ago", "3 hr ago", "2 days ago". */

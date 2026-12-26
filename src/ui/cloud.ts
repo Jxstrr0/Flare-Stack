@@ -6,17 +6,21 @@
 // it down; typed into "Restore from the cloud" on another phone, it brings
 // the slots back after the same hold as a backup file. Every slot in a copy
 // goes through the save code's own checks before anything is replaced.
+//
+// When the copy online isn't the one this phone sent (another phone uses the
+// same cloud code), nothing goes up until the player picks: both careers show,
+// with Get the cloud's copy and Hold to keep this phone's.
 
 import { t } from '../data/strings';
-import { wellName } from '../game/wellname';
 import { SaveCodeError } from '../game/save/code';
 import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
 import { readCloudCopy, showCloudCode, type Cloud } from '../game/save/cloud';
-import type { SlotNo } from '../game/save/slots';
+import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText } from './dom';
 import { formatter } from './format';
+import { hereLine, slotLines } from './slots';
 
 export interface CloudControls {
   root: HTMLElement;
@@ -24,9 +28,29 @@ export interface CloudControls {
   sync(): void;
 }
 
+/** When a copy was saved: the time too, if that was today. */
+export function savedWhen(at: number, now: number): string {
+  const date = new Date(at);
+  if (date.toDateString() !== new Date(now).toDateString()) return date.toLocaleDateString('en-CA');
+  return t('cloud.savedToday', { time: date.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) });
+}
+
+/** The tours in a cloud copy, each through its save checks. Throws with the reason, and the slot it was in. */
+function readSaves(copy: string): { slot: SlotNo; save: SaveData }[] {
+  return readCloudCopy(copy).map(({ slot, code }) => {
+    try {
+      return { slot, save: readSaveCode(code) };
+    } catch (err) {
+      const why = err instanceof SaveCodeError ? err.message : t('save.error.invalid');
+      throw new Error(t('backup.fileBad', { n: slot, why }));
+    }
+  });
+}
+
 export function createCloudControls(
   cloud: Cloud,
   getSession: () => Session,
+  getSlots: () => SlotRecord[],
   onRestore: (saves: { slot: SlotNo; save: SaveData }[]) => void,
   holdButton: (id: string, onFire: () => void) => HTMLButtonElement,
 ): CloudControls {
@@ -77,31 +101,49 @@ export function createCloudControls(
     tell(t('cloud.finding'), 'ok');
     void cloud.find(typed).then((found) => {
       if (!found.ok) return tell(found.reason, 'warn');
-      const saves: { slot: SlotNo; save: SaveData }[] = [];
-      for (const { slot, code } of readCloudCopy(found.copy)) {
-        try {
-          saves.push({ slot, save: readSaveCode(code) });
-        } catch (err) {
-          const why = err instanceof SaveCodeError ? err.message : t('save.error.invalid');
-          return tell(t('backup.fileBad', { n: slot, why }), 'warn');
-        }
+      let saves: { slot: SlotNo; save: SaveData }[];
+      try {
+        saves = readSaves(found.copy);
+      } catch (err) {
+        return tell((err as Error).message, 'warn');
       }
       if (saves.length === 0) return tell(t('cloud.unreadable'), 'warn');
       const fmt = formatter(getSession().settings.units);
-      const slots = saves
-        .map(({ slot, save }) =>
-          t('backup.fileSlot', {
-            n: slot,
-            well: wellName(save.well),
-            depth: `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`,
-          }),
-        )
-        .join(', ');
       pending = { saves, code: typed, copy: found.copy, savedAt: found.savedAt };
       restore.hidden = false;
-      tell(t('cloud.holds', { slots, when: new Date(found.savedAt).toLocaleDateString('en-CA') }), 'ok');
+      tell(t('cloud.holds', { slots: slotLines(saves, fmt), when: savedWhen(found.savedAt, Date.now()) }) + hereLine(saves, getSlots(), fmt), 'ok');
     });
   });
+
+  // The copy online isn't this phone's: the player picks one.
+  const newerLine = el('p', { class: 'overlay__fine' });
+  const getThat = el('button', { class: 'choice', type: 'button' }, [t('cloud.newer.get')]);
+  getThat.addEventListener('click', () => {
+    box.value = showCloudCode(cloud.state.code ?? '');
+    find.click();
+  });
+  const keepThis = holdButton('keepCloud', () => cloud.keepMine());
+  keepThis.dataset.hold = 'true';
+  setText(keepThis.querySelector('.action__label') as HTMLElement, t('cloud.newer.keep'));
+  /** The copy the line was written for: reading it takes a moment, so once each. */
+  let lineFor: string | null = null;
+  const syncNewer = (): void => {
+    const there = cloud.error === 'newer' ? cloud.there : null;
+    newerLine.hidden = getThat.hidden = keepThis.hidden = !there;
+    if (!there || there.copy === lineFor) return;
+    lineFor = there.copy;
+    const fmt = formatter(getSession().settings.units);
+    const when = savedWhen(there.savedAt, Date.now());
+    let saves: { slot: SlotNo; save: SaveData }[] = [];
+    try {
+      saves = readSaves(there.copy);
+    } catch {
+      // Said below: it can't be read here.
+    }
+    const here = getSlots();
+    const said = saves.length > 0 ? t('cloud.newer.there', { when, slots: slotLines(saves, fmt) }) : t('cloud.newer.unreadable', { when });
+    setText(newerLine, said + hereLine(here, here, fmt));
+  };
 
   const root = el('div', { class: 'choices savecode', role: 'group', 'aria-label': t('cloud.title') }, [
     el('span', { class: 'choices__label' }, [t('cloud.title')]),
@@ -111,6 +153,9 @@ export function createCloudControls(
     offButton,
     codeLine,
     now,
+    newerLine,
+    getThat,
+    keepThis,
     el('label', { class: 'savecode__label', for: 'cloud-code-box' }, [t('cloud.restoreLabel')]),
     box,
     find,
@@ -128,7 +173,8 @@ export function createCloudControls(
     setAttr(offButton, 'aria-pressed', s.on ? 'false' : 'true');
     codeLine.hidden = !s.code;
     if (s.code) setText(codeLine, t('cloud.code', { code: showCloudCode(s.code) }));
-    now.hidden = !s.on;
+    now.hidden = !s.on || cloud.error === 'newer';
+    syncNewer();
   };
   sync();
   return { root, sync };

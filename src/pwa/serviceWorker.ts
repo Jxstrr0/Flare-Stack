@@ -51,8 +51,10 @@ const MUSIC = '${MUSIC_STORE}';
 const PACK_FOLDERS = ${JSON.stringify(packs)};
 const inPack = (url) => PACK_FOLDERS.some((f) => url.startsWith(f));
 
+// The built files under assets/ have a hash in their name, so the copy the page
+// just downloaded is the right one: asking the network again sent it twice.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(STORE).then((c) => Promise.all(CORE.map((u) => c.add(new Request(u, { cache: 'reload' }))))));
+  e.waitUntil(caches.open(STORE).then((c) => Promise.all(CORE.map((u) => c.add(new Request(u, { cache: u.startsWith('assets/') ? 'default' : 'reload' }))))));
 });
 
 self.addEventListener('activate', (e) => {
