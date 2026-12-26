@@ -6,8 +6,9 @@ import { advance } from '../../src/sim/clock';
 import { slowRateGpm } from '../../src/sim/kill';
 import { act, createTour, getWell, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth } from '../../src/sim/truth';
+import { tDynamic } from '../../src/data/strings';
 import { cabView } from '../../src/ui/view';
-import { clearDone, createGuide, dueGuide, GUIDE_ORDER, guideStops, guideWaits, showGuide, type GuideId, type GuideState } from '../../src/game/guide';
+import { clearDone, createGuide, dueGuide, GUIDE_ORDER, guideStops, guideWaits, guideWords, showGuide, type GuideId, type GuideState } from '../../src/game/guide';
 
 const DRILL: Inputs = { wobKlb: 35, rpm: 170, gpm: 850, mudTargetPpg: 9.5, chokeOpen: 0 };
 const STILL: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
@@ -158,6 +159,34 @@ describe('the guided first tour, played by the book', () => {
     expect(id).toBe('killSheet');
     showGuide(g, id!);
     expect(g.seen).toContain('gain');
+  });
+});
+
+describe('the words once the kill is being held', () => {
+  // The first tour's kill with the choke left at one opening: where the drillpipe is when the card comes up, and what it says.
+  const holdAt = (chokeOpen: number): { off: number; words: string } => {
+    const s = createTour('first', 'guide');
+    const g = createGuide(s)!;
+    for (let i = 0; i < 6000 && s.holeDepthFt < 1812; i++) advance(s, DRILL, 0.1, 'normal');
+    act(s, 'shutIn');
+    for (let i = 0; i < 6000 && !s.killSheet; i++) advance(s, STILL, 0.1, 'normal');
+    showGuide(g, 'killHold');
+    g.showing = null;
+    expect(runUntilGuide(s, g, () => ({ ...STILL, gpm: slowRateGpm(), mudTargetPpg: s.killSheet!.mixPpg, chokeOpen }), 60)).toBe('killFast');
+    return { off: s.live.sppPsi - s.live.killTargetPsi!, words: tDynamic(guideWords('killFast', s)) };
+  };
+
+  it('says right on the line only when the drillpipe is', () => {
+    const { off, words } = holdAt(0.5);
+    expect(Math.abs(off)).toBeLessThan(15);
+    expect(words).toMatch(/^Right on the line/);
+  });
+
+  it.each([1, 0.46])('says close enough for the rest of the allowance (choke at %s)', (choke) => {
+    const { off, words } = holdAt(choke);
+    expect(Math.abs(off)).toBeGreaterThan(15);
+    expect(Math.abs(off)).toBeLessThanOrEqual(50);
+    expect(words).toMatch(/^Close enough, keep it there/);
   });
 });
 

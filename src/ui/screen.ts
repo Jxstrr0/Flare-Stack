@@ -57,7 +57,7 @@ import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, guideWaits, type GuideTarget } from '../game/guide';
+import { GUIDE_TARGET, guideWaits, guideWords, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { crewFirst, tipView } from './tips';
@@ -1302,7 +1302,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           const f = formatter(settings.units);
           setText(
             guideText,
-            tDynamic(`guide.${showing}`, {
+            tDynamic(guideWords(showing, tour), {
               joint: f.full(f.depth, RIGS[getWell(tour.wellId).rig].standFt),
               // The hands-on steps at the start: what to bring each fader up to.
               gpm: f.full(f.flow, guideTuning.gpm),
