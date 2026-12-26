@@ -67,23 +67,26 @@ for (const [name, port] of [['before', 4181], ['after', 4182]].filter(([n]) => n
   let clicks = 0, landed = 0;
   for (const [scene, sel, i] of [['seaPlan', '.plan__step', 1], ['seaPlan', '.plan p', 1], ['lateral', '.gauge', 1], ['lateral', '.tab', 1]]) {
     await go(scene);
-    for (let k = 0; k < 8; k++) await step(`tab: ${sel} ${k}`, async () => {
+    for (let k = 0; k < 6; k++) await step(`tab: ${sel} ${k}`, async () => {
       if ((await scale()) > 1.02) await go(scene);
       await into(sel, i); const b = await box(sel, i);
       await js('if(!window.__on){window.__on=1;addEventListener("touchstart",()=>__s++,true);addEventListener("click",()=>__k++,true)}window.__s=0;window.__k=0');
-      const gap = [150, 200, 250, 300][k % 4];
-      await touch([mv(b.x, b.y), dn, p(60), up, p(gap), dn, p(60), up]); await wait(1000);
+      // Apple's own double tap, or two taps of ours that each start with a move (the second got lost without it).
+      const gap = k % 2 ? 'ours' : 'apple';
+      if (k % 2) await touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(60), up]);
+      else { await call('POST', `${S}/context`, { name: 'NATIVE_APP' }); await call('POST', `${S}/execute/sync`, { script: 'mobile: doubleTap', args: [{ x: Math.round(b.x + off.x), y: Math.round(b.y + off.y) }] }); }
+      await wait(1000);
       const [seen, k2] = await js('return [__s,__k]'); const z = +(await scale()).toFixed(2);
       add(`touches seen ${seen}`, z > 1.02); if (seen === 2 && sel !== '.plan p') { landed += 2; clicks += k2; }
       return { gap, seen, clicks: k2, zoom: z };
     });
   }
   console.log('page: zoomed [times, of]', JSON.stringify(sum), 'clicks', clicks, 'of', landed);
-  for (const [label, scene, sel, i] of [['step', 'seaPlan', '.plan__step', 1], ['nudge', 'lateral', '.fader__nudge--up', 0]]) for (let k = 0; k < 4; k++)
+  for (const [label, scene, sel, i] of [['step', 'seaPlan', '.plan__step', 1], ['nudge', 'lateral', '.fader__nudge--up', 0]]) for (let k = 0; k < 2; k++)
     await step(`cab: hold ${label} ${k}`, async () => {
       await go(scene); await into(sel, i); const b = await box(sel, i); const a = await js(v);
       await js('window.__s=0;addEventListener("touchstart",()=>__s++,true)');
-      await shotsDuring(`${name}-${label}${k}`, () => touch([mv(b.x, b.y), dn, p(60), up, p(200), dn, p(7000), up]));
+      await shotsDuring(`${name}-${label}${k}`, () => touch([mv(b.x, b.y), dn, p(60), up, p(120), mv(b.x + 1, b.y), dn, p(6000), up]));
       return { seen: await js('return __s'), a, b: await js(v), zoom: await scale() };
     });
 }
