@@ -78,6 +78,9 @@ export const GUIDE_ORDER: readonly GuideId[] = [
 /** Steps the player does with the clock running; the card waits for them. */
 const HANDS_ON: readonly GuideId[] = ['pumps', 'rotary', 'weight', 'killChoke', 'killPumps'];
 
+/** The first three, done while drilling. */
+const FADER_STEPS: readonly GuideId[] = ['pumps', 'rotary', 'weight'];
+
 /** The kill's first steps wait for the kill sheet's own card. */
 const AFTER: Partial<Record<GuideId, GuideId>> = { killChoke: 'killSheet', killPumps: 'killSheet' };
 
@@ -230,11 +233,18 @@ export function dueGuide(tour: TourState, guide: GuideState, chokeOpen = 0, brak
 /**
  * Takes a hands-on card down once it's done (or once the phone turns to the
  * cab while it asks for the weight fader, where the brake has its own card).
+ * A fader's card taken down only because the player did something else first
+ * (a flow check, a shut in) isn't seen yet: it comes back with the drilling,
+ * and after a shut in, which puts every fader down, so do the ones before it.
  */
 export function clearDone(tour: TourState, guide: GuideState, chokeOpen: number, brake = false): boolean {
   const id = guide.showing;
   if (!id || !HANDS_ON.includes(id)) return false;
   if (!handsOnDone(id, tour, chokeOpen) && !(brake && id === 'weight')) return false;
+  if (FADER_STEPS.includes(id) && tour.mode !== 'drilling') {
+    const again = tour.mode === 'shutIn' ? FADER_STEPS : [id];
+    guide.seen = guide.seen.filter((x) => !again.includes(x));
+  }
   guide.showing = null;
   return true;
 }
