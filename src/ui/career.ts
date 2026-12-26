@@ -82,6 +82,14 @@ function readHelp(): boolean {
 
 /** How long a "Tap again to pay" waits for the second tap, ms. */
 const CONFIRM_MS = 4000;
+/** One sooner than this is the tail of a double tap: the question hasn't been read yet. */
+const TAP_AGAIN_MS = 400;
+
+/** What a tap on a two-tap button does: asks, pays, or nothing (too soon after the asking). */
+export function confirmTap(askedAt: number | null, now: number): 'ask' | 'tooSoon' | 'pay' {
+  if (askedAt === null || now > askedAt + CONFIRM_MS) return 'ask';
+  return now < askedAt + TAP_AGAIN_MS ? 'tooSoon' : 'pay';
+}
 
 /** A card's picture (src/ui/pictures.ts) as a list to spread into its parts: empty when there's none yet. */
 function pic(kind: PictureKind, id: string): HTMLElement[] {
@@ -126,14 +134,15 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const padLine = el('p', { class: 'overlay__note', hidden: true });
   const padQuit = el('button', { class: 'choice career__buy', type: 'button', hidden: true });
   let padQuitLabel = '';
-  let padQuitArmedUntil = 0;
+  let padQuitAskedAt: number | null = null;
   padQuit.addEventListener('click', () => {
-    if (performance.now() > padQuitArmedUntil) {
-      padQuitArmedUntil = performance.now() + CONFIRM_MS;
+    const tap = confirmTap(padQuitAskedAt, performance.now());
+    if (tap === 'ask') {
+      padQuitAskedAt = performance.now();
       setText(padQuit, t('career.pad.confirm'));
-      return;
     }
-    padQuitArmedUntil = 0;
+    if (tap !== 'pay') return;
+    padQuitAskedAt = null;
     hooks.onQuitPad();
   });
   // The hands (docs/rules/CREW.md): Sundog's four named hands, their trust as a word, trait and line.
@@ -277,7 +286,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   let shown: Parameters<CareerScreen['show']> | null = null;
   let formatPrice: (b: ShopButton) => string = (b) => String(b.price);
   /** The buy button waiting for its second tap, and when it stops waiting. */
-  let armed: { button: HTMLButtonElement; label: string; until: number } | null = null;
+  let armed: { button: HTMLButtonElement; label: string; askedAt: number } | null = null;
 
   const disarm = (): void => {
     if (armed) setText(armed.button, armed.label);
@@ -299,9 +308,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         setText(status, t('career.shop.short'));
         return;
       }
-      if (!armed || armed.button !== button || performance.now() > armed.until) {
+      const tap = confirmTap(armed?.button === button ? armed.askedAt : null, performance.now());
+      if (tap === 'tooSoon') return;
+      if (tap === 'ask') {
         disarm();
-        armed = { button, label: spec.label, until: performance.now() + CONFIRM_MS };
+        armed = { button, label: spec.label, askedAt: performance.now() };
         // A trade down pays Sundog, so there is no price to name.
         setText(button, spec.price < 0 ? t('career.rig.confirmTrade') : t('career.shop.confirm', { price }));
         return;
@@ -434,7 +445,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     // Walking away waits until the well on hand is finished.
     padQuit.hidden = view.pad === null || onWell;
     padQuitLabel = view.pad?.quit ?? '';
-    padQuitArmedUntil = 0;
+    padQuitAskedAt = null;
     setText(padQuit, padQuitLabel);
     empty.hidden = view.empty === null;
     setText(empty, view.empty ?? '');
@@ -624,15 +635,16 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     crewList.replaceChildren(
       ...(crew?.hires ?? []).map((hire) => {
         const label = t('career.crew.hire');
-        let armedUntil = 0;
+        let askedAt: number | null = null;
         const button = el('button', { class: 'choice career__buy', type: 'button', hidden: onWell }, [label]);
         button.addEventListener('click', () => {
-          if (performance.now() > armedUntil) {
-            armedUntil = performance.now() + CONFIRM_MS;
+          const tap = confirmTap(askedAt, performance.now());
+          if (tap === 'ask') {
+            askedAt = performance.now();
             setText(button, t('career.crew.confirm'));
-            return;
           }
-          armedUntil = 0;
+          if (tap !== 'pay') return;
+          askedAt = null;
           hooks.onHireCrew(hire.index, fitFor);
           setText(crewStatus, t('career.crew.hired'));
         });

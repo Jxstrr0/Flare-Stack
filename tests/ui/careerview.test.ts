@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { newCareer, type Career, type CareerChange } from '../../src/game/career';
+import { confirmTap } from '../../src/ui/career';
 import { careerView, pastWells, type CareerView } from '../../src/ui/careerview';
 import { formatter } from '../../src/ui/format';
 
@@ -215,5 +216,16 @@ describe('the Crew card', () => {
     );
     expect(v.crew?.hires).toHaveLength(3);
     for (const h of v.crew!.hires) expect(h.facts).toMatch(/^Wages: (the same as now|\$[\d,]+ a day (more|less) than a 3-star crew)\.$/);
+  });
+});
+
+describe('a two-tap button', () => {
+  it('asks, ignores the tail of a double tap, pays on a second tap, and asks again after a while', () => {
+    expect(confirmTap(null, 1000)).toBe('ask');
+    expect(confirmTap(1000, 1090)).toBe('tooSoon');
+    expect(confirmTap(1000, 1399)).toBe('tooSoon');
+    expect(confirmTap(1000, 1400)).toBe('pay');
+    expect(confirmTap(1000, 5000)).toBe('pay');
+    expect(confirmTap(1000, 5001)).toBe('ask');
   });
 });
