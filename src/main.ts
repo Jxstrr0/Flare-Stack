@@ -558,11 +558,9 @@ async function boot(): Promise<void> {
         cloudControls = createCloudControls(cloud, () => session, allSlots, (saves) => void hooks.onRestore(saves), holdButton);
         saves.push(cloudControls.root);
       }
-      if (waiting) {
-        const controls = createAsideControls(waiting, session.settings.units, () => void bringBack(controls));
-        saves.unshift(controls);
-      }
+      const aside = waiting && createAsideControls(waiting, session.settings.units, () => aside && void bringBack(aside));
       return {
+        ...(aside ? { aside } : {}),
         saves,
         daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
         about: [studio.root],

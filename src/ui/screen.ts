@@ -195,6 +195,8 @@ export interface ScreenHooks {
 
 /** Where the studio's groups go on the pause card (src/ui/menu.ts). */
 export interface PauseExtras {
+  /** On the Saves page, right after the slots (a tour put aside that can come back). */
+  aside?: HTMLElement;
   /** On the Saves page, after Backups (cloud backup). */
   saves?: HTMLElement[];
   /** The Daily tour page; no Daily tour row without it. */
@@ -886,7 +888,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       pages: {
         newTour: [wellGroup, restart, restartNote, putBackButton, dailyInstead.button],
         startOver: [startOverNote, startOverButton],
-        saves: [slots.root, saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
+        saves: [slots.root, ...(extras.aside ? [extras.aside] : []), saveCode.root, saveCode.backupRoot, ...(extras.saves ?? [])],
         daily: extras.daily ? [extras.daily.root] : [],
         plan: [planPage.root],
         help: helpPage,

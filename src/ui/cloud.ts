@@ -32,7 +32,7 @@ export interface CloudControls {
 export function savedWhen(at: number, now: number): string {
   const date = new Date(at);
   if (date.toDateString() !== new Date(now).toDateString()) return date.toLocaleDateString('en-CA');
-  return t('cloud.savedToday', { time: date.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }) });
+  return t('cloud.savedToday', { time: date.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) });
 }
 
 /** The tours in a cloud copy, each through its save checks. Throws with the reason, and the slot it was in. */
