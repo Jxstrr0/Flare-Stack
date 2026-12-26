@@ -140,6 +140,8 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* No pull-to-refresh or page bounce. Chrome reads this from the body, Safari only from html. */
+html,
 body {
   overscroll-behavior: none;
 }
@@ -153,8 +155,14 @@ body {
  * and the photo's thumbnail still offers Save image on a long press.
  * Photo mode's view, the faders and the brake set touch-action: none on
  * themselves, so their own drags and pinches still work.
+ *
+ * It is on every element, not just html, because Safari forgets the page's
+ * touch-action inside any box that scrolls, so a double tap on the career,
+ * plan or report screens still zoomed (Kelbo, 25 Dec 2026). The star counts
+ * for nothing against a class, so the rules above still win. Safari doesn't
+ * always obey it even so: src/ui/gestures.ts covers the rest.
  */
-html {
+* {
   touch-action: manipulation;
 }
 
@@ -164,9 +172,9 @@ body {
   -webkit-touch-callout: none;
 }
 
-input,
+/* Boxes you type in only: a held volume slider is no place for the magnifier. */
+input:not([type='range']),
 textarea,
-select,
 [contenteditable='true'] {
   user-select: text;
   -webkit-user-select: text;

@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { blocksGesture } from '../../src/ui/gestures';
+import { blocksGesture, isTap } from '../../src/ui/gestures';
 
 describe('phone gestures', () => {
   it('stops a touch long-press menu and a drag, but not in a text box or on the photo', () => {
@@ -19,9 +19,21 @@ describe('phone gestures', () => {
     expect(blocksGesture('contextmenu', false, 'mouse')).toBe(false);
   });
 
+  it('clicks for a plain tap, but not a swipe, a hold, or a touch that stops a scroll', () => {
+    expect(isTap(3, 80, Infinity)).toBe(true);
+    expect(isTap(30, 80, Infinity)).toBe(false);
+    expect(isTap(3, 1200, Infinity)).toBe(false);
+    expect(isTap(3, 80, 16)).toBe(false);
+  });
+
+  it('stops the page bouncing in Safari too, which only listens to html', () => {
+    expect(readFileSync('src/style.css', 'utf8')).toMatch(/html,\s*body \{\s*overscroll-behavior: none;/);
+  });
+
   it('turns off double-tap zoom and long-press selection in the page, and keeps text boxes selectable', () => {
     const css = readFileSync('src/style.css', 'utf8');
-    expect(css).toMatch(/html \{\s*touch-action: manipulation;/);
+    // On every element: Safari forgets html's touch-action inside a box that scrolls.
+    expect(css).toMatch(/\n\* \{\s*touch-action: manipulation;/);
     expect(css).toMatch(/body \{\s*user-select: none;\s*-webkit-user-select: none;\s*-webkit-touch-callout: none;/);
     expect(css).toMatch(/\[contenteditable='true'\] \{\s*user-select: text;/);
     // Pinch zoom stays: the page never turns it off.
