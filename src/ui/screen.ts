@@ -1119,6 +1119,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     closePages: () => menu.show(null),
     leftOff: () => {
       cameBack = true;
+      // The card may have been left scrolled down to its Main menu button: open it at Resume.
+      menu.root.scrollTop = 0;
+      resume.focus({ preventScroll: true });
     },
     showSlots: (records, active, now) => {
       slots.show(records, active, getSession().settings.units, now);
@@ -1346,7 +1349,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // A toolpush tip, while one is on, has the radio strip, unless the crew
       // has a warning to give (tips.ts crewFirst). Every call goes in the log.
       if (!view.radio) warned = null; // a new tour
-      const urgent = warned && crewFirst(warned.call.urgency, performance.now() - warned.atMs, warned.call.id === callSeen);
+      const urgent = warned && crewFirst(warned.call.urgency, performance.now() - warned.atMs, warned.call.id === callSeen, !!session.tips?.intro);
       const call = urgent && warned ? warned.call : view.radio;
       const tip = urgent ? null : tipView(session.tips, tour, settings.units);
       if ((tip?.key ?? null) !== tipShown) {

@@ -324,6 +324,8 @@ async function boot(): Promise<void> {
   // every slot, only from the tab that holds the tour, and only once there's
   // a tour worth keeping; it waits while the clock runs.
   let cloudControls: CloudControls | null = null;
+  // One for every screen: it listens for the Supporter answer as long as the page is open.
+  const studio = createStudioControls(() => session);
   const cloud = new Cloud({
     copy: async () => {
       if (session.scene || elsewhere) return null;
@@ -518,7 +520,7 @@ async function boot(): Promise<void> {
       return {
         saves,
         daily: createDailyControls(() => session, { onPlay: playDaily, onLeave: leaveDaily }),
-        about: [createStudioControls(() => session).root],
+        about: [studio.root],
       };
     },
     onPhoto(back: () => void): void {

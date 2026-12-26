@@ -762,6 +762,11 @@ button {
   font-size: 0.85rem;
 }
 
+/* Upright, the action bar is the panel's last row: the sheet stops above it. */
+.screen:not([data-layout='cab']) .kill-sheet {
+  max-height: calc(100% - var(--tap) - var(--gap));
+}
+
 .kill-sheet__title {
   margin: 0 0 6px;
   font-size: 1rem;
@@ -872,7 +877,10 @@ button {
   display: none;
 }
 
+/* At the sheet's foot, however far it scrolls. */
 .kill-sheet__close {
+  position: sticky;
+  bottom: 0;
   min-height: 44px;
   width: 100%;
   border: 1px solid var(--cab-line);
@@ -2016,6 +2024,16 @@ button {
   row-gap: 10px;
 }
 
+/* The page is taller than the screen here, and a swipe that starts on a fader
+   moves the fader. So the buttons stay at the foot of the screen, in reach. */
+:root[data-gloves='on'] .screen:not([data-layout='cab']) .actions {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  padding: var(--gap) 0 max(var(--gap), env(safe-area-inset-bottom));
+  background: var(--cab-0);
+}
+
 /* Action bar. */
 .actions {
   display: grid;
@@ -2081,7 +2099,8 @@ button {
   z-index: 10;
   display: grid;
   place-items: center;
-  padding: 16px;
+  /* The page runs under a notch (viewport-fit=cover), so a card keeps clear of it. */
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background: var(--scrim);
 }
 
@@ -5114,7 +5133,7 @@ a.studio__link {
   .title__head {
     grid-column: 1;
     align-self: start;
-    padding: 3rem 3rem 1rem;
+    padding: 3rem 3rem 1rem max(3rem, env(safe-area-inset-left));
   }
 
   .title__menu {
@@ -5129,7 +5148,7 @@ a.studio__link {
 /* A phone on its side is short: less air round the wordmark and the menu. */
 @media (min-width: 40em) and (min-aspect-ratio: 1/1) and (max-height: 30em) {
   .title__head {
-    padding: 1.25rem 1.5rem 0.5rem;
+    padding: 1.25rem 1.5rem 0.5rem max(1.5rem, env(safe-area-inset-left));
   }
 
   .title__menu {
