@@ -51,7 +51,9 @@ Kelbo's call (18 Dec 2026): in the cab the brake handle drives weight on bit.
   starts where it holds the bit as it is: feeding at today's drilling rate
   if the bit is drilling, set otherwise (`handleToMatch` in
   `src/game/session.ts`). Turning back to portrait hands the fader the weight
-  the brake had on.
+  the brake had on (`faderToMatch`). While the crew has the string there is
+  none on, so the fader keeps the weight it had, unless the player set the
+  brake.
 - On the guided first tour the toolpush stops the clock once, the first time
   the brake holds the weight, and points at the handle (`guide.brake`).
 

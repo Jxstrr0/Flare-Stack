@@ -36,7 +36,9 @@ import { formatter, num, readNumber } from './format';
 import {
   brakeInCharge,
   faderSteps,
+  faderToMatch,
   handleToMatch,
+  moveBrake,
   inputsFrom,
   positionsFor,
   rememberLevers,
@@ -591,7 +593,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     offMark: t('brake.offMark'),
     setMark: t('brake.setMark'),
     onChange: (v) => {
-      getSession().brake = v;
+      moveBrake(getSession(), v);
       hooks.onGuideDone();
     },
   });
@@ -1150,7 +1152,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             const by = c.by ?? (c.steps ?? 0) / BRAKE_KEY_STEPS;
             const next = Math.min(1, Math.max(0, (session.brake ?? 0) + by));
             brake.set(next);
-            session.brake = next;
+            moveBrake(session, next);
             hooks.onGuideDone();
             return;
           }
@@ -1166,7 +1168,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         case 'setBrake':
           if (leverIs === 'brake' && layout === 'cab' && brake.root.dataset.disabled !== 'true') {
             brake.set(0);
-            session.brake = 0;
+            moveBrake(session, 0);
           }
           return;
         case 'toolface':
@@ -1215,10 +1217,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         handleToMatch(session);
         brake.set(session.brake ?? 0);
       } else if (!brakeOn && wasBrake) {
-        // Back to the fader: it picks up the weight the brake had on.
-        session.faders.wob = positionsFor(tour, { ...inputsFrom(session), wobKlb: tour.live.wobKlb }).wob;
+        faderToMatch(session);
         (faders.get('wob') as Fader).set(session.faders.wob);
-        delete session.brake;
       }
       if (layout === 'cab') placeLever(brakeOn ? 'brake' : 'fader');
       const inputs = inputsFrom(session);
