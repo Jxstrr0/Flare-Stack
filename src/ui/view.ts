@@ -763,6 +763,7 @@ function killSheetView(state: TourState, f: Formatter, own: OwnSheet, faders: Fa
       icp: sheet.icpPsi,
       fcp: sheet.fcpPsi,
       toBit: sheet.strokesToBit,
+      down: sheet.schedule ?? [{ strokes: 0, psi: sheet.icpPsi }, { strokes: sheet.strokesToBit, psi: sheet.fcpPsi }],
       total,
       strokes: onSchedule ? Math.min(kill.strokes, total) : null,
       dp: pumping ? live.sppPsi : null,

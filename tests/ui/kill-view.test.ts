@@ -4,11 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { createColumn } from '../../src/sim/column';
 import { layerAt } from '../../src/sim/data';
-import { slowRateGpm, takeSlowRate, type KickRecord } from '../../src/sim/kill';
+import { horizontalSchedule, scheduleTargetPsi, slowRateGpm, takeSlowRate, type Kill, type KickRecord } from '../../src/sim/kill';
 import { act, createTour, geometryOf, getWell, step, type Inputs, type TourState } from '../../src/sim/tour';
 import { forecastTruth, trueLayerAt } from '../../src/sim/truth';
 import { axisTicks, formatter } from '../../src/ui/format';
-import { KillTrace } from '../../src/ui/killconsole';
+import { killLine, KillTrace } from '../../src/ui/killconsole';
 import { cabView, type CabView } from '../../src/ui/view';
 import { kickLine } from '../../src/ui/report';
 
@@ -55,6 +55,35 @@ function pump(s: TourState, chokeOpen: number, seconds: number): Inputs {
   for (let i = 0; i < seconds; i++) step(s, inputs, 1);
   return inputs;
 }
+
+describe('the line on the kill chart', () => {
+  /** The chart's line at a stroke count: straight between its points. */
+  function lineAt(line: [number, number][], strokes: number): number {
+    const i = Math.max(1, line.findIndex(([s]) => s >= strokes));
+    const [[s0, p0], [s1, p1]] = [line[i - 1]!, line[i]!];
+    return p0 + ((p1 - p0) * (strokes - s0)) / Math.max(1, s1 - s0);
+  }
+
+  it.each([false, true])('is the pressure the kill asks for, all the way round (bent hole: %s)', (bent) => {
+    const s = shutInOnAKick();
+    const sheet = s.killSheet!;
+    if (bent) {
+      const p = { depthFt: 9000, tvdFt: 5000, sidppPsi: sheet.sidppPsi, scr: s.scr!, bends: [{ md: 4500, tvd: 4500 }, { md: 5500, tvd: 5000 }] };
+      sheet.schedule = horizontalSchedule(p, sheet.icpPsi, sheet.fcpPsi, sheet.strokesToBit);
+      expect(sheet.schedule.length).toBe(4);
+    }
+    for (const [method, circulation] of [['waitWeight', 1], ['drillers', 1], ['drillers', 2]] as const) {
+      const kill: Kill = { method, circulation, phase: 'circulating', strokes: 0, startedAt: 0, coachedAt: 0 };
+      s.kill = kill;
+      const { chart } = cabView(s, 'oilfield', STILL, 'spp').killSheet;
+      const line = killLine(chart!);
+      for (let share = 0; share < 1; share += 0.05) {
+        kill.strokes = share * chart!.total;
+        expect(lineAt(line, kill.strokes), `${method} ${circulation} at ${share}`).toBeCloseTo(scheduleTargetPsi(sheet, kill)!, 3);
+      }
+    }
+  });
+});
 
 describe('the kill advice says one thing at a time', () => {
   it('gives the kill mud on the sheet, not a second weight', () => {

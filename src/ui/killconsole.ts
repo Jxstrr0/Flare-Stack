@@ -22,6 +22,8 @@ export interface KillChart {
   icp: number;
   fcp: number;
   toBit: number;
+  /** The way down to the bit, strokes and psi: two points, or more on a well whose hole bends (KillSheet.schedule). */
+  down: readonly { strokes: number; psi: number }[];
   total: number;
   /** How far the kill has pumped (null before it starts). */
   strokes: number | null;
@@ -46,6 +48,16 @@ export interface KillChart {
   /** Pressure in the player's units, for the scale. */
   scale: number;
   unit: string;
+}
+
+/**
+ * The line to hold on the chart, strokes and psi. Wait and weight (and the
+ * driller's second circulation): ICP down to FCP while kill mud goes to the
+ * bit, then FCP. The driller's first circulation holds ICP all the way round.
+ */
+export function killLine(c: Pick<KillChart, 'flat' | 'icp' | 'fcp' | 'down' | 'total'>): [number, number][] {
+  if (c.flat) return [[0, c.icp], [c.total, c.icp]];
+  return [...c.down.map((p): [number, number] => [p.strokes, p.psi]), [c.total, c.fcp]];
 }
 
 /** A pressure trace against strokes: at most this many points across the chart. */
@@ -165,15 +177,7 @@ export function createKillConsole(): KillConsole {
       const key = [c.id, c.flat, c.icp, c.fcp, c.toBit, total, top, near, c.unit].join('|');
       if (key !== drawn) {
         drawn = key;
-        // Wait and weight (and the driller's second circulation): ICP down
-        // to FCP while kill mud goes to the bit, then FCP. The driller's
-        // first circulation holds ICP all the way round.
-        const bitPsi = c.flat ? c.icp : c.fcp;
-        const line: [number, number][] = [
-          [0, c.icp],
-          [c.toBit, bitPsi],
-          [total, bitPsi],
-        ];
+        const line = killLine({ ...c, total });
         const points = (off: number, list = line): string => list.map(([s, psi]) => `${x(s).toFixed(1)},${y(psi + off).toFixed(1)}`).join(' ');
         setAttr(schedule, 'points', points(0));
         setAttr(band, 'points', `${points(c.band)} ${points(-c.band, [...line].reverse())}`);
