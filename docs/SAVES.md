@@ -158,7 +158,7 @@ December 2026 security round:
   A copy goes up as the page closes only if a look went well in the last five
   minutes. While a tour runs it looks quietly every four.
 - **Which copy is ahead:** before a restore, the line lists each slot's well,
-  depth, wells drilled and money, for the copy and for this phone.
+  depth, wells handed over and money, for the copy and for this phone.
 - **Reminder:** once a career has `reminderWells` (3) wells handed over, and no backup for `backupReminderDays` (14),
   a quiet amber line shows at the top of the pause card. A cloud
   copy counts as a backup. In a browser on an iPhone or iPad it comes after

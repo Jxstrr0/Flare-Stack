@@ -23,13 +23,13 @@ export function saveLine(save: SaveData, fmt: Formatter): string {
   const parts = [wellName(save.well), `${fmt.depth.value(save.tour.holeDepthFt)} ${fmt.depth.unit}`];
   const career = save.career;
   if (career) {
-    const wells = career.log.length;
+    const wells = career.wellsDrilled;
     parts.push(t(wells === 1 ? 'slots.wellsOne' : 'slots.wells', { n: wells }), fmt.money(career.money));
   }
   return parts.join(', ');
 }
 
-/** "Slot 1 (well, depth, 6 wells drilled, $2,680,000), Slot 3 (...)". */
+/** "Slot 1 (well, depth, 6 wells handed over, $2,680,000), Slot 3 (...)". */
 export function slotLines(saves: { slot: SlotNo; save: SaveData }[], fmt: Formatter): string {
   return saves.map(({ slot, save }) => t('backup.fileSlot', { n: slot, save: saveLine(save, fmt) })).join(', ');
 }

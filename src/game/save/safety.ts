@@ -92,7 +92,7 @@ export function hasProgress(seconds: number): boolean {
 
 /** True for a save worth keeping: a tour with progress, or a career with a well behind it, however new the next well is. */
 export function worthKeeping(save: SaveData): boolean {
-  return hasProgress(save.tour.seconds) || (save.career?.log.length ?? 0) > 0;
+  return hasProgress(save.tour.seconds) || (save.career !== null && (save.career.wellsDrilled > 0 || save.career.log.length > 0));
 }
 
 /** What appleMayClear reads of the browser. */

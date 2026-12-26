@@ -35,7 +35,6 @@ describe('what is worth keeping', () => {
   it('counts a career with wells behind it, however new its next well is', () => {
     const save = fixture();
     save.tour.seconds = 0;
-    expect(save.career!.log.length).toBeGreaterThan(0);
     expect(worthKeeping(save)).toBe(true);
     expect(worthKeeping({ ...save, career: null })).toBe(false);
     expect(worthKeeping(toSave(newTour()))).toBe(false);
@@ -44,9 +43,9 @@ describe('what is worth keeping', () => {
   it('says which career a save holds: its wells and money, not only this well\u2019s depth', () => {
     const save = fixture();
     const line = saveLine(save, formatter('oilfield'));
-    expect(line).toContain('1 well drilled');
+    expect(line).toContain(`${save.career!.wellsDrilled} wells handed over`);
     expect(line).toContain(formatter('oilfield').money(save.career!.money));
-    expect(saveLine({ ...save, career: null }, formatter('oilfield'))).not.toContain('drilled');
+    expect(saveLine({ ...save, career: null }, formatter('oilfield'))).not.toContain('handed over');
   });
 });
 
