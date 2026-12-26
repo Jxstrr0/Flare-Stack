@@ -28,6 +28,7 @@ scene where it is.
 | `pad` | a land rig on wells 2 and up of a pad | Four walking feet lift the whole rig, mast up and pipe racked, and step it across; the old well's tree stays behind |
 | `jackup` | the jackup | The hull is jacked down until it floats, the legs come up, two tugs tow it, the legs go down and the hull climbs clear |
 | `semi` | the semi | Ballast out, up on its pontoons, two tugs, ballast in |
+| `ship` | the drillship | No tugs: she pulls off the old well, steams past under her own power, and settles over the new one |
 
 The order follows how it is done: floors, ramp and stairs off before the mast is
 laid on a crown stand, and a jackup towed afloat with its legs raised

@@ -8,6 +8,8 @@
 //     At the new well the legs go down and the hull climbs them clear of the sea.
 //   - A semi rises till its pontoons break the surface, is towed on them, and
 //     takes on ballast at the new well till only its columns stand in the sea.
+//   - The drillship needs no tugs: she steams there on her own thrusters and
+//     holds herself over the new well.
 //
 // Here are the tugs, their lines and the wakes; the legs and the pontoons are
 // site.ts's, the water sea.ts's.
@@ -15,6 +17,7 @@
 import * as THREE from 'three';
 import tuning from '../../data/tuning/move.json';
 import render from '../../data/tuning/render.json';
+import { shipOutline, type SeaSite } from '../site';
 import { box, merge, place, plate, rod, type MachineKit, type Surface } from '../machine';
 import { createPlume, type PlumeLook } from '../plume';
 import type { SeaView } from '../sea';
@@ -142,24 +145,28 @@ const SKIRT_FRAGMENT = /* glsl */ `
   }
 `;
 
-/** A band on the water round a box-shaped hull, `reachM` wide with round corners. aOut runs 0 to 1 across it. */
-function skirtShape(hulls: readonly { x0: number; x1: number; z0: number; z1: number }[], reachM: number): THREE.BufferGeometry {
+/** A band on the water round hulls of these outlines ([x, z], +x to +z round), `reachM` wide with round corners. aOut runs 0 to 1 across it. */
+function skirtShape(hulls: readonly [number, number][][], reachM: number): THREE.BufferGeometry {
   const at: number[] = [];
   const out: number[] = [];
   const index: number[] = [];
   const rows = [-0.06, 0.05, 0.2, 0.5, 1];
-  for (const { x0, x1, z0, z1 } of hulls) {
+  for (const hull of hulls) {
     // Round the plan: where each spoke starts on the hull's side and which way it points.
     const spokes: [number, number, number, number][] = [];
-    const side = (xa: number, za: number, xb: number, zb: number, turn: number): void => {
+    const turns = hull.map(([x, z], i) => {
+      const [xb, zb] = hull[(i + 1) % hull.length]!;
+      return Math.atan2(x - xb, zb - z);
+    });
+    hull.forEach(([xa, za], j) => {
+      const next = (j + 1) % hull.length;
+      const [xb, zb] = hull[next]!;
+      const turn = turns[j]!;
+      const round = (turns[next]! - turn + 4 * Math.PI) % (2 * Math.PI);
       const n = Math.max(2, Math.ceil(Math.hypot(xb - xa, zb - za) / 6));
       for (let i = 0; i <= n; i++) spokes.push([xa + ((xb - xa) * i) / n, za + ((zb - za) * i) / n, Math.cos(turn), Math.sin(turn)]);
-      for (const k of [1, 2]) spokes.push([xb, zb, Math.cos(turn + (k * Math.PI) / 6), Math.sin(turn + (k * Math.PI) / 6)]);
-    };
-    side(x1, z0, x1, z1, 0);
-    side(x1, z1, x0, z1, Math.PI / 2);
-    side(x0, z1, x0, z0, Math.PI);
-    side(x0, z0, x1, z0, -Math.PI / 2);
+      for (const k of [1, 2]) spokes.push([xb, zb, Math.cos(turn + (k * round) / 3), Math.sin(turn + (k * round) / 3)]);
+    });
     const base = at.length / 3;
     const wide = rows.length;
     spokes.forEach(([x, z, dx, dz], i) => {
@@ -178,17 +185,12 @@ function skirtShape(hulls: readonly { x0: number; x1: number; z0: number; z1: nu
   return g;
 }
 
-export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: KitStyle, seaM: number, small: boolean): RigMove {
-  const ground = -kitSizes(style).floorHeight;
-  const group = new THREE.Group();
-  group.name = 'sea-move';
-  const owned: { dispose(): void }[] = [];
-  /** How far up the rig the water is, m, when it is afloat and under tow. */
-  const towUp = S.upM[way === 'jackup' ? 'jackupTow' : 'semiTow'][0]!;
+/** A box's outline, for skirtShape. */
+const outline = (x0: number, x1: number, z0: number, z1: number): [number, number][] => [[x1, z0], [x1, z1], [x0, z1], [x0, z0]];
 
+/** The tugs of a jackup's or a semi's tow, their lines and their exhaust, drawn in `tow`. */
+function createTugs(kit: MachineKit, way: 'jackup' | 'semi', tow: THREE.Group, ground: number, small: boolean, owned: { dispose(): void }[]) {
   // --- The tugs, one shape drawn twice.
-  const tow = new THREE.Group();
-  group.add(tow);
   const tugs = new THREE.InstancedMesh(kit.keep(tugShape(small)), kit.material, S.tugs.length);
   tugs.frustumCulled = false;
   tugs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -218,17 +220,75 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
   tow.add(lines);
   owned.push(lineGeometry, linePaint);
 
+  // --- The tugs' exhaust, working hard.
+  const smokes = S.tugs.map((_, i) => createPlume(TUG.stacks.map(([x, y, z]) => ({ x, y, z })), { ...(S.smoke as unknown as PlumeLook), puffs: small ? 8 : 16 }, 7401 + i));
+  for (const p of smokes) {
+    tow.add(p.mesh);
+    owned.push(p);
+  }
+
+  const [bow, side, up, along, from, to, spot] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+
+  return {
+    update(sea: SeaView, lit: THREE.Color, time: number): void {
+      S.tugs.forEach(({ x, z, headingDeg }, i) => {
+        // She rides the waves bow, stern and beams, a little less than they do, squatting by the stern.
+        const a = -headingDeg * DEG;
+        const y = (dx: number, dz: number): number => sea.heightAt(x + dx * Math.cos(a) + dz * Math.sin(a), z - dx * Math.sin(a) + dz * Math.cos(a));
+        const [b, st, l, r] = [y(0, -12), y(0, 12), y(-4, 0), y(4, 0)];
+        along.set(-Math.sin(a) * 24, (b - st) * 0.8 + 0.7, -Math.cos(a) * 24).normalize();
+        side.set(Math.cos(a) * 8, (r - l) * 0.5, -Math.sin(a) * 8).normalize();
+        up.crossVectors(side, along).normalize();
+        side.crossVectors(along, up);
+        const m = frames[i]!.makeBasis(side, up, bow.copy(along).negate()).setPosition(x, (b + st + l + r) / 4, z);
+        tugs.setMatrixAt(i, m);
+        smokes[i]!.update({ time, strength: 1, wind: { x: 0.6, z: S.sailMps + 0.8 }, lit, origin: spot.setFromMatrixPosition(m) });
+        // Her line, off the winch and over the stern roller.
+        from.set(0, 2.8, 16.8).applyMatrix4(m);
+        to.set(tx * Math.sign(x), ground + ty, tz);
+        for (let k = 0; k <= LINKS; k++) {
+          const u = k / LINKS;
+          spot.lerpVectors(from, to, u);
+          spot.y -= 4 * u * (1 - u) * (S.sagM + 0.5 * Math.sin(time * 0.9 + i));
+          for (let c = 0; c < 4; c++) {
+            const turn = (c * Math.PI) / 2;
+            lineAt.setXYZ((i * (LINKS + 1) + k) * 4 + c, spot.x + Math.cos(turn) * S.lineM, spot.y + Math.sin(turn) * S.lineM, spot.z);
+          }
+        }
+      });
+      tugs.instanceMatrix.needsUpdate = true;
+      lineAt.needsUpdate = true;
+    },
+  };
+}
+
+export function createSeaMove(kit: MachineKit, way: SeaSite, style: KitStyle, seaM: number, small: boolean): RigMove {
+  const ground = -kitSizes(style).floorHeight;
+  const group = new THREE.Group();
+  group.name = 'sea-move';
+  const owned: { dispose(): void }[] = [];
+  /** What shows only while the rig is on its way: the wakes, and the tugs. */
+  const tow = new THREE.Group();
+  group.add(tow);
+  // The ship goes under her own power.
+  const tugs = way === 'ship' ? null : createTugs(kit, way, tow, ground, small, owned);
+
   // --- The wakes, lying on the water: one mesh for all of them.
   const H = render.site.hull;
   const P = render.site.semiPontoon;
+  const hull = shipOutline(0);
+  /** The middles of the semi's two pontoons. */
+  const pontoons = [...new Set(render.site.semiColumns.map((c) => c.x))];
   const wakes: Wake[] = [
-    ...S.tugs.map(({ x, z, headingDeg }) => {
+    ...(tugs ? S.tugs : []).map(({ x, z, headingDeg }) => {
       const a = -headingDeg * DEG;
       return { x: x - Math.sin(a) * TUG.halfLong, z: z - Math.cos(a) * TUG.halfLong, half: TUG.half, longM: 105, opens: 15, wash: 1, turn: a };
     }),
     ...(way === 'jackup'
       ? [{ x: 0, z: H.minZ - 2, half: H.maxX + 1, longM: 230, opens: 34, wash: 0.25, turn: 0 }]
-      : [...new Set(render.site.semiColumns.map((c) => c.x))].map((x) => ({ x, z: P.fromZ - P.wideM / 2 - 2, half: P.wideM / 2 + 1.5, longM: 210, opens: 20, wash: 0.45, turn: 0 }))),
+      : way === 'ship'
+        ? [{ x: 0, z: Math.min(...hull.map(([, z]) => z)) - 2, half: Math.max(...hull.map(([x]) => x)) - 6, longM: 330, opens: 38, wash: 0.55, turn: 0 }]
+        : pontoons.map((x) => ({ x, z: P.fromZ - P.wideM / 2 - 2, half: P.wideM / 2 + 1.5, longM: 210, opens: 20, wash: 0.45, turn: 0 }))),
   ];
   const wakeGeometry = new THREE.BufferGeometry();
   {
@@ -260,8 +320,10 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
   // --- The water round the hull, or the semi's pontoons, once they are afloat.
   const skirtGeometry = skirtShape(
     way === 'jackup'
-      ? [{ x0: H.minX, x1: H.maxX, z0: H.minZ, z1: H.maxZ }]
-      : [...new Set(render.site.semiColumns.map((c) => c.x))].map((x) => ({ x0: x - P.wideM / 2, x1: x + P.wideM / 2, z0: P.fromZ - P.wideM / 2, z1: P.toZ + P.wideM / 2 })),
+      ? [outline(H.minX, H.maxX, H.minZ, H.maxZ)]
+      : way === 'ship'
+        ? [[...hull].reverse()]
+        : pontoons.map((x) => outline(x - P.wideM / 2, x + P.wideM / 2, P.fromZ - P.wideM / 2, P.toZ + P.wideM / 2)),
     S.skirtM,
   );
   owned.push(skirtGeometry);
@@ -298,17 +360,9 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
     return mesh;
   }
 
-  // --- The tugs' exhaust, working hard.
-  const smokes = S.tugs.map((_, i) => createPlume(TUG.stacks.map(([x, y, z]) => ({ x, y, z })), { ...(S.smoke as unknown as PlumeLook), puffs: small ? 8 : 16 }, 7401 + i));
-  for (const p of smokes) {
-    tow.add(p.mesh);
-    owned.push(p);
-  }
-
   let time = 0;
   /** How far up the rig the water is now, m. */
   let nowUp = 0;
-  const [bow, side, up, along, from, to, spot] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
   return {
     group,
@@ -316,13 +370,13 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
       const { name, f, s, left } = shotAt(way, kind, t);
       time = t;
       const upM = (nowUp = seaRun(name, S.upM, s));
-      const towing = name === 'jackupTow' || name === 'semiTow';
-      tow.visible = towing;
+      const drifts = 'drifts' in tuning.shots[name];
+      const sailedM = way === 'ship' ? seaRun(name, S.shipM, s) : drifts ? s * S.sailMps : 0;
+      tow.visible = drifts;
       const shot = moveCamera(name, f, aspect, 1, ground);
       // The camera floats: its height is over the water, not the deck.
       shot.position.y += seaM + upM - ground;
-      const drifts = 'drifts' in tuning.shots[name];
-      if (drifts) shot.position.z += s * S.sailMps;
+      if (drifts) shot.position.z += sailedM;
       return {
         name,
         shot,
@@ -330,7 +384,7 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
         shows: { mast: true, floor: true, lease: true },
         towerGone: false,
         floods: !!shot.golden && left < tuning.floodsS,
-        sea: { upM, legsM: seaRun(name, S.legsM, s), sailedM: s * S.sailMps * (towing ? 1 : 0), calmM: S.calmM },
+        sea: { upM, legsM: seaRun(name, S.legsM, s), sailedM, calmM: S.calmM },
       };
     },
     float(sea, lit) {
@@ -340,41 +394,15 @@ export function createSeaMove(kit: MachineKit, way: 'jackup' | 'semi', style: Ki
         group.add(skirt);
       }
       skirt.position.y = seaM + nowUp;
-      water.uShow.value = THREE.MathUtils.smoothstep(way === 'jackup' ? nowUp - afloatUp : afloatUp - nowUp, 0, 0.8);
+      water.uShow.value = way === 'ship' ? 1 : THREE.MathUtils.smoothstep(way === 'jackup' ? nowUp - afloatUp : afloatUp - nowUp, 0, 0.8);
       skirt.visible = water.uShow.value > 0;
       if (!tow.visible) return;
       if (!wake) {
         wake = onWater(sea, wakeGeometry, 0.25, { declare: 'attribute vec4 aWake; varying vec4 vWake;', set: 'vWake = aWake;' }, WAKE_FRAGMENT);
         tow.add(wake);
       }
-      wake.position.y = seaM + towUp;
-      S.tugs.forEach(({ x, z, headingDeg }, i) => {
-        // She rides the waves bow, stern and beams, a little less than they do, squatting by the stern.
-        const a = -headingDeg * DEG;
-        const y = (dx: number, dz: number): number => sea.heightAt(x + dx * Math.cos(a) + dz * Math.sin(a), z - dx * Math.sin(a) + dz * Math.cos(a));
-        const [b, st, l, r] = [y(0, -12), y(0, 12), y(-4, 0), y(4, 0)];
-        along.set(-Math.sin(a) * 24, (b - st) * 0.8 + 0.7, -Math.cos(a) * 24).normalize();
-        side.set(Math.cos(a) * 8, (r - l) * 0.5, -Math.sin(a) * 8).normalize();
-        up.crossVectors(side, along).normalize();
-        side.crossVectors(along, up);
-        const m = frames[i]!.makeBasis(side, up, bow.copy(along).negate()).setPosition(x, (b + st + l + r) / 4, z);
-        tugs.setMatrixAt(i, m);
-        smokes[i]!.update({ time, strength: 1, wind: { x: 0.6, z: S.sailMps + 0.8 }, lit, origin: spot.setFromMatrixPosition(m) });
-        // Her line, off the winch and over the stern roller.
-        from.set(0, 2.8, 16.8).applyMatrix4(m);
-        to.set(tx * Math.sign(x), ground + ty, tz);
-        for (let k = 0; k <= LINKS; k++) {
-          const u = k / LINKS;
-          spot.lerpVectors(from, to, u);
-          spot.y -= 4 * u * (1 - u) * (S.sagM + 0.5 * Math.sin(time * 0.9 + i));
-          for (let c = 0; c < 4; c++) {
-            const turn = (c * Math.PI) / 2;
-            lineAt.setXYZ((i * (LINKS + 1) + k) * 4 + c, spot.x + Math.cos(turn) * S.lineM, spot.y + Math.sin(turn) * S.lineM, spot.z);
-          }
-        }
-      });
-      tugs.instanceMatrix.needsUpdate = true;
-      lineAt.needsUpdate = true;
+      wake.position.y = seaM + nowUp;
+      tugs?.update(sea, lit, time);
     },
     shadows() {
       // Nothing out here stands near enough to the deck to shade it.

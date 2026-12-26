@@ -240,6 +240,7 @@ async function main() {
     for (const [name, query, size] of [
       ['semi in a storm', '?perf=1&gfx=full&scene=semiStorm'],
       ['jackup', '?perf=1&gfx=lite&scene=weather'],
+      ['drillship', '?perf=1&gfx=lite&scene=drift'],
       ['every upgrade, sideways', '?perf=1&gfx=lite&scene=fitted', onItsSide],
       ['hand trip, sideways', '?perf=1&gfx=lite&scene=handTrip', onItsSide],
     ]) {

@@ -561,7 +561,8 @@ call-out leaves it to the roll, with the crew's stars.
   burner boom.
 - The jackup: a grey hull under the deck and three yellow lattice legs
   standing 42 m over it. The semi: a deeper deck box on four red columns
-  braced above the water.
+  braced above the water. The drillship: a ship's hull, dark blue over a red
+  bottom, its bow raked and flared, under a deck of its own (section 12).
 - The semi's heave moves the sea past the rig (an 11-second swell, the
   sim's heave as its height); the rig and the view stay put. Nothing moves
   with reduced motion.
@@ -581,7 +582,8 @@ call-out leaves it to the roll, with the crew's stars.
 | Heave | a careful driver on the semi keeps the bit within 10% of par wear in a winter sea |
 | Deep water | a careful driver's kill in 2,000 ft of water keeps the shoe whole with the CLF rule |
 | Fleet | a three-rig fleet with 3-star crews earns about 2.5 times one rig's profit over 20 wells |
-| Money | a jackup well pays about 1.5 Ossara wells' profit and the jackup pays back in 5 to 8 wells; a semi well pays about 2.5 and the semi pays back in 6 to 9 |
+| Money | a jackup well pays about 1.5 Ossara wells' profit and the jackup pays back in 5 to 8 wells; a semi well pays about 2.5 and the semi pays back in 6 to 9; the drillship pays back in 6 to 9 |
+| Drillship | a blackout, squall or drive-off 1 to 2 times a well; a careful driver cuts the pipe in under 1 well in 10, a greedy one more often |
 | Reputation | Rig manager by about well 35 for a careful player |
 | Time | an 18,000 ft offshore well plays in 35 to 50 real minutes for a careful driver, weather waits included |
 
@@ -608,11 +610,11 @@ can't.
 | `airGapFt` | 90 | 80 |
 | `chokeLineIdIn` | 4.5 in | 3 in |
 | `dayRate` | $500,000 | $350,000 |
-| `price` | $36,000,000 | $18,000,000 |
+| `price` | $28,000,000 | $18,000,000 |
 | Limits: drill, casing, crane, latched | 18, 13, 12, 28 ft | 20, 13, 12, 30 ft |
 | `raoHeave` | 0.4 | 0.35 |
 
-**The wells.** `greybanks-10` to `13`, Rig manager, reputation 92 to 95:
+**The wells.** `greybanks-10` to `13`, Rig manager, reputation 88 to 94:
 5,000 to 10,500 ft of water, TD 20,500 to 26,500 ft. The job board and the
 plan screen call them "Ultra-deep water" (`wells.json` `ultraDeepWaterFt`).
 They aren't super-deep: that label counts rock, not sea.
@@ -635,13 +637,14 @@ power to spare     it comes back at 40 ft a minute
 ```
 
 On a quiet day the thrusters hold through any sea the ship may stay latched
-in, drilling flat out. Three things upset that, after a first 10 hours and
-then every 35 hours of drilling on average, from their own seeded stream:
+in, drilling flat out. Three things upset that, 3 hours and then 9 more on
+average of drilling with the riser on after the last (`gapHours`,
+`meanHours`; about one or two a well), from their own seeded stream:
 
 | Event | What happens | What helps |
 | --- | --- | --- |
 | Blackout (45%) | part of the power plant trips, leaving 5 to 32% of the engines; they come back in three stages over 10 to 22 minutes | pumps and rotary back: the thrusters get their share |
-| Squall (35%) | wind and current push with 0.60 to 0.95 for 15 to 35 minutes | the same |
+| Squall (35%) | wind and current push with 0.55 to 0.85 for 15 to 35 minutes | the same |
 | Drive-off (20%) | a bad position fix: the ship drives itself off, 2 to 4 minutes, until it is taken by hand | nothing but the disconnect; more power doesn't stop it |
 
 ### The watch circle
@@ -675,6 +678,9 @@ trouble: the rams can't cut casing.
 The bridge is a voice of its own on the radio ("Bridge"), text only. The
 panel has a watch circle over the cab window: the rings, the ship as a
 dot, how far off, and on a tall screen the engines' share.
+
+In the 3D window she is a rig kit style of her own (`docs/RIG.md`), and between
+wells she sails there herself, with no tugs (`docs/MOVE.md`).
 
 ## 13. Save
 

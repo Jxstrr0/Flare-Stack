@@ -5,7 +5,7 @@
 
 import tuning from '../../data/tuning/move.json';
 import type { Shot } from '../shot';
-import type { SiteKind } from '../site';
+import { atSea, type SiteKind } from '../site';
 
 const T = tuning;
 /** The longest a move waits for its rig to load, seconds. */
@@ -23,7 +23,7 @@ interface View {
 
 /** The way a rig goes, by what it stands on: offshore ones float, land rigs go by road or walk their pad. */
 export function moveWay(site: SiteKind, pad: boolean): MoveWay {
-  return site === 'jackup' || site === 'semi' ? site : pad ? 'pad' : 'road';
+  return atSea(site) ? site : pad ? 'pad' : 'road';
 }
 
 /** How dark the picture is, 0 to 1: it opens from black, dips between shots and goes out at the end. */

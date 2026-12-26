@@ -108,7 +108,7 @@ like.
 | 28 | 1.2.38.0 | `tour.shutIn.job`: the connection or bit trip a shut-in stopped, with the seconds left (null when none), and the pit count's `tour.pit.lowBbl`, `lowAt` and `flowingHardSeconds`. An older tour's shut-in has no job to go back to, and any loss still on its count is its low, zeroed once it has held steady. |
 | 29 | 1.2.41.0 | A bit for each section: `plan.bits`, `pdc` or `tricone` per section (null, or left out: the plan's own bit). An older plan has none, so it runs one kind of bit all the way; a well under way still gets a new one at its next casing job. |
 | 30 | 1.2.53.0 | The downhole tools: `plan.steering` (`motor` or `steerable`, left out for the motor), a `hybrid` bit in `plan.bit` and `plan.bits`, the rotary steerable's bill so far in `tour.path.toolDollars`, and the return flow sensor's count, `tour.pit.sensorSeconds`. An older plan keeps its motor and its bits, and its count starts at 0. |
-| 32 | next | The drillship over the well: `tour.station` (how far off the well and how fast, the event pushing it and the time to the next one; null on every other rig), whether a disconnect in `tour.riser.eds` was the ship's (`adrift`) and cut the pipe (`cut`), and its random stream, `station`. No older tour could be on one, so all get null. (31 was never used.)
+| 32 | 1.2.55.0 | The drillship over the well: `tour.station` (how far off the well and how fast, the event pushing it and the time to the next one; null on every other rig), whether a disconnect in `tour.riser.eds` was the ship's (`adrift`) and cut the pipe (`cut`), and its random stream, `station`. No older tour could be on one, so all get null. (31 was never used.)
 
 ## A save that won't open
 

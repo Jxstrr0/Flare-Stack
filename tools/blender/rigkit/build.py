@@ -48,6 +48,7 @@ sys.path.insert(0, str(HERE.parent))
 import afloat  # noqa: E402
 import geo  # noqa: E402
 import land  # noqa: E402
+import ship  # noqa: E402
 from geo import Builder, P  # noqa: E402
 import lightmap  # noqa: E402  (tools/blender/lightmap.py: the lightmap bake, denoise and PNG steps)
 
@@ -74,7 +75,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", default="")
     p.add_argument("--no-bake", action="store_true")
     p.add_argument("--look", default="", help="render a picture from the driller's seat to this PNG and stop")
-    p.add_argument("--look-at", default="seat", help="seat | view | lease | left | floor (where --look stands)")
+    p.add_argument("--look-at", default="seat", help="seat | view | lease | left | floor | bow | aft (where --look stands)")
     p.add_argument("--threads", type=int, default=0)
     return p.parse_args(argv)
 
@@ -149,6 +150,11 @@ def box_project_uv(ob: bpy.types.Object) -> None:
             layer.data[li].uv = (uv[0] * k, uv[1] * k)
 
 
+def hull_of(r: land.Rig):
+    """What an offshore rig's deck is: the drillship's, or the platform the jackup and the semi share."""
+    return ship if r.s.get("ship") else afloat
+
+
 def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object, land.Rig]:
     r = land.Rig(KIT["rigs"][rig_name])
     lm = Builder("lm", MAT_NAMES)
@@ -157,7 +163,7 @@ def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.
     vl = Builder("vl", MAT_NAMES, seg_len=r.s.get("vertexSegment", 0.8))
     lm.afloat = r.afloat
     if r.afloat:
-        afloat.build(r, lm, vl)
+        hull_of(r).build(r, lm, vl)
     else:
         land.pad(r, lm, vl)
     land.mats(lm, -r.floor_half - 0.6, r.floor_half + 0.6, -r.floor_half - 1.0, r.floor_half + 1.0, r.ground, along="z")
@@ -181,7 +187,7 @@ def build(rig_name: str) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.
     fx, fz = r.s["flare"]
     lamps.cylinder(0.25, 0.3, fx, r.ground + 10.75, fz, "flare")  # the pilot flame
     if r.afloat:
-        afloat.lamps(r, lamps)
+        hull_of(r).lamps(r, lamps)
     log(f"lm {lm.tris()} tris, vl {vl.tris()} tris, lamps {lamps.tris()} tris")
     return lm.to_object("rig_lm"), vl.to_object("rig_vl"), lamps.to_object("rig_lamps"), r
 
@@ -220,6 +226,10 @@ def look(path: str, r: land.Rig, where: str) -> None:
     elif where == "view":
         # From the driller's seat, over the floor's edge: what stands ahead.
         eye, at, fov = P(1.0, 1.7, 12.5), P(0.0, 5.0, -30.0), 84
+    elif where in ("bow", "aft"):
+        # High off the port bow or quarter: the whole of a ship's deck.
+        sz = -1.0 if where == "bow" else 1.0
+        eye, at, fov = P(-75.0, 38.0, sz * 165.0), P(0.0, 6.0, sz * 25.0), 48
     else:
         # Stand further back for the taller rigs, so the whole mast fits.
         k = max(1.0, r.mast_h / 24.0)
@@ -298,7 +308,7 @@ def night_lights(r: land.Rig) -> list[bpy.types.Object]:
     L.append(lightmap.blackbody_light("floorwork", "POINT", 2000, 2100, P(0.0, 3.2, 3.6), None, radius=0.5))
     L.append(lightmap.blackbody_light("board", "POINT", 500, 2100, P(0.0, r.board_y + 2.2, -r.half_at(r.board_y) - 1.2), None))
     if r.afloat:
-        L += afloat.night_lights(r, lightmap.blackbody_light, P)
+        L += hull_of(r).night_lights(r, lightmap.blackbody_light, P)
     return L
 
 
@@ -422,6 +432,8 @@ def input_hash() -> str:
     h = hashlib.sha256()
     for p in input_files():
         h.update(p.read_bytes())
+    # Of render.json, only the part a deck is built from.
+    h.update(json.dumps(ship.SHIP, sort_keys=True).encode())
     return h.hexdigest()[:16]
 
 

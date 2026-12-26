@@ -24,6 +24,7 @@ const TEMPLATE: Record<RigId, string> = {
   heavy: 'ossara-01',
   jackup: 'greybanks-01',
   semi: 'greybanks-06',
+  drillship: 'greybanks-10',
   arctic: 'frostbank-01',
 };
 
