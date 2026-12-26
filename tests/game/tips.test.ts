@@ -164,6 +164,9 @@ describe("the toolpush tips", () => {
     expect(crewFirst("warn", 60_000, true)).toBe(false);
     expect(crewFirst("danger", 60_000, true)).toBe(true);
     expect(crewFirst("danger", 60_000, false)).toBe(false);
+    // A lesson well's opening line goes before a warning, not before danger.
+    expect(crewFirst("warn", 1000, true, true)).toBe(false);
+    expect(crewFirst("danger", 1000, true, true)).toBe(true);
   });
 
   it("fade: full, then short, then nothing, as the player answers them", () => {
