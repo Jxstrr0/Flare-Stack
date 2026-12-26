@@ -257,12 +257,14 @@ function read(key: string): unknown {
   }
 }
 
-function write(key: string, value: unknown): void {
+/** False if it didn't go in: storage full or blocked. */
+function write(key: string, value: unknown): boolean {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Storage full or blocked: carry on without it.
+    return false;
   }
 }
 
@@ -274,11 +276,18 @@ export function saveRecord(record: DailyRecord): void {
   write(DAILY_KEY, record);
 }
 
+/** Kept saves the storage had no room for: held here, so this visit at least has them. */
+const unwritten = new Map<string, SaveData>();
+
 /** A kept save (the home tour or a daily run), raw: the caller runs it through migrate(). */
 export function loadKept(key: typeof HOME_KEY | typeof RUN_KEY): unknown {
-  return read(key);
+  return unwritten.get(key) ?? read(key);
 }
 
 export function keep(key: typeof HOME_KEY | typeof RUN_KEY, save: SaveData | null): void {
-  write(key, save);
+  unwritten.delete(key);
+  // An older one never stands in for one that didn't fit.
+  write(key, null);
+  if (!save) return;
+  if (!write(key, save)) unwritten.set(key, save);
 }

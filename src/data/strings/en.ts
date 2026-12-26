@@ -788,6 +788,7 @@ export const en = {
   'pause.saveNote': 'This tour as one line of text. Keep a copy somewhere safe, or paste it into Flare Stack on another phone. It never leaves your phone unless you send it.',
   'pause.saveCopy': 'Copy save code',
   'pause.saveCopied': 'Copied. Paste it somewhere safe.',
+  'pause.saveCopiedOwn': 'Copied: your own tour, the one waiting for you. Paste it somewhere safe.',
   'pause.saveCopyFailed': 'Couldn\u2019t reach the clipboard. The code is in the box below: select it all and copy.',
   'pause.savePaste': 'Paste a save code',
   'pause.saveLoad': 'Hold to load this code',

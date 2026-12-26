@@ -20,7 +20,7 @@ import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
 import { appleMayClear, backupAgeText, markBackedUp, readBackupFile, readBackupText, type FileResult } from '../game/save/safety';
 import type { SlotNo } from '../game/save/slots';
-import { toSave, type Session } from '../game/session';
+import type { Session } from '../game/session';
 import { ON_ITCH } from '../game/onItch';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
@@ -28,6 +28,8 @@ import { formatter } from './format';
 export interface SaveHooks {
   /** A pasted code was decoded: replace the tour with it. */
   onLoad: (save: SaveData) => void;
+  /** The tour a copied code holds: the player's own, even during a daily tour or a Kill school run. */
+  ownSave: () => SaveData;
   /** Save a backup file of every slot. */
   onBackup: () => Promise<FileResult>;
   /** A backup file was read and the hold confirmed: put these tours in their slots. */
@@ -94,7 +96,9 @@ export function createSaveControls(
 
   const copy = el('button', { class: 'choice', type: 'button' }, [t('pause.saveCopy')]);
   copy.addEventListener('click', () => {
-    const code = encodeSaveCode(toSave(getSession()));
+    const own = hooks.ownSave();
+    const waits = own.tour !== getSession().tour;
+    const code = encodeSaveCode(own);
     // Where there's no clipboard (an old browser, or a page that isn't
     // https), the code goes in the box, selected, to copy by hand.
     const byHand = (): void => {
@@ -105,7 +109,7 @@ export function createSaveControls(
     };
     if (!navigator.clipboard?.writeText) return byHand();
     navigator.clipboard.writeText(code).then(() => {
-      say(t('pause.saveCopied'), 'ok');
+      say(t(waits ? 'pause.saveCopiedOwn' : 'pause.saveCopied'), 'ok');
       // A copied code is a backup too.
       markBackedUp(Date.now());
       if (backupState) showBackup({ ...backupState, last: Date.now(), due: false });

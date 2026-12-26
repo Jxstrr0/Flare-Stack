@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import tuning from '../../src/data/tuning/daily.json';
 import {
   addResult,
@@ -9,9 +9,12 @@ import {
   dailyScore,
   dailyTemplate,
   isDailyWell,
+  HOME_KEY,
   isWeekend,
+  keep,
   lineOf,
   lineToBeat,
+  loadKept,
   longestStreak,
   resultFor,
   streak,
@@ -19,12 +22,43 @@ import {
   type DailyResult,
 } from '../../src/game/daily';
 import type { WellReport } from '../../src/game/report';
-import { dailyTour, loadSettings } from '../../src/game/session';
+import { dailyTour, loadSettings, newTour, toSave } from '../../src/game/session';
 import { forgetSavedWells } from '../../src/sim/data';
 import { templateById } from '../../src/sim/templates';
 import { nextStreakPaint, streakDays, SWATCHES } from '../../src/game/rigLook';
 import { dailyLine, dailyPlan, streakLine } from '../../src/ui/daily';
 import { dailyView } from '../../src/ui/report';
+
+describe('the tour kept while a daily runs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is still there when the storage is too full to write it', () => {
+    let full = false;
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full) throw new Error('QuotaExceededError');
+        stored.set(k, v);
+      },
+      removeItem: (k: string) => void stored.delete(k),
+    });
+    const older = toSave(newTour());
+    const mine = toSave(newTour());
+    mine.tour.seconds = 7_200;
+    keep(HOME_KEY, older);
+    full = true;
+    keep(HOME_KEY, mine);
+    expect(loadKept(HOME_KEY)).toEqual(mine);
+    keep(HOME_KEY, null);
+    expect(loadKept(HOME_KEY)).toBeNull();
+    // With room again it is written as before.
+    full = false;
+    keep(HOME_KEY, mine);
+    expect(JSON.parse(stored.get(HOME_KEY)!).tour.seconds).toBe(7_200);
+    keep(HOME_KEY, null);
+  });
+});
 
 /** A finished well's report with only what the score reads filled in. */
 function report(over: Partial<WellReport> = {}): WellReport {

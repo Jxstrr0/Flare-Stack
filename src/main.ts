@@ -284,10 +284,14 @@ async function boot(): Promise<void> {
   // moment it's tapped (the share sheet needs the tap, and a database read
   // in between can lose it).
   let otherSlots: SlotRecord[] = [];
+  /** The player's own tour: the one waiting during a daily tour or a Kill school run, otherwise the one on screen. */
+  function ownSave(): SaveData | null {
+    const save = school?.home ?? toSave(session);
+    return dailyDateOf(save.tour.wellId) === null ? save : keptSave(HOME_KEY);
+  }
   /** Every slot's tour: the others as stored, the one being played as it is now. */
   function allSlots(): SlotRecord[] {
-    // During a daily tour this slot's tour is the one the player left for it.
-    const mine = isDaily() ? keptSave(HOME_KEY) : toSave(session);
+    const mine = ownSave();
     const current: SlotRecord[] = mine ? [{ slot, savedAt: Date.now(), save: mine }] : [];
     return [...otherSlots, ...current].sort((a, b) => a.slot - b.slot);
   }
@@ -485,17 +489,21 @@ async function boot(): Promise<void> {
     onLoadSave(save: SaveData): void {
       leaveSchool();
       // A code loaded during a daily tour replaces the player's own tour:
-      // the daily waits (if unfinished) and the left tour is let go.
+      // the daily waits (if unfinished) and the left tour is let go. A code
+      // that is itself a daily never replaces it: the player's own tour waits.
+      const daily = dailyDateOf(save.tour.wellId) !== null;
       if (isDaily() && !session.scene) {
         keep(RUN_KEY, ended(session.tour) ? null : snapshot(session));
-        keep(HOME_KEY, null);
-      }
+        if (!daily) keep(HOME_KEY, null);
+      } else if (daily && !session.scene) keep(HOME_KEY, snapshot(session));
       // A loaded code replaces the tour, like starting a new one, but stays
       // paused so the player can look before carrying on. A test scene stays
       // a scene, so it still never writes the player's save.
       replaceTour({ ...sessionFromSave(save, session.settings), ...(session.scene ? { scene: session.scene } : {}) });
       screen.saveLoaded(session);
     },
+    /** What Copy save code copies: the player's own tour, never a daily or a school kick. */
+    ownSave: () => ownSave() ?? toSave(session),
     onBackup(): Promise<FileResult> {
       const now = new Date();
       const codes = allSlots().map((r) => ({ slot: r.slot, code: encodeSaveCode(r.save) }));
@@ -1189,8 +1197,13 @@ async function boot(): Promise<void> {
   });
 
   // Once the slots open: a save from before slots becomes slot 1's tour.
-  void storeReady.then((opened) => {
+  void storeReady.then(async (opened) => {
     store = opened;
+    // A daily tour with no tour kept for later (storage was full): the slot still has the player's own.
+    if (store && isDaily() && !keptSave(HOME_KEY)) {
+      const own = await store.get(slot);
+      if (own && opens(own.save) && isDaily()) keep(HOME_KEY, own.save);
+    }
     storeSlot();
     void refreshSlots();
   });
