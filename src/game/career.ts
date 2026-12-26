@@ -26,7 +26,7 @@ import { Rng } from '../sim/rng';
 import { TEMPLATES, generateWell, templateById, type WellTemplate } from '../sim/templates';
 import type { Settlement } from './economy';
 import { withTwist } from './twists';
-import { offerSent, ownedRigs, resolveFleet, rigCanDrill, rigRank, type Callout, type FleetResult, type FleetRig } from './fleet';
+import { offerSent, ownedRigs, resolveFleet, rigCanDrill, rigRank, stackedShare, type Callout, type FleetResult, type FleetRig } from './fleet';
 import { companyPerDay, cushioned, joiningTrust, newCompany, sponsorsGain, starAfterWells, yardStars, type Company } from './company';
 import { afterWell, firstHands, wellForHands, type Hands, type HandsChange, type WellForHands } from './hands';
 import handsTuning from '../data/tuning/hands.json';
@@ -307,6 +307,8 @@ export interface WellResult {
 /** What finishWell did, for the career screen to say. */
 export interface CareerChange {
   career: Career;
+  /** The player's own well as the log has it (left out when none was: a wait, or a call-out, which goes in as the fleet's). */
+  well?: CareerWell;
   /** Interest paid on the bank line for the well's days, dollars. */
   interest: number;
   reputationChange: number;
@@ -454,7 +456,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   };
   // Records heal: clean wells in a row win back some of what incidents cost
   // (not tapered: it is reputation the career already had) and clear the near misses.
-  const heal = healRecord(next.safety, { handedOver, recordables: result.recordables, lostTime: result.lostTime, incidentRep: incidentReputation(s) });
+  // Only what they really cost, after the sponsorships' cushion, so a healed record never leaves the career better off.
+  const heal = healRecord(next.safety, { handedOver, recordables: result.recordables, lostTime: result.lostTime, incidentRep: -cushioned(career.company, -incidentReputation(s)) });
   next.safety = heal.safety;
   if (heal.healed) next.reputation = Math.min(r.max, next.reputation + heal.healed.reputation);
   // A legend well handed over for the first time goes on the legend board's ticks.
@@ -483,6 +486,8 @@ export function finishWell(career: Career, result: WellResult): CareerChange {
   const reputationCushioned = reputationChange - tapered;
   return {
     career: next,
+    // The fleet's wells go in the log after it.
+    well: next.log[career.log.length]!,
     interest: Math.round(interest),
     reputationChange,
     promotedTo,
@@ -550,6 +555,24 @@ function passDays(career: Career, next: Career, days: number, day: number): Flee
   return fleet.results;
 }
 
+/**
+ * What `days` days cost Sundog besides the rig the player sits in, dollars:
+ * the company's day rate, the fleet rigs with no work, and the interest on
+ * the bank line. The working rigs' wells aren't in it: they pay when they
+ * come in.
+ */
+function idleDayCosts(career: Career, days: number): number {
+  const stacked = career.fleet.filter((r) => !r.job).reduce((sum, r) => sum + Math.round(stackedShare(career, r.rig) * RIGS[r.rig].dayRate * days), 0);
+  const interest = career.money < 0 ? -career.money * economy.money.interestPerDay * days : 0;
+  return Math.round(companyPerDay(career.company) * days + stacked + interest);
+}
+
+/** The rig move day a new crew or a move to another of Sundog's rigs takes, with what every day costs (idleDayCosts). */
+export function afterMoveDay(career: Career): Career {
+  const days = careerTuning.rigMoveDays;
+  return { ...career, money: career.money - idleDayCosts(career, days), day: career.day + days };
+}
+
 /** Whole days since the last lost-time incident, or null if there has never been one. */
 export function daysSinceLostTime(career: Career): number | null {
   const last = career.safety.lastLostTimeDay;
@@ -570,6 +593,11 @@ export interface Offer {
   loan?: RigId;
   /** What Sundog pays up front for that rig, dollars (a leased rig; an operator's loan is free). */
   rentDollars?: number;
+}
+
+/** The well an offer drills: its id (generateWell). */
+export function offerWellId(offer: Offer): string {
+  return `${offer.templateId}~${offer.wellSeed}`;
 }
 
 /** Why a template isn't on the board yet, for the career screen to show as a goal. */
@@ -937,13 +965,20 @@ export function legendBoard(career: Career): LegendSlot[] {
 
 // --------------------------------------------------------- spring breakup
 
+/** A wait's price: the days, the standby on the rig the player sits in, and what the days cost besides (idleDayCosts), dollars. */
+export interface WaitCost {
+  days: number;
+  dollars: number;
+  others: number;
+}
+
 /** Waiting out breakup: the days to the bans coming off and the standby bill, or null when there's nothing to wait out. */
-export function breakupWait(career: Career): { days: number; dollars: number; year: number } | null {
+export function breakupWait(career: Career): (WaitCost & { year: number }) | null {
   if (career.pad || !breakupOn(career.seed, career.day)) return null;
   const year = careerDate(career.day).year;
   if (career.waitedBreakup === year) return null;
   const cost = waitOutCost(career.seed, career.day, RIGS[career.rig].dayRate);
-  return cost.days > 0 ? { ...cost, year } : null;
+  return cost.days > 0 ? { ...cost, others: idleDayCosts(career, cost.days), year } : null;
 }
 
 /**
@@ -967,21 +1002,35 @@ export function waitOutBreakup(career: Career): CareerChange | null {
  * Frostbank well can start on the career's date (the road is shut, or too
  * little of it is left). The days to the next season's first offer day (the
  * forecast opening plus the clamp, docs/rules/FROSTBANK.md section 3) and
- * the standby bill, at breakup's standby share. Null otherwise.
+ * the standby bill, at breakup's standby share. Null otherwise, and when
+ * Sundog's reputation is too low for any of them: waiting wouldn't help
+ * (iceRoadReputation).
  */
-export function iceRoadWait(career: Career): { days: number; dollars: number } | null {
+export function iceRoadWait(career: Career): WaitCost | null {
   if (career.pad || !isArctic(career.rig)) return null;
-  const drillable = Object.values(TEMPLATES)
-    .flat()
-    .some((t) => rigCanDrill(career.rig, t) && reputationOf(career) >= t.needs.reputation && workable(career, t));
-  if (drillable) return null;
+  const wells = arcticWells(career).filter((t) => reputationOf(career) >= t.needs.reputation);
+  if (wells.length === 0 || wells.some((t) => workable(career, t))) return null;
   const { year, month, day } = careerDate(career.day);
   const firstDay = forecastSeason().openDay + arcticTuning.seasonClampDays;
   // This year's opening if it's still ahead, else next year's.
   const thisYear = careerDayOfYearDay(year, firstDay);
   const target = dayOfYear(month, day) < firstDay ? thisYear : careerDayOfYearDay(year + 1, firstDay);
   const days = Math.max(1, Math.ceil(target - career.day));
-  return { days, dollars: Math.round(days * RIGS[career.rig].dayRate * seasonsTuning.breakup.standbyShare) };
+  return { days, dollars: Math.round(days * RIGS[career.rig].dayRate * seasonsTuning.breakup.standbyShare), others: idleDayCosts(career, days) };
+}
+
+/** The wells on the board's list that the rig the player sits in can drill. */
+function arcticWells(career: Career): WellTemplate[] {
+  return Object.values(TEMPLATES)
+    .flat()
+    .filter((t) => rigCanDrill(career.rig, t));
+}
+
+/** In the Arctic rig with too little reputation for any of its wells: the lowest one of them needs. Null otherwise. */
+export function iceRoadReputation(career: Career): number | null {
+  if (career.pad || !isArctic(career.rig)) return null;
+  const needs = Math.min(...arcticWells(career).map((t) => t.needs.reputation));
+  return reputationOf(career) < needs ? needs : null;
 }
 
 /** The career day a day of the year (1 to 365) falls on in a calendar year. */
@@ -1048,11 +1097,7 @@ export function crewHires(career: Career, uid = career.rigUid): Hire[] {
 
 /** Hires a crew off the card: it starts with no clean wells together, and the change takes the rig move day. */
 export function hireCrew(career: Career, hire: Hire): Career {
-  return {
-    ...career,
-    crew: { stars: hire.stars, cleanWells: 0, voices: hiredVoiceSet(crewVoiceSet(career.crew)) },
-    day: career.day + careerTuning.rigMoveDays,
-  };
+  return afterMoveDay({ ...career, crew: { stars: hire.stars, cleanWells: 0, voices: hiredVoiceSet(crewVoiceSet(career.crew)) } });
 }
 
 // ------------------------------------------------------------ the shop

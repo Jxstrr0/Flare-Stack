@@ -40,6 +40,16 @@ function well(change: number, outcome: Settlement['outcome'] = 'handedOver'): We
 }
 
 describe('the company', () => {
+  it('a healed record wins back what the incident really cost, not what the cushion had already saved', () => {
+    const hurt = { ...well(-15), lostTime: 1 };
+    hurt.settlement.reputation.reasons = [{ id: 'lostTime', change: -15 }];
+    const kept = manager({ reputation: 80, company: { ...newCompany(), sponsors: [...SPONSORS] } });
+    const cost = -cushioned(kept.company, -15);
+    expect(cost).toBeLessThan(15);
+    expect(finishWell(kept, hurt).career.safety.repToWin).toBe(cost);
+    expect(finishWell(manager({ reputation: 80 }), hurt).career.safety.repToWin).toBe(15);
+  });
+
   it('opens at Rig manager: the yard is built once for its price', () => {
     expect(buildYard({ ...manager(), rank: 'toolpush' })).toBe('rank');
     expect(buildYard(manager({ money: c.yard.price - 1 }))).toBe('money');

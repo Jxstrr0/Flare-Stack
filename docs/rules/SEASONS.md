@@ -98,14 +98,16 @@ change: save version 21 (swapped with rig names and paint, which took 20), toget
 - The career screen shows the date ("Today is 12 March, year 2."), the
   dispatcher's call a week before breakup, and during it the bans' end and
   the Wait out breakup button (two taps, like a purchase). Waiting pays
-  standby on the rig the player sits in, plus bank line interest if Sundog
-  owes, and the fleet works or sits stacked meanwhile.
+  standby on the rig the player sits in, plus what the days cost anyway:
+  stacked rigs, the company's day rate, and bank line interest if Sundog
+  owes. The button's price is all of it (`WaitCost`), and the fleet works meanwhile.
 - The Arctic rig has the same kind of wait the rest of the year. When the
   player sits in it and no Frostbank well can start (the road is shut, or
   too little of it is left), the career screen says when it opens and shows
   **Wait for the ice road** (`iceRoadWait`, `waitForIceRoad`): the calendar
   moves to the next season's first offer day (the forecast opening plus the
-  clamp), at the same standby share. Without it a player in the Arctic rig
+  clamp), at the same standby share. With reputation too low for any
+  Frostbank well there is no wait to buy: the screen names what they need. Without it a player in the Arctic rig
   in summer had an empty board and, with the fleet's rigs out working,
   nothing to do: their wells only come in when the player's own well ends.
   The whole-career balance run found this (19 Dec 2026).

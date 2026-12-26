@@ -62,7 +62,8 @@ gains a star after 5 clean wells together (no recordable or worse, handed
 over), up to 5, and loses one at a lost-time incident. The **Crew card**
 on the career screen shows the crew and three crews for hire
 (`crewHires`, drawn from the career's seed and well count); hiring one
-(`hireCrew`, two taps) takes the rig move day and starts its clean-well
+(`hireCrew`, two taps) takes the rig move day (billed like any other,
+`afterMoveDay`) and starts its clean-well
 count at 0.
 
 ## The job board (`jobBoard`)

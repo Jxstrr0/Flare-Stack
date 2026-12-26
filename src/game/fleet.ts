@@ -19,9 +19,9 @@ import { KIT_DATA, kitUpkeepPerDay, type KitId, type KitItem } from '../sim/kit'
 import { dayworkPay, defaultChoices, makePlan, parProfit, rigHourDollars, weatherShare, type ContractType, type TourPlan } from '../sim/plan';
 import { Rng } from '../sim/rng';
 import { generateWell, templateById, type WellTemplate } from '../sim/templates';
-import { crewAfterWell, crewVoiceSet, fitKit, fleetVoiceSet, hiredVoiceSet, openTemplates, rankOf, reputationOf, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
+import { afterMoveDay, crewAfterWell, crewVoiceSet, fitKit, fleetVoiceSet, hiredVoiceSet, openTemplates, rankOf, reputationOf, taperedGain, workable, type Career, type CareerWell, type CrewSkill, type Hire, type Offer, type ShopRefusal, type UpgradeId } from './career';
 import { weatherStandby } from './economy';
-import { yardStars, type Company } from './company';
+import { cushioned, yardStars, type Company } from './company';
 import { cleanedUp, wornAfterWell } from './rigLook';
 
 /** A well sent to a fleet rig: what its toolpush is drilling, and on which contract. */
@@ -156,7 +156,7 @@ export function sellFleetRig(career: Career, uid: number): Career | FleetRefusal
 /**
  * The player moves to a stacked fleet rig between wells: the rigs swap
  * places, each keeping its rig kit and crew; kit that travels goes with the
- * player. Takes the rig move day.
+ * player. Takes the rig move day, billed like any other (afterMoveDay).
  */
 export function sitIn(career: Career, uid: number): Career | FleetRefusal {
   const there = stackedRig(career, uid);
@@ -170,16 +170,15 @@ export function sitIn(career: Career, uid: number): Career | FleetRefusal {
   const rigKit = career.upgrades.filter((u) => !kept.includes(u));
   // Each crew keeps its voices through the swap (crewVoiceSet fills them in for an older save's crews).
   const left: FleetRig = { uid: career.rigUid, rig: career.rig, rigSpent: career.rigSpent, upgrades: rigKit, crew: { ...career.crew, voices: crewVoiceSet(career.crew) }, job: null };
-  return {
+  return afterMoveDay({
     ...career,
     rig: there.rig,
     rigUid: there.uid,
     rigSpent: there.rigSpent,
     upgrades: [...kept, ...there.upgrades],
     crew: { ...there.crew, voices: crewVoiceSet(there.crew, there.uid) },
-    day: career.day + careerTuning.rigMoveDays,
     fleet: career.fleet.map((r) => (r.uid === uid ? left : r)),
-  };
+  });
 }
 
 // ------------------------------------------------------------- sending
@@ -413,7 +412,7 @@ export function leaveCallout(career: Career): { career: Career; result: FleetRes
   const paid = payFleetWell({ ...career, callout: null }, rig, r.well);
   return {
     career: paid.career,
-    result: { uid: rig.uid, rig: rig.rig, well: r.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false, crewStar: paid.crewStar },
+    result: { uid: rig.uid, rig: rig.rig, well: paid.well, stackedDollars: 0, hours: r.hours, kicks: r.kicks, writeUps: r.writeUps, callout: false, crewStar: paid.crewStar },
   };
 }
 
@@ -457,13 +456,15 @@ export function finishCallout(career: Career, chair: ChairResult): { career: Car
   const paid = payFleetWell({ ...career, callout: null }, rig, well);
   return {
     career: paid.career,
-    result: { uid: rig.uid, rig: rig.rig, well, stackedDollars: 0, hours: chair.hours + (rest?.hours ?? 0), kicks: 1, writeUps: chair.writeUp ? 1 : 0, callout: false, crewStar: paid.crewStar },
+    result: { uid: rig.uid, rig: rig.rig, well: paid.well, stackedDollars: 0, hours: chair.hours + (rest?.hours ?? 0), kicks: 1, writeUps: chair.writeUp ? 1 : 0, callout: false, crewStar: paid.crewStar },
   };
 }
 
 /** Pays an off-screen well into the career and frees its rig; its crew learns from it. */
-function payFleetWell(career: Career, rig: FleetRig, well: CareerWell): { career: Career; crewStar: number } {
+function payFleetWell(career: Career, rig: FleetRig, played: CareerWell): { career: Career; well: CareerWell; crewStar: number } {
   const r = economy.reputation;
+  // As passDays: a gain comes harder near the top, and the sponsorships soften a loss.
+  const well: CareerWell = { ...played, reputationChange: cushioned(career.company, taperedGain(career.reputation, played.reputationChange)) };
   const learnt = learn(rig.crew, well, career.company);
   const paid: Career = {
     ...career,
@@ -479,7 +480,7 @@ function payFleetWell(career: Career, rig: FleetRig, well: CareerWell): { career
     fleet: withFleetRig(career, rig.uid, (x) => ({ ...x, job: null, crew: learnt.crew })),
     looks: wornAfterWell(career.looks, rig.uid), // a little dirtier (looks only)
   };
-  return { career: paid, crewStar: learnt.star };
+  return { career: paid, well, crewStar: learnt.star };
 }
 
 /** A fleet rig's crew after its off-screen well: it learns as the player's crew does. */

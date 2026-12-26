@@ -680,7 +680,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         help.hidden = career === null || helpRead;
         const f = formatter(session.settings.units);
         formatPrice = (b) => f.money(b.price);
-        if (career) draw(careerView(career, f, last, fitUid), onWell);
+        if (career) draw(careerView(career, f, last, fitUid, onWell ? tour.wellId : null), onWell);
         else setText(title, t('career.start.title'));
       }
       if (wasHidden) {

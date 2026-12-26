@@ -3,8 +3,9 @@
 // and hand it back, or leave it to the rig's crew.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { finishWell, jobBoard, newCareer, playerCanDrill, type Career, type WellResult } from '../../src/game/career';
+import { finishWell, jobBoard, newCareer, playerCanDrill, taperedGain, type Career, type WellResult } from '../../src/game/career';
 import { buyFleetRig, chairWell, finishCallout, idleRigsFor, leaveCallout, resolveFleet, sendOffer } from '../../src/game/fleet';
+import { cushioned, SPONSORS } from '../../src/game/company';
 import { settle } from '../../src/game/economy';
 import { buildReport } from '../../src/game/report';
 import { newTour, startOver, takeChairFor } from '../../src/game/session';
@@ -207,6 +208,20 @@ describe('call-outs', () => {
     // A blowout in the chair loses the well.
     const lost = finishCallout(c, { wellId: 'x~y~chair', profit: -900_000, reputationChange: -20, lost: true, writeUp: true, recordables: 0, lostTime: 0, hours: 2 })!;
     expect(lost.career.log[lost.career.log.length - 1]).toMatchObject({ outcome: 'lost', profit: -900_000 });
+  });
+
+  it('changes reputation as any other well does: softened by the sponsorships, slower near the top', () => {
+    const called = calledOut();
+    const c: Career = { ...called, reputation: 90, company: { ...called.company, sponsors: [...SPONSORS] } };
+    const chair = { wellId: 'x~y~chair', profit: 0, writeUp: false, recordables: 0, lostTime: 0, hours: 3 };
+    const lost = finishCallout(c, { ...chair, reputationChange: -30, lost: true })!;
+    expect(lost.career.reputation).toBe(90 + cushioned(c.company, -30));
+    expect(lost.career.reputation).toBeGreaterThan(60);
+    // The log and the fleet report give the change that was made.
+    expect(lost.result.well!.reputationChange).toBe(lost.career.reputation - 90);
+    expect(lost.career.log[lost.career.log.length - 1]).toEqual(lost.result.well);
+    const killed = finishCallout(c, { ...chair, reputationChange: 20, lost: false })!;
+    expect(killed.career.reputation - 90).toBeLessThanOrEqual(taperedGain(90, 25));
   });
 
   it('can be started over from when the call came in, with the career left alone', () => {

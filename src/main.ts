@@ -737,7 +737,7 @@ async function boot(): Promise<void> {
     const verdict = buildReport(session.tour, settle(session.tour)).verdict;
     if (verdict === 'clean') sound.event('underPar');
     else if (verdict === 'writeUp') sound.event('writeUp');
-    const last = change.career.log[change.career.log.length - 1];
+    const last = change.well ?? change.career.log[change.career.log.length - 1];
     if (last && last.lostTime > 0) sound.event('lostTimeRecord');
     else if (change.promotedTo) sound.event('promotion');
     saveSession(session);
