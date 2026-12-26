@@ -679,7 +679,9 @@ The toolpush has a card for each step in `GUIDE_ORDER`
 (`src/game/guide.ts`), from the pumps and the rotary through the first
 connection, the drilling break and the flow to the kill, one move at a time.
 The clock stops under a card, except on the hands-on steps (`HANDS_ON`),
-where it runs until the player has done it. A flow check there sees flow
+where it runs until the player has done it. Once the kill is on schedule he
+says "Right on the line" within `onLinePsi` (15 psi) of the target and "Close
+enough" for the rest of the 50 psi allowance (Kelbo, 26 Dec 2026). A flow check there sees flow
 (about 0.5 bbl in its 15 minutes); shut in near 3 bbl, SIDPP is about 47 psi and the kill mud
 10.0 ppg, one circulation by wait and weight. After the guided tour the next
 well is the practice well; the pause card's Next well choice brings it back.

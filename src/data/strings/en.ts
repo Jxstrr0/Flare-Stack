@@ -381,6 +381,7 @@ export const en = {
   'guide.killChoke': 'The kick needs a way out. Slide Choke open to about halfway. The pumps stay off for now.',
   'guide.killPumps': 'Now tap Kill rate. The pumps come up to {rate}: slow, so the pressures are easy to hold.',
   'guide.killHold': 'Let her settle, then hold Drillpipe (the Pump psi gauge) at its target. Reads high? Open the choke a touch. Low? Close it a touch. Small moves, then wait.',
+  'guide.killFastNear': 'Close enough, keep it there. While you do, 4\u00d7 runs the pumping. Drift off and she drops back to 1\u00d7 till you fix it.',
   'guide.killFast': 'Right on the line. While you hold it there, 4\u00d7 runs the pumping. Drift off and she drops back to 1\u00d7 till you fix it.',
   'guide.brake': 'You\u2019re on the brake. Lift the handle to let the block down, then ease it back to hold about {wob} on the dial. Set brake stops the block.',
   'guide.dead': 'Well\u2019s dead. Tap Back to drilling: she opens up, and the pumps, rotary and weight go back where you had them. At TD, tap Run casing to hand her over.',

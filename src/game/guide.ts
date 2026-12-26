@@ -134,6 +134,13 @@ export function createGuide(tour: TourState): GuideState | null {
   return getWell(tour.wellId).guide ? { seen: [], showing: null } : null;
 }
 
+/** The words a moment's card shows, by their string key. Holding the kill, "right on the line" is only for a drillpipe that is. */
+export function guideWords(id: GuideId, tour: TourState): string {
+  const { sppPsi, killTargetPsi } = tour.live;
+  const near = id === 'killFast' && killTargetPsi !== null && Math.abs(sppPsi - killTargetPsi) > guideTuning.onLinePsi;
+  return near ? 'guide.killFastNear' : `guide.${id}`;
+}
+
 /** True while the card on screen stops the clock (a hands-on step doesn't). */
 export function guideStops(guide: GuideState | null | undefined): boolean {
   return !!guide?.showing && !HANDS_ON.includes(guide.showing);
