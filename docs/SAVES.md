@@ -127,7 +127,10 @@ December 2026 security round:
 - A stored save that won't open is **put aside**, never written over
   (`aside.ts`: `flarestack.aside.tour`, and `flarestack.aside.slot.N` before a
   slot is written). The start screen and Saves say so. The tour comes back by
-  itself when an update can open it and nothing else has been played.
+  itself when an update can open it and nothing else has been played (no hour in
+  a well, no career with a well behind it: `worthKeeping`). Otherwise the Saves
+  page shows it with **Bring it back**: into an empty slot, or in exchange for
+  the tour being played, which is put aside instead.
 - If starting still throws, the tour is put aside and the page reloads once
   without it (the end of `src/main.ts`).
 
@@ -136,7 +139,7 @@ December 2026 security round:
 `src/game/save/safety.ts`, adapted from Lombard.
 
 - **Keep my storage:** once a tour reaches `progressSeconds`
-  (`src/data/tuning/save.json`, one game hour), the game asks the browser
+  (`src/data/tuning/save.json`, one game hour) or its career has a well behind it, the game asks the browser
   once a visit to keep its storage (`navigator.storage.persist()`). Chrome
   and Safari decide quietly; Firefox may ask the player. The Backups group
   says whether the browser promised.
