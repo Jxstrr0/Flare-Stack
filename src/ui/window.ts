@@ -473,10 +473,15 @@ export function createCabWindow(
       place(fracLabel, topFt, depth, xOf(layer.fracPpg));
       // Near the right edge the frac label goes on the line's left, so it isn't cut off.
       setData(fracLabel, 'side', xOf(layer.fracPpg) > W * 0.8 ? 'left' : 'right');
-      for (const label of [poreLabel, fracLabel]) keepClearOfStrip(label);
+      for (const label of [poreLabel, fracLabel]) {
+        keepClearOfStrip(label);
+        // At big text the chips can reach down to a shallow bit's line: the
+        // label gives way, its line stays.
+        if (!label.hidden && [clockChip, crewChip, modeChip].some((chip) => overlapping(label, chip))) label.hidden = true;
+      }
       // The pressure label sits above its line too, but clear of the chips'
       // sides it may stay beside them (a shallow bit in big text runs into them).
-      if (!ecdLabel.hidden && (overlapping(ecdLabel, modeChip) || overlapping(ecdLabel, clockChip))) ecdLabel.hidden = true;
+      if (!ecdLabel.hidden && [clockChip, crewChip, modeChip].some((chip) => overlapping(ecdLabel, chip))) ecdLabel.hidden = true;
       // Where the pressure label would cover the bit's, it moves up a row. With
       // no room for that under the chips (a short window), the bit's label gives
       // way: the depth readout already says where the bit is.

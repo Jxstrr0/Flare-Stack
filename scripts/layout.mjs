@@ -127,6 +127,9 @@ const SCENES = [
   { name: 'cab, gloves mode', gloves: true, scrolls: true, open: async (page) => page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })) },
   { name: 'cab, hole view', open: async (page) => page.click('.tab >> nth=1') },
   { name: 'cab, hole view, metric', units: 'metric', open: async (page) => page.click('.tab >> nth=1') },
+  // A pipe connection has longer words than drilling, over a shallow bit.
+  { name: 'connection, hole view', query: '?scene=connection', open: async () => {} },
+  { name: 'connection, hole view, metric', query: '?scene=connection', units: 'metric', open: async () => {} },
   // The guided tour hides the Kill tab until the kill sheet, so this one
   // opens a later well (scenes carry no guide).
   { name: 'cab, kill tab', query: '?scene=lateral', open: async (page) => page.click('.tab >> nth=2') },
