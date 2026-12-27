@@ -8,6 +8,7 @@ import {
   Cloud,
   cleanCloudCode,
   cloudCopy,
+  fingerprint,
   newCloudCode,
   readCloudCopy,
   readCloudState,
@@ -80,7 +81,8 @@ describe('sending', () => {
     expect(init.method).toBe('PUT');
     expect(init.credentials).toBe('omit');
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['code', 'savedAt']);
+    expect(Object.keys(body).sort()).toEqual(['code', 'over', 'savedAt']);
+    expect(body.over).toBe(0); // a code just made: there is nothing to replace
     expect(body.code).toBe('DOG1:a.b$1');
     expect(String(init.body)).not.toContain(code);
     await vi.waitFor(() => expect(JSON.parse(stored.get(CLOUD_KEY) as string).last).toBeGreaterThan(0));
@@ -288,5 +290,253 @@ describe('two phones on one cloud code', () => {
     cloud.adopt(CODE, 5, 'FLR1:six.a$1');
     expect(cloud.error).toBe('');
     expect(cloud.there).toBeNull();
+  });
+});
+
+describe('two copies in the same moment', () => {
+  const CODE = 'K7QF2MXP9WCDHT4R';
+  const URL_ = CLOUD_URL + CODE;
+  /** What the saves Worker holds under CODE, answering as Kelbo.Website's saves.js does. */
+  let row: { code: string; savedAt: number; receivedAt?: number } | null = null;
+  let asked: string[] = [];
+  let overs: unknown[] = [];
+  /** Runs once, between a request leaving the phone and the Worker reading it. */
+  let before: Record<string, (() => void | Promise<void>) | undefined> = {};
+  /** 'lost': the Worker does the work and the answer never comes. 'down': nothing gets there. */
+  let line: 'ok' | 'lost' | 'down' = 'ok';
+  let phone = new Map<string, string>();
+
+  const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+  function service(method: string, body: { code: string; savedAt: number; over?: number } | null): Response {
+    if (!body || method === 'GET') return row ? json(row) : json({ error: 'no save for this code' }, 404);
+    if (row?.code === body.code) return json({ ok: true, savedAt: body.savedAt, receivedAt: row.receivedAt, unchanged: true });
+    if (body.over !== undefined && body.over !== (row?.receivedAt ?? 0)) return json({ error: 'another copy is there', receivedAt: row?.receivedAt ?? 0 }, 409);
+    row = { savedAt: body.savedAt, receivedAt: Date.now(), code: body.code };
+    return json({ ok: true, savedAt: body.savedAt, receivedAt: row.receivedAt });
+  }
+  /** The other phone's copy lands. */
+  const lands = (tour: string): void => {
+    vi.setSystemTime(Date.now() + 5);
+    row = { code: `FLR1:${tour}.a$1`, savedAt: 5, receivedAt: Date.now() };
+    vi.setSystemTime(Date.now() + 5);
+  };
+
+  beforeEach(() => {
+    row = null;
+    asked = [];
+    overs = [];
+    before = {};
+    line = 'ok';
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 26, 12) });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => phone.get(k) ?? null, setItem: (k: string, v: string) => void phone.set(k, v) });
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const body = init?.body ? (JSON.parse(String(init.body)) as { code: string; savedAt: number; over?: number }) : null;
+      const how = line;
+      asked.push(method);
+      if (body) overs.push(body.over);
+      if (how === 'down') throw new Error('no signal');
+      const first = before[method];
+      delete before[method];
+      await first?.();
+      vi.setSystemTime(Date.now() + 5);
+      const answer = url === URL_ ? service(method, body) : json({}, 404);
+      if (how === 'lost') throw new Error('the answer never came');
+      return answer;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** The game open on this phone; `tour.now` is what it holds, `tour.busy` whether it's being played. */
+  const open = (now: string, busy = false): { cloud: Cloud; tour: { now: string; busy: boolean } } => {
+    const tour = { now, busy };
+    return { tour, cloud: new Cloud({ copy: async () => `FLR1:${tour.now}.a$1`, busy: () => tour.busy }) };
+  };
+  /** A phone whose last copy, 'one', is the one online. */
+  const onePhone = (): void => {
+    phone = new Map([[CLOUD_KEY, JSON.stringify({ code: CODE, on: true, last: 1, fp: fingerprint('FLR1:one.a$1') })]]);
+    lands('one');
+  };
+  const save = async (cloud: Cloud): Promise<void> => {
+    cloud.soon();
+    await cloud.send(false);
+  };
+
+  it('never replaces a copy that landed after the look, then asks as always', async () => {
+    onePhone();
+    const seen = row?.receivedAt;
+    const { cloud } = open('two');
+    before.PUT = () => lands('six');
+    await save(cloud);
+    expect(row?.code).toBe('FLR1:six.a$1');
+    expect(overs).toEqual([seen]);
+    expect(asked).toEqual(['GET', 'PUT', 'GET']);
+    expect(cloud.error).toBe('newer');
+    expect(cloud.there?.copy).toBe('FLR1:six.a$1');
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(asked).toHaveLength(3);
+  });
+
+  it('keeps this phone\u2019s over the copy that was shown, not one that came after', async () => {
+    onePhone();
+    lands('six');
+    const { cloud } = open('two');
+    await save(cloud);
+    expect(cloud.there?.copy).toBe('FLR1:six.a$1');
+    before.PUT = () => lands('seven');
+    cloud.keepMine();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(row?.code).toBe('FLR1:seven.a$1');
+    expect(cloud.there?.copy).toBe('FLR1:seven.a$1');
+    cloud.keepMine();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(row?.code).toBe('FLR1:two.a$1');
+    expect(cloud.error).toBe('');
+  });
+
+  it('sends as the page closes only over the copy it last saw, with no look first', async () => {
+    onePhone();
+    const { cloud, tour } = open('two');
+    await save(cloud);
+    tour.now = 'three';
+    cloud.soon();
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:three.a$1');
+    expect(asked).toEqual(['GET', 'PUT', 'PUT']);
+    lands('six');
+    tour.now = 'four';
+    cloud.soon();
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:six.a$1');
+    expect(cloud.error).toBe('newer');
+  });
+
+  it('never takes its own copies for another phone\u2019s, however many answers got lost', async () => {
+    onePhone();
+    const { cloud, tour } = open('two', true);
+    cloud.soon();
+    await cloud.send(false); // playing: the quiet look
+    await vi.advanceTimersByTimeAsync(0);
+    line = 'lost';
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:two.a$1');
+    // Back for a moment, then away again: 'two' is there, so 'three' is refused, and that answer is lost too.
+    tour.now = 'three';
+    cloud.soon();
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:two.a$1');
+    line = 'ok';
+    const next = open('four').cloud;
+    await save(next);
+    expect(next.error).toBe('');
+    expect(row?.code).toBe('FLR1:four.a$1');
+  });
+
+  it('settles quietly when its own copy from the last visit lands late', async () => {
+    onePhone();
+    const old = phone.get(CLOUD_KEY) as string;
+    // The last version kept one fingerprint, as plain text.
+    phone.set(CLOUD_KEY, JSON.stringify({ ...JSON.parse(old), tryFp: fingerprint('FLR1:two.a$1') }));
+    const { cloud } = open('three');
+    before.PUT = () => lands('two');
+    await save(cloud);
+    expect(cloud.error).toBe('');
+    expect(asked).toEqual(['GET', 'PUT', 'GET']);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(row?.code).toBe('FLR1:three.a$1');
+    expect(asked).toEqual(['GET', 'PUT', 'GET', 'GET', 'PUT']); // once more, not in a loop
+    expect(cloud.error).toBe('');
+  });
+
+  it('knows a copy sent from another tab of this phone', async () => {
+    onePhone();
+    const a = open('two').cloud;
+    const b = open('three').cloud;
+    expect([a.state.on, b.state.on]).toEqual([true, true]); // both have read their settings
+    before.PUT = () => save(b);
+    await save(a);
+    expect(a.error).toBe('');
+    expect(b.error).toBe('');
+    expect(row?.code).toBe('FLR1:three.a$1');
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(row?.code).toBe('FLR1:two.a$1');
+    await save(b); // unchanged, so nothing goes
+    expect(b.error).toBe('');
+  });
+
+  it('asks again when a look and a closing send cross', async () => {
+    onePhone();
+    const { cloud, tour } = open('two');
+    await save(cloud);
+    tour.busy = true;
+    tour.now = 'three';
+    await vi.advanceTimersByTimeAsync(4.5 * 60_000);
+    // The look's answer is about 'two', but comes after 'three' went up and was answered.
+    const real = globalThis.fetch;
+    let answer = (): void => {};
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const r = await real(url, init);
+      if (!init?.method) await new Promise<void>((done) => (answer = done));
+      return r;
+    });
+    await save(cloud);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.stubGlobal('fetch', real);
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:three.a$1');
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cloud.error).toBe('');
+  });
+
+  it('sends without `over`, as before, when the service doesn\u2019t say when a copy came', async () => {
+    onePhone();
+    row = { code: 'FLR1:one.a$1', savedAt: 5 };
+    const { cloud } = open('two');
+    await save(cloud);
+    expect(overs).toEqual([undefined]);
+    expect(row?.code).toBe('FLR1:two.a$1');
+  });
+
+  it('after a restore replaces only the copy that was restored', async () => {
+    phone = new Map();
+    lands('six');
+    const { cloud, tour } = open('six');
+    const found = await cloud.find(CODE);
+    if (!found.ok) throw new Error(found.reason);
+    cloud.adopt(CODE, found.savedAt, found.copy, found.receivedAt);
+    lands('seven');
+    tour.now = 'eight';
+    cloud.soon();
+    await cloud.send(true);
+    expect(row?.code).toBe('FLR1:seven.a$1');
+    expect(cloud.error).toBe('newer');
+  });
+
+  it('tries again when there was no signal, and stays quiet once switched off', async () => {
+    onePhone();
+    line = 'down';
+    const { cloud } = open('two');
+    await save(cloud);
+    expect(cloud.error).toBe('failed');
+    line = 'ok';
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(row?.code).toBe('FLR1:two.a$1');
+    expect(cloud.error).toBe('');
+    // Switched off while a copy is on its way to a refusal: no message, nothing more sent.
+    const off = open('three').cloud;
+    before.PUT = () => {
+      lands('six');
+      off.setOn(false);
+    };
+    await save(off);
+    const n = asked.length;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(off.error).toBe('');
+    expect(asked).toHaveLength(n);
+    expect(row?.code).toBe('FLR1:six.a$1');
   });
 });

@@ -157,6 +157,12 @@ December 2026 security round:
   the Saves page: **Get the cloud's copy**, or **Hold to keep this phone's**.
   A copy goes up as the page closes only if a look went well in the last five
   minutes. While a tour runs it looks quietly every four.
+  Every copy says which one it means to replace (`over`: the `receivedAt` the
+  service gave on that look, or 0 for none). If another landed in between, the
+  service writes nothing and answers 409, and the game looks again: another
+  phone's copy brings the same choice as above, and this phone's own (another
+  tab, or one whose answer got lost) goes over a minute later. `flarestack.cloud`
+  keeps fingerprints of copies sent without an answer (`tryFp`) to tell them apart.
 - **Which copy is ahead:** before a restore, the line lists each slot's well,
   depth, wells handed over and money, for the copy and for this phone.
 - **Reminder:** once a career has `reminderWells` (3) wells handed over, and no backup for `backupReminderDays` (14),
