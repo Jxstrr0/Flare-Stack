@@ -1065,6 +1065,8 @@ button {
 .cab__top {
   top: 6px;
   justify-content: space-between;
+  /* At big text a third chip (Crew clock) takes a new row rather than run off the side. */
+  flex-wrap: wrap;
 }
 
 .cab__bottom {
@@ -3067,10 +3069,6 @@ button {
      chart's labels and two rows of buttons. */
   .cab {
     height: max(240px, 11rem);
-  }
-
-  .cab__top {
-    flex-wrap: wrap;
   }
 
   .cab__bottom {

@@ -40,6 +40,8 @@
 //                      the jackup, one rig drilling off screen (and calling
 //                      the player out for its kick), one stacked (open the
 //                      career screen from the pause card)
+//   ?scene=connection  the practice well's first pipe connection, Hole view
+//                      open: the longest words over the chart
 //   ?scene=stuck       packed off a few stands down: Jar it and Fish it on
 //                      the buttons, DRAG red, the toolpush's call
 //   ?scene=finale      the finale card over the cab, for a made-up career
@@ -72,7 +74,7 @@ import { positionsFor, type Session, type Settings } from './session';
 import { kickDepthFt } from './fleet';
 import { Rng } from '../sim/rng';
 
-export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'steerPlan', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'shipPlan', 'drift', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
+export const SCENES = ['killSheet', 'seniorSheet', 'kill', 'lesson', 'dead', 'done', 'blowout', 'incident', 'lateral', 'fitted', 'handTrip', 'connection', 'steerPlan', 'seaPlan', 'weather', 'stuck', 'semiPlan', 'semiStorm', 'riserGas', 'disconnect', 'shipPlan', 'drift', 'frostPlan', 'roadGone', 'fleet', 'finale', 'eerie', 'rigMove'] as const;
 export type SceneId = (typeof SCENES)[number];
 
 /** The scene asked for in the page address, if it names one. */
@@ -250,6 +252,13 @@ function playTo(id: SceneId): { tour: TourState; inputs: Inputs } {
   if (id === 'seaPlan' || id === 'weather') return playSea(id);
   if (id === 'semiPlan' || id === 'semiStorm' || id === 'riserGas' || id === 'disconnect') return playSemi(id);
   if (id === 'shipPlan' || id === 'drift') return playShip(id);
+  if (id === 'connection') {
+    const tour = createTour('practice', 'scene');
+    runUntil(tour, () => DRILL, () => tour.mode === 'connection');
+    // A slow one, set by hand: a real one is over in seconds, before a busy computer has looked.
+    tour.modeSecondsLeft = 3600;
+    return { tour, inputs: DRILL };
+  }
   const tour = createTour('first', 'scene');
   const still: Inputs = { ...DRILL, wobKlb: 0, rpm: 0, gpm: 0 };
   // The fleet scene is about the career screen: the guided well, not yet begun.
@@ -417,7 +426,7 @@ export function sceneSession(id: SceneId, settings: Settings): Session {
     faders: positionsFor(tour, inputs),
     settings: {
       ...settings,
-      view: id === 'done' || land || offshore || frost || id === 'rigMove' ? settings.view : id === 'blowout' ? 'rig' : 'kill',
+      view: id === 'done' || land || offshore || frost || id === 'rigMove' ? settings.view : id === 'blowout' ? 'rig' : id === 'connection' ? 'hole' : 'kill',
     },
     planning: id === 'steerPlan' || id === 'seaPlan' || id === 'semiPlan' || id === 'shipPlan' || id === 'frostPlan' || id === 'rigMove',
     // The lesson scene: the steps before the hold-the-line card done, so it comes up at once.
