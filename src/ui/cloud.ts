@@ -15,7 +15,7 @@ import { t } from '../data/strings';
 import { SaveCodeError } from '../game/save/code';
 import { readSaveCode } from './trial';
 import type { SaveData } from '../game/save/migrations';
-import { readCloudCopy, showCloudCode, type Cloud } from '../game/save/cloud';
+import { readCloudCopy, showCloudCode, type Cloud, type Found } from '../game/save/cloud';
 import type { SlotNo, SlotRecord } from '../game/save/slots';
 import type { Session } from '../game/session';
 import { el, setAttr, setData, setText } from './dom';
@@ -80,15 +80,15 @@ export function createCloudControls(
     setText(findStatus, text);
     setData(findStatus, 'tone', tone);
   };
-  let pending: { saves: { slot: SlotNo; save: SaveData }[]; code: string; copy: string; savedAt: number } | null = null;
+  let pending: { saves: { slot: SlotNo; save: SaveData }[]; code: string; found: Found } | null = null;
   const restore = holdButton('restoreCloud', () => {
     if (!pending) return;
-    const { saves, code, copy, savedAt } = pending;
+    const { saves, code, found } = pending;
     pending = null;
     restore.hidden = true;
     onRestore(saves);
     // This phone now backs up to the same cloud code.
-    cloud.adopt(code, savedAt, copy);
+    cloud.adopt(code, found.savedAt, found.copy, found.receivedAt);
   });
   restore.dataset.hold = 'true';
   restore.hidden = true;
@@ -109,7 +109,7 @@ export function createCloudControls(
       }
       if (saves.length === 0) return tell(t('cloud.unreadable'), 'warn');
       const fmt = formatter(getSession().settings.units);
-      pending = { saves, code: typed, copy: found.copy, savedAt: found.savedAt };
+      pending = { saves, code: typed, found };
       restore.hidden = false;
       tell(t('cloud.holds', { slots: slotLines(saves, fmt), when: savedWhen(found.savedAt, Date.now()) }) + hereLine(saves, getSlots(), fmt), 'ok');
     });

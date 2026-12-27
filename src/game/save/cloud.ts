@@ -17,7 +17,10 @@
 //
 // Two phones can share one cloud code (Restore makes them). So this phone looks
 // before it sends: a copy it didn't send itself is never replaced until the
-// player picks one of the two ('newer' below).
+// player picks one of the two ('newer' below). Every copy also says which one it
+// means to replace (`over`: the service's own time for the copy it looked at, 0
+// for none), so if another arrives in between, the Worker writes nothing and
+// answers 409, and this phone looks again.
 //
 // The cloud code: 16 letters and numbers made on this phone (about 79 bits,
 // so nobody can guess one). It is the only key to the copy, so it lives in its
@@ -49,6 +52,7 @@ const MAX_TIME = 8.64e15;
 const QUIET_MS = 15_000; // quiet time before a copy goes up
 const RETRY_MS = 60_000;
 const LOOK_MS = 4 * 60_000; // while the tour runs, a look this often
+const TRIES_MAX = 8; // copies sent without an answer that are remembered
 const FRESH_MS = 5 * 60_000; // a copy goes as the page closes only if a look went well this lately
 
 // ------------------------------------------------------------ the copy
@@ -122,8 +126,8 @@ export interface CloudState {
   last: number;
   /** Fingerprint of the last copy sent, so an unchanged copy isn't sent again. */
   fp: string;
-  /** Fingerprint of a copy on its way with no answer yet: the page may close before one comes. */
-  tryFp?: string;
+  /** Fingerprints of copies sent with no answer yet: the page may close before one comes, and any of them may have arrived. */
+  tryFp?: string[];
 }
 
 const hex = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '');
@@ -139,12 +143,13 @@ export function readCloudState(raw: string | null): CloudState {
     o = null;
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>;
+  const tries = [r.tryFp].flat().map(hex).filter(Boolean).slice(-TRIES_MAX); // one string before December 2026
   return {
     code: cleanCloudCode(r.code),
     on: r.on === true,
     last: num(r.last) ? r.last : 0,
     fp: hex(r.fp),
-    ...(hex(r.tryFp) ? { tryFp: hex(r.tryFp) } : {}),
+    ...(tries.length > 0 ? { tryFp: tries } : {}),
   };
 }
 
@@ -157,14 +162,27 @@ export function cloudAgo(at: number, now: number): string {
   return t('cloud.when.date', { date: new Date(at).toLocaleDateString('en-CA') });
 }
 
-/** The copy in the Worker's answer, or null if there isn't one in it. */
-function readFound(data: unknown): { copy: string; savedAt: number } | null {
-  const d = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
-  if (typeof d.code !== 'string' || !d.code) return null;
-  return { copy: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now() };
+/** When the Worker took in the copy it's answering about, by its own clock. Undefined if it didn't say (a very old copy). */
+function readReceived(data: unknown): number | undefined {
+  const at = (data as { receivedAt?: unknown } | null)?.receivedAt;
+  return num(at) && Number.isInteger(at) ? at : undefined;
 }
 
-export type CloudFind = { ok: true; copy: string; savedAt: number } | { ok: false; reason: string };
+export interface Found {
+  copy: string;
+  savedAt: number;
+  receivedAt?: number;
+}
+
+/** The copy in the Worker's answer, or null if there isn't one in it. */
+function readFound(data: unknown): Found | null {
+  const d = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  const receivedAt = readReceived(data);
+  if (typeof d.code !== 'string' || !d.code) return null;
+  return { copy: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now(), ...(receivedAt !== undefined ? { receivedAt } : {}) };
+}
+
+export type CloudFind = ({ ok: true } & Found) | { ok: false; reason: string };
 
 export interface CloudOptions {
   /** Every slot's code as one copy, or null when there is nothing worth keeping. */
@@ -190,12 +208,16 @@ export class Cloud {
   private force = false;
   /** When a look or a send last went well, ms. */
   private lookedAt = 0;
+  /** The copy a new one may replace, as `over` says it: from the last good look or send. Undefined if the service didn't say. */
+  private over: number | undefined;
+  /** Counts sends going out and answered, so a look that crossed one is asked again. */
+  private turns = 0;
   /** When lookAhead last tried, ms. */
   private triedAt = 0;
   /** '', 'offline', 'failed', 'big', or 'newer': the copy online isn't this phone's, and the player hasn't picked yet. */
   error: '' | 'offline' | 'failed' | 'big' | 'newer' = '';
   /** The copy online, while `error` is 'newer'. */
-  there: { copy: string; savedAt: number } | null = null;
+  there: Found | null = null;
 
   constructor(private readonly o: CloudOptions) {
     if (typeof window !== 'undefined' && !o.restoreOnly) {
@@ -218,16 +240,24 @@ export class Cloud {
 
   get state(): CloudState {
     if (this.o.restoreOnly) return { code: null, on: false, last: 0, fp: '' };
-    if (!this.s) {
-      let raw: string | null;
-      try {
-        raw = localStorage.getItem(CLOUD_KEY);
-      } catch {
-        raw = null;
-      }
-      this.s = readCloudState(raw);
+    return (this.s ??= this.stored());
+  }
+
+  private stored(): CloudState {
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(CLOUD_KEY);
+    } catch {
+      raw = null;
     }
-    return this.s;
+    return readCloudState(raw);
+  }
+
+  /** Fingerprints of the copies that may be replaced: this phone's own, sent from another tab too. */
+  private known(): string[] {
+    const c = this.state;
+    const tab = this.stored();
+    return [c, ...(tab.code === c.code ? [tab] : [])].flatMap((s) => [s.fp, ...(s.tryFp ?? [])]).filter(Boolean);
   }
 
   private store(): void {
@@ -293,24 +323,28 @@ export class Cloud {
    */
   private async look(fp = ''): Promise<boolean> {
     const c = this.state;
-    const code = c.code;
-    const r = await fetch(CLOUD_URL + code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const turn = this.turns;
+    const r = await fetch(CLOUD_URL + c.code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (r.status !== 404 && !r.ok) throw new Error(`cloud ${r.status}`);
+    const found = r.status === 404 ? null : readFound(await r.json());
+    // A copy went, or was answered, while this was on its way: it may be about the one before.
+    if (turn !== this.turns && this.state === c && c.on) return this.look(fp);
     if (r.status !== 404) {
-      if (!r.ok) throw new Error(`cloud ${r.status}`);
-      const found = readFound(await r.json());
       if (!found) throw new Error('cloud: no copy in the answer');
       // Switched off, or on another cloud code, while waiting: this answer is about nothing now.
       if (this.state !== c || !c.on) return false;
       const online = fingerprint(found.copy);
-      if (online !== c.fp && online !== c.tryFp && online !== fp) {
+      if (online !== fp && !this.known().includes(online)) {
         this.error = 'newer';
         this.there = found;
         return false;
       }
-      if (online === c.tryFp) c.fp = online; // it did arrive
+      c.fp = online; // a copy sent without an answer did arrive
     }
+    if (this.state !== c) return false;
+    this.over = found ? found.receivedAt : 0;
     this.lookedAt = Date.now();
-    return this.state === c && c.on;
+    return c.on;
   }
 
   /** A quiet look while the tour runs, so a copy can go the moment the page closes. */
@@ -359,31 +393,48 @@ export class Cloud {
       return;
     }
     const isNew = !c.code;
-    if (!c.code) c.code = newCloudCode();
+    if (!c.code) {
+      c.code = newCloudCode();
+      this.over = 0;
+    }
     this.dirty = false;
     this.sending = true;
     const was = this.force;
     this.force = false;
     try {
       if (!leaving && !isNew && !(await this.look(fp))) return;
-      c.tryFp = fp;
+      c.tryFp = [...new Set([...this.known(), fp])].slice(-TRIES_MAX);
       this.store();
+      this.turns++;
       const r = await fetch(CLOUD_URL + c.code, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ savedAt: Date.now(), code: copy }),
+        body: JSON.stringify({ savedAt: Date.now(), code: copy, over: this.over }), // left out while undefined
         keepalive: leaving,
         cache: 'no-store',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
       });
-      if (r.status === 413) this.error = 'big';
+      this.turns++;
+      if (this.state !== c) return; // on another cloud code by now
+      if (r.status === 409) {
+        // Another copy got there first, and nothing was written. If it's this
+        // phone's own (another tab, or one whose answer got lost), go again later.
+        if (await this.look()) {
+          this.dirty = true;
+          this.force = was;
+          clearTimeout(this.timer);
+          this.timer = setTimeout(() => void this.send(false), RETRY_MS);
+        }
+      } else if (r.status === 413) this.error = 'big';
       else if (!r.ok) throw new Error(`cloud ${r.status}`);
       else {
+        const data: unknown = await r.json().catch(() => null);
         c.last = Date.now();
         c.fp = fp;
         delete c.tryFp;
-        this.lookedAt = c.last;
+        this.over = readReceived(data);
+        this.lookedAt = data ? c.last : 0; // answer cut short: look before the next one goes
         this.error = '';
         this.store();
       }
@@ -414,7 +465,7 @@ export class Cloud {
   }
 
   /** After a cloud copy has been checked and restored: this phone backs up to that code from now on. */
-  adopt(text: string, savedAt: number, copy: string): void {
+  adopt(text: string, savedAt: number, copy: string, receivedAt?: number): void {
     const code = cleanCloudCode(text);
     if (!code || this.o.restoreOnly) return;
     // The slots on this phone are now the copy in the cloud: nothing to send until they change.
@@ -422,6 +473,7 @@ export class Cloud {
     this.dirty = false;
     this.error = '';
     this.there = null;
+    this.over = receivedAt;
     this.lookedAt = Date.now();
     this.store();
     this.tell();
