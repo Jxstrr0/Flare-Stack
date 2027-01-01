@@ -8,6 +8,7 @@ import { t, tDynamic } from '../data/strings';
 import type { Session } from '../game/session';
 import { ASSISTS } from '../sim/assists';
 import { el, setAttr } from './dom';
+import { switchRow } from './menu';
 
 export interface AssistControls {
   root: HTMLElement;
@@ -17,12 +18,7 @@ export interface AssistControls {
 
 export function createAssistControls(getSession: () => Session, onChange: () => void): AssistControls {
   const buttons = ASSISTS.map((id) => {
-    // The name, and under it what the assist does.
-    const b = el('button', { class: 'choice assist', type: 'button', 'aria-pressed': 'false' }, [
-      el('span', { class: 'assist__name' }, [tDynamic(`assist.${id}`)]),
-      el('span', { class: 'assist__about' }, [tDynamic(`assist.${id}.about`)]),
-    ]);
-    b.addEventListener('click', () => {
+    const b = switchRow(tDynamic(`assist.${id}`), tDynamic(`assist.${id}.about`), () => {
       const assists = getSession().settings.assists;
       assists[id] = !assists[id];
       onChange();

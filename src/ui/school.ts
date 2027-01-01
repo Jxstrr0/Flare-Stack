@@ -6,6 +6,7 @@ import { t, tDynamic } from '../data/strings';
 import { SCHOOL, type SchoolId, type SchoolRecord, type SchoolResult } from '../game/school';
 import { el, setData, setText } from './dom';
 import { formatter, type Units } from './format';
+import { backButton } from './menu';
 
 export interface SchoolHooks {
   onPlay(id: SchoolId): void;
@@ -36,20 +37,25 @@ export function resultWords(result: SchoolResult): { title: string; note: string
 }
 
 export function createSchoolCard(hooks: SchoolHooks): SchoolCard {
-  const title = el('h2', { class: 'school__title', id: 'school-title', tabindex: '-1' });
+  const title = el('h2', { class: 'overlay__title menu-page__title', id: 'school-title', tabindex: '-1' });
   const note = el('p', { class: 'overlay__fine' });
   const again = el('button', { class: 'big-button', type: 'button' }, [t('school.again')]);
   const list = el('div', { class: 'choices' });
-  const close = el('button', { class: 'choice', type: 'button' }, [t('school.close')]);
+  const close = backButton(t('school.close'));
   close.addEventListener('click', () => hooks.onClose());
   let last: SchoolId | null = null;
   again.addEventListener('click', () => last && hooks.onPlay(last));
 
   const root = el(
     'div',
-    { class: 'overlay overlay--cover overlay--backdrop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'school-title', hidden: true },
-    [el('div', { class: 'overlay__card' }, [title, note, again, list, close])],
+    { class: 'overlay overlay--cover overlay--backdrop school', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'school-title', hidden: true },
+    [el('div', { class: 'overlay__card' }, [el('div', { class: 'menu-page__head' }, [close, title]), note, again, list])],
   );
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    hooks.onClose();
+  });
 
   return {
     root,
