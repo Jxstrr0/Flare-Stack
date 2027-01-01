@@ -14,6 +14,7 @@ import { freezeWarning } from '../sim/crew';
 import { treatDue } from '../sim/h2s';
 import { chattering, pastEdge } from '../sim/drilling';
 import { NO_MARGIN, bitTvd, budgetLeft, edgeNow, geometryOf, getWell, holePct, rigOf, shownGasUnits, type TourState } from '../sim/tour';
+import { atKillWeight } from '../sim/kill';
 import { driftOver, killedAndDead, killSettling } from '../sim/killtour';
 import { pathTuning } from '../sim/path';
 import { crewSliding, slideDue, sectionReading, steersItself, type SectionReading } from '../sim/pathtour';
@@ -116,7 +117,7 @@ export interface FaderView {
   readout: string;
   spoken: string;
   disabled: boolean;
-  /** The mud fader's dashed line: the plan's mud for this section, ppg (null for none). */
+  /** The mud fader's dashed line: kill mud while shut in on a kick, else the plan's mud for this section, ppg (null for none). */
   planPpg?: number | null;
 }
 
@@ -317,7 +318,7 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     killSheet: killSheetView(state, f, own, faders),
     // A section gauge chosen on an earlier, directional well: back to the pit.
     helper: helperLine(state, f, gauges, section || !GAUGE_PAGES[SECTION_PAGE]?.includes(selected) ? selected : 'pit', pore, frac, own, faders),
-    faders: faderViews(state, f, faders),
+    faders: faderViews(state, f, faders, own),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
     actions: actionViews(state, well.tdFt, f, killStep(state, faders, own), faders),
@@ -559,6 +560,11 @@ function helperLine(
     return live.gpm > 0 || !live.shutInSettled
       ? t('help.sheetFirst')
       : t('help.shutInYours', { sidpp: f.full(f.pressure, live.sidppPsi), sicp: f.full(f.pressure, live.sicpPsi) });
+  }
+  // Between circulations: the kill waits on the mud, whatever the pumps do.
+  if (state.mode === 'shutIn' && state.kill?.phase === 'weightUp' && state.killSheet) {
+    const kmw = f.full(f.density, state.killSheet.mixPpg);
+    return atKillWeight(state.killSheet, state.mud.ppg) ? t('help.killPitsReady', { kmw }) : t('help.killWeightUp', { mud: f.full(f.density, state.mud.ppg), kmw });
   }
   if (state.mode === 'shutIn' && live.gpm > 0 && live.killTargetPsi !== null && state.killSheet) {
     const sheet = state.killSheet;
@@ -806,6 +812,9 @@ function killFormView(sheetId: number, f: Formatter, checked: boolean): KillForm
   };
 }
 
+/** Hole pressure and pore pressure this close count as level, ppg. */
+const SAME_PPG = 0.02;
+
 /**
  * How the hole pressure sits in the forecast window: the gauge colour and the
  * helper's verdict. Read against the forecast, as the player would; the
@@ -817,7 +826,8 @@ function forecastVerdict(state: TourState): StringKey {
   const frac = live.windowFracPpg;
   const poreMargin = pore === null ? NO_MARGIN : live.wellborePpg - pore;
   const fracMargin = frac === null ? NO_MARGIN : frac - live.wellborePpg;
-  if (poreMargin < 0) return 'help.verdict.under';
+  // Kill mud mixed right at the pore pressure reads a hair under it at times: thin, not a fresh kick's red.
+  if (poreMargin < -SAME_PPG) return 'help.verdict.under';
   if (fracMargin < 0) return 'help.verdict.over';
   if (Math.min(poreMargin, fracMargin) < alarmTuning.ecdGauge.thinMarginPpg) return 'help.verdict.thin';
   return 'help.verdict.safe';
@@ -840,13 +850,20 @@ export function planMudNow(state: TourState): number | null {
   return ppg === undefined || ppg < (state.killSheet?.mixPpg ?? 0) ? null : ppg;
 }
 
-function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['faders'] {
+/** The mud fader's dashed line: kill mud while a kick is shut in, else the plan's. */
+function mudAim(state: TourState): number | null {
+  const sheet = state.killSheet;
+  if (state.mode === 'shutIn') return sheet && sheet.atSeconds >= state.shutIn.startedAt ? sheet.mixPpg : null;
+  return planMudNow(state);
+}
+
+function faderViews(state: TourState, f: Formatter, s: FaderSettings, own: OwnSheet): CabView['faders'] {
   const shut = state.mode === 'shutIn';
   const weight = f.full(f.weight, s.wobKlb);
   const rpm = t('fader.rpm', { rpm: num(s.rpm) });
   const flow = f.full(f.flow, s.gpm);
   const mud = f.full(f.density, s.mudTargetPpg);
-  const planPpg = planMudNow(state);
+  const planPpg = own === 'open' ? null : mudAim(state);
   const choke = t('fader.pctOpen', { pct: num(s.chokeOpen * 100) });
   return {
     wob: { readout: f.weight.value(s.wobKlb), spoken: weight, disabled: false },
@@ -857,7 +874,7 @@ function faderViews(state: TourState, f: Formatter, s: FaderSettings): CabView['
     pumps: { readout: f.flow.value(s.gpm), spoken: flow, disabled: false },
     mud: {
       readout: f.density.value(s.mudTargetPpg),
-      spoken: planPpg === null ? mud : t('fader.mudPlan', { mud, plan: f.full(f.density, planPpg) }),
+      spoken: planPpg === null ? mud : t(shut ? 'fader.mudKill' : 'fader.mudPlan', { mud, plan: f.full(f.density, planPpg) }),
       disabled: false,
       planPpg,
     },
@@ -1111,6 +1128,8 @@ function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillSte
             label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
             enabled: m === 'td' || m === 'casingPoint',
             hold: false,
+            // The hole's made and the clock's running: this is the next thing to do.
+            ...(m === 'td' || m === 'casingPoint' ? { lit: true } : {}),
           },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
     // Stuck pipe takes over both (after steaming and treating, which still come first).

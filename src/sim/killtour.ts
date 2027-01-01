@@ -13,6 +13,7 @@ import { RIGS } from './data';
 import { chokeLineFrictionPsi, killRateShare } from './offshore';
 import {
   advanceKill,
+  atKillWeight,
   checkSheet,
   kickGrade,
   type KickRecord,
@@ -210,6 +211,7 @@ export function runKill(state: TourState, pumpedBbl: number): void {
   };
   // Kill mud round wants the pumps stopped: coachKill repeats that one if they aren't.
   for (const e of events) {
+    if (e === 'kickOut') state.kill.kickOutAt = t;
     // The guided tour's own card says it, and keeps the pumps on: his "stop the pumps" right after it was two orders at once.
     if (e === 'kickOut' && getWell(state.wellId).guide) continue;
     say(state.radio, t, 'toolpush', `radio.${e}`, e === 'killMudAtSurface' ? 'warn' : 'info', params[e], e === 'killMudAtSurface' ? wellTuning.kill.coachRepeatSeconds : 0);
@@ -246,6 +248,12 @@ export function coachKill(state: TourState, wellDead: boolean, chokeOpen: boolea
     return;
   }
   if (state.mode !== 'shutIn' || !kill || !sheet) return;
+  // Between circulations the kill waits on kill mud for as long as it takes.
+  // Set a tenth of a ppg short it never starts again, so he says what's missing.
+  if (kill.phase === 'weightUp' && t - (kill.kickOutAt ?? kill.startedAt) >= k.coachEverySeconds) {
+    if (!atKillWeight(sheet, state.mud.targetPpg)) say(state.radio, t, 'toolpush', 'radio.killMudShort', 'warn', { ppg: state.mud.targetPpg, kmw: sheet.mixPpg }, k.coachRepeatSeconds);
+    else if (live.gpm <= 0 && atKillWeight(sheet, state.mud.ppg)) say(state.radio, t, 'toolpush', 'radio.killMudReady', 'info', { kmw: sheet.mixPpg }, k.coachRepeatSeconds);
+  }
   if (kill.phase === 'check' && live.gpm <= 0 && live.shutInSettled && !wellDead) {
     // Kill mud all round and the drillpipe heavy enough, yet both gauges
     // read: the choke was shut on the pumps' friction pressure. That's

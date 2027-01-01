@@ -8,6 +8,7 @@
 //
 //   pumps, rotary, weight    the first tour starts with all three at zero
 //   killChoke, killPumps     the kill's first two moves, in the right order
+//   weightUp                 kill mud: the mud fader up to kill weight (below)
 //
 // Stops: the clock waits until the player carries on or uses the control.
 //
@@ -34,8 +35,8 @@
 // around the control. Each moment shows once. A later moment marks the
 // earlier ones seen, so a player who shuts in early skips "gain".
 
-import { slowRateGpm } from '../sim/kill';
-import { getWell, type TourState } from '../sim/tour';
+import { atKillWeight, slowRateGpm } from '../sim/kill';
+import { getWell, type Inputs, type TourState } from '../sim/tour';
 import { killOnSchedule } from '../sim/killtour';
 import guideTuning from '../data/tuning/guide.json';
 
@@ -76,7 +77,7 @@ export const GUIDE_ORDER: readonly GuideId[] = [
 ];
 
 /** Steps the player does with the clock running; the card waits for them. */
-const HANDS_ON: readonly GuideId[] = ['pumps', 'rotary', 'weight', 'killChoke', 'killPumps'];
+const HANDS_ON: readonly GuideId[] = ['pumps', 'rotary', 'weight', 'killChoke', 'killPumps', 'weightUp'];
 
 /** The first three, done while drilling. */
 const FADER_STEPS: readonly GuideId[] = ['pumps', 'rotary', 'weight'];
@@ -141,6 +142,22 @@ export function guideWords(id: GuideId, tour: TourState): string {
   return near ? 'guide.killFastNear' : `guide.${id}`;
 }
 
+/** Where a hands-on step wants its fader, for the dashed line on it (null for a step with no fader to set). */
+export function guideAim(id: GuideId | null): Partial<Inputs> | null {
+  switch (id) {
+    case 'pumps':
+      return { gpm: guideTuning.gpm };
+    case 'rotary':
+      return { rpm: guideTuning.rpm };
+    case 'weight':
+      return { wobKlb: guideTuning.brakeWobKlb };
+    case 'killChoke':
+      return { chokeOpen: guideTuning.chokeOpen };
+    default:
+      return null;
+  }
+}
+
 /** True while the card on screen stops the clock (a hands-on step doesn't). */
 export function guideStops(guide: GuideState | null | undefined): boolean {
   return !!guide?.showing && !HANDS_ON.includes(guide.showing);
@@ -166,6 +183,9 @@ function handsOnDone(id: GuideId, tour: TourState, chokeOpen: number): boolean {
       return mode !== 'shutIn' || tour.kill !== null || chokeOpen >= guideTuning.chokeOpen * near;
     case 'killPumps':
       return mode !== 'shutIn' || live.gpm >= slowRateGpm() * near;
+    case 'weightUp':
+      // A tenth of a ppg short and the second circulation never starts, so this one has to be right.
+      return tour.kill?.phase !== 'weightUp' || !tour.killSheet || atKillWeight(tour.killSheet, tour.mud.targetPpg);
     default:
       return true;
   }
@@ -214,7 +234,7 @@ function due(id: GuideId, tour: TourState, chokeOpen: number): boolean {
     case 'brake':
       return tour.mode === 'drilling';
     case 'weightUp':
-      return tour.mode === 'shutIn' && tour.kill?.phase === 'weightUp';
+      return tour.mode === 'shutIn' && tour.kill?.phase === 'weightUp' && !done('weightUp');
   }
 }
 

@@ -23,6 +23,9 @@ const packDir = (pack: string) => join(root, 'public', pack);
 
 /** Radio calls with no recorded line yet. They click (and beep if urgent) and show on the strip. */
 const NOT_VOICED = [
+  // The kill waiting on kill mud (play test, 1 Jan 2027): text, as the voice stays modest.
+  'radio.killMudShort',
+  'radio.killMudReady',
   // The return flow sensor and the rotary steerable (Kelbo, 25 Dec 2026): text, as the voice stays modest.
   'radio.flowSensor',
   'radio.flowSensorOff',

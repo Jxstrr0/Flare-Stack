@@ -1908,7 +1908,7 @@ button {
   background: var(--text);
 }
 
-/* Where the plan's mud sits on the Mud fader (view.ts planMudNow). */
+/* Where to bring a fader: the plan's or the kill sheet's mud (view.ts mudAim), or what the guide asks for (guide.ts guideAim). */
 .fader__mark {
   position: absolute;
   left: 0;

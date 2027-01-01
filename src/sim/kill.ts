@@ -236,6 +236,8 @@ export interface Kill {
   startedAt: number;
   /** When the toolpush called the drift the kill is in now, game seconds (0 while it's on schedule). */
   coachedAt: number;
+  /** When the driller's first circulation had the kick out (left out until then). */
+  kickOutAt?: number;
 }
 
 /** True if the pits hold kill-weight mud (within a hair). */
