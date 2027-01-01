@@ -55,7 +55,7 @@ export function openPhoto(options: PhotoOptions): () => void {
 
   // --- The page.
   const view = el('div', { class: 'photo__view' });
-  const done = el('button', { class: 'photo__button', type: 'button' }, [t('photo.done')]);
+  const done = el('button', { class: 'photo__button', type: 'button', 'data-back': true }, [t('photo.done')]);
   const sky = el('button', { class: 'photo__button', type: 'button' });
   const take = el('button', { class: 'photo__take', type: 'button', 'aria-label': t('photo.take') }, [el('span', { class: 'photo__take-ring', 'aria-hidden': 'true' })]);
   const hint = el('p', { class: 'photo__hint' }, [t(coarse ? 'photo.hint' : 'photo.hintKeys')]);

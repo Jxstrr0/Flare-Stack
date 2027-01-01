@@ -10,6 +10,7 @@ import type { Session } from '../game/session';
 import type { FrameCap, GraphicsChoice } from '../render/tiers';
 import { el, setAttr } from './dom';
 import { switchRow } from './menu';
+import { canFillScreen, fillsScreen, toggleFullScreen } from './fullscreen';
 
 export interface GraphicsControls {
   root: HTMLElement;
@@ -59,12 +60,13 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     };
     return { on: make(on, true), off: make(off, false) };
   };
+  const full = switchRow(t('display.full'), '', toggleFullScreen);
   const plain = pair('display.gaugesPlain', 'display.gaugesOwn', (v) => (getSession().settings.plainGauges = v));
+  full.hidden = !canFillScreen();
   // On/off settings, each a switch with a line on what it does.
   const toggles = (
     [
       ['awake', 'display.awake', 'display.awakeNote'],
-      ['gloves', 'display.gloves', 'display.glovesNote'],
       ['shake', 'display.shake', 'display.shakeNote'],
       ['rigMoves', 'display.moves', 'display.movesNote'],
     ] as const
@@ -95,6 +97,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     el('p', { class: 'overlay__fine' }, [t('display.gaugesNote')]),
     el('div', { class: 'choices', role: 'group', 'aria-label': t('display.more') }, [
       el('span', { class: 'choices__label' }, [t('display.more')]),
+      full,
       ...toggles.map((x) => x.b),
     ]),
   ]);
@@ -109,6 +112,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       setAttr(plain.on, 'aria-pressed', s.plainGauges ? 'true' : 'false');
       setAttr(plain.off, 'aria-pressed', s.plainGauges ? 'false' : 'true');
       for (const x of toggles) setAttr(x.b, 'aria-pressed', s[x.key] ? 'true' : 'false');
+      setAttr(full, 'aria-pressed', fillsScreen() ? 'true' : 'false');
     },
   };
 }

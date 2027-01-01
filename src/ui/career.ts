@@ -268,7 +268,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     el('div', { class: 'menu-panels career__panels' }, [...tabs.panels.values()]),
   ]);
 
-  const close = el('button', { class: 'choice career__close', type: 'button' }, [t('career.close')]);
+  const close = el('button', { class: 'choice career__close', type: 'button', 'data-back': true }, [t('career.close')]);
   close.addEventListener('click', () => hooks.onClose());
   sheet.append(title, intro, body, close);
 

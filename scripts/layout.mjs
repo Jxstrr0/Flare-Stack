@@ -300,7 +300,7 @@ const SCENES = [
   // The leaderboard with a full day on it, joined and not (src/ui/board.ts).
   { name: 'leaderboard', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, false) },
   { name: 'leaderboard, joined', root: '.overlay--cover:not([hidden])', open: async (page) => leaderboard(page, true) },
-  ...['game', 'sound', 'display', 'about'].map((tab, i) => ({
+  ...['game', 'controls', 'sound', 'display', 'about'].map((tab, i) => ({
     name: `settings, ${tab}`,
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
@@ -315,7 +315,7 @@ const SCENES = [
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
       await pausePage(page, 'Settings');
-      await page.click('.overlay--cover .menu-tab >> nth=3');
+      await page.click('.overlay--cover .menu-tab >> nth=4');
     },
   },
   // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.
