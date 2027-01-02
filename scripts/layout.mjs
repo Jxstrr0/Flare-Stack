@@ -306,8 +306,7 @@ const SCENES = [
     name: `settings, ${tab}`,
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
-      await pausePage(page, 'Settings');
-      await page.click(`.overlay--cover .menu-tab >> nth=${i}`);
+      await settingsTab(page, i);
     },
   })),
   // The game's own text size (Settings, Display): lays out as the same size set in the browser does.
@@ -316,8 +315,7 @@ const SCENES = [
     textSize: 'largest',
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
-      await pausePage(page, 'Settings');
-      await page.click('.overlay--cover .menu-tab >> nth=3');
+      await settingsTab(page, 3);
     },
   },
   // Dev mode at the foot of the About tab (src/ui/dev.ts), opened by ?dev=1.
@@ -326,8 +324,7 @@ const SCENES = [
     query: '?dev=1',
     root: '.overlay--cover:not([hidden])',
     open: async (page) => {
-      await pausePage(page, 'Settings');
-      await page.click('.overlay--cover .menu-tab >> nth=4');
+      await settingsTab(page, 4);
     },
   },
   // Photo mode (src/ui/photo.ts): its buttons over the 3D view, or the note when there's none.
@@ -347,6 +344,18 @@ const SCENES = [
 async function pausePage(page, row) {
   await page.click('.icon-button');
   await page.click(`.menu-item:has-text("${row}")`);
+}
+
+/** Back to the top: scrolled, a page's words pass under its fixed heading, which counts as an overlap. */
+async function menuToTop(page) {
+  await page.$eval('.overlay--cover:not([hidden]) .menu', (card) => card.scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+/** Settings, on its tab number i. Clicking a tab low on the card can scroll it, so it goes back to the top. */
+async function settingsTab(page, i) {
+  await pausePage(page, 'Settings');
+  await page.click(`.overlay--cover .menu-tab >> nth=${i}`);
+  await menuToTop(page);
 }
 
 /** The Daily tour page with a pretend scores server: ten players, the longest names, and the player in third. */
@@ -371,8 +380,7 @@ async function leaderboard(page, join) {
     await page.click('.board button[type="submit"]');
     await page.waitForSelector('.board__row[data-mine]');
   }
-  // Back to the top: scrolled, the board's words pass under the page's heading, which counts as an overlap.
-  await page.$eval('.overlay--cover:not([hidden]) .menu', (card) => card.scrollTo({ top: 0, behavior: 'instant' }));
+  await menuToTop(page);
 }
 
 async function gaugePage(page, index) {
