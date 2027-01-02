@@ -2,7 +2,9 @@
 // commands a finger on the controls gives.
 
 import { describe, expect, it } from 'vitest';
-import { hintKeys, keyCap, keyCommand, padCommands, type HintTarget, type PadReading } from '../../src/ui/controls';
+import { canBind, cleanKeys, DEFAULT_KEYS, hintActions, keyCap, keyCommand, padCommands, rebind, type HintTarget, type PadReading } from '../../src/ui/controls';
+import { nextBox, type Box } from '../../src/ui/layer';
+import { padWay } from '../../src/ui/padmenu';
 import tuning from '../../src/data/tuning/controls.json';
 
 /** A gamepad at rest with 17 buttons (the standard layout), changed as given. */
@@ -78,7 +80,62 @@ describe('the gamepad', () => {
   });
 });
 
+describe('keys the player changes', () => {
+  it('swap with the action that had the key, so none is left without one', () => {
+    const keys = rebind({ ...DEFAULT_KEYS }, 'flowCheck', 'KeyX');
+    expect(keys.flowCheck).toBe('KeyX');
+    expect(keys.shutIn).toBe('KeyC');
+    expect(keyCommand('KeyC', true, false, keys)).toEqual({ kind: 'hold', action: 'shutIn', down: true });
+    expect(new Set(Object.values(keys)).size).toBe(Object.keys(DEFAULT_KEYS).length);
+  });
+
+  it('leave Escape as Pause, and Tab and Enter to the menus', () => {
+    const keys = rebind({ ...DEFAULT_KEYS }, 'pause', 'KeyO');
+    expect(keyCommand('Escape', true, false, keys)).toEqual({ kind: 'pause' });
+    expect(keyCommand('KeyP', true, false, keys)).toBeNull();
+    for (const code of ['Escape', 'Tab', 'Enter', 'F5', 'ShiftLeft', '']) expect(canBind(code), code).toBe(false);
+    for (const code of ['ArrowUp', 'KeyO', 'Numpad4', 'Comma']) expect(canBind(code), code).toBe(true);
+  });
+
+  it('come back from storage, and junk or doubled keys fall back to the usual ones', () => {
+    const keys = rebind({ ...DEFAULT_KEYS }, 'speed', 'Comma');
+    expect(cleanKeys(JSON.parse(JSON.stringify(keys)))).toEqual(keys);
+    expect(cleanKeys(undefined)).toEqual(DEFAULT_KEYS);
+    expect(cleanKeys({ speed: 7, mute: 'Escape' })).toEqual(DEFAULT_KEYS);
+    expect(cleanKeys({ speed: 'KeyX' })).toEqual(DEFAULT_KEYS);
+  });
+});
+
+describe('the gamepad in a menu', () => {
+  const box = (left: number, top: number, width = 100, height = 40): Box => ({ left, top, right: left + width, bottom: top + height });
+  // A wide button over a row of two, over another wide one.
+  const boxes = [box(0, 0, 210), box(0, 50), box(110, 50), box(0, 100, 210)];
+
+  it('goes to the nearest button the way it is pushed', () => {
+    expect(nextBox(boxes[0]!, boxes, 'down')).toBe(1);
+    expect(nextBox(boxes[1]!, boxes, 'right')).toBe(2);
+    expect(nextBox(boxes[2]!, boxes, 'down')).toBe(3);
+    expect(nextBox(boxes[3]!, boxes, 'up')).toBe(1);
+    expect(nextBox(boxes[2]!, boxes, 'left')).toBe(1);
+  });
+
+  it('stays put with nothing that way, and crosses to another column that starts lower', () => {
+    expect(nextBox(boxes[0]!, boxes, 'up')).toBe(-1);
+    expect(nextBox(boxes[2]!, boxes, 'right')).toBe(-1);
+    expect(nextBox(box(0, 0), [box(0, 0), box(200, 60)], 'right')).toBe(1);
+  });
+
+  it('reads the d-pad and the left stick', () => {
+    expect(padWay(pad())).toBeNull();
+    expect(padWay(pad([0, 0, 0, 0], { 13: 1 }))).toBe('down');
+    expect(padWay(pad([0.9, 0.3, 0, 0]))).toBe('right');
+    expect(padWay(pad([0.1, -0.9, 0, 0]))).toBe('up');
+  });
+});
+
 describe('the key hints on a computer', () => {
+  const hintKeys = (target: HintTarget): string[] => hintActions(target).map((a) => DEFAULT_KEYS[a]);
+
   it('show the keys that really work each control', () => {
     expect(hintKeys('rotary')).toEqual(['KeyQ', 'KeyA']);
     expect(hintKeys('choke')).toEqual(['KeyT', 'KeyG']);
