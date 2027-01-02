@@ -52,23 +52,36 @@ export function longestSafeDays(career: Career): number {
   return Math.max(longest, career.day - from);
 }
 
-/** Credits from the ledger: the outside work by kind, ElevenLabs summed up, the rest by name. */
+/** A maker with more files than this gets a count rather than every title. */
+const MOST_TITLES = 8;
+
+/** Credits from the ledger: the outside work by maker, ElevenLabs summed up. */
 export function finaleCredits(rows: readonly { title: string; author: string; licence: string; file: string }[]): FinaleView['credits'] {
   const voices = new Set<string>();
   let lines = 0;
   let music = 0;
-  const others: string[] = [];
+  let sounds = 0;
+  const makers = new Map<string, { author: string; licence: string; titles: string[] }>();
   for (const r of rows) {
     if (r.licence === 'ElevenLabs') {
       const voice = /library voice (\w+)/.exec(r.author)?.[1];
       if (voice) {
         voices.add(voice);
         lines++;
-      } else music++;
+      } else if (r.author.includes('sound effects')) sounds++;
+      else music++;
     } else {
-      others.push(t('finale.credit', { title: r.title, author: r.author, licence: r.licence }));
+      const key = `${r.author} ${r.licence}`;
+      const maker = makers.get(key) ?? { author: r.author, licence: r.licence, titles: [] };
+      maker.titles.push(r.title.replace(/\.(mp3|wav|ogg)$/, ''));
+      makers.set(key, maker);
     }
   }
+  const others = [...makers.values()].map(({ author, licence, titles }) =>
+    titles.length > MOST_TITLES
+      ? t('finale.creditCount', { author, n: titles.length, licence })
+      : t(titles.length > 1 ? 'finale.creditMany' : 'finale.credit', { title: titles[0] ?? '', titles: titles.join(', '), author, licence }),
+  );
   return [
     { heading: t('finale.creditsMadeBy'), lines: [t('finale.creditsStudio')] },
     { heading: t('finale.creditsOutside'), lines: others },
@@ -76,7 +89,7 @@ export function finaleCredits(rows: readonly { title: string; author: string; li
       heading: t('finale.creditsVoices'),
       lines: [
         t('finale.creditsVoiceLines', { lines, voices: [...voices].sort().join(', ') }),
-        t('finale.creditsMusic', { pieces: music }),
+        t('finale.creditsMusic', { pieces: music, sounds }),
       ],
     },
     { heading: t('finale.creditsThanks'), lines: [t('finale.creditsPlayer')] },

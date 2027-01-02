@@ -31,11 +31,13 @@ describe('the finale', () => {
   it('credits every outside file in the ledger', () => {
     const credits = finaleCredits(ledger.rows);
     const outside = ledger.rows.filter((r) => r.licence !== 'ElevenLabs');
-    expect(credits[1]?.lines).toHaveLength(outside.length);
+    // One line a maker, and every maker is named.
+    expect(credits[1]?.lines).toHaveLength(new Set(outside.map((r) => `${r.author} ${r.licence}`)).size);
+    for (const r of outside) expect(credits[1]?.lines.some((line) => line.includes(r.author) && line.includes(r.licence))).toBe(true);
     const voices = credits[2]?.lines[0] ?? '';
     const lines = ledger.rows.filter((r) => /library voice/.test(r.author)).length;
     expect(voices.startsWith(`${lines} radio lines`)).toBe(true);
-    const music = ledger.rows.filter((r) => r.licence === 'ElevenLabs' && !/library voice/.test(r.author)).length;
-    expect(credits[2]?.lines[1]).toBe(`${music} pieces of music, made with ElevenLabs`);
+    const made = (kind: string): number => ledger.rows.filter((r) => r.licence === 'ElevenLabs' && r.author.startsWith(`ElevenLabs ${kind}`)).length;
+    expect(credits[2]?.lines[1]).toBe(`${made('music')} pieces of music and ${made('sound effects')} sound effects, made with ElevenLabs`);
   });
 });

@@ -6842,3 +6842,53 @@ body:has(.career:not([hidden])) :is(.overlay--cover, .overlay--backdrop):not(.ca
     grid-column: 1 / -1;
   }
 }
+
+/* The Kill view before there's a sheet: a short word in the middle of the
+   glass, not a line lost in the corner. */
+.cab__killview[data-empty='true'] {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.cab__killview[data-empty='true'] .kill__status {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+.cab__killview[data-empty='true'] .kill__summary {
+  max-width: 26em;
+}
+
+/* The weight dial's name sits on the face's own colour, so the needle passes
+   behind it rather than through its letters. */
+.weight__caption {
+  left: 50%;
+  right: auto;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--face);
+  transform: translateX(-50%);
+}
+
+/* The report side by side: room between the columns, and no rule over the
+   first heading on the right. */
+@media (min-width: 60em), (min-width: 40em) and (max-height: 30em) {
+  .report__body.split {
+    column-gap: 28px;
+  }
+
+  .report .split__col--right > .overlay__subtitle:first-child,
+  .report .split__col--right > [hidden]:first-child + .overlay__subtitle {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* The finale and the credits: wider lines, less scrolling. */
+  .overlay__card.finale {
+    width: min(100%, 640px);
+  }
+}

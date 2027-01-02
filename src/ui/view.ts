@@ -667,7 +667,7 @@ function scheduleVerdict(dp: number, target: number): StringKey {
 function killSheetView(state: TourState, f: Formatter, own: OwnSheet, faders: FaderSettings): KillSheetView {
   const sheet = state.killSheet;
   const live = state.live;
-  if (!sheet) return { status: t('kill.none'), summary: null, note: null, chart: null, rows: [], form: null };
+  if (!sheet) return { status: t('kill.none'), summary: t('kill.noneNote'), note: null, chart: null, rows: [], form: null };
   if (own !== 'none') {
     const form = killFormView(sheet.atSeconds, f, own === 'checked');
     if (own === 'open') {
