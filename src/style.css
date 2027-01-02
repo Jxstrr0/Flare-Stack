@@ -62,6 +62,8 @@
   --danger: #ff4a3d;     /* danger: red */
   --warn-ink: #241500;
   --danger-ink: #2a0503;
+  /* The same red, lighter: for small words on a raised panel, where --danger is hard to read. */
+  --danger-text: #ff7468;
   --band: rgba(246, 220, 170, 0.16); /* the mud window on the hole view */
   --focus: #7cc4ff;      /* keyboard focus ring: the one blue, so it never hides */
   --ll-purple: #7b3fc4;  /* Longlight purple: the Supporter badge */
@@ -672,7 +674,7 @@ button {
 
 .kill__tick {
   position: absolute;
-  font-size: 0.9em;
+  font-size: 1em;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -1662,6 +1664,10 @@ button {
 .gauge__label {
   font-size: 0.78rem;
   color: var(--gauge-tint, var(--text-dim));
+  /* A patch of the gauge's own face, as on the reading: the trend line ran
+     straight through the name and made it look crossed out. */
+  background: var(--face);
+  box-shadow: 3px 0 2px var(--face);
 }
 
 /* Each gauge's own colour, and a strip of it down the gauge's left edge. */
@@ -1870,6 +1876,7 @@ button {
 }
 
 .dot {
+  position: relative;
   width: 28px;
   height: 18px;
   border: 0;
@@ -1883,10 +1890,18 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--cab-3);
+  border: 1px solid var(--text-dim);
+}
+
+/* The dots are small to leave the gauges their room; a thumb gets a bit more. */
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 
 .dot[aria-pressed='true']::before {
+  border-color: var(--text);
   background: var(--text);
 }
 
@@ -2048,7 +2063,7 @@ button {
 }
 
 .fader__nudge:disabled {
-  opacity: 0.35;
+  opacity: 0.55;
 }
 
 @container fader (min-width: 92px) {
@@ -2116,7 +2131,7 @@ button {
 }
 
 .action:disabled {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 .action[data-kind='danger'] {
@@ -2717,7 +2732,7 @@ button {
 
 /* Out of money: still tappable (it says why), but looks unavailable. */
 .career__buy[aria-disabled='true'] {
-  opacity: 0.55;
+  opacity: 0.65;
 }
 
 .career__status:empty {
@@ -3087,6 +3102,17 @@ button {
   .helper {
     min-height: 2.4em;
     font-size: 0.8rem;
+  }
+  /* The cab window can get down to 67 px here: the clock above and the view
+     buttons below have to share it without lying on each other. */
+  .cab__top {
+    top: 1px;
+  }
+  .cab__bottom {
+    bottom: 1px;
+  }
+  .cab__top .chip {
+    padding-block: 0;
   }
 }
 
@@ -3864,11 +3890,11 @@ button {
 }
 
 .plan__section[data-level='warn'] { color: var(--warn); }
-.plan__section[data-level='danger'] { color: var(--danger); }
+.plan__section[data-level='danger'] { color: var(--danger-text); }
 
 .plan__warn {
   display: block;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 /* What to do about a low kick tolerance: plain text, the warning above it carries the colour. */
@@ -3902,7 +3928,7 @@ button {
   font-size: 1.2rem;
 }
 
-.plan__step:disabled { opacity: 0.4; }
+.plan__step:disabled { opacity: 0.6; }
 
 .plan__mudvalue {
   min-width: 5.5em;
@@ -4335,7 +4361,7 @@ a.studio__link {
 }
 
 .brake[data-disabled='true'] .brake__slot {
-  opacity: 0.35;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -4345,7 +4371,7 @@ a.studio__link {
 }
 
 .brake[data-disabled='true'] .brake__set {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 /* The right hand: the lamp panel, the faders, the buttons two by two. */
@@ -5198,6 +5224,7 @@ a.studio__link {
 }
 
 .title__link {
+  min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 0.2em;
   border: 0;

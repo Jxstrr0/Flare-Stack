@@ -24,7 +24,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import tuning from '../data/tuning/render.json';
 import safety from '../data/tuning/safety.json';
 import { SWELL } from './sea';
-import { shipOutline, type SeaSite } from './site';
+import { shipOutline } from './site';
+import type { SeaSite } from './siteKind';
 
 const L = tuning.seaLife;
 const S = tuning.site;
