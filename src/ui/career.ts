@@ -13,7 +13,7 @@ import type { FleetRefusal } from '../game/fleet';
 import type { CompanyRefusal, SponsorId } from '../game/company';
 import type { RigId } from '../sim/data';
 import { WELL_CHOICES, type Session, type WellChoice } from '../game/session';
-import { careerView, type CareerView, type RigPaintButton, type ShopButton } from './careerview';
+import { careerView, type CareerRecord, type CareerView, type RigPaintButton, type ShopButton } from './careerview';
 import { picture, type PictureKind } from './pictures';
 import { createRigLookCard } from './rigLook';
 import { defaultRigName, type RigLook } from '../game/rigLook';
@@ -21,7 +21,7 @@ import { countTo } from './motion';
 import { el, setData, setText } from './dom';
 import { formatter } from './format';
 import { createCareerMap } from './careermap';
-import { createTabs } from './menu';
+import { backButton, createTabs } from './menu';
 
 /** The career screen's sections. */
 type CareerTab = 'overview' | 'shop' | 'rigs' | 'crew' | 'job';
@@ -98,7 +98,7 @@ function pic(kind: PictureKind, id: string): HTMLElement[] {
 }
 
 export function createCareerScreen(hooks: CareerHooks): CareerScreen {
-  const title = el('h2', { id: 'career-title', class: 'overlay__title', tabindex: -1 });
+  const title = el('h2', { id: 'career-title', class: 'overlay__title menu-page__title', tabindex: -1 });
 
   // Before a career: what it is, and the button to start one.
   const startText = el('p', { class: 'overlay__note' }, [t('career.start.text')]);
@@ -111,13 +111,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const change = el('p', { class: 'career__change', role: 'status', hidden: true });
   const moneyLabel = el('dt');
   const moneyValue = el('dd', { class: 'career__money' });
-  const reputation = el('p', { class: 'career__line' });
-  // The career's date, and spring breakup (docs/rules/SEASONS.md).
-  const date = el('p', { class: 'career__line career__fine' });
+  // The record: reputation, the next rank and the safety record, a tile each.
+  const recordTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.record')]);
+  const record = el('div', { class: 'record' });
+  // Spring breakup (docs/rules/SEASONS.md).
   const breakupLine = el('p', { class: 'overlay__note', hidden: true });
   const breakupBox = el('div', { class: 'career__buys', hidden: true });
-  const promotion = el('p', { class: 'career__line' });
-  const safety = el('p', { class: 'career__line career__fine' });
   const boardTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.board')]);
   const board = el('ul', { class: 'career__board' });
   const empty = el('p', { class: 'overlay__note', hidden: true });
@@ -163,6 +162,9 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const shopNote = el('p', { class: 'overlay__fine' }, [t('career.shop.note')]);
   const shopStatus = el('p', { class: 'career__status', role: 'status' });
   const shop = el('ul', { class: 'career__board' });
+  // What's already on the rig, in short rows under what's for sale.
+  const haveTitle = el('h3', { class: 'overlay__subtitle', hidden: true }, [t('career.shop.have')]);
+  const have = el('ul', { class: 'career__board career__have' });
   // Rig manager: which rig the shop and the Crew card fit out (theirs or a stacked fleet rig).
   const fittingLabel = el('p', { id: 'career-fitting', class: 'career__line', hidden: true });
   const fitting = el('div', { class: 'career__buys', role: 'group', 'aria-labelledby': 'career-fitting', hidden: true });
@@ -199,17 +201,15 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
   const companyStatus = el('p', { class: 'career__status', role: 'status' });
   const companyList = el('ul', { class: 'career__board', hidden: true });
   const rigsTitle = el('h3', { class: 'overlay__subtitle' }, [t('career.rigs')]);
-  // Between wells: the kicker over the record, and the days off.
-  const between = el('p', { class: 'career__kicker', hidden: true }, [t('career.between')]);
   const daysOff = el('p', { class: 'career__line career__fine', hidden: true });
   const rigStatus = el('p', { class: 'career__status', role: 'status' });
   const rigs = el('ul', { class: 'career__board' });
   // The Name and paint card (src/ui/rigLook.ts), over the career screen.
   const rigLookCard = createRigLookCard();
   const sheet = el('div', { class: 'overlay__card career__card' });
-  // The first time a player has a career: a short card on how the screen
-  // works (the tabs, the job board, crew pace, spring breakup), until they
-  // tap Got it. One line that opens, so the tabs stay near the top. Kept for the player (localStorage), not the save, like the
+  // The first time a player has a career: a short card on the Overview on how
+  // the screen works (the tabs, the job board, crew pace, spring breakup),
+  // until they tap Got it. One line that opens. Kept for the player (localStorage), not the save, like the
   // toolpush's tips: a second career doesn't need it again.
   const helpOk = el('button', { class: 'choice career__help-ok', type: 'button' }, [t('career.help.ok')]);
   const help = el('section', { class: 'career__help', 'aria-labelledby': 'career-help-title', hidden: true }, [
@@ -229,17 +229,18 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       // Storage blocked: the card just shows again next visit.
     }
   });
-  // Between wells, one clear way on: straight to the Jobs tab (hidden there,
-  // and mid-well, when the board is only a look).
+  // Between wells, one clear way on, at the foot of the card: straight to the
+  // Jobs tab (hidden there, and mid-well, when the board is only a look).
   const nextJob = el('button', { class: 'big-button career__next', type: 'button' }, [t('career.nextJob')]);
   nextJob.addEventListener('click', () => tabs.select('job', true));
+  const foot = el('div', { class: 'career__foot' }, [nextJob]);
   let nextJobAllowed = false;
   // The career screen in sections (Kelbo, 20 Dec 2026: "make sections in the
-  // menu so it's not ... scrolling long pages"). Over the tabs: the kicker and
-  // what the last well did. Then one tab at a time, Settings-style: Overview
-  // (a fleet rig's call-out first, then the money and the record), Shop,
-  // Rigs, Crew and Jobs. The tabs stay at the top of the card as a tab
-  // scrolls; on a wide screen they stand down the left side.
+  // menu so it's not ... scrolling long pages"). The rank, the date, the money
+  // and the tabs stay put at the top of the card, and the way to the next job
+  // at its foot; one tab at a time scrolls between them, Settings-style:
+  // Overview (what the last well did, a fleet rig's call-out, the record),
+  // Shop, Rigs, Crew and Jobs. On a wide screen the tabs stand down the left.
   // Every well so far, folded away under the record.
   const pastTitle = el('summary', {});
   const pastSum = el('p', { class: 'overlay__fine' });
@@ -249,28 +250,32 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     'career',
     t('career.tabs'),
     [
-      { id: 'overview', label: t('career.tab.overview'), content: [callout, el('dl', { class: 'summary' }, [moneyLabel, moneyValue]), reputation, fleetReportTitle, fleetReport, promotion, safety, date, daysOff, breakupLine, breakupBox, finaleButton, mapTitle, map.root, past] },
-      { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop] },
+      { id: 'overview', label: t('career.tab.overview'), content: [help, callout, breakupLine, breakupBox, recordTitle, record, daysOff, fleetReportTitle, fleetReport, finaleButton, mapTitle, map.root, past] },
+      { id: 'shop', label: t('career.tab.shop'), content: [shopTitle, shopNote, fittingLabel, fitting, shopStatus, shop, haveTitle, have] },
       { id: 'rigs', label: t('career.tab.rigs'), content: [rigsTitle, rigStatus, rigs, fleetTitle, fleetLine, fleetList, companyTitle, companyLine, companyStatus, companyList] },
       { id: 'crew', label: t('career.tab.crew'), content: [handsTitle, handsNote, handsList, handsGone, crewTitle, crewLine, crewNote, crewStatus, crewList] },
       { id: 'job', label: t('career.tab.job'), content: [legendsTitle, legendsLine, legendsList, boardTitle, busy, padLine, padQuit, fleetStatus, board, empty, emptyWays] },
     ],
-    (id) => {
+    () => {
       // A half-made purchase doesn't follow the player to another tab.
       disarm();
-      sheet.scrollTop = 0;
-      nextJob.hidden = !nextJobAllowed || id === 'job';
+      toTop();
+      showFoot();
     },
   );
-  const body = el('div', { class: 'career__body' }, [
-    el('div', { class: 'career__head' }, [help, between, change, nextJob]),
-    tabs.list,
-    el('div', { class: 'menu-panels career__panels' }, [...tabs.panels.values()]),
-  ]);
-
-  const close = el('button', { class: 'choice career__close', type: 'button' }, [t('career.close')]);
+  const showFoot = (): void => {
+    foot.hidden = !nextJobAllowed || tabs.current() === 'job';
+  };
+  const scroller = el('div', { class: 'menu-panels career__scroll' }, [intro, change, ...tabs.panels.values()]);
+  /** The top of the tab showing (with big text on a small phone the whole card scrolls instead). */
+  const toTop = (): void => {
+    scroller.scrollTop = sheet.scrollTop = 0;
+  };
+  const close = backButton(t('career.close'));
   close.addEventListener('click', () => hooks.onClose());
-  sheet.append(title, intro, body, close);
+  const kicker = el('p', { class: 'career__kicker' });
+  const money = el('dl', { class: 'career__purse' }, [moneyLabel, moneyValue]);
+  sheet.append(el('header', { class: 'career__top' }, [close, el('div', { class: 'career__who' }, [title, kicker]), money]), tabs.list, scroller, foot);
 
   const root = el(
     'div',
@@ -349,6 +354,40 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     return button;
   }
 
+  /** A tile of the record: its name and value, then whatever it measures. */
+  const tile = (label: string, value: string, rest: HTMLElement[]): HTMLElement =>
+    el('section', { class: 'record__tile' }, [
+      el('p', { class: 'record__head' }, [el('span', { class: 'record__label' }, [label]), el('strong', { class: 'record__value' }, [value])]),
+      ...rest,
+    ]);
+  /** A bar filled `have` of `of`, with a notch at `need`. The words beside it say the same. */
+  const bar = (have: number, of: number, need: number | null = null): HTMLElement => {
+    const fill = el('span', { class: 'record__fill' });
+    fill.style.width = `${Math.min(100, (100 * have) / of)}%`;
+    const notch = el('span', { class: 'record__notch', hidden: need === null });
+    notch.style.left = `${(100 * (need ?? 0)) / of}%`;
+    return el('span', { class: 'record__bar', 'aria-hidden': 'true' }, [fill, notch]);
+  };
+  const fine = (text: string): HTMLElement[] => (text ? [el('p', { class: 'overlay__fine' }, [text])] : []);
+
+  function drawRecord(r: CareerRecord): void {
+    record.replaceChildren(
+      tile(t('career.record.reputation'), r.reputation.value, [bar(r.reputation.have, 100, r.reputation.need), ...fine(r.reputation.note)]),
+      r.next
+        ? tile(t('career.record.next'), r.next.rank, r.next.needs.flatMap((n) => [
+            el('p', { class: 'record__need' }, [el('span', {}, [n.label]), el('span', {}, [n.value])]),
+            bar(n.have, n.need),
+          ]))
+        : tile(t('career.record.next'), t('career.record.top'), fine(t('career.promotion.later'))),
+      tile(t('career.record.safety'), '', [
+        el('dl', { class: 'record__counts' }, r.safety.counts.map((c) =>
+          el('div', { 'data-clear': c.clear ? 'true' : 'false' }, [el('dt', {}, [c.label]), el('dd', {}, [c.value])]),
+        )),
+        ...fine(r.safety.note),
+      ]),
+    );
+  }
+
   function draw(view: CareerView, onWell: boolean): void {
     busy.hidden = !onWell;
     setText(title, view.title);
@@ -359,9 +398,8 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
     // Money counts to its new value (a buy, a well's pay) rather than jumping.
     countTo(moneyValue, view.money.value);
     setData(moneyValue, 'level', view.money.level);
-    setText(reputation, view.reputation);
-    setText(promotion, view.promotion);
-    setText(safety, view.safety);
+    setText(kicker, view.kicker);
+    drawRecord(view.record);
     legendsTitle.hidden = legendsLine.hidden = legendsList.hidden = view.legends === null;
     setText(legendsLine, view.legends?.line ?? '');
     legendOffers = (view.legends?.wells ?? []).map((card) => card.offer);
@@ -387,13 +425,11 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         ]);
       }),
     );
-    setText(date, view.date);
     daysOff.hidden = view.daysOff === null;
     setText(daysOff, view.daysOff ?? '');
-    // Between wells: the kicker and the Next job button; mid-well the screen is only a look.
-    between.hidden = onWell;
+    // Between wells there's the Next job button; mid-well the screen is only a look.
     nextJobAllowed = !onWell;
-    nextJob.hidden = onWell || tabs.current() === 'job';
+    showFoot();
     past.hidden = view.past === null;
     setText(pastTitle, view.past?.title ?? '');
     setText(pastSum, view.past?.sum ?? '');
@@ -475,8 +511,21 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
           ]
         : []),
     );
+    const forSale = view.shop.items.filter((item) => item.buyNew || item.buySecondHand);
+    const owned = view.shop.items.filter((item) => !forSale.includes(item));
+    haveTitle.hidden = owned.length === 0;
+    have.replaceChildren(
+      ...owned.map((item) =>
+        el('li', { class: 'career__offer' }, [
+          ...pic('kit', item.id),
+          el('span', { class: 'career__offer-title' }, [item.name]),
+          el('span', { class: 'career__offer-facts' }, [item.effect]),
+          el('span', { class: 'career__offer-facts' }, [item.kind]),
+        ]),
+      ),
+    );
     shop.replaceChildren(
-      ...view.shop.items.map((item) => {
+      ...forSale.map((item) => {
         const buttons: HTMLElement[] = [];
         const done = t('career.shop.bought', { name: item.name });
         if (item.buyNew) buttons.push(buyButton(item.buyNew, formatPrice(item.buyNew), () => hooks.onBuyKit(item.id, false, fitFor), done));
@@ -620,7 +669,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
         el('li', { class: 'career__offer career__hand', 'data-trust': h.word }, [
           ...pic('hand', h.id),
           el('span', { class: 'career__offer-title' }, [h.name]),
-          el('span', { class: 'career__offer-facts career__trust' }, [h.trust]),
+          el('span', { class: 'career__trust' }, [h.trust]),
           el('span', { class: 'career__offer-facts' }, [h.trait]),
           el('span', { class: 'career__offer-facts career__said' }, [h.line]),
         ]),
@@ -686,9 +735,12 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       if (key !== drawn) {
         drawn = key;
         // A career just started: open the new screen at its top.
-        if (!intro.hidden && career !== null) sheet.scrollTop = 0;
+        if (!intro.hidden && career !== null) toTop();
         intro.hidden = career !== null;
-        body.hidden = career === null;
+        // Before a career there's only the start card: no tabs, money or news.
+        for (const part of [money, kicker, tabs.list]) part.hidden = career === null;
+        setData(sheet, 'career', career ? 'on' : 'none');
+        if (!career) change.hidden = foot.hidden = true;
         help.hidden = career === null || helpRead;
         const f = formatter(session.settings.units);
         formatPrice = (b) => f.money(b.price);
@@ -698,7 +750,7 @@ export function createCareerScreen(hooks: CareerHooks): CareerScreen {
       if (wasHidden) {
         // Each visit opens on the Overview (or the board, when that's what was asked for), at the top.
         tabs.select(onJobs ? 'job' : 'overview', false);
-        sheet.scrollTop = 0;
+        toTop();
         title.focus({ preventScroll: true });
       }
     },

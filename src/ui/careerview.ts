@@ -10,6 +10,7 @@ import economy from '../data/tuning/economy.json';
 import crewTuning from '../data/tuning/crew.json';
 import {
   crewHires,
+  daysSinceLostTime,
   breakupWait,
   iceRoadReputation,
   iceRoadWait,
@@ -54,7 +55,7 @@ import { defaultChoices, makePlan, parProfit, type ContractType } from '../sim/p
 import { risksOf } from '../game/risks';
 import { careerMap, type CareerMapView } from './careermap';
 import { num, type Formatter } from './format';
-import { safetyLine, twistLine } from './planview';
+import { safetyStreak, twistLine } from './planview';
 import type { RunLine } from './report';
 
 /** One well on the job board. */
@@ -119,14 +120,14 @@ export interface FleetRigCard {
 }
 
 export interface CareerView {
-  /** "Relief driller at Sundog Drilling". */
+  /** The player's rank: "Relief driller". */
   title: string;
-  /** How far the next rank is, or that the next rank comes later. */
-  promotion: string;
+  /** Under it: "Sundog Drilling · 12 March, year 2". */
+  kicker: string;
   /** Money on hand, or what is owed on the bank line (amber, red past the line). */
   money: { label: string; value: string; level: 'ok' | 'warn' | 'danger' };
-  reputation: string;
-  safety: string;
+  /** The Overview's record: reputation, the next rank and the safety record. */
+  record: CareerRecord;
   /** What the last well did to the career, or null before the first one. */
   change: string | null;
   /** True when the change was a promotion (the screen makes it stand out). */
@@ -158,8 +159,6 @@ export interface CareerView {
   legends: { line: string; wells: LegendCard[] } | null;
   /** "Watch the finale again", once it has played; null before. */
   finale: string | null;
-  /** The career's date: "12 March, year 2". */
-  date: string;
   /** Between wells: the crew's days off after the last well, or null. */
   daysOff: string | null;
   /** Every well of the career so far, the newest first (null before the first). */
@@ -170,6 +169,15 @@ export interface CareerView {
   rig: { uid: number; rig: RigId; name: string; title: string; paint: RigPaintButton };
   /** The Company card, a Rig manager's: the training yard and community sponsorships (src/game/company.ts). */
   company: CompanyCard | null;
+}
+
+/** The record on the Overview, in numbers a bar can draw and words beside each. */
+export interface CareerRecord {
+  /** Out of 100; `need` is where the next rank asks it to be (null when it doesn't), `note` says so. */
+  reputation: { value: string; have: number; need: number | null; note: string };
+  /** What else the next rank needs, each with how far along it is; null at the top of the ladder. */
+  next: { rank: string; needs: { label: string; value: string; have: number; need: number }[] } | null;
+  safety: { counts: { label: string; value: string; clear: boolean }[]; note: string };
 }
 
 /** The Past wells list on the Overview. */
@@ -264,15 +272,14 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
   const target = fitTarget(career, fitUid);
   const bankLine = career.money < 0;
   return {
-    title: t(career.dev ? 'career.titleDev' : 'career.title', { rank: tDynamic(`career.rank.${career.rank}`) }),
-    promotion: promotionLine(career),
+    title: tDynamic(`career.rank.${career.rank}`),
+    kicker: t(career.dev ? 'career.kickerDev' : 'career.kicker', { date: dateText(career.day) }),
     money: {
       label: bankLine ? t('career.money.owed') : t('career.money.onHand'),
       value: f.money(Math.abs(career.money)),
       level: pastBankLine(career) ? 'danger' : bankLine ? 'warn' : 'ok',
     },
-    reputation: t('career.reputation', { n: num(career.reputation) }),
-    safety: safetyLine(career) ?? '',
+    record: recordOf(career),
     change: change ? changeLine(change, f) : null,
     promoted: change?.promotedTo != null,
     offers,
@@ -301,7 +308,6 @@ export function careerView(career: Career, f: Formatter, change: CareerChange | 
     legends: legendCards(career, f),
     company: companyCard(career, f),
     finale: career.finaleSeen ? t('career.finale.again') : null,
-    date: t('career.date', { date: dateText(career.day) }),
     daysOff: change?.lull
       ? t(change.walking ? 'career.between.daysOffPad' : 'career.between.daysOff', { days: num(Math.round(change.lull)) })
       : null,
@@ -831,7 +837,8 @@ export function aheadLines(career: Career, wellId: string, promotedTo: RankId | 
   const safe = at - own.slice(0, at + 1).map((w) => w.outcome === 'handedOver' && w.recordables === 0 && w.lostTime === 0).lastIndexOf(false);
   if (safe >= STREAK_FROM) lines.push({ chip: null, text: t('ahead.streak', { n: num(safe) }) });
   if (promotedTo) lines.push({ chip: t('ahead.promoted'), text: t('career.change.promoted', { rank: tDynamic(`career.rank.${promotedTo}`) }) });
-  else if (promotionProgress(career)) lines.push({ chip: null, text: promotionLine(career) });
+  const next = promotedTo ? '' : nextRankLine(career);
+  if (next) lines.push({ chip: null, text: next });
   return lines;
 }
 /** The region a logged well was in, from its template (undefined for one no longer in the game). */
@@ -841,15 +848,42 @@ function regionOf(wellId: string): string | undefined {
 /** Wells in a row with nobody hurt before the report mentions it. */
 const STREAK_FROM = 3;
 
-/** Wells to go, and any reputation or clean kills still needed, for the next rank. */
-function promotionLine(career: Career): string {
+/** "To Driller: 2 of 3 wells handed over, reputation 25." Empty at the top of the ladder. */
+function nextRankLine(career: Career): string {
   const p = promotionProgress(career);
-  if (!p) return t('career.promotion.later');
-  const rank = tDynamic(`career.rank.${p.rank}`);
-  const parts = [t('career.promotion.wells', { have: num(Math.min(p.wells.have, p.wells.need)), need: num(p.wells.need) })];
-  if (p.reputation.need > 0) parts.push(t('career.promotion.reputation', { need: num(p.reputation.need) }));
-  if (p.kicksKilledCleanly.need > 0) parts.push(t('career.promotion.kicks', { need: num(p.kicksKilledCleanly.need) }));
-  return t('career.promotion', { rank, needs: parts.join(', ') });
+  if (!p) return '';
+  const needs = [t('ahead.rank.wells', { have: num(Math.min(p.wells.have, p.wells.need)), need: num(p.wells.need) })];
+  // Only what's still missing, so the line says what to go and do.
+  if (p.reputation.have < p.reputation.need) needs.push(t('ahead.rank.reputation', { need: num(p.reputation.need) }));
+  if (p.kicksKilledCleanly.have < p.kicksKilledCleanly.need) needs.push(t('ahead.rank.kicks', { need: num(p.kicksKilledCleanly.need) }));
+  return t('ahead.rank', { rank: tDynamic(`career.rank.${p.rank}`), needs: needs.join(', ') });
+}
+
+/** The Overview's record: reputation, what the next rank needs, and the safety record. */
+function recordOf(career: Career): CareerRecord {
+  const p = promotionProgress(career);
+  const rank = p ? tDynamic(`career.rank.${p.rank}`) : '';
+  const repNeed = p?.reputation.need || null;
+  const days = daysSinceLostTime(career);
+  const { lostTime, recordables, nearMisses } = career.safety;
+  const of = (have: number, need: number): string => t('career.record.of', { have: num(have), need: num(need) });
+  const count = (label: string, n: number) => ({ label, value: num(n), clear: n === 0 });
+  return {
+    reputation: { value: of(career.reputation, 100), have: career.reputation, need: repNeed, note: repNeed === null ? '' : t('career.record.repNeed', { rank, need: num(repNeed) }) },
+    next: p && {
+      rank,
+      needs: [
+        { label: t('career.record.wells'), ...p.wells },
+        { label: t('career.record.kicks'), ...p.kicksKilledCleanly },
+      ]
+        .filter((n) => n.need > 0)
+        .map((n) => ({ ...n, have: Math.min(n.have, n.need), value: of(n.have, n.need) })),
+    },
+    safety: {
+      counts: [count(t('career.record.lostTime'), lostTime), count(t('career.record.recordables'), recordables), count(t('career.record.nearMisses'), nearMisses)],
+      note: [days === null ? '' : days === 1 ? t('plan.safety.oneDay') : t('plan.safety.days', { days: num(days) }), safetyStreak(career)].filter(Boolean).join(' '),
+    },
+  };
 }
 
 /** "Last well: +$45,210, reputation +7." plus interest and a promotion. */

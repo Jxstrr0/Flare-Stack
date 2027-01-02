@@ -138,10 +138,8 @@ screen uses those variables and no new hex values.
 - **Sections and type** (Kelbo, 20 Dec 2026, "make sections in the menu so
   it's not all the same font and scrolling long pages"): the career screen
   is in tabs like Settings (Overview, Shop, Rigs, Crew, Jobs; `createTabs()`
-  in `src/ui/menu.ts` serves both), with the kicker, the last well and one
-  big "Choose the next job" button (opens Jobs) over
-  them and the tabs staying at the top of the card while a tab scrolls. It
-  takes the whole height of a tall phone (no rig band). Type has a clear
+  in `src/ui/menu.ts` serves both; the next bullets say how it's laid out).
+  It takes the whole height of a tall phone (no rig band). Type has a clear
   ladder: card titles big, section headings (`.overlay__subtitle`) with a
   hairline over them and a tick in the region's colour, card names a step
   heavier, helper text a step smaller and dimmer, and status lines small on
@@ -154,6 +152,16 @@ screen uses those variables and no new hex values.
   something (it has no `aria-pressed`) has its words in the middle and a
   lighter edge; a box to type in is sunk into the card. The chosen view over
   the cab window (Rig, Hole, Kill) has a light under its name.
+- **The career screen's frame** (1 Jan 2027, same block): the Back arrow,
+  rank, date, money and tabs stay at the top of the card, "Choose the next
+  job" stays at its foot, and only the tab showing scrolls
+  (`.career__scroll`). On a wide screen or a phone on its side the tabs stand
+  down the left and cards come two to a row; on its side the button moves up
+  beside the money. With big text on a small phone the whole card scrolls.
+  The record is tiles with bars (`drawRecord()` in `src/ui/career.ts`): a
+  notch on the reputation bar is where the next rank wants it. The words
+  always say what a bar says. The Shop puts what's for sale first and what's
+  on the rig in short rows under it.
 - **Card pictures** (Kelbo, 21 Dec 2026, "add some imagery"; `src/ui/pictures.ts`):
   each rig on the Rigs tab and each piece of kit in the Shop has a 16:9
   picture across the top of its card, and each named hand on the Crew tab a

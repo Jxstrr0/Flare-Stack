@@ -391,13 +391,16 @@ export function safetyLine(career: Career | null): string | null {
   const lead =
     days === null ? t('plan.safety.noLostTime') : days === 1 ? t('plan.safety.oneDay') : t('plan.safety.days', { days: num(days) });
   const line = t('plan.safety.line', { lead, recordables: num(recordables), nearMisses: num(nearMisses) });
-  // Records heal: how far the clean streak has come, when it has something to win back.
+  return [line, safetyStreak(career)].filter(Boolean).join(' ');
+}
+
+/** Records heal: how far the clean streak has come, when it has something to win back; '' otherwise. */
+export function safetyStreak(career: Career): string {
   const back = healBack(career.safety);
   const wells = num(careerTuning.safetyHeal.wells);
   const n = num(career.safety.cleanStreak);
-  if (back > 0) return `${line} ${t('plan.safety.streak', { n, wells, back: num(back) })}`;
-  if (nearMisses > 0) return `${line} ${t('plan.safety.streakMisses', { n, wells })}`;
-  return line;
+  if (back > 0) return t('plan.safety.streak', { n, wells, back: num(back) });
+  return career.safety.nearMisses > 0 ? t('plan.safety.streakMisses', { n, wells }) : '';
 }
 
 /**
