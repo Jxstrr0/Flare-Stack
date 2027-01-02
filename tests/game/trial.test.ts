@@ -91,7 +91,14 @@ describe('a save gets a trial run before it is played', () => {
       (s: SaveData) => (s.well.start.month = 1e308),
       (s: SaveData) => (s.well.tdFt = 1e308),
       (s: SaveData) => (s.well.tdFt = 1e9),
+      (s: SaveData) => (s.well.startDepthFt = -1e12),
+      (s: SaveData) => (s.well.shoeFt = -1e12),
       (s: SaveData) => (s.tour.seconds = 1e300),
+      (s: SaveData) => (s.tour.seconds = 1e12),
+      (s: SaveData) => (s.tour.holeDepthFt = 1e12),
+      (s: SaveData) => (s.tour.mud.ppg = 1e12),
+      (s: SaveData) => delete (s.tour.radio as Partial<SaveData['tour']['radio']>).quietUntil,
+      (s: SaveData) => delete (s.tour.mud as Partial<SaveData['tour']['mud']>).ppg,
     ]) {
       const bent = copy(early);
       bend(bent);
