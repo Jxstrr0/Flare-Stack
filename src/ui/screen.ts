@@ -125,6 +125,8 @@ export interface ScreenHooks {
   onStartOver: () => void;
   /** Your runs on the finished well, for the report (src/ui/report.ts runLines). */
   runs?: (session: Session) => RunLine[];
+  /** What to beat and what's next, on a career well's report (careerview.ts aheadLines). */
+  ahead?: (session: Session) => RunLine[];
   /** Settings changed (save them). */
   onSettings: () => void;
   /** A sound slider was let go: play a sample at its new level. */
@@ -957,6 +959,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     },
     onRetry: () => hooks.onRetry?.(),
     canRetry: () => canRetry(getSession()),
+    ahead: () => hooks.ahead?.(getSession()) ?? [],
     runs: () => hooks.runs?.(getSession()) ?? [],
     explainers: () => hooks.explainers?.(getSession()) ?? [],
   });

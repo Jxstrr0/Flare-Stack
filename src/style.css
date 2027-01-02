@@ -2926,6 +2926,12 @@ button {
   color: var(--text-dim);
 }
 
+/* What to beat and what's next, right under the profit (careerview.ts aheadLines). */
+.report__ahead {
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
 .report__kicks li {
   display: flex;
   align-items: baseline;

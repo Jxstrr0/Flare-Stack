@@ -1356,6 +1356,13 @@ export const en = {
   'report.stamp.clean': 'Under par',
   'report.stamp.handedOver': 'TD reached',
   'report.stamp.handedBack': 'Kick killed',
+  // Under the report's profit on a career well (careerview.ts aheadLines).
+  'ahead.first': 'Your first well handed over in {region}. {money} is the one to beat.',
+  'ahead.newBest': 'New best',
+  'ahead.beat': 'Your best pay in {region}. The old best was {money}.',
+  'ahead.toBeat': 'To beat in {region}: {money}, your best well there.',
+  'ahead.streak': '{n} wells in a row handed over with nobody hurt.',
+  'ahead.promoted': 'Promoted',
   'history.title': 'Your runs on this well',
   'history.line': '{day} · {verdict} · {hours} h · {money}',
   'history.thisRun': 'This run',
