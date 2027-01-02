@@ -134,7 +134,8 @@ function dailyPage(today: DailyDate, getSession: () => Session, hooks: DailyHook
     [days, top ? t('daily.best', { best: num(top.score) }) : null].filter(Boolean).join(' '),
   ]);
 
-  const play = el('button', { class: 'choice', type: 'button' }, [
+  // Today's run is the page's main button until it's done; then it's only practice.
+  const play = el('button', { class: !inDaily && !mine ? 'big-button' : 'choice', type: 'button' }, [
     inDaily ? t('daily.leave') : runWaiting(today) ? t('daily.carryOn') : mine ? t('daily.practice') : t('daily.play'),
   ]);
   play.addEventListener('click', () => (inDaily ? hooks.onLeave() : hooks.onPlay()));

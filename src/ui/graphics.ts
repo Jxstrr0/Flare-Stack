@@ -9,6 +9,7 @@ import { t, type StringKey } from '../data/strings';
 import type { Session } from '../game/session';
 import type { FrameCap, GraphicsChoice } from '../render/tiers';
 import { el, setAttr } from './dom';
+import { switchRow } from './menu';
 
 export interface GraphicsControls {
   root: HTMLElement;
@@ -46,7 +47,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { fps, b };
   });
 
-  // On-off pairs: plain gauges, keeping the screen awake, gloves mode and cab shake.
+  // Gauge colours: their own, or plain.
   const pair = (on: StringKey, off: StringKey, set: (v: boolean) => void): { on: HTMLButtonElement; off: HTMLButtonElement } => {
     const make = (label: StringKey, v: boolean): HTMLButtonElement => {
       const b = el('button', { class: 'choice', type: 'button' }, [t(label)]);
@@ -59,11 +60,22 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { on: make(on, true), off: make(off, false) };
   };
   const plain = pair('display.gaugesPlain', 'display.gaugesOwn', (v) => (getSession().settings.plainGauges = v));
-  const awake = pair('display.awakeOn', 'display.awakeOff', (v) => (getSession().settings.awake = v));
-  const gloves = pair('display.glovesOn', 'display.glovesOff', (v) => (getSession().settings.gloves = v));
-  const shake = pair('display.shakeOn', 'display.shakeOff', (v) => (getSession().settings.shake = v));
-
-  const moves = pair('display.movesOn', 'display.movesOff', (v) => (getSession().settings.rigMoves = v));
+  // On/off settings, each a switch with a line on what it does.
+  const toggles = (
+    [
+      ['awake', 'display.awake', 'display.awakeNote'],
+      ['gloves', 'display.gloves', 'display.glovesNote'],
+      ['shake', 'display.shake', 'display.shakeNote'],
+      ['rigMoves', 'display.moves', 'display.movesNote'],
+    ] as const
+  ).map(([key, label, note]) => {
+    const b = switchRow(t(label), t(note), () => {
+      const s = getSession().settings;
+      s[key] = !s[key];
+      onChange();
+    });
+    return { key, b };
+  });
 
   const root = el('div', { class: 'graphics' }, [
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
@@ -75,36 +87,16 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       el('span', { class: 'choices__label' }, [t('graphics.fps')]),
       ...capButtons.map((c) => c.b),
     ]),
-    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.gauges') }, [
+    el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('display.gauges') }, [
       el('span', { class: 'choices__label' }, [t('display.gauges')]),
       plain.off,
       plain.on,
     ]),
     el('p', { class: 'overlay__fine' }, [t('display.gaugesNote')]),
-    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.awake') }, [
-      el('span', { class: 'choices__label' }, [t('display.awake')]),
-      awake.on,
-      awake.off,
+    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.more') }, [
+      el('span', { class: 'choices__label' }, [t('display.more')]),
+      ...toggles.map((x) => x.b),
     ]),
-    el('p', { class: 'overlay__fine' }, [t('display.awakeNote')]),
-    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.gloves') }, [
-      el('span', { class: 'choices__label' }, [t('display.gloves')]),
-      gloves.off,
-      gloves.on,
-    ]),
-    el('p', { class: 'overlay__fine' }, [t('display.glovesNote')]),
-    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.shake') }, [
-      el('span', { class: 'choices__label' }, [t('display.shake')]),
-      shake.on,
-      shake.off,
-    ]),
-    el('p', { class: 'overlay__fine' }, [t('display.shakeNote')]),
-    el('div', { class: 'choices', role: 'group', 'aria-label': t('display.moves') }, [
-      el('span', { class: 'choices__label' }, [t('display.moves')]),
-      moves.on,
-      moves.off,
-    ]),
-    el('p', { class: 'overlay__fine' }, [t('display.movesNote')]),
   ]);
 
   return {
@@ -116,14 +108,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
       const s = session.settings;
       setAttr(plain.on, 'aria-pressed', s.plainGauges ? 'true' : 'false');
       setAttr(plain.off, 'aria-pressed', s.plainGauges ? 'false' : 'true');
-      setAttr(awake.on, 'aria-pressed', s.awake ? 'true' : 'false');
-      setAttr(awake.off, 'aria-pressed', s.awake ? 'false' : 'true');
-      setAttr(gloves.on, 'aria-pressed', s.gloves ? 'true' : 'false');
-      setAttr(gloves.off, 'aria-pressed', s.gloves ? 'false' : 'true');
-      setAttr(shake.on, 'aria-pressed', s.shake ? 'true' : 'false');
-      setAttr(shake.off, 'aria-pressed', s.shake ? 'false' : 'true');
-      setAttr(moves.on, 'aria-pressed', s.rigMoves ? 'true' : 'false');
-      setAttr(moves.off, 'aria-pressed', s.rigMoves ? 'false' : 'true');
+      for (const x of toggles) setAttr(x.b, 'aria-pressed', s[x.key] ? 'true' : 'false');
     },
   };
 }

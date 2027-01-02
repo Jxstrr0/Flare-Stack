@@ -45,6 +45,20 @@ export function menuItem(label: string, onClick: () => void, iconName?: IconName
   };
 }
 
+/**
+ * An on/off setting: its name, a line on what it does, and a switch at the
+ * right. Pick-one lists keep the tick, so the two never look alike.
+ * Show its state with `aria-pressed`.
+ */
+export function switchRow(label: string, about: string, onClick: () => void): HTMLButtonElement {
+  const button = el('button', { class: 'choice choice--switch', type: 'button', 'aria-pressed': 'false' }, [
+    el('span', { class: 'switch__name' }, [label]),
+    ...(about ? [el('span', { class: 'switch__about' }, [about])] : []),
+  ]);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
 export interface MenuPages {
   /** The card: the menu page and every other page, one showing at a time. */
   root: HTMLElement;
@@ -115,9 +129,7 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
   const pageTitles = new Map<MenuPageId, HTMLElement>();
   const pageRoots = new Map<MenuPageId, HTMLElement>();
   for (const id of Object.keys(PAGE_TITLE) as MenuPageId[]) {
-    const back = el('button', { class: 'menu-back', type: 'button', 'aria-label': t('menu.back') }, [
-      el('span', { class: 'menu-back__chevron', 'aria-hidden': 'true' }),
-    ]);
+    const back = backButton(t('menu.back'));
     back.addEventListener('click', () => goBack());
     const title = el('h2', { class: 'overlay__title menu-page__title', id: `menu-title-${id}`, tabindex: '-1' }, [
       t(PAGE_TITLE[id]),
@@ -180,6 +192,13 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
     },
     back: goBack,
   };
+}
+
+/** The chevron at the left of a page's title that goes back. */
+export function backButton(label: string): HTMLButtonElement {
+  return el('button', { class: 'menu-back', type: 'button', 'aria-label': label }, [
+    el('span', { class: 'menu-back__chevron', 'aria-hidden': 'true' }),
+  ]);
 }
 
 /** A row of tabs and their panels, one panel showing at a time. */

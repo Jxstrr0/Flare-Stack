@@ -147,6 +147,13 @@ screen uses those variables and no new hex values.
   heavier, helper text a step smaller and dimmer, and status lines small on
   a darker strip edged in the region's colour. A long page with several
   kinds of thing to do gets tabs; a new section heading gets the ladder for free.
+- **One look per job** (Kelbo, 1 Jan 2027, "bring the game, UI, UX ... to itch
+  quality"; the "Menus, third pass" block of `src/style.css`): an on/off
+  setting is a `switchRow()` (`src/ui/menu.ts`) with a switch at its right; a
+  pick-one list keeps its tick and the region's bar; a `.choice` that does
+  something (it has no `aria-pressed`) has its words in the middle and a
+  lighter edge; a box to type in is sunk into the card. The chosen view over
+  the cab window (Rig, Hole, Kill) has a light under its name.
 - **Card pictures** (Kelbo, 21 Dec 2026, "add some imagery"; `src/ui/pictures.ts`):
   each rig on the Rigs tab and each piece of kit in the Shop has a 16:9
   picture across the top of its card, and each named hand on the Crew tab a

@@ -2277,10 +2277,6 @@ button {
   padding: 8px 12px;
 }
 
-.school__title {
-  margin: 0;
-}
-
 .school__name {
   font-weight: 600;
 }
@@ -2434,30 +2430,6 @@ button {
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-/* --- Assists (src/ui/assists.ts) ---------------------------------------------- */
-.choice.assist {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: 8px 36px 8px 12px; /* room on the right for the tick */
-  text-align: left;
-}
-
-.choice.assist[aria-pressed='true']::after {
-  position: absolute;
-  top: 8px;
-  right: 12px;
-}
-
-.assist__name {
-  font-weight: 600;
-}
-
-.assist__about {
-  font-size: 0.85rem;
-  color: var(--text-dim);
 }
 
 /* --- Career screen (src/ui/career.ts) ------------------------------------------ */
@@ -6335,4 +6307,136 @@ figcaption.overlay__subtitle {
   border-radius: 8px;
   object-fit: cover;
   background: var(--cab-1);
+}
+
+/* --- Menus, third pass (Kelbo, 1 Jan 2027: "bring the game, UI, UX ... to itch
+   quality") ---------------------------------------------------------------------
+   One look per job, so a player can tell at a glance what a tap will do:
+   - an on/off setting has a switch at its right (switchRow() in menu.ts);
+   - a pick-one list keeps its tick and the region's bar;
+   - a button that does something (no aria-pressed) has its words in the
+     middle and a lighter edge;
+   - a box to type in is sunk into the card. */
+.choice--switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 2px;
+  padding: 10px 68px 10px 12px; /* room on the right for the switch */
+}
+
+.switch__name {
+  font-weight: 600;
+}
+
+.switch__about {
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long address breaks rather than widening the card */
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* The switch: a track, and a knob that slides across it. */
+.choice--switch::before,
+.choice--switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  border-radius: 99px;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.choice--switch::before {
+  right: 12px;
+  width: 44px;
+  height: 26px;
+  margin-top: -13px;
+  border: 1px solid var(--text-dim);
+  background: var(--cab-0);
+}
+
+.choice.choice--switch::after,
+.choice.choice--switch[aria-pressed='true']::after {
+  content: '';
+  right: 34px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  background: var(--text-dim);
+}
+
+.choice--switch[aria-pressed='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.choice.choice--switch[aria-pressed='true']::after {
+  background: var(--accent-ink);
+  transform: translateX(18px);
+}
+
+/* On is said by the switch: the row itself stays plain. */
+.choice--switch[aria-pressed='true'] {
+  border-color: var(--cab-line);
+  background-color: var(--cab-2);
+  box-shadow: none;
+}
+
+/* A button that does something. Kill school's kicks are rows of a list. */
+.choice:not([aria-pressed]):not(.school__kick) {
+  justify-content: center;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text-dim) 55%, var(--cab-line));
+}
+
+@media (hover: hover) {
+  .choice:hover:not([aria-disabled='true']) {
+    background-color: var(--cab-3);
+  }
+}
+
+/* A box to type in. */
+.savecode__box,
+.rig-look__name,
+.board__box,
+.kill-form input {
+  background: var(--face-track);
+  box-shadow: inset 0 2px 4px var(--card-drop);
+}
+
+/* A status line with nothing to say takes no room. */
+.savecode__status:empty {
+  min-height: 0;
+  margin-bottom: -6px; /* its share of the list's gap */
+}
+
+/* A paint part's name sits by its tick, its colour's name at the far end. */
+.rig-look__part {
+  justify-content: flex-start;
+}
+
+.rig-look__chosen {
+  margin-left: auto;
+}
+
+/* The chosen view over the cab window: a light under its name, on the warm
+   panel and the digital screens alike. */
+.tab[aria-pressed='true'],
+.screen[data-screens='true'] .cab .tab[aria-pressed='true'] {
+  background-color: var(--cab-3);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.screen[data-screens='true'] .cab .tab[aria-pressed='true'] {
+  background-color: var(--hmi-line);
+  color: var(--hmi-ink);
+  box-shadow: inset 0 -3px 0 var(--hmi-ink);
+}
+
+/* Kill school opens from the start screen: the pause card waits out of sight. */
+body:has(> .school:not([hidden])) #app .overlay {
+  visibility: hidden;
 }

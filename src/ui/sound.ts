@@ -7,6 +7,7 @@ import { canPlaySilenced, type Bus } from '../audio/synth';
 import type { Session } from '../game/session';
 import { canBuzz } from '../audio/haptics';
 import { el, setAttr, setText } from './dom';
+import { switchRow } from './menu';
 
 export interface SoundControls {
   root: HTMLElement;
@@ -26,7 +27,7 @@ function levelText(v: number): string {
   return v <= 0 ? t('sound.off') : t('sound.level', { pct: Math.round(v * 100) });
 }
 
-/** One tap for silence, and back to the sliders' own levels. Used on the pause card's front and on the Sound tab. */
+/** One tap for silence, and back to the sliders' own levels: the pause card's front (the Sound tab has a switch). */
 export function createMuteButton(getSession: () => Session, onChange: () => void): { button: HTMLButtonElement; sync(session: Session): void } {
   const button = el('button', { class: 'choice', type: 'button' });
   button.addEventListener('click', () => {
@@ -69,38 +70,40 @@ export function createSoundControls(
 
   // Phone buzz on alarms: a switch, shown only where the browser can buzz
   // (Android; iPhone browsers can't).
-  const buzz = el('button', { class: 'choice', type: 'button', 'aria-pressed': 'true', hidden: !canBuzz() }, [t('sound.buzz')]);
-  buzz.addEventListener('click', () => {
+  const buzz = switchRow(t('sound.buzz'), '', () => {
     const s = getSession().settings;
     s.haptics = !s.haptics;
     setAttr(buzz, 'aria-pressed', s.haptics ? 'true' : 'false');
     onChange();
     if (s.haptics) navigator.vibrate?.(70);
   });
+  buzz.hidden = !canBuzz();
 
   // The iPhone's silent switch: shown only where Safari lets a page play through it.
-  const silent = el('button', { class: 'choice', type: 'button', 'aria-pressed': 'false', hidden: !canPlaySilenced() }, [t('sound.silent')]);
-  silent.addEventListener('click', () => {
+  const silent = switchRow(t('sound.silent'), t('sound.silentNote'), () => {
     const s = getSession().settings;
     s.silentToo = !s.silentToo;
     onChange();
   });
-  const silentNote = el('p', { class: 'overlay__fine', hidden: silent.hidden }, [t('sound.silentNote')]);
+  silent.hidden = !canPlaySilenced();
 
-  const mute = createMuteButton(getSession, onChange);
+  const mute = switchRow(t('sound.muteAll'), '', () => {
+    const s = getSession().settings;
+    s.muted = !s.muted;
+    onChange();
+  });
   const root = el('div', { class: 'choices sound', role: 'group', 'aria-label': t('sound.title') }, [
     el('span', { class: 'choices__label' }, [t('sound.title')]),
     ...rows.map((r) => r.row),
-    mute.button,
+    mute,
     buzz,
     silent,
-    silentNote,
   ]);
 
   return {
     root,
     sync(session) {
-      mute.sync(session);
+      setAttr(mute, 'aria-pressed', session.settings.muted ? 'true' : 'false');
       for (const r of rows) {
         const v = session.settings.sound[r.bus];
         // Don't fight a finger that is mid-drag.
