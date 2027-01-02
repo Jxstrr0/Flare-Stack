@@ -296,7 +296,9 @@ export const en = {
   'pause.pace.careful': 'Careful',
   'pause.pace.steady': 'Steady',
   'pause.pace.push': 'Push',
-  'pause.paceNote': 'Careful: connections, trips and casing take {careful}% longer at {carefulRisk}% of the incident risk. Push: {push}% quicker at {pushRisk}× the risk. Fast and Skip only skip time; they never hurry the crew.',
+  'pause.pace.careful.note': 'Connections, trips and casing take {time}% longer, at {risk}% of the incident risk.',
+  'pause.pace.steady.note': 'The crew’s normal pace.',
+  'pause.pace.push.note': 'Connections, trips and casing go {time}% quicker, at {risk}× the incident risk.',
   // Keyboard and gamepad (src/ui/controls.ts), on the pause card.
   'keys.title': 'Keyboard and gamepad',
   'keys.keyboard': 'Keyboard',
@@ -721,7 +723,6 @@ export const en = {
   'pause.title': 'Paused',
   'pause.leftOff': 'Where you left off',
   'pause.last': 'Last on the radio, {time}: {speaker}, \u201c{text}\u201d',
-  'pause.note': 'The gauges stay covered while paused.',
   'pause.resume': 'Resume',
   // The pause card's menu and pages (src/ui/menu.ts)
   'menu.settings': 'Settings',

@@ -4743,8 +4743,9 @@ a.studio__link {
   }
 }
 
-/* A wide screen: Settings and Saves open the card up; the tabs stand down the left. */
-@media (min-width: 60em) {
+/* A wide screen or a phone on its side: Settings and Saves open the card up;
+   the tabs stand down the left. */
+@media (min-width: 60em), (max-height: 30em) and (min-width: 41em) {
   .menu[data-page='settings'],
   .menu[data-page='saves'] {
     width: min(100%, 820px);
@@ -6736,5 +6737,108 @@ body:has(.career:not([hidden])) :is(.overlay--cover, .overlay--backdrop):not(.ca
   .career__scroll {
     grid-area: 2 / 2 / auto / -1;
     padding: 10px 16px;
+  }
+}
+
+/* The pause card's menu page: where you are, Resume and the crew's pace, then
+   everything else as tiles, two to a row, so all of it is in reach without a
+   long scroll. */
+.menu-main__col,
+.menu-now {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.menu-now {
+  gap: 4px;
+}
+
+.menu-depth {
+  display: grid;
+  gap: 8px;
+}
+
+.menu-page--main .menu-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  align-content: start;
+}
+
+.menu-page--main .menu-item {
+  min-height: var(--tap);
+  column-gap: 10px;
+  padding-block: 5px;
+  padding-right: 8px;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.menu-page--main .menu-item__label {
+  flex: 1 1 0;
+}
+
+/* The next well's name goes under its tile's own, clear of the icon. */
+.menu-page--main .menu-item__detail {
+  flex-basis: 100%;
+  margin-left: calc(1.4rem + 10px);
+  text-align: left;
+}
+
+.menu-page--main .menu-item__chevron {
+  display: none;
+}
+
+.menu-page__foot {
+  display: grid;
+  gap: 8px;
+}
+
+/* The tabs stay in reach as a long Settings tab scrolls. */
+@media (min-width: 60em), (max-height: 30em) and (min-width: 41em) {
+  .menu-page--settings .menu-tabs {
+    position: sticky;
+    top: calc(var(--tap) + 16px); /* under the page's title bar */
+  }
+}
+
+/* A phone on its side: the menu opens up sideways, as the plan does. */
+@media (max-height: 30em) and (min-width: 41em) {
+  .overlay:has(> .menu) {
+    padding-block: 8px;
+  }
+
+  .overlay__card.menu {
+    width: min(100%, 760px);
+  }
+
+  .menu-page--main:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  .menu-page--main .menu-page__foot {
+    grid-column: 1 / -1;
+  }
+
+  .menu-page__head {
+    padding-block: 4px;
+  }
+
+  .menu-page--settings:not([hidden]) {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    column-gap: 16px;
+  }
+
+  .menu-page--settings .menu-tabs {
+    top: calc(var(--tap));
+  }
+
+  .menu-page--newTour .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .menu-page--newTour .choices__label {
+    grid-column: 1 / -1;
   }
 }
