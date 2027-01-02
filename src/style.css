@@ -2437,8 +2437,7 @@ button {
   background: var(--cab-0); /* solid: it can open over the pause card */
 }
 
-.career__intro,
-.career__body {
+.career__intro {
   display: grid;
   gap: 12px;
 }
@@ -2544,12 +2543,11 @@ button {
 }
 
 /* The first-time card on how the career works (src/ui/career.ts), until Got it. */
-/* One line until it's opened, so the tabs stay near the top. */
+/* One line until it's opened. */
 .career__help {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin-bottom: 10px;
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--cab-line);
   border-radius: 12px;
@@ -2592,16 +2590,6 @@ button {
 }
 
 /* The rig shop: two buy buttons side by side, wrapping at big text. */
-/* Between wells: the kicker over the record. */
-.career__kicker {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
 .career__buys {
   display: flex;
   flex-wrap: wrap;
@@ -5737,23 +5725,6 @@ body:has(.overlay--backdrop:not([hidden])) .menu-backdrop {
    rule over them and a tick in the region's colour, card names in semibold,
    helper text a step smaller and dimmer, and status lines ("Sundog 11
    repainted.") small, on a darker strip, so they read as news, not content. */
-.career__head {
-  display: grid;
-  gap: 10px;
-}
-
-/* Five tabs on one row of a phone at normal text (they wrap at big text). */
-.career__body > .menu-tabs .menu-tab {
-  padding: 0 6px;
-}
-
-/* The tabs stay at the top of the card while a long tab scrolls. */
-.career__body > .menu-tabs {
-  position: sticky;
-  top: -20px; /* the card's own padding */
-  z-index: 1;
-  box-shadow: 0 6px 12px var(--card-drop);
-}
 
 /* The career screen is a working screen: on a tall phone the card takes the
    whole height (the rig's band stays for the pause card and the report). */
@@ -5761,11 +5732,6 @@ body:has(.overlay--backdrop:not([hidden])) .menu-backdrop {
   .overlay--backdrop.career {
     padding-top: 16px;
   }
-}
-
-/* Over the money and reputation, the record's big number reads as the headline. */
-.career__money {
-  font-size: 1.25rem;
 }
 
 /* The career map (careermap.ts): a sketch with a pin for each region, and a
@@ -5957,36 +5923,6 @@ figcaption.overlay__subtitle {
   font-size: 0.85rem;
   border-left-color: var(--region);
   background: var(--cab-0);
-}
-
-/* A wide screen: the tabs stand down the left, as on the Settings page. */
-@media (min-width: 60em) {
-  .career__card {
-    width: min(100%, 860px);
-  }
-
-  .career__body {
-    grid-template-columns: 11rem minmax(0, 1fr);
-    column-gap: 24px;
-    align-items: start;
-  }
-
-  .career__head {
-    grid-column: 1 / -1;
-  }
-
-  .career__body > .menu-tabs {
-    position: static;
-    box-shadow: none;
-    flex-direction: column;
-    flex-wrap: nowrap;
-  }
-
-  .career__body > .menu-tabs .menu-tab {
-    flex: none;
-    text-align: left;
-    padding: 0 14px;
-  }
 }
 
 /* --- Start screen: waiting for 3D (Kelbo, 20 Dec 2026: "the old start screen
@@ -6436,7 +6372,369 @@ figcaption.overlay__subtitle {
   box-shadow: inset 0 -3px 0 var(--hmi-ink);
 }
 
-/* Kill school opens from the start screen: the pause card waits out of sight. */
-body:has(> .school:not([hidden])) #app .overlay {
+/* Kill school and the career open over the pause card or the report, which
+   wait out of sight (a wide card would leave their edges showing). */
+body:has(> .school:not([hidden])) #app .overlay,
+body:has(.career:not([hidden])) :is(.overlay--cover, .overlay--backdrop):not(.career) {
   visibility: hidden;
+}
+
+/* The career screen: who you are and your money stay at the top of the card
+   with the tabs, the way to the next job stays at its foot, and only the tab
+   showing scrolls between them. */
+.career__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: min(100%, 560px);
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The same height on every tab, so the tabs don't move under a thumb. */
+.career__card[data-career='on'] {
+  height: 100%;
+}
+
+.career__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 12px 16px 10px;
+}
+
+.career__who {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.career__kicker {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.career__purse {
+  flex: none;
+  max-width: 50%;
+  margin: 0;
+  text-align: right;
+}
+
+.career__purse dt {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.career__money {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Five tabs on one row of a phone at normal text (they wrap at big text). */
+.career__card > .menu-tabs {
+  flex: none;
+  margin: 0 16px;
+  z-index: 1; /* what scrolls goes under its shadow */
+  box-shadow: 0 6px 12px var(--card-drop);
+}
+
+.career__card > .menu-tabs .menu-tab {
+  padding: 0 6px;
+}
+
+.career__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+}
+
+.career__foot {
+  flex: none;
+  display: grid;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--cab-line);
+}
+
+/* The record: reputation, the next rank and safety, a tile each. */
+.record {
+  display: grid;
+  gap: 10px;
+}
+
+.record__tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--cab-line);
+  border-radius: 12px;
+  background: var(--cab-2);
+}
+
+.record__head,
+.record__need {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+}
+
+.record__label {
+  color: var(--text-dim);
+}
+
+.record__value {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.record__need {
+  margin-bottom: -4px; /* close to its own bar */
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.record__bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--face-track);
+}
+
+.record__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--region);
+}
+
+/* Where the next rank asks it to be. */
+.record__notch {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--text);
+}
+
+.record__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.record__counts div {
+  display: flex;
+  flex-direction: column-reverse; /* the number over its name */
+  justify-content: flex-end;
+}
+
+.record__counts dt {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.record__counts dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.career__callout .big-button {
+  padding-inline: 16px;
+}
+
+/* What's already on the rig: a short row each, the picture small at the left. */
+/* Side by side, a short card keeps its lines together at the top. */
+.career__offer {
+  align-content: start;
+}
+
+.career__have .career__offer {
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.career__have .career__offer > :not(.pic) {
+  grid-column: 2;
+}
+
+.career__have .career__offer > .pic--kit {
+  grid-row: 1 / span 3;
+  width: 72px;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 8px;
+}
+
+/* A hand's trust: a small tag, its dot amber when they're wary. */
+.career__trust {
+  justify-self: start;
+  padding: 1px 8px;
+  border: 1px solid var(--cab-line);
+  border-radius: 99px;
+  background: var(--cab-0);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* What the job should make: the line to compare between offers. */
+.career__offer-pay {
+  padding-block: 2px;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A wide screen or a phone on its side: the tabs stand down the left, as on
+   the Settings page, and the cards come two to a row. */
+@media (min-width: 60em), (max-height: 30em) and (min-width: 41em) {
+  .career__card[data-career='on'] {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(100%, 980px);
+    height: min(100%, 52rem);
+  }
+
+  .career__top,
+  .career__foot {
+    grid-column: 1 / -1;
+  }
+
+  .career__top {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--cab-line);
+  }
+
+  .career__card > .menu-tabs {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-self: start;
+    margin: 16px 0 16px 20px;
+    box-shadow: none;
+  }
+
+  .career__card > .menu-tabs .menu-tab {
+    flex: none;
+    text-align: left;
+    padding: 0 14px;
+  }
+
+  .career__scroll {
+    padding: 16px 20px 20px;
+  }
+
+  .career__foot {
+    justify-content: end;
+    padding: 12px 20px;
+  }
+
+  .career__foot .big-button {
+    padding-inline: 24px;
+  }
+
+  .record,
+  .career__board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .record__tile:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* The map, and what it says about the region picked beside it. */
+  .career .map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    max-width: none;
+  }
+}
+
+/* Big text on a small phone: the top and the foot would leave no room
+   between them, so the whole card scrolls instead. */
+@media (max-height: 30em) and (max-width: 40.99em) {
+  .career__card[data-career] {
+    display: block;
+    height: auto;
+    overflow: auto;
+  }
+
+  .career__scroll {
+    overflow: visible;
+  }
+
+  .career__top {
+    flex-wrap: wrap;
+  }
+
+  .career__who {
+    flex-basis: 60%;
+  }
+
+  .career__purse {
+    max-width: none;
+    text-align: left;
+  }
+}
+
+/* A phone on its side: every line counts, so the tabs take the whole height
+   and the way to the next job moves up beside the money. */
+@media (max-height: 30em) and (min-width: 41em) {
+  .career.overlay {
+    padding-block: 8px;
+  }
+
+  .career__card[data-career='on'] {
+    grid-template-columns: 9rem minmax(0, 1fr) auto;
+    width: min(100%, 860px);
+    height: 100%;
+  }
+
+  .career__top {
+    grid-column: 2;
+    padding: 6px 16px;
+  }
+
+  .career__top:has(~ .career__foot[hidden]) {
+    grid-column: 2 / -1;
+  }
+
+  .career__foot {
+    grid-column: 3;
+    grid-row: 1;
+    align-content: center;
+    padding: 6px 16px 6px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--cab-line);
+  }
+
+  .career__foot .big-button {
+    padding-inline: 14px;
+  }
+
+  .career__card > .menu-tabs {
+    grid-area: 1 / 1 / 3 / auto;
+    margin: 10px 0 10px 10px;
+  }
+
+  .career__scroll {
+    grid-area: 2 / 2 / auto / -1;
+    padding: 10px 16px;
+  }
 }
