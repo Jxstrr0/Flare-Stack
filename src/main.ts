@@ -472,6 +472,10 @@ async function boot(): Promise<void> {
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
     },
+    onMoment(): void {
+      sound.win();
+      if (session.settings.haptics) haptics.tick(hapticsTuning.win, performance.now());
+    },
     onSkipBlowout: () => stage?.skipBlowout(),
     onSkipMove: () => stage?.endMove(),
     onAck(): void {

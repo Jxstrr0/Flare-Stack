@@ -65,6 +65,8 @@ export interface Sound {
   event(event: VoiceEvent, n?: number): void;
   /** Call once a frame: the region music's scene and whether the well is calm (src/audio/music.ts). */
   music(input: MusicInput): void;
+  /** A good moment's stamp lands (src/game/moments.ts): three soft rising notes. */
+  win(): void;
   /** A fader's soft click as it steps (src/ui/fader.ts detents). */
   detent(): void;
   /** Call once a frame: rig move day as it plays (src/audio/movesounds.ts), or null when it isn't, or stands still. */
@@ -401,6 +403,10 @@ export function createSound(): Sound {
       const line = voiceLineForEvent(event, n);
       if (!engine || !line) return;
       voices.say(engine, line, 'info', true);
+    },
+    win() {
+      if (!engine || engine.ctx.state !== 'running') return;
+      chime(engine, engine.ctx.currentTime, t.chime.winHz, t.chime.winLevel);
     },
     detent() {
       if (!engine || engine.ctx.state !== 'running') return;

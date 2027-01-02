@@ -2115,6 +2115,91 @@ button {
   color: var(--danger-ink);
 }
 
+/* Shut in and Open up with nothing coming in: the red edge only. */
+.action[data-kind='guard'] {
+  border: 2px solid var(--danger);
+}
+
+/* A kick coming in: Shut in pulses, and the cab window gets a red edge. */
+.screen[data-alarm='true'] .action[data-kind='danger'] {
+  animation: shut-in-now 0.9s ease-in-out infinite;
+}
+
+@keyframes shut-in-now {
+  50% {
+    box-shadow: 0 0 0 4px var(--glow-danger), 0 0 26px var(--danger);
+  }
+}
+
+.screen[data-alarm='true'] .cab {
+  border-color: var(--danger);
+}
+
+.screen[data-alarm='true'] .cab::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 34px var(--danger);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* The stamp for a good moment (src/ui/momentstamp.ts): lands, holds, fades. */
+.moment {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100% - 24px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 8px 18px;
+  background: var(--glass);
+  border: 3px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  pointer-events: none;
+  transform: rotate(-4deg);
+  animation: moment-land 3200ms both;
+}
+
+.moment[hidden] {
+  display: none;
+}
+
+.moment__title {
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.moment__note {
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@keyframes moment-land {
+  0% {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.7);
+  }
+  8% {
+    opacity: 1;
+    transform: rotate(-4deg) scale(0.95);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-4deg);
+  }
+}
+
 .action__label {
   position: relative;
 }
@@ -3010,6 +3095,10 @@ button {
   }
   /* Without flashing, danger lamps keep a thick border so they still stand out. */
   .gauge[data-kick='on'] {
+    animation: none;
+  }
+  .moment,
+  .screen[data-alarm='true'] .action[data-kind='danger'] {
     animation: none;
   }
   .lamp[data-level='danger'] {

@@ -22,6 +22,15 @@ export const en = {
   'readout.budget': 'Budget left',
   'readout.connection': 'Connection',
   'readout.offBottom': 'Off bottom',
+  // The stamp over the cab window for a good moment (src/game/moments.ts).
+  'moment.caught': 'Good catch',
+  'moment.caught.note': 'Shut in at {gain}',
+  'moment.killed': 'Kick killed',
+  'moment.killed.clean': 'Clean kill: {gain}, dead in {hours} h',
+  'moment.killed.note': '{gain}, dead in {hours} h',
+  'moment.casing': 'Casing set',
+  'moment.casing.note': 'New shoe at {depth}',
+  'moment.td': 'TD reached',
   // The small lines under the three readouts.
   'readout.toTd': 'TD {td}',
   'readout.ofBest': '{pct} of best',

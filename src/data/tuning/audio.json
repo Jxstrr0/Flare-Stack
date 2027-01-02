@@ -31,12 +31,14 @@
     "repeatLevel": 0.25
   },
   "chime": {
-    "about": "A lamp going amber: two soft rising notes. All clear (the last lit lamp goes dark): one low falling note.",
+    "about": "A lamp going amber: two soft rising notes. All clear (the last lit lamp goes dark): one low falling note. Win (a kick killed, casing set, TD): three rising notes.",
     "warnHz": [660, 880],
     "noteSeconds": 0.16,
     "level": 0.35,
     "clearHz": [523, 392],
-    "clearLevel": 0.2
+    "clearLevel": 0.2,
+    "winHz": [523, 659, 784],
+    "winLevel": 0.22
   },
   "radio": {
     "about": "Keying the radio: a click and a burst of band-passed static, the band a handheld radio passes. A warning or danger call with no recorded voice adds short beeps instead. Clicks closer than minGapSeconds merge into one.",

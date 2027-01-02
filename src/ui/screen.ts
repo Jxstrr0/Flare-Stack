@@ -28,7 +28,7 @@ import safety from '../data/tuning/safety.json';
 import type { CabinInput } from '../render/cabin';
 import type { Stage } from '../render/stage';
 import type { Command } from './controls';
-import { act, getWell, type Action } from '../sim/tour';
+import { act, getWell, type Action, type TourState } from '../sim/tour';
 import { checkKillSheet, killedAndDead } from '../sim/killtour';
 import { RIGS, type RigId } from '../sim/data';
 import { slowRateGpm } from '../sim/kill';
@@ -57,6 +57,8 @@ import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
+import { markMoments, momentBetween, type MomentMark } from '../game/moments';
+import { createMomentStamp } from './momentstamp';
 import { GUIDE_TARGET, guideAim, guideWaits, guideWords, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
@@ -129,6 +131,8 @@ export interface ScreenHooks {
   onSoundPreview: (bus: Bus) => void;
   /** A finger moved a fader across a step (src/ui/fader.ts): tick the phone and click. */
   onDetent?: () => void;
+  /** A good moment just got its stamp (src/game/moments.ts): a chime and a tick. */
+  onMoment?: () => void;
   /** The guided tour's card was answered (Carry on, or the control it pointed at). */
   onGuideDone: (by?: Action | 'card') => void;
   /** The lamp panel was tapped (or Z pressed): acknowledge the alarms (src/game/alarmack.ts). */
@@ -396,6 +400,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     seg.focus();
   });
   let speedShown = '';
+  const stamp = createMomentStamp();
+  let momentTour: TourState | null = null;
+  let momentMark: MomentMark | null = null;
+  cab.root.append(stamp.root);
   cab.corners.left.append(pauseButton);
   cab.corners.right.append(speedSwitch);
 
@@ -1285,6 +1293,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         pit.style.setProperty('--kick', String(kick));
         setData(pit, 'kick', kick >= 0.2 ? 'on' : 'off');
       }
+      setData(root, 'alarm', view.actions.shutIn.alarm && !paused ? 'true' : 'false');
+      // A good moment (a kick killed, TD) gets its stamp; a tour just opened gets none.
+      const moment = momentTour === tour && momentMark && !paused ? momentBetween(momentMark, tour) : null;
+      momentTour = tour;
+      momentMark = markMoments(tour);
+      if (moment) {
+        stamp.show(moment, formatter(settings.units));
+        hooks.onMoment?.();
+      }
       // The guide card, and the ring on the control it points at.
       const showing = session.guide?.showing ?? null;
       const guideKey = showing && `${showing}:${settings.units}`;
@@ -1476,8 +1493,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setData(button, 'hold', a.hold ? 'true' : 'false');
         setData(button, 'lit', a.lit ? 'true' : 'false');
         setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
-        // Red for shutting in or opening up live; plain once the well's dead.
-        if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');
+        // Shut in and Open up keep a red edge, and Shut in fills red and pulses once a
+        // kick is coming in, so the one button that matters then stands out. Plain once the well's dead.
+        if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : a.alarm ? 'danger' : 'guard');
       }
 
       // The tour's region colours the menus (style.css, "Menu flair: the look").
