@@ -391,6 +391,8 @@ export function createReport(hooks: {
   /** Try the lost well again (session.ts retryWell); the button shows only when canRetry says so. */
   onRetry?: () => void;
   canRetry?: () => boolean;
+  /** Something to beat and something to reach, on a career well (careerview.ts aheadLines). */
+  ahead?: () => RunLine[];
   /** Your runs on this well (runLines), read when the card shows. */
   runs?: () => RunLine[];
   /** The "How it really works" cards new to this player on the finished well (src/game/explainers.ts). */
@@ -406,6 +408,8 @@ export function createReport(hooks: {
   // A stamp on a well handed over with nothing held against it (Kelbo's "flair" pass).
   const stamp = el('span', { class: 'report__stamp', 'aria-hidden': 'true', hidden: true });
   const heroBox = el('p', { class: 'report__hero' }, [heroLabel, heroValue, heroNoteEl, stamp]);
+  // What to beat and what's next, right under the money: the reason to drill one more.
+  const aheadList = el('ul', { class: 'report__kicks report__ahead', hidden: true });
   // The drilling curve: you (solid) against par (dashed), depth growing downward.
   const parLine = svg('polyline', { class: 'report__par', points: '', 'vector-effect': 'non-scaling-stroke' });
   const bestLineEl = svg('polyline', { class: 'report__best', points: '', 'vector-effect': 'non-scaling-stroke' });
@@ -507,7 +511,7 @@ export function createReport(hooks: {
       el('div', { class: 'overlay__card overlay__card--wide report' }, [
         el('div', { class: 'report__body split' }, [
           el('div', { class: 'split__col split__col--full' }, [el('div', { class: 'report__head' }, [kicker, assisted]), title, note]),
-          el('div', { class: 'split__col' }, [heroBox, curve, list]),
+          el('div', { class: 'split__col' }, [heroBox, aheadList, curve, list]),
           el('div', { class: 'split__col split__col--right' }, [
             dailyBox,
             moneyTitle,
@@ -532,6 +536,7 @@ export function createReport(hooks: {
     ],
   );
 
+  const runItem = (r: RunLine): Node => el('li', {}, [...(r.chip ? [el('span', { class: 'report__grade', 'data-level': 'ok' }, [r.chip])] : []), el('span', {}, [r.text])]);
   const pairs = (rows: [string, string][]): Node[] => rows.flatMap(([k, v]) => [el('dt', {}, [k]), el('dd', {}, [v])]);
 
   return {
@@ -563,6 +568,9 @@ export function createReport(hooks: {
       stamp.hidden = view.stamp === null;
       setText(stamp, view.stamp ?? '');
       setText(heroNoteEl, view.heroNote);
+      const ahead = hooks.ahead?.() ?? [];
+      aheadList.hidden = ahead.length === 0;
+      aheadList.replaceChildren(...ahead.map(runItem));
       list.replaceChildren(...pairs(view.rows));
 
       curve.hidden = !view.curve;
@@ -613,7 +621,7 @@ export function createReport(hooks: {
       const runs = hooks.runs?.() ?? [];
       runsTitle.hidden = runsList.hidden = runs.length === 0;
       runsList.replaceChildren(
-        ...runs.map((r) => el('li', {}, [...(r.chip ? [el('span', { class: 'report__grade', 'data-level': 'ok' }, [r.chip])] : []), el('span', {}, [r.text])])),
+        ...runs.map(runItem),
       );
       kicks.replaceChildren(
         ...view.kicks.map((k) =>

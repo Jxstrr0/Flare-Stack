@@ -42,6 +42,7 @@ import type { CompanyRefusal, SponsorId } from './game/company';
 import type { RigId } from './sim/data';
 import { buildReport, recordRun, runId, runOf, runsOn } from './game/report';
 import { runLines, type NextTour } from './ui/report';
+import { aheadLines } from './ui/careerview';
 import { settle } from './game/economy';
 import {
   ACTIVE_SLOT_KEY,
@@ -414,6 +415,7 @@ async function boot(): Promise<void> {
   }
   const hooks = {
     explainers: (s: Session) => explainers.cardsFor(s.tour, !!s.scene),
+    ahead: (s: Session) => (careerWell() && s.career ? aheadLines(s.career, s.tour.wellId, careerChange?.promotedTo ?? null, formatter(s.settings.units)) : []),
     runs: (s: Session) => (s.scene ? [] : runLines(runsOn(playerStorage(), s.tour.wellId), runId(s.tour), formatter(s.settings.units))),
     onPause(p: boolean): void {
       if (p) return pause();
@@ -475,6 +477,10 @@ async function boot(): Promise<void> {
       lastDetent = now;
       sound.detent();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
+    },
+    onMoment(): void {
+      sound.win();
+      if (session.settings.haptics) haptics.tick(hapticsTuning.win, performance.now());
     },
     onSkipBlowout: () => stage?.skipBlowout(),
     onSkipMove: () => stage?.endMove(),

@@ -10,6 +10,7 @@
     "lampWarn": [70]
   },
   "gapMs": 1500,
+  "win": [18, 60, 30],
   "jolts": {
     "about": "Cab shake (src/render/pose.ts Jolt): short buzzes the doghouse feels, with the same switch. Never over an alarm's buzz.",
     "stall": [60, 40, 90],

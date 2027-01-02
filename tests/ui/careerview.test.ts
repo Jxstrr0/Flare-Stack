@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { newCareer, type Career, type CareerChange } from '../../src/game/career';
 import { confirmTap } from '../../src/ui/career';
-import { careerView, pastWells, type CareerView } from '../../src/ui/careerview';
+import { careerView, aheadLines, pastWells, type CareerView } from '../../src/ui/careerview';
 import { formatter } from '../../src/ui/format';
 
 function strings(value: unknown, out: string[] = []): string[] {
@@ -67,6 +67,25 @@ describe('the career screen', () => {
     const long = pastWells({ ...fresh, log: Array.from({ length: 300 }, () => well) }, f)!;
     expect(long.wells).toHaveLength(40);
     expect(long.sum).toContain('The latest 40 are here.');
+  });
+
+  it('gives a finished well something to beat and something to reach', () => {
+    const f = formatter('oilfield');
+    const well = (n: number, profit: number, more: Partial<Career['log'][number]> = {}): Career['log'][number] => ({ wellId: `esker-02~${n}`, contract: 'daywork', outcome: 'handedOver', profit, reputationChange: 4, recordables: 0, lostTime: 0, assisted: false, day: n, ...more });
+    const after = (...log: Career['log']) => aheadLines({ ...newCareer('ahead'), log }, log.at(-1)!.wellId, null, f);
+    const first = after(well(1, 15862));
+    expect(first[0]).toEqual({ chip: null, text: 'Your first well handed over in Esker Plains. $15,862 is the one to beat.' });
+    expect(first.at(-1)!.text).toMatch(/^To Driller: /);
+    expect(after(well(1, 15862), well(2, 20000))[0]).toEqual({ chip: 'New best', text: 'Your best pay in Esker Plains. The old best was $15,862.' });
+    expect(after(well(1, 15862), well(2, 9000))[0]!.text).toBe('To beat in Esker Plains: $15,862, your best well there.');
+    // A lost well never makes a best, and a fleet rig's pay is not the player's to beat.
+    expect(after(well(1, 15862), well(2, 90000, { outcome: 'lost' }))[0]!.text).toMatch(/^To beat/);
+    expect(after(well(1, 90000, { offScreen: { uid: 2, rig: 'single' } }), well(2, 9000))[0]!.text).toMatch(/^Your first well/);
+    // Three in a row with nobody hurt get a line; an injury starts the count again.
+    expect(after(well(1, 1), well(2, 2), well(3, 3)).map((l) => l.text)).toContain('3 wells in a row handed over with nobody hurt.');
+    expect(after(well(1, 1), well(2, 2, { recordables: 1 }), well(3, 3)).some((l) => l.text.includes('in a row'))).toBe(false);
+    expect(aheadLines(newCareer('ahead'), 'esker-02~1', null, f)).toEqual([]);
+    expect(aheadLines({ ...newCareer('ahead'), log: [well(1, 5)] }, 'esker-02~1', 'driller', f).at(-1)).toMatchObject({ chip: 'Promoted' });
   });
 
   it('works in metric too', () => {

@@ -11,7 +11,7 @@ import type { KickGrade, KickRecord } from '../sim/kill';
 import { getWell, spent, type LostReason, type TourState } from '../sim/tour';
 import { kickReport } from '../sim/killtour';
 import { inZonePct } from '../sim/pathtour';
-import { dayworkCostRate, parFor } from '../sim/plan';
+import { dayworkCostRate, parFor, type ParPoint } from '../sim/plan';
 import type { Settlement } from './economy';
 
 export type { Settlement };
@@ -143,6 +143,41 @@ export function verdictOf(tour: TourState, grades: Record<KickGrade, number>, vs
 /** Hours waited on weather that don't count against the crew: daywork's, the operator's sea (docs/ECONOMY.md). */
 function operatorWeather(tour: TourState): number {
   return tour.plan.contract === 'daywork' ? (tour.sea?.waitSeconds ?? 0) / 3600 : 0;
+}
+
+/** Par's drilling curve for a plan, worked out once (the cab asks every frame). */
+const parCurves = new WeakMap<TourState['plan'], readonly ParPoint[]>();
+
+/**
+ * How the well is going against par's drilling curve right now, hours: under
+ * nothing is ahead, over is behind, 0 is level with it. Par sits at the same
+ * depth for a while on a connection or a casing job, and anywhere in that
+ * wait counts as level. Ends where the report's own "over par" does.
+ */
+export function paceHours(tour: TourState): number {
+  const well = getWell(tour.wellId);
+  let curve = parCurves.get(tour.plan);
+  if (!curve) parCurves.set(tour.plan, (curve = parFor(well, tour.plan).curve));
+  const hours = tour.seconds / 3600 - operatorWeather(tour);
+  const { first, last } = hoursAtDepth(curve, tour.holeDepthFt);
+  return hours < first ? hours - first : hours > last ? hours - last : 0;
+}
+
+/** When a drilling curve gets to a depth, and when it leaves it. Pure. */
+export function hoursAtDepth(curve: readonly ParPoint[], depthFt: number): { first: number; last: number } {
+  let first: number | null = null;
+  let last = 0;
+  let before: ParPoint | null = null;
+  for (const p of curve) {
+    if (first === null && p.depthFt >= depthFt) {
+      const span = before ? p.depthFt - before.depthFt : 0;
+      first = before && span > 0 ? before.hours + ((p.hours - before.hours) * (depthFt - before.depthFt)) / span : p.hours;
+      last = first;
+    }
+    if (p.depthFt <= depthFt) last = Math.max(last, p.hours);
+    before = p;
+  }
+  return { first: first ?? last, last };
 }
 
 /** The share card's file name: no player details, just the game, the well and the player's local date. */

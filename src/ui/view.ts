@@ -29,7 +29,7 @@ import { disconnectOffered } from '../sim/riser';
 import { minutesLeft, nextRing, powerHelps, powerShare, stationTrouble, watchCircle, watchOf, type Watch } from '../sim/station';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Measure, type Units } from './format';
-import { buildReport } from '../game/report';
+import { buildReport, paceHours } from '../game/report';
 import { settle } from '../game/economy';
 import { reportView, type ReportView } from './report';
 import { feedFtPerSec } from '../sim/hookload';
@@ -128,6 +128,8 @@ export interface ActionView {
   hold: boolean;
   /** Lit up: the thing to do now. */
   lit?: boolean;
+  /** Shut in, with a kick coming in: full red and pulsing until it's done. */
+  alarm?: boolean;
 }
 
 /** The drillship over the well, for the watch circle (src/ui/watchcircle.ts). */
@@ -149,6 +151,11 @@ export interface CabView {
   rateShare: number;
   chatter: boolean;
   budgetLow: boolean;
+  /** How far from the start depth to TD, 0 to 1, and the small line under each readout ('' for none). */
+  depthShare: number;
+  depthNote: string;
+  rateNote: string;
+  paceNote: string;
   clock: string;
   mode: string;
   crewClock: boolean;
@@ -289,7 +296,11 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
   // The strip shows the newest call, passing over repeats of a warning the
   // driller has acknowledged (they go in the log quietly) and a kill's drift
   // that has been put right.
-  const stripCall = [...calls].reverse().find((c) => !quietCall(ack, c) && !driftOver(state, c.key)) ?? null;
+  // While a kick runs, danger keeps the strip: "Shut her in!" used to give way
+  // a second later to the mud logger on weighting up (play test, 1 Jan 2027).
+  const fresh = [...calls].reverse().filter((c) => !quietCall(ack, c) && !driftOver(state, c.key));
+  const kickOn = state.mode !== 'shutIn' && lampLevels.kick === 'danger';
+  const stripCall = (kickOn && fresh.find((c) => c.urgency === 'danger' && (KICK_CALLS.includes(c.key) || state.seconds - c.atSeconds < DANGER_HOLD_S))) || (fresh[0] ?? null);
 
   return {
     depth: f.full(f.depth, state.holeDepthFt),
@@ -298,6 +309,10 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     rateShare: edge?.share ?? 0,
     chatter: chattering(edge),
     budgetLow: left < 0,
+    depthShare: Math.min(1, Math.max(0, (state.holeDepthFt - well.startDepthFt) / Math.max(1, well.tdFt - well.startDepthFt))),
+    depthNote: t('readout.toTd', { td: f.full(f.depth, well.tdFt) }),
+    rateNote: !edge || live.ropFtHr <= 0 || state.mode !== 'drilling' ? '' : chattering(edge) ? t('readout.chatter') : t('readout.ofBest', { pct: `${num(edge.share * 100)}%` }),
+    paceNote: paceNote(state),
     clock,
     mode: t(modeKey(state)),
     crewClock: crewClock(state, ack),
@@ -321,11 +336,24 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     faders: faderViews(state, f, faders, own),
     weight: weightView(state, f),
     brake: brakeView(state, f, faders.brakeRelease ?? 0),
-    actions: actionViews(state, well.tdFt, f, killStep(state, faders, own), faders),
+    actions: actionViews(state, well.tdFt, f, killStep(state, faders, own), faders, lampLevels.kick),
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
 }
+
+/** "0.4 h under par". Nothing on a guided well or a call-out (par is the whole well's there), or within a few minutes of the start. */
+function paceNote(state: TourState): string {
+  if (getWell(state.wellId).guide || state.chair || state.mode === 'done' || state.mode === 'lost') return '';
+  const hours = Math.round(paceHours(state) * 10) / 10;
+  if (hours === 0) return t('readout.onPar');
+  return t(hours < 0 ? 'readout.under' : 'readout.over', { hours: num(Math.abs(hours), 1) });
+}
+
+/** The crew's calls to shut in: one of these keeps the strip for as long as the KICK lamp is red. */
+const KICK_CALLS = ['radio.pitGain', 'radio.flowingHard', 'radio.flowCheckFlowing', 'radio.casingFlowing', 'radio.kickOpen'];
+/** How long any other danger call may, game seconds. */
+const DANGER_HOLD_S = 1800;
 
 /** 07:05 on the cab's 24-hour clock. */
 function clockTime({ hour, minute }: { hour: number; minute: number }): string {
@@ -1095,8 +1123,16 @@ export function drillsOn(state: TourState): boolean {
   return !state.chair && state.holeDepthFt < well.tdFt && (casingFt === undefined || state.holeDepthFt < casingFt);
 }
 
-function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillStep | null, faders: FaderSettings): CabView['actions'] {
+/** The last flow check found flow, and nobody has shut the well in since. */
+function sawFlow(state: TourState): boolean {
+  if (!state.flowCheck.sawFlow) return false;
+  const call = [...state.radio.calls].reverse().find((c) => c.key === 'radio.flowCheckFlowing' || c.key === 'radio.casingFlowing');
+  return state.mode === 'flowCheck' || (call !== undefined && call.atSeconds >= state.shutIn.startedAt && !state.kicks.some((k) => k.shutInAt >= call.atSeconds));
+}
+
+function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillStep | null, faders: FaderSettings, kick: LampLevel): CabView['actions'] {
   const m = state.mode;
+  const alarm = kick === 'danger' || sawFlow(state);
   const atTd = state.holeDepthFt >= tdFt;
   // The riser off in a storm: nothing to do but wait for it to latch back up.
   const off = !!state.riser?.eds;
@@ -1109,7 +1145,7 @@ function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillSte
           killedAndDead(state)
           ? { label: t(drillsOn(state) ? 'action.backToDrilling' : 'action.openUp'), enabled: !off, hold: false }
           : { label: t('action.openUp'), enabled: !off, hold: true }
-        : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true },
+        : { label: t('action.shutIn'), enabled: m !== 'done' && m !== 'lost', hold: true, ...(alarm ? { alarm: true } : {}) },
     // A freeze-up turns the casing button into Steam lines until the lines
     // are clear; H2S with no scavenger in the mud turns it into Treat mud.
     casing: casingAction(state) === 'chill'
@@ -1128,8 +1164,8 @@ function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillSte
             label: atTd || m === 'casingPoint' ? t('action.runCasing') : t('action.casing'),
             enabled: m === 'td' || m === 'casingPoint',
             hold: false,
-            // The hole's made and the clock's running: this is the next thing to do.
-            ...(m === 'td' || m === 'casingPoint' ? { lit: true } : {}),
+            // The hole's made and the clock's running: this is the next thing to do (not with a kick coming in).
+            ...((m === 'td' || m === 'casingPoint') && !alarm ? { lit: true } : {}),
           },
     bitTrip: { label: t('action.bitTrip'), enabled: m === 'drilling' || m === 'td' || m === 'casingPoint', hold: true },
     // Stuck pipe takes over both (after steaming and treating, which still come first).

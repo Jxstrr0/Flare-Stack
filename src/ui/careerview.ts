@@ -56,6 +56,7 @@ import { risksOf } from '../game/risks';
 import { careerMap, type CareerMapView } from './careermap';
 import { num, type Formatter } from './format';
 import { safetyStreak, twistLine } from './planview';
+import type { RunLine } from './report';
 
 /** One well on the job board. */
 export interface OfferCard {
@@ -810,6 +811,52 @@ function riskLine(well: WellSpec): string {
   const risks = risksOf(well).slice(0, careerTuning.board.risks.most);
   if (risks.length === 0) return t('career.offer.riskNone');
   return t('career.offer.risk', { risks: risks.map((id) => tDynamic(`career.risk.${id}`)).join(', ') });
+}
+
+/**
+ * Something to beat and something to reach, for the report of a career well
+ * just paid in: the player's best pay in this region (or a new best), a run of
+ * wells with nobody hurt, and how far the next rank is. All of it is read from
+ * the career log, so there is nothing new to save. Fleet wells don't count.
+ */
+export function aheadLines(career: Career, wellId: string, promotedTo: RankId | null, f: Formatter): RunLine[] {
+  const own = career.log.filter((w) => !w.offScreen);
+  const at = own.map((w) => w.wellId).lastIndexOf(wellId);
+  const well = own[at];
+  const regionId = regionOf(wellId);
+  if (!well || !regionId) return [];
+  const region = tDynamic(`region.${regionId}`);
+  const made = well.outcome === 'handedOver' ? well.profit : -Infinity;
+  const before = Math.max(-Infinity, ...own.slice(0, at).filter((w) => w.outcome === 'handedOver' && regionOf(w.wellId) === regionId).map((w) => w.profit));
+  const lines: RunLine[] = [];
+  if (before === -Infinity) {
+    if (made > 0) lines.push({ chip: null, text: t('ahead.first', { region, money: f.money(made) }) });
+  } else if (made > before) lines.push({ chip: t('ahead.newBest'), text: t('ahead.beat', { region, money: f.money(before) }) });
+  else if (before > 0) lines.push({ chip: null, text: t('ahead.toBeat', { region, money: f.money(before) }) });
+  // Wells in a row, this one back: handed over with no recordable or worse.
+  const safe = at - own.slice(0, at + 1).map((w) => w.outcome === 'handedOver' && w.recordables === 0 && w.lostTime === 0).lastIndexOf(false);
+  if (safe >= STREAK_FROM) lines.push({ chip: null, text: t('ahead.streak', { n: num(safe) }) });
+  if (promotedTo) lines.push({ chip: t('ahead.promoted'), text: t('career.change.promoted', { rank: tDynamic(`career.rank.${promotedTo}`) }) });
+  const next = promotedTo ? '' : nextRankLine(career);
+  if (next) lines.push({ chip: null, text: next });
+  return lines;
+}
+/** The region a logged well was in, from its template (undefined for one no longer in the game). */
+function regionOf(wellId: string): string | undefined {
+  return templateById(wellId.split('~')[0] ?? '')?.region;
+}
+/** Wells in a row with nobody hurt before the report mentions it. */
+const STREAK_FROM = 3;
+
+/** "To Driller: 2 of 3 wells handed over, reputation 25." Empty at the top of the ladder. */
+function nextRankLine(career: Career): string {
+  const p = promotionProgress(career);
+  if (!p) return '';
+  const needs = [t('ahead.rank.wells', { have: num(Math.min(p.wells.have, p.wells.need)), need: num(p.wells.need) })];
+  // Only what's still missing, so the line says what to go and do.
+  if (p.reputation.have < p.reputation.need) needs.push(t('ahead.rank.reputation', { need: num(p.reputation.need) }));
+  if (p.kicksKilledCleanly.have < p.kicksKilledCleanly.need) needs.push(t('ahead.rank.kicks', { need: num(p.kicksKilledCleanly.need) }));
+  return t('ahead.rank', { rank: tDynamic(`career.rank.${p.rank}`), needs: needs.join(', ') });
 }
 
 /** The Overview's record: reputation, what the next rank needs, and the safety record. */
