@@ -213,6 +213,12 @@ export function frostTexture(w = 512, h = 256): THREE.DataTexture {
   return tex;
 }
 
+/**
+ * The frost's picture once it has been drawn, for every rig after. Drawing it
+ * was a third of the time it took to build a rig, and only a cold night shows it.
+ */
+let frostPicture: THREE.DataTexture | null = null;
+
 // ------------------------------------------------------------ shaders
 
 const BEAM_VERTEX = /* glsl */ `
@@ -516,9 +522,9 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
 
   // --- Frost on the glass.
   const R = N.frost;
-  const frostMap = own(frostTexture());
   const frostUniforms = {
-    uMap: { value: frostMap },
+    // Drawn the first time a pane frosts (below).
+    uMap: { value: null as THREE.DataTexture | null },
     uAmount: { value: 0 },
     uMaxReach: { value: 1 - R.clearCentre },
     uOpacity: { value: R.maxOpacity },
@@ -638,6 +644,7 @@ export function createNightFx(where: NightSite = { floorHeight: render.rig.floor
       colour.set(R.colour).multiply(input.lit).multiplyScalar(0.9).add(glassGlow);
       frostUniforms.uColour.value.copy(colour);
       const on = frost > 0.001;
+      if (on) frostUniforms.uMap.value ??= own((frostPicture ??= frostTexture()));
       frostView.visible = on;
       frostCab.visible = on;
 

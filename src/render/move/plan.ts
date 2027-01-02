@@ -5,7 +5,7 @@
 
 import tuning from '../../data/tuning/move.json';
 import type { Shot } from '../shot';
-import { atSea, type SiteKind } from '../site';
+import { atSea, type SiteKind } from '../siteKind';
 
 const T = tuning;
 /** The longest a move waits for its rig to load, seconds. */

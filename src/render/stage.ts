@@ -26,7 +26,7 @@ import type { KitStyle } from './rigkit/style';
 import type { CabinInput } from './cabin';
 import type { Shot } from './shot';
 import type { Jolt } from './pose';
-import { siteOf } from './site';
+import { siteOf } from './siteKind';
 import { fadeAt, MOVE_WAIT_S, moveSeconds, moveWay, shotAt, type MoveKind, type MoveWay, type ShotName } from './move/plan';
 import { createGaze, dragGaze, settleGaze, tapGaze, turnGaze } from './gaze';
 import { t } from '../data/strings';

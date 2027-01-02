@@ -17,7 +17,8 @@
 import * as THREE from 'three';
 import tuning from '../../data/tuning/move.json';
 import render from '../../data/tuning/render.json';
-import { shipOutline, type SeaSite } from '../site';
+import { shipOutline } from '../site';
+import type { SeaSite } from '../siteKind';
 import { box, merge, place, plate, rod, type MachineKit, type Surface } from '../machine';
 import { createPlume, type PlumeLook } from '../plume';
 import type { SeaView } from '../sea';

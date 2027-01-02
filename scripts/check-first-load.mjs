@@ -14,6 +14,10 @@ const BUDGET_BYTES = 6_000_000; // 6 MB
 // The starter rig (and the decoders that unpack it), streamed in after the
 // first frame: plan v2 gives the starter rig and Esker Plains 8 MB.
 const PACK_BUDGET_BYTES = 8_000_000;
+// The script the start screen waits for. three.js crept into it once through
+// one small import (January 2027); this is over what it holds without it, and
+// under what it held with it.
+const START_BUDGET_BYTES = 950_000;
 const DIST = 'dist';
 const LAZY_FOLDER = 'packs/'; // loaded later, not part of the first load
 
@@ -41,10 +45,14 @@ const packs = walk(DIST).filter((f) => f.path.startsWith(LAZY_FOLDER));
 const packTotal = packs.reduce((sum, f) => sum + f.bytes, 0);
 const packOk = packTotal <= PACK_BUDGET_BYTES;
 
-const ok = total <= BUDGET_BYTES && packOk;
+const startTotal = files.filter((f) => /^assets\/index-[^/]*\.js$/.test(f.path)).reduce((sum, f) => sum + f.bytes, 0);
+const startOk = startTotal > 0 && startTotal <= START_BUDGET_BYTES;
+
+const ok = total <= BUDGET_BYTES && packOk && startOk;
 const lines = [
   `First load: ${mb(total)} MB of ${mb(BUDGET_BYTES)} MB (${files.length} files) ${total <= BUDGET_BYTES ? 'OK' : 'OVER BUDGET'}`,
   `Streamed after the first frame (packs/): ${mb(packTotal)} MB of ${mb(PACK_BUDGET_BYTES)} MB ${packOk ? 'OK' : 'OVER BUDGET'}`,
+  `Script before the start screen: ${mb(startTotal)} MB of ${mb(START_BUDGET_BYTES)} MB ${startOk ? 'OK' : 'OVER BUDGET'}`,
   'Largest files:',
   ...largest.map((f) => `  ${mb(f.bytes).padStart(6)} MB  ${f.path}`),
 ];
@@ -55,6 +63,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     process.env.GITHUB_STEP_SUMMARY,
     `### First-load size\n\n${total <= BUDGET_BYTES ? '✅' : '❌'} ${mb(total)} MB of ${mb(BUDGET_BYTES)} MB\n\n` +
       `${packOk ? '✅' : '❌'} streamed packs ${mb(packTotal)} MB of ${mb(PACK_BUDGET_BYTES)} MB\n\n` +
+      `${startOk ? '✅' : '❌'} script before the start screen ${mb(startTotal)} MB of ${mb(START_BUDGET_BYTES)} MB\n\n` +
       largest.map((f) => `- ${mb(f.bytes)} MB \`${f.path}\``).join('\n') +
       '\n',
   );

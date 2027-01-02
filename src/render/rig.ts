@@ -60,7 +60,8 @@ import { autoCamera, createShakerCam, nextCamera, type CameraName, type MonitorB
 import leaseTuning from '../data/tuning/lease.json';
 import { createSea, type SeaView } from './sea';
 import { createSeaLife, type SeaLife } from './sealife';
-import { atSea, createSite, siteOf, type SiteKind, type SiteView } from './site';
+import { createSite, type SiteView } from './site';
+import { atSea, siteOf, type SiteKind } from './siteKind';
 import { REGIONS, RIGS, wellById, type RegionSpec, type WellSpec } from '../sim/data';
 import { jobDone } from '../sim/crew';
 import { heaveNowFt, seaNowFt } from '../sim/seatour';

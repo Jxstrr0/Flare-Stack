@@ -5,7 +5,8 @@ import { en } from '../../src/data/strings/en';
 import { fadeAt, mastDeg, moveSeconds, moveWay, seaRun, shotAt, walkAt, type MoveKind, type MoveWay, type ShotName } from '../../src/render/move/plan';
 import { PARTS, partOf, sortCorners } from '../../src/render/move/parts';
 import render from '../../src/data/tuning/render.json';
-import { shipOutline, siteOf } from '../../src/render/site';
+import { shipOutline } from '../../src/render/site';
+import { siteOf } from '../../src/render/siteKind';
 import { kitSizes, type KitStyle } from '../../src/render/rigkit/style';
 
 const WAYS = Object.keys(tuning.runs) as MoveWay[];
