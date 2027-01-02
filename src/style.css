@@ -1501,6 +1501,16 @@ button {
   border-radius: var(--radius);
 }
 
+/* The faders stand shoulder to shoulder with the lamps and buttons on a phone
+   held sideways: their ring stays inside their own space, on top. */
+.fader[data-guide='on'],
+.fader[data-tip='on'] {
+  position: relative;
+  z-index: 1;
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
 @keyframes guide-ring {
   to {
     outline-offset: 5px;

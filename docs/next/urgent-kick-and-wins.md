@@ -8,3 +8,4 @@
 ## Status
 
 - [x] Shut in is filled only while there's a kick to shut in (view.ts `alarm`), and the strip holds the crew's shut-in calls over newer chatter. Moments are worked out by src/game/moments.ts and stamped by src/ui/momentstamp.ts; a write-up gets none
+- [x] On a phone held sideways the guide's ring round a fader no longer slips behind the buttons (style.css `.fader[data-guide]`)
