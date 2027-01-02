@@ -162,6 +162,12 @@ screen uses those variables and no new hex values.
   notch on the reputation bar is where the next rank wants it. The words
   always say what a bar says. The Shop puts what's for sale first and what's
   on the rig in short rows under it.
+- **The pause card's menu page** (1 Jan 2027, same block): the well, the clock
+  and a depth bar, Resume, the crew's pace with a line on the chosen one only,
+  then every other page as a tile, two to a row. The last radio call sits
+  under the menu, and over Resume when a player comes back ("Where you left
+  off"). On a phone held sideways every menu page opens up to 760 px: the
+  menu page in two columns, Settings with its tabs down the left.
 - **Card pictures** (Kelbo, 21 Dec 2026, "add some imagery"; `src/ui/pictures.ts`):
   each rig on the Rigs tab and each piece of kit in the Shop has a 16:9
   picture across the top of its card, and each named hand on the Crew tab a

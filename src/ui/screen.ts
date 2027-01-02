@@ -772,14 +772,13 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     hooks.onSettings();
   });
   const pct = (x: number): string => String(Math.round(Math.abs(x - 1) * 100));
-  const paceNote = el('p', { class: 'overlay__fine' }, [
-    t('pause.paceNote', {
-      careful: pct(safety.pace.careful.time),
-      carefulRisk: String(Math.round(safety.pace.careful.risk * 100)),
-      push: pct(safety.pace.push.time),
-      pushRisk: String(safety.pace.push.risk),
-    }),
-  ]);
+  // What the chosen pace costs and saves; the other two say theirs once picked.
+  const paceNotes: Record<(typeof PACES)[number], string> = {
+    careful: t('pause.pace.careful.note', { time: pct(safety.pace.careful.time), risk: String(Math.round(safety.pace.careful.risk * 100)) }),
+    steady: t('pause.pace.steady.note'),
+    push: t('pause.pace.push.note', { time: pct(safety.pace.push.time), risk: String(safety.pace.push.risk) }),
+  };
+  const paceNote = el('p', { class: 'overlay__fine', 'aria-live': 'polite' });
   const mute = createMuteButton(getSession, hooks.onSettings);
   const sound = createSoundControls(getSession, hooks.onSettings, hooks.onSoundPreview);
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
@@ -849,8 +848,16 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const pauseWell = el('p', { class: 'overlay__note menu-well' });
   const pauseTitle = el('h2', { id: 'pause-title', class: 'overlay__title' });
   const pauseClock = el('p', { class: 'overlay__clock' });
-  // Where the hole is and what the crew said last, for a player coming back to it.
-  const pauseLast = el('p', { class: 'overlay__note' });
+  // How far down the hole is, in words and as a bar.
+  const pauseDepthValue = el('span');
+  const pauseDepthFill = el('span', { class: 'record__fill' });
+  const pauseDepth = el('div', { class: 'menu-depth' }, [
+    el('p', { class: 'record__need' }, [el('span', {}, [t('readout.depth')]), pauseDepthValue]),
+    el('span', { class: 'record__bar', 'aria-hidden': 'true' }, [pauseDepthFill]),
+  ]);
+  // What the crew said last: over Resume for a player coming back to the game, under the menu otherwise.
+  const pauseLast = el('p', { class: 'overlay__fine' });
+  const pauseFoot = el('div', {}, [pauseLast]);
   // The studio's groups (cloud backup, the daily tour, Passport and Support), from main.ts.
   const extras = hooks.pauseExtras?.(actionButton) ?? {};
   // The pause card's menu page and its pages (src/ui/menu.ts): a short menu,
@@ -893,19 +900,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const menu = createMenuPages(
     {
       main: [
-        el('div', { class: 'plan__head' }, [pauseTitle, mute.button]),
-        pauseWell,
-        pauseClock,
-        pauseLast,
-        el('p', { class: 'overlay__note' }, [t('pause.note')]),
-        saveCode.reminder,
-        elsewhere,
-        resume,
-        el('div', { class: 'choices choices--grid choices--short', role: 'group', 'aria-label': t('pause.pace') }, [
-          el('span', { class: 'choices__label' }, [t('pause.pace')]),
-          ...paceChoices,
+        el('div', { class: 'menu-main__col' }, [
+          el('div', { class: 'plan__head' }, [pauseTitle, mute.button]),
+          el('div', { class: 'menu-now' }, [pauseWell, pauseClock]),
+          pauseDepth,
+          saveCode.reminder,
+          elsewhere,
+          resume,
+          el('div', { class: 'choices choices--grid choices--short', role: 'group', 'aria-label': t('pause.pace') }, [
+            el('span', { class: 'choices__label' }, [t('pause.pace')]),
+            ...paceChoices,
+          ]),
+          paceNote,
         ]),
-        paceNote,
         el('nav', { class: 'menu-list', 'aria-label': t('pause.title') }, [
           planItem.button,
           careerItem.button,
@@ -920,6 +927,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         ]),
       ],
       foot: [
+        pauseFoot,
         el('p', { class: 'overlay__fine' }, [
           `${t('game.title')} ${t('game.version', { version: __APP_VERSION__ })} · `,
           t('game.copyright', { year: 2026 }),
@@ -1169,6 +1177,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     closePages: () => menu.show(null),
     leftOff: () => {
       cameBack = true;
+      pauseDepth.after(pauseLast);
       // The card may have been left scrolled down to its Main menu button: open it at Resume.
       menu.root.scrollTop = 0;
       resume.focus({ preventScroll: true });
@@ -1572,17 +1581,15 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         setText(pauseClock, [t('pause.clock', { clock: view.clock, mode: view.mode }), ...(due === undefined ? [] : [t('pause.rush', { hours: num(left, 1) })])].join(' '));
         const f = formatter(settings.units);
         const last = view.radioLog[0];
-        setText(
-          pauseLast,
-          [
-            tour.seconds > 0 ? t('report.depthOf', { depth: f.depth.value(tour.holeDepthFt), td: f.depth.value(well.tdFt), unit: f.depth.unit }) : '',
-            last ? t('pause.last', { time: last.time, speaker: last.speaker, text: last.text }) : '',
-          ]
-            .filter(Boolean)
-            .join('. '),
-        );
-        pauseLast.hidden = !pauseLast.textContent;
-      } else cameBack = false;
+        pauseDepth.hidden = tour.seconds === 0;
+        setText(pauseDepthValue, t('report.depthOf', { depth: f.depth.value(tour.holeDepthFt), td: f.depth.value(well.tdFt), unit: f.depth.unit }));
+        pauseDepthFill.style.width = `${Math.min(100, (100 * tour.holeDepthFt) / well.tdFt).toFixed(1)}%`;
+        setText(pauseLast, last ? t('pause.last', { time: last.time, speaker: last.speaker, text: last.text }) : '');
+        pauseLast.hidden = !last;
+      } else if (cameBack) {
+        cameBack = false;
+        pauseFoot.append(pauseLast);
+      }
       setText(pauseTitle, t(cameBack ? 'pause.leftOff' : 'pause.title'));
       setData(root, 'paused', paused ? 'true' : 'false');
       const planning = !!session.planning;
@@ -1593,6 +1600,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       for (const b of wellChoices) setAttr(b, 'aria-pressed', b.dataset.well === settings.well ? 'true' : 'false');
       for (const b of weightChoices) setAttr(b, 'aria-pressed', (b.dataset.weight as WeightControl) === settings.weight ? 'true' : 'false');
       for (const b of paceChoices) setAttr(b, 'aria-pressed', b.dataset.pace === settings.pace ? 'true' : 'false');
+      setText(paceNote, paceNotes[settings.pace]);
       setAttr(autoSlow, 'aria-pressed', settings.autoSlow ? 'true' : 'false');
       setAttr(unitsOilfield, 'aria-pressed', settings.units === 'oilfield' ? 'true' : 'false');
       setAttr(unitsMetric, 'aria-pressed', settings.units === 'metric' ? 'true' : 'false');

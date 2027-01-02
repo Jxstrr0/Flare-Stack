@@ -124,7 +124,7 @@ describe('the Kill tab', () => {
     expect(v.killSheet.chart).toBeNull();
     expect(v.killSheet.rows).toHaveLength(0);
     expect(v.killSheet.status).toContain('No kill sheet');
-    expect(v.killSheet.summary).toBeNull();
+    expect(v.killSheet.summary).toContain('shut in');
     expect(v.sppBand).toEqual({ from: null, to: null });
   });
 
