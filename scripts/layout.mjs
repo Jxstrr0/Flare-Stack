@@ -205,7 +205,7 @@ const SCENES = [
       await page.click('.overlay--cover button:has-text("Career")');
       await page.click('.career summary:has-text("Past wells")');
       // Back to the top: scrolled, the words pass under the tabs, which counts as an overlap.
-      await page.$eval('.career .overlay__card', (card) => card.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.$$eval('.career__card, .career__scroll', (boxes) => boxes.forEach((box) => box.scrollTo({ top: 0, behavior: 'instant' })));
     },
   },
   // The career screen's other tabs (src/ui/career.ts), for a Rig manager.

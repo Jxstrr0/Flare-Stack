@@ -24,10 +24,12 @@ describe('the career screen', () => {
   it('shows a new career: relief driller, the money, three wells on the board', () => {
     const v = careerView(newCareer('test'), formatter('oilfield'));
     checkWords(v);
-    expect(v.title).toBe('Relief driller at Sundog Drilling');
-    expect(v.promotion).toBe('To Driller: 0 of 3 wells handed over.');
+    expect(v.title).toBe('Relief driller');
+    expect(v.kicker).toBe('1 September, year 1');
+    expect(v.record.next).toMatchObject({ rank: 'Driller', needs: [{ have: 0, need: 3 }] });
     expect(v.money).toEqual({ label: 'Money on hand', value: '$15,000', level: 'ok' });
-    expect(v.reputation).toBe('Reputation 20 of 100');
+    expect(v.record.reputation).toMatchObject({ have: 20, need: null, note: '' });
+    expect(v.record.safety.counts).toHaveLength(3);
     expect(v.change).toBeNull();
     expect(v.offers).toHaveLength(3);
     for (const card of v.offers) {
@@ -88,14 +90,18 @@ describe('the career screen', () => {
     checkWords(v);
     expect(v.change).toBe('Last well: +$45,210, reputation +7. You\u2019re promoted to Driller.');
     expect(v.promoted).toBe(true);
-    expect(v.title).toBe('Driller at Sundog Drilling');
+    expect(v.title).toBe('Driller');
     // Next up is Senior driller, from Coldspring Foothills (milestone 8).
-    expect(v.promotion).toBe('To Senior driller: 0 of 5 wells handed over, reputation 40.');
+    expect(v.record.next).toEqual({ rank: 'Senior driller', needs: [{ label: 'Wells handed over', value: '0 of 5', have: 0, need: 5 }] });
+    expect(v.record.reputation).toMatchObject({ have: 27, need: 40, note: 'Senior driller needs 40.' });
     // Toolpush came with milestone 10 (plan v2.1: reputation 70 too); Rig manager with milestone 11.
-    expect(careerView({ ...after, rank: 'senior' }, formatter('oilfield')).promotion).toBe(
-      'To Toolpush: 0 of 7 wells handed over, reputation 70, 1 kick killed cleanly.',
-    );
-    expect(careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).promotion).toBe('To Rig manager: 0 of 10 wells handed over, reputation 70.');
+    const senior = careerView({ ...after, rank: 'senior' }, formatter('oilfield')).record;
+    expect(senior.next).toMatchObject({ rank: 'Toolpush', needs: [{ need: 7 }, { label: 'Kicks killed cleanly', need: 1 }] });
+    expect(senior.reputation.need).toBe(70);
+    const toolpush = careerView({ ...after, rank: 'toolpush' }, formatter('oilfield')).record;
+    expect(toolpush.next).toMatchObject({ rank: 'Rig manager', needs: [{ need: 10 }] });
+    // The top of the ladder.
+    expect(careerView({ ...after, rank: 'manager' }, formatter('oilfield')).record.next).toBeNull();
     // A driller may also drill on footage where the well offers it.
     expect(v.offers.some((card) => /daywork \$[\d,]+, footage \$[\d,]+$/.test(card.pay))).toBe(true);
   });
