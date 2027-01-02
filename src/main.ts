@@ -380,8 +380,20 @@ async function boot(): Promise<void> {
   quietGestures();
   // The phone buzz on alarms (src/audio/haptics.ts): Android browsers only.
   const haptics = createHaptics();
-  /** When a fader last ticked (onDetent). */
+  /** When a fader or a button last clicked (softClick). */
   let lastDetent = -Infinity;
+  /** The panel's soft click; true when it was due (a fast drag clicks at most every tickGapMs). */
+  const softClick = (): boolean => {
+    const now = performance.now();
+    if (now - lastDetent < controlsTuning.fader.tickGapMs) return false;
+    lastDetent = now;
+    sound.detent();
+    return true;
+  };
+  // Every button answers a tap with the same click, in the menus and the cab.
+  document.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('button, summary')) softClick();
+  });
   // "How it really works" (src/game/explainers.ts): which hazards the player
   // has met, for a card on the report the first time. Kept per player, not
   // in the save; private mode can block localStorage outright.
@@ -465,12 +477,8 @@ async function boot(): Promise<void> {
     },
     onDetent(): void {
       // A fader clicked into a new step: a soft click and, where the phone can
-      // and the buzz is on, a tiny tick. A fast drag ticks at most every tickGapMs.
-      const now = performance.now();
-      if (now - lastDetent < controlsTuning.fader.tickGapMs) return;
-      lastDetent = now;
-      sound.detent();
-      if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, now);
+      // and the buzz is on, a tiny tick.
+      if (softClick() && session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, performance.now());
     },
     onSkipBlowout: () => stage?.skipBlowout(),
     onSkipMove: () => stage?.endMove(),
@@ -479,7 +487,7 @@ async function boot(): Promise<void> {
       const tour = session.tour;
       if (tour.mode === 'done' || tour.mode === 'lost') return;
       if (!acknowledge(ackFor(tour), lamps(tour), tour)) return;
-      sound.detent();
+      softClick();
       if (session.settings.haptics) haptics.tick(controlsTuning.fader.tickBuzzMs, performance.now());
     },
     onGuideDone(by?: string): void {
