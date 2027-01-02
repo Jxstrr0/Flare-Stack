@@ -3,6 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { createColumn } from '../../src/sim/column';
+import { sceneSession } from '../../src/game/scenes';
+import { loadSettings } from '../../src/game/session';
 import { forgetSavedWells, useSavedWell } from '../../src/sim/data';
 import { LATERAL } from '../sim/helpers/lateral';
 import { act, createTour, edgeNow, geometryOf, step, type Inputs, type TourState } from '../../src/sim/tour';
@@ -123,6 +125,16 @@ describe('the cab view', () => {
     s.column = createColumn(geometryOf(s), 10.2);
     step(s, { ...GOOD, gpm: 0 }, 1);
     expect(cabView(s, 'oilfield', GOOD, 'ecd').helper).toContain('under the pore pressure');
+  });
+});
+
+describe('Shut in with a kick coming in', () => {
+  it('calls for it while the well flows, and stops once the well is lost', () => {
+    const { tour } = sceneSession('blowout', loadSettings());
+    const alarm = () => cabView(tour, 'oilfield', GOOD, 'ecd').actions.shutIn.alarm;
+    expect(alarm()).toBe(true);
+    tour.mode = 'lost';
+    expect(alarm()).toBeUndefined();
   });
 });
 

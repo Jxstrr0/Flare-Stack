@@ -1132,7 +1132,8 @@ function sawFlow(state: TourState): boolean {
 
 function actionViews(state: TourState, tdFt: number, f: Formatter, step: KillStep | null, faders: FaderSettings, kick: LampLevel): CabView['actions'] {
   const m = state.mode;
-  const alarm = kick === 'danger' || sawFlow(state);
+  // Not once the well is lost: there's nothing left to shut in, and the blowout has the window to itself.
+  const alarm = m !== 'done' && m !== 'lost' && (kick === 'danger' || sawFlow(state));
   const atTd = state.holeDepthFt >= tdFt;
   // The riser off in a storm: nothing to do but wait for it to latch back up.
   const off = !!state.riser?.eds;
