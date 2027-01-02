@@ -73,7 +73,7 @@ describe('the string table', () => {
 describe('the screens', () => {
   // Strings that look like words but aren't player-facing text.
   const ALLOWED = new Set([
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Escape', 'Space',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Escape', 'Space', 'Tab', 'Unidentified',
   ]);
 
   it('hold no hard-coded English (it all comes from the string table)', () => {

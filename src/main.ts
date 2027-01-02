@@ -148,7 +148,10 @@ import type { MusicInput } from './audio/musicplayer';
 import { stoppedWork } from './sim/crew';
 import { wellById } from './sim/data';
 import type { Stage } from './render/stage';
-import { keyCommand, padCommands, type Command, type PadReading } from './ui/controls';
+import { B, keyCommand, padCommands, type Command, type PadReading } from './ui/controls';
+import { goBack, topLayer } from './ui/layer';
+import { createPadMenu } from './ui/padmenu';
+import { toggleFullScreen } from './ui/fullscreen';
 import controlsTuning from './data/tuning/controls.json';
 import hapticsTuning from './data/tuning/haptics.json';
 import type { PlanChoices } from './sim/plan';
@@ -1242,22 +1245,23 @@ async function boot(): Promise<void> {
   const tipMemory = loadTipMemory(safeStorage());
 
   // --- Keyboard and gamepad (milestone 9, src/ui/controls.ts) ------------------
-  // Commands only reach the cab while it is in play; Pause (P, Esc, the
-  // gamepad's Menu) opens and closes the pause card.
+  // Commands only reach the cab while it is in play. Pause (P, Esc, the
+  // gamepad's Menu) opens the pause card, or takes the card that's up away.
   function run(c: Command): void {
+    if (c.kind === 'fullScreen') return toggleFullScreen();
+    // Letting go always counts, so a hold can't finish behind a card.
+    if (c.kind === 'mute' || (c.kind === 'hold' && !c.down)) return screen.command(c);
+    if (c.kind === 'pause' && (goBack() || title.shown || incidentOpen)) return;
     if (title.shown) return;
-    const cardOpen = !!session.planning || incidentOpen || careerOpen;
-    if (c.kind === 'pause') {
-      if (!cardOpen) screen.command(c);
-      return;
-    }
-    if (paused || cardOpen || stage?.moving) return;
+    if (c.kind === 'pause') return screen.command(c);
+    if (paused || session.planning || incidentOpen || careerOpen || stage?.moving) return;
     if (c.kind === 'look') stage?.look(c.yawDeg, c.pitchDeg);
     else screen.command(c);
   }
   /** Keys typed into a box, or meant for the focused control or the kill sheet, stay theirs. */
   function keyIsTheirs(e: KeyboardEvent): boolean {
-    if (e.ctrlKey || e.metaKey || e.altKey) return true;
+    // (defaultPrevented: a slider or the photo's camera has used this press already.)
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return true;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"], .kill-sheet')) return true;
     // Space presses a focused button or steps a focused slider, as browsers do.
@@ -1266,7 +1270,7 @@ async function boot(): Promise<void> {
   for (const type of ['keydown', 'keyup'] as const) {
     window.addEventListener(type, (e) => {
       if (keyIsTheirs(e)) return;
-      const c = keyCommand(e.code, type === 'keydown', e.repeat);
+      const c = keyCommand(e.code, type === 'keydown', e.repeat, session.settings.keys);
       if (!c) return;
       e.preventDefault();
       run(c);
@@ -1274,6 +1278,8 @@ async function boot(): Promise<void> {
   }
   // Gamepads are read each frame (the browser has no events for sticks).
   let padBefore: PadReading | null = null;
+  let padUsed = false;
+  const padMenu = createPadMenu();
   function readPad(dt: number): void {
     const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
     const pad = [...pads].find((p) => p && p.connected && p.mapping === 'standard') ?? null;
@@ -1282,9 +1288,25 @@ async function boot(): Promise<void> {
       return;
     }
     const now: PadReading = { axes: [...pad.axes], buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })) };
-    for (const c of padCommands(now, padBefore, dt, controlsTuning)) run(c);
+    const pressed = now.buttons.some((b, i) => b.pressed && !padBefore?.buttons[i]?.pressed);
+    // Only looked up once the pad is in use: it asks the browser what's on top.
+    padUsed ||= pressed;
+    const layer = padUsed && (paused || title.shown || session.planning || incidentOpen || careerOpen || ended(session.tour)) ? topLayer() : null;
+    if (!layer) {
+      padMenu.release();
+      for (const c of padCommands(now, padBefore, dt, controlsTuning)) run(c);
+    } else {
+      if (now.buttons[B.menu]?.pressed && !padBefore?.buttons[B.menu]?.pressed) run({ kind: 'pause' });
+      else padMenu.frame(layer, now, padBefore, dt);
+    }
     padBefore = now;
   }
+  // A gamepad that drops out (flat battery) mid-well: the clock waits.
+  window.addEventListener('gamepaddisconnected', () => {
+    if (padUsed && !paused && !title.shown) pause();
+  });
+  // A tap, a click or a key takes the gamepad's ring away (src/ui/padmenu.ts).
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, (e) => e.isTrusted && delete document.documentElement.dataset.pad, { capture: true, passive: true });
 
   // --- Region music (milestone 11, docs/MUSIC.md) -----------------------------
   // The rules live in src/audio/music.ts; this only says where the player is.
@@ -1476,6 +1498,9 @@ async function boot(): Promise<void> {
     // Gloves mode (Settings, Display): style.css makes the faders bigger, with − / + buttons.
     const gloves = session.settings.gloves ? 'on' : 'off';
     if (document.documentElement.dataset.gloves !== gloves) document.documentElement.dataset.gloves = gloves;
+    // Two taps in place of a hold (Settings, Controls): screen.ts asks for the second; a gamepad asks here.
+    const taps = session.settings.twoTaps ? 'two' : 'hold';
+    if (document.documentElement.dataset.taps !== taps) document.documentElement.dataset.taps = taps;
     // The crew's voices change only with the career (a hire, a quit, sitting in) or a new tour (a call-out).
     if (session.career !== voicesFrom.career || session.tour !== voicesFrom.tour) {
       voicesFrom = { career: session.career, tour: session.tour };

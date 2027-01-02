@@ -51,11 +51,6 @@ export function createSchoolCard(hooks: SchoolHooks): SchoolCard {
     { class: 'overlay overlay--cover overlay--backdrop school', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'school-title', hidden: true },
     [el('div', { class: 'overlay__card' }, [el('div', { class: 'menu-page__head' }, [close, title]), note, again, list])],
   );
-  root.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    e.stopPropagation();
-    hooks.onClose();
-  });
 
   return {
     root,

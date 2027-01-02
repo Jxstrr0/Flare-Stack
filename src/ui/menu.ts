@@ -3,7 +3,7 @@
 // The pause card used to be one long scroll of every switch in the game. Now
 // its first page is a short menu (Resume, Career, Daily tour, New tour, Saves,
 // Settings, Help) and each of those opens a page of its own inside the same card,
-// with a Back button. The Settings page has tabs: Game, Sound, Display, About.
+// with a Back button. The Settings page has tabs: Game, Controls, Sound, Display, About.
 //
 // This file only shows and hides pages and tabs; the switches themselves are
 // the same groups they always were (sound.ts, graphics.ts, assists.ts, ...),
@@ -17,7 +17,7 @@ import { icon, type IconName } from './icons';
 export type MenuPageId = 'settings' | 'saves' | 'newTour' | 'startOver' | 'daily' | 'help' | 'plan';
 
 /** A tab on the Settings page. */
-export type SettingsTabId = 'game' | 'sound' | 'display' | 'about';
+export type SettingsTabId = 'game' | 'controls' | 'sound' | 'display' | 'about';
 
 /** A row on the menu page: a label, an optional short line beside it, and a chevron. */
 export interface MenuItem {
@@ -97,14 +97,15 @@ const PAGE_TITLE: Record<MenuPageId, 'menu.settings' | 'menu.saves' | 'menu.newT
   plan: 'plan.title',
 };
 
-const TAB_LABEL: Record<SettingsTabId, 'settings.tab.game' | 'settings.tab.sound' | 'settings.tab.display' | 'settings.tab.about'> = {
+const TAB_LABEL: Record<SettingsTabId, 'settings.tab.game' | 'settings.tab.controls' | 'settings.tab.sound' | 'settings.tab.display' | 'settings.tab.about'> = {
   game: 'settings.tab.game',
+  controls: 'settings.tab.controls',
   sound: 'settings.tab.sound',
   display: 'settings.tab.display',
   about: 'settings.tab.about',
 };
 
-const TABS: readonly SettingsTabId[] = ['game', 'sound', 'display', 'about'];
+const TABS: readonly SettingsTabId[] = ['game', 'controls', 'sound', 'display', 'about'];
 
 export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
   let page: MenuPageId | null = null;
@@ -196,7 +197,7 @@ export function createMenuPages(parts: MenuParts, titleId: string): MenuPages {
 
 /** The chevron at the left of a page's title that goes back. */
 export function backButton(label: string): HTMLButtonElement {
-  return el('button', { class: 'menu-back', type: 'button', 'aria-label': label }, [
+  return el('button', { class: 'menu-back', type: 'button', 'data-back': true, 'aria-label': label }, [
     el('span', { class: 'menu-back__chevron', 'aria-hidden': 'true' }),
   ]);
 }
