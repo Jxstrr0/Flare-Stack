@@ -7,6 +7,7 @@
 // back is all the way: Start this well over (startOver; Kelbo, 24 Dec 2026).
 
 import { cleanKeys, DEFAULT_KEYS, type KeyMap } from '../ui/controls';
+import { TEXT_SCALE, type TextSize } from '../ui/layout';
 import { putAside, readAside } from './save/aside';
 import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
@@ -79,7 +80,9 @@ export interface Settings {
   plainGauges: boolean;
   /** Keep the phone's screen awake while a well is being drilled (where the browser can). */
   awake: boolean;
-  /** Gloves mode: bigger faders with − / + buttons (Settings, Display). */
+  /** The game's own text size (src/ui/layout.ts; Settings, Display). */
+  textSize: TextSize;
+  /** Gloves mode: bigger faders with − / + buttons (Settings, Controls). */
   gloves: boolean;
   /** The key for each thing a key can do (src/ui/controls.ts; Settings, Controls). */
   keys: KeyMap;
@@ -185,6 +188,7 @@ const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   plainGauges: false,
   awake: true,
+  textSize: 'normal',
   gloves: false,
   keys: { ...DEFAULT_KEYS },
   twoTaps: false,
@@ -815,6 +819,7 @@ export function loadSettings(): Settings {
   // Own gauge colours unless switched to plain; the screen kept awake unless switched off.
   const plainGauges = saved.plainGauges === true;
   const awake = saved.awake !== false;
+  const textSize: TextSize = saved.textSize && saved.textSize in TEXT_SCALE ? saved.textSize : 'normal';
   const gloves = saved.gloves === true;
   const autoSlow = saved.autoSlow === true;
   const shake = saved.shake !== false;
@@ -825,7 +830,7 @@ export function loadSettings(): Settings {
   const silentToo = saved.silentToo === true;
   const keys = cleanKeys(saved.keys);
   const twoTaps = saved.twoTaps === true;
-  return { ...DEFAULT_SETTINGS, ...saved, silentToo, keys, twoTaps, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
+  return { ...DEFAULT_SETTINGS, ...saved, silentToo, keys, twoTaps, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, textSize, gloves, autoSlow, shake, rigMoves, muted, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game
