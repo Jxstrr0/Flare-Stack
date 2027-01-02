@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 25 Dec 2026: 1.2.56.0 (no accidental zoom or magnifier on iPhone; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 1 Jan 2027: 1.3.0.0 (clearer menus and career screen, controls, text size, kick and report feel, safer saves and sound; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1219,3 +1219,93 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 - [x] iPhone touch fixes (Kelbo, 25 Dec 2026): no double-tap zoom, no
       magnifier on a tap then a hold, no page bounce. Pinch zoom, text boxes
       and copying are unchanged
+
+## The report says what to beat and what's next (1.3.0.0)
+
+- [x] Under the report's profit (careerview.ts aheadLines), read from the career log, so old careers have it at once and the save doesn't change. Fleet wells, lost wells and practice runs don't set a best
+
+## The career screen at a glance (1.3.0.0)
+
+- [x] Career: fixed header (Back, rank, date, money, tabs) and foot (Choose the next job); only the tab scrolls
+- [x] The record as tiles: reputation with the next rank's mark, next-rank progress, safety counts
+- [x] Shop lists what's for sale first, then what's already on the rig
+- [x] Two-column career tabs on a computer and a phone on its side
+
+## Switches, buttons and lists that look like what they do (1.3.0.0)
+
+- [x] On/off settings are switches; action buttons, pick-one lists and typing boxes each have one look
+- [x] The chosen view shows on the digital screens too (it didn't before)
+- [x] Kill school opens without the pause card showing behind it, with the same Back arrow and Escape as every page
+
+## The connection chips fit at big text (1.3.0.0)
+
+- [x] Hole view at big text: the clock, Crew clock and mode chips wrap, and Pore and Frac give way to them. `?scene=connection` opens that moment, and the layout check looks at it at every size.
+
+## A Controls tab: your own keys, gamepad menus and two taps instead of a hold (1.3.0.0)
+
+- [x] Settings, Controls: every key can be changed (`src/ui/keys.ts`), with Gloves mode and Weight in the cab moved there; the key caps on the cab follow
+- [x] Two taps instead of a hold, for anyone who finds holding hard
+- [x] A gamepad moves around the start screen, pause card, plan, career and reports (`src/ui/padmenu.ts`), and a lost one pauses the tour
+- [x] Esc goes back from every card that has a Back or Close, and opens the pause card on the plan screen
+- [x] Full screen where the browser has it, on the Display tab and a key
+- [x] Enter and Space press Flow check and Casing when they have the focus
+
+## The first tour shows where to put each lever (1.3.0.0)
+
+- [x] Hands-on guide steps and kill mud put the dashed line on their fader (guide.ts guideAim, view.ts mudAim). The weight-up card stays until the mud is set right: a tenth of a ppg short, the second circulation never started and nobody said why (play test, 1 Jan 2027)
+- [x] Run casing is lit at TD and at a casing point; kill mud level with the pore pressure reads amber, not red
+
+## The toolpush says close enough when it's only close (1.3.0.0)
+
+- [x] The first kill's 4× card has two wordings (Kelbo, 26 Dec 2026): "Right on the line" within 15 psi of the target (`onLinePsi`, guide.json), "Close enough, keep it there" for the rest of the 50 psi allowance. Words only: the allowance, the clock and the grades are the same
+
+## Small fixes to the Kill view, credits and report (1.3.0.0)
+
+- [x] Every button plays the faders' soft click, on the Alarms slider like the panel's other sounds
+- [x] Kill view: an empty state in the middle of the glass
+- [x] Credits: one line a maker, and ElevenLabs sound effects counted apart from music
+- [x] Report side by side: even column tops and a proper gap; the weight dial's needle passes behind its name
+
+## Always know how far to TD and how you're doing against par (1.3.0.0)
+
+- [x] Small lines under the three readouts on a tall phone (view.ts depthNote, rateNote, paceNote), and a line under Depth that fills on the way to TD. Pace reads par's own drilling curve (report.ts paceHours), so it ends where the report's "over par" does. None on the guided tour or a call-out
+
+## The pause card fits, and menus open up sideways (1.3.0.0)
+
+- [x] Pause card: depth bar, one line on the chosen pace, menu pages as tiles two to a row
+- [x] The last radio call moves under the menu (it stays over Resume when you come back to the game)
+- [x] Phone on its side: pause card in two columns, Settings tabs down the left, New tour and Saves two to a row
+
+## Safer saves, fairer money, no surprises on the panel (1.3.0.0)
+
+- [x] Saves: every rig kit loads (the Arctic rig's was refused), a career counts as progress, and Saves can bring back a tour put aside
+- [x] Saves: backups and copied codes made during a daily tour or a Kill school run hold the player's own tour; a full phone no longer loses it
+- [x] Saves: a tab that is behind loads the newer save from the start screen, the career screen and a well report
+- [x] Cloud backup: looks before it sends, asks when the copy is another phone's, and goes up between wells too
+- [x] Restores list each career's wells and money, for the copy and for this phone
+- [x] Career: a wait shows and charges its full price, a day's move bills the same as any day, and one offer can't be drilled twice
+- [x] Report: weather hours and heavy operator mud count against the operator's par the way they are explained
+- [x] Cab: turning the phone keeps the weight on bit, a reload in the first kill no longer starts the levers at nothing, and the first tour keeps its cards after a flow check
+- [x] Kill screen: the chart fits a horizontal well, and the open sheet stays above the action buttons
+- [x] Phone: a double tap can't buy or hire, cards keep clear of the notch, gloves mode keeps the action buttons in reach
+- [x] Lessons and radio: a lesson opens with its own line, and every radio number has its unit
+- [x] Speed: old screens and old 3D views are let go, and a first visit downloads the code once
+
+## Sound comes back after a phone call (1.3.0.0)
+
+- [x] Sound: an iPhone's interrupted sound (a call, Siri, an alarm) starts again at the next tap or frame; it used to stay silent until a reload
+- [x] Settings, Sound: Play in silent mode, shown only on an iPhone or iPad whose Safari allows it. Off by default
+- [x] A start that fails, a start that takes over 12 seconds and a run of broken frames each say what to do (`src/ui/trouble.ts`)
+
+## A Text size setting (1.3.0.0)
+
+- [x] Text size (Settings, Display), on top of the browser's own: the Home Screen app on an iPhone had no way to make the words bigger (`setTextSize` in `src/ui/layout.ts`)
+
+## Two phones saving at once never replace each other's cloud copy (1.3.0.0)
+
+- [x] Cloud backup: each copy says which one it means to replace, so one that landed seconds earlier from another phone is never lost (Kelbo, 26 Dec 2026)
+
+## A kick feels urgent, and the good moments feel good (1.3.0.0)
+
+- [x] Shut in is filled only while there's a kick to shut in (view.ts `alarm`), and the strip holds the crew's shut-in calls over newer chatter. Moments are worked out by src/game/moments.ts and stamped by src/ui/momentstamp.ts; a write-up gets none
+- [x] On a phone held sideways the guide's ring round a fader no longer slips behind the buttons (style.css `.fader[data-guide]`)
