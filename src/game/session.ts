@@ -62,6 +62,8 @@ export interface Settings {
   sound: Volumes;
   /** Everything silent, with the sliders left where they are (the pause card's Mute). */
   muted: boolean;
+  /** Heard on an iPhone with its silent switch on (Settings, Sound; only where Safari allows it). */
+  silentToo: boolean;
   /** How the cab window draws the rig, and how often (pause card). */
   graphics: Graphics;
   /** The well the next tour starts on (the pause card's Next well choice). */
@@ -169,6 +171,7 @@ const DEFAULT_SETTINGS: Settings = {
   gauge: 'ecd',
   sound: { ...DEFAULT_VOLUMES },
   muted: false,
+  silentToo: false,
   graphics: { ...DEFAULT_GRAPHICS },
   // A new player starts on the guided first tour (plan v2).
   well: 'first',
@@ -812,7 +815,8 @@ export function loadSettings(): Settings {
   const pace: Pace = PACES.includes(saved.pace as Pace) ? (saved.pace as Pace) : 'steady';
   const rigMoves = saved.rigMoves !== false;
   const muted = saved.muted === true;
-  return { ...DEFAULT_SETTINGS, ...saved, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
+  const silentToo = saved.silentToo === true;
+  return { ...DEFAULT_SETTINGS, ...saved, silentToo, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

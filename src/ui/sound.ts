@@ -3,7 +3,7 @@
 // level. Kept apart from screen.ts so the pause card can grow without clashes.
 
 import { t, type StringKey } from '../data/strings';
-import type { Bus } from '../audio/synth';
+import { canPlaySilenced, type Bus } from '../audio/synth';
 import type { Session } from '../game/session';
 import { canBuzz } from '../audio/haptics';
 import { el, setAttr, setText } from './dom';
@@ -78,12 +78,23 @@ export function createSoundControls(
     if (s.haptics) navigator.vibrate?.(70);
   });
 
+  // The iPhone's silent switch: shown only where Safari lets a page play through it.
+  const silent = el('button', { class: 'choice', type: 'button', 'aria-pressed': 'false', hidden: !canPlaySilenced() }, [t('sound.silent')]);
+  silent.addEventListener('click', () => {
+    const s = getSession().settings;
+    s.silentToo = !s.silentToo;
+    onChange();
+  });
+  const silentNote = el('p', { class: 'overlay__fine', hidden: silent.hidden }, [t('sound.silentNote')]);
+
   const mute = createMuteButton(getSession, onChange);
   const root = el('div', { class: 'choices sound', role: 'group', 'aria-label': t('sound.title') }, [
     el('span', { class: 'choices__label' }, [t('sound.title')]),
     ...rows.map((r) => r.row),
     mute.button,
     buzz,
+    silent,
+    silentNote,
   ]);
 
   return {
@@ -98,6 +109,7 @@ export function createSoundControls(
         r.input.setAttribute('aria-valuetext', levelText(v));
       }
       setAttr(buzz, 'aria-pressed', session.settings.haptics ? 'true' : 'false');
+      setAttr(silent, 'aria-pressed', session.settings.silentToo ? 'true' : 'false');
     },
   };
 }
