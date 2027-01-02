@@ -29,7 +29,7 @@ import { disconnectOffered } from '../sim/riser';
 import { minutesLeft, nextRing, powerHelps, powerShare, stationTrouble, watchCircle, watchOf, type Watch } from '../sim/station';
 import { chillUseful, glycolOffered } from '../sim/arctictour';
 import { formatter, num, radioValue, type Formatter, type Measure, type Units } from './format';
-import { buildReport } from '../game/report';
+import { buildReport, paceHours } from '../game/report';
 import { settle } from '../game/economy';
 import { reportView, type ReportView } from './report';
 import { feedFtPerSec } from '../sim/hookload';
@@ -149,6 +149,11 @@ export interface CabView {
   rateShare: number;
   chatter: boolean;
   budgetLow: boolean;
+  /** How far from the start depth to TD, 0 to 1, and the small line under each readout ('' for none). */
+  depthShare: number;
+  depthNote: string;
+  rateNote: string;
+  paceNote: string;
   clock: string;
   mode: string;
   crewClock: boolean;
@@ -298,6 +303,10 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     rateShare: edge?.share ?? 0,
     chatter: chattering(edge),
     budgetLow: left < 0,
+    depthShare: Math.min(1, Math.max(0, (state.holeDepthFt - well.startDepthFt) / Math.max(1, well.tdFt - well.startDepthFt))),
+    depthNote: t('readout.toTd', { td: f.full(f.depth, well.tdFt) }),
+    rateNote: !edge || live.ropFtHr <= 0 || state.mode !== 'drilling' ? '' : chattering(edge) ? t('readout.chatter') : t('readout.ofBest', { pct: `${num(edge.share * 100)}%` }),
+    paceNote: paceNote(state),
     clock,
     mode: t(modeKey(state)),
     crewClock: crewClock(state, ack),
@@ -325,6 +334,14 @@ export function cabView(state: TourState, units: Units, faders: FaderSettings, s
     done: state.mode === 'done' || state.mode === 'lost' ? finishedReport(state, f) : null,
     hole: holeLabels(state, f),
   };
+}
+
+/** "0.4 h under par". Nothing on a guided well or a call-out (par is the whole well's there), or within a few minutes of the start. */
+function paceNote(state: TourState): string {
+  if (getWell(state.wellId).guide || state.chair || state.mode === 'done' || state.mode === 'lost') return '';
+  const hours = Math.round(paceHours(state) * 10) / 10;
+  if (hours === 0) return t('readout.onPar');
+  return t(hours < 0 ? 'readout.under' : 'readout.over', { hours: num(Math.abs(hours), 1) });
 }
 
 /** 07:05 on the cab's 24-hour clock. */

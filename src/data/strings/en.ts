@@ -22,6 +22,13 @@ export const en = {
   'readout.budget': 'Budget left',
   'readout.connection': 'Connection',
   'readout.offBottom': 'Off bottom',
+  // The small lines under the three readouts.
+  'readout.toTd': 'TD {td}',
+  'readout.ofBest': '{pct} of best',
+  'readout.chatter': 'Chattering',
+  'readout.under': '{hours} h under par',
+  'readout.over': '{hours} h over par',
+  'readout.onPar': 'On par',
 
   // Rig states, on the cab wall
   'mode.drilling': 'Drilling',

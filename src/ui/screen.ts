@@ -317,13 +317,18 @@ function heldLabel(held: HeldBy, mode: string): string {
 
 export function createScreen(getSession: () => Session, hooks: ScreenHooks): Screen {
   // --- Readouts -----------------------------------------------------------
-  const readout = (label: StringKey): [HTMLElement, HTMLElement] => {
+  // Each has a small line under it on a tall screen: how far to TD, how close
+  // to the rock's best, and the well against par.
+  const readout = (label: StringKey): [HTMLElement, HTMLElement, HTMLElement] => {
     const value = el('span', { class: 'readout__value' });
-    return [el('div', { class: 'readout' }, [el('span', { class: 'readout__label' }, [t(label)]), value]), value];
+    const note = el('span', { class: 'readout__note' });
+    return [el('div', { class: 'readout' }, [el('span', { class: 'readout__label' }, [t(label)]), value, note]), value, note];
   };
-  const [depthBox, depthValue] = readout('readout.depth');
-  const [rateBox, rateValue] = readout('readout.rate');
-  const [budgetBox, budgetValue] = readout('readout.budget');
+  const [depthBox, depthValue, depthNote] = readout('readout.depth');
+  const [rateBox, rateValue, rateNote] = readout('readout.rate');
+  const [budgetBox, budgetValue, parNote] = readout('readout.budget');
+  setData(depthBox, 'line', 'true');
+  setData(rateBox, 'line', 'true');
   const readouts = el('header', { class: 'readouts' }, [depthBox, rateBox, budgetBox]);
 
   // --- Cab window ------------------------------------------------------------
@@ -1232,6 +1237,11 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
       // A line under the rate fills to this rock's best, and goes amber once the bit chatters past it.
       setData(rateBox, 'chatter', view.chatter ? 'true' : 'false');
       rateBox.style.setProperty('--share', view.rateShare.toFixed(2));
+      // And one under the depth fills on the way to TD.
+      depthBox.style.setProperty('--share', view.depthShare.toFixed(3));
+      setText(depthNote, view.depthNote);
+      setText(rateNote, view.rateNote);
+      setText(parNote, view.paceNote);
       setText(budgetValue, view.budget);
       setData(budgetBox, 'low', view.budgetLow ? 'true' : 'false');
 
