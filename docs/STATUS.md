@@ -1,6 +1,6 @@
 # Where Flare Stack stands
 
-Updated 1 Jan 2027: 1.3.0.0 (clearer menus and career screen, controls, text size, kick and report feel, safer saves and sound; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
+Updated 2 Jan 2027: 1.3.1.0 (a clear view of a blowout; easier to read, quicker to open; a save with impossible well numbers is refused; src/data/news.json lists the releases before it), all twelve milestones done. The game was called Doghouse until 18 Dec 2026 (Kelbo
 renamed it for a Steam name clash; entries below keep the names of their day).
 The plan of record is "Doghouse build plan v2.1" (v2
 plus Kelbo's safety and incidents rule): twelve
@@ -1309,3 +1309,17 @@ The gen sets answer the rig's real power draw (`src/render/engines.ts`, `docs/LE
 
 - [x] Shut in is filled only while there's a kick to shut in (view.ts `alarm`), and the strip holds the crew's shut-in calls over newer chatter. Moments are worked out by src/game/moments.ts and stamped by src/ui/momentstamp.ts; a write-up gets none
 - [x] On a phone held sideways the guide's ring round a fader no longer slips behind the buttons (style.css `.fader[data-guide]`)
+
+## A clear view of a blowout (1.3.1.0)
+
+- [x] The red glow and the pulsing Shut in button stop once a well is lost (view.ts `alarm`), so the blowout scene has the window to itself
+
+## Easier to read, quicker to open (1.3.1.0)
+
+- [x] Checked text size, contrast, colour-blind safety, reduced motion and one-handed reach at 360 to 390 px wide. Fixed: gauge names, small red words on a card (`--danger-text`), greyed-out controls, the gauge page dots, the Credits link, the kill chart's numbers, and the clock on a 360 by 560 screen.
+- [x] The 3D engine no longer loads before the start screen: `atSea` and `siteOf` moved to `src/render/siteKind.ts`, so the sound code stops pulling three.js in. The start script went from 1.12 MB to 0.83 MB, and the size check now holds it under 0.95 MB.
+- [x] The cab glass's frost picture is drawn the first time it frosts, not for every rig.
+
+## A save with impossible well numbers is refused (1.3.1.0)
+
+- [x] Saves: a save whose sea, clock, depths or mud weight no well could have is refused as soon as it is read
