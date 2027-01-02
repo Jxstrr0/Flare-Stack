@@ -70,7 +70,7 @@ const URL = `http://localhost:${PORT}/`;
 const SHOTS = process.env.LAYOUT_SHOTS === '1';
 
 /**
- * Text sizes to try: 1 is the browser default (16 px), 1.5 is where the
+ * Text sizes to try: 1 is the browser default (16 px), 1.25 is Large in Settings, 1.5 is where the
  * big-text layout takes over, 2 is 200% text. A size that isn't `strict`
  * only reports its problems (for trying out a new size before it counts).
  */
@@ -83,6 +83,8 @@ const PAGES_AT_ONCE = Math.max(1, Number(process.env.LAYOUT_PAGES) || Math.min(4
 
 const TEXT_SIZES = [
   { scale: 1, strict: true },
+  // Large in Settings. Small phones are the tight fit, so only the phone checks it.
+  { scale: 1.25, strict: true, only: 'phone' },
   { scale: 1.5, strict: true },
   { scale: 2, strict: true },
 ];
@@ -308,6 +310,16 @@ const SCENES = [
       await page.click(`.overlay--cover .menu-tab >> nth=${i}`);
     },
   })),
+  // The game's own text size (Settings, Display): lays out as the same size set in the browser does.
+  {
+    name: 'settings, display, largest text',
+    textSize: 'largest',
+    root: '.overlay--cover:not([hidden])',
+    open: async (page) => {
+      await pausePage(page, 'Settings');
+      await page.click('.overlay--cover .menu-tab >> nth=3');
+    },
+  },
   // Dev mode at the foot of the About tab (src/ui/dev.ts), opened by ?dev=1.
   {
     name: 'settings, about, dev mode',
@@ -533,7 +545,7 @@ async function checkPage(browser, { viewport, scale, strict, scene }) {
     localStorage.setItem('flarestack.analytics', 'off');
     if (news) localStorage.setItem('flarestack.news.v1', '0.1.0.0');
     if (Object.keys(settings).length) localStorage.setItem('flarestack.settings.v1', JSON.stringify(settings));
-  }, [{ ...(scene.units ? { units: scene.units } : {}), ...(scene.well || inCab ? { well: scene.well ?? 'practice' } : {}), ...(scene.gloves ? { gloves: true } : {}) }, !!scene.news]);
+  }, [{ ...(scene.units ? { units: scene.units } : {}), ...(scene.well || inCab ? { well: scene.well ?? 'practice' } : {}), ...(scene.gloves ? { gloves: true } : {}), ...(scene.textSize ? { textSize: scene.textSize } : {}) }, !!scene.news]);
   // Flat graphics: this check is about the page's words and boxes, and a
   // software-drawn 3D view (the start screen's is full-screen) only slows
   // it down. The 3D window check (render-check.mjs) covers the 3D view.
@@ -577,7 +589,8 @@ async function main() {
     // Every viewport, text size and scene to check, in order.
     const only = process.env.LAYOUT_ONLY;
     const jobs = [];
-    for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict } of TEXT_SIZES) {
+    for (const viewport of VIEWPORTS.filter((v) => !only || v.name === only)) for (const { scale, strict, only: where } of TEXT_SIZES) {
+      if (where && viewport.name !== where) continue;
       if (viewport.scales && !viewport.scales.includes(scale)) continue;
       for (const scene of SCENES) {
         if (viewport.skip?.includes(scene.name)) continue;
@@ -619,7 +632,7 @@ async function main() {
   }
   const note = reported ? ` (${reported} report-only problem(s) at sizes not checked strictly yet)` : '';
   const sizes = [...new Set(VIEWPORTS.map((v) => `${v.width} x ${v.height}`))].join(', ');
-  console.log(`\nLayout check passed: nothing clipped at ${sizes}, at 100%, 150% and 200% text${note}.`);
+  console.log(`\nLayout check passed: nothing clipped at ${sizes}, at 100%, 125% (phone), 150% and 200% text${note}.`);
 }
 
 main().catch((e) => {

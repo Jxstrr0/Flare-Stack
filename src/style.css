@@ -4476,9 +4476,10 @@ a.studio__link {
 }
 
 
-/* A short screen without the cab layout (a phone on its side with big text):
-   the portrait panel scrolls down, as it does at big text, so nothing clips. */
-@media (max-height: 25em) {
+/* A short screen without the cab layout (a phone on its side with big text,
+   or a small phone upright at 125%): the portrait panel scrolls down, as it
+   does at big text, so nothing clips. */
+@media (max-height: 25em), (orientation: portrait) and (max-height: 33em) {
   .screen:not([data-layout='cab']) {
     height: auto;
     min-height: 100dvh;
@@ -4512,6 +4513,19 @@ a.studio__link {
      bit is, and its label would sit on the pressure label. */
   .screen:not([data-layout='cab']) .cab__label--bit {
     display: none;
+  }
+}
+
+/* Large text (Settings, Display) on a phone upright: under 21 ems wide
+   the longest calls take a fourth line, and on the narrowest phones the
+   lamps' words stop growing, to stay inside their boxes nine to a row. */
+@media (min-width: 17.51em) and (max-width: 21em) {
+  .screen:not([data-layout='cab']) .radio__text {
+    -webkit-line-clamp: 4;
+  }
+
+  .screen:not([data-layout='cab']) .lamp {
+    font-size: min(0.75rem, 3.7vw);
   }
 }
 

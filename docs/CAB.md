@@ -20,13 +20,14 @@ height, and with a mouse the controls show their keys. See `docs/LOOK.md`.
 
 `CAB_QUERY` in `src/ui/layout.ts`: the screen is wider than it is tall, at
 least 37.5 lines of text wide and 18.75 tall (600 x 300 px at normal text).
-The sizes are in `em`, which follow the phone's own text size, so with big
+The sizes are in `em`, which follow the phone's own text size (and the game's,
+Settings, Display: `setTextSize` scales both together), so with big
 text a phone on its side keeps the portrait panel, which scrolls down and
 never clips (the same rule as portrait at big text, Kelbo 17 Dec 2026).
 
 The layout check (`scripts/layout.mjs`) tests every screen at 360 x 560
 (portrait), 740 x 300 (a phone on its side with the browser's bars showing)
-and 1280 x 720 (a computer), at 100%, 150% and 200% text, plus the computer
+and 1280 x 720 (a computer), at 100%, 150% and 200% text (and 125% on the upright phone), plus the computer
 cab with a mouse (key hints showing) at normal text. At normal text the
 cab must fit with no scrolling. `LAYOUT_ONLY=computer npm run layout` checks
 one size.

@@ -133,6 +133,7 @@ import { clearDone, dueGuide, guideStops, guideWaits, showGuide } from './game/g
 import { loadTipMemory, saveTipMemory, updateTips } from './game/tips';
 import { acknowledge, ackFor, syncAck } from './game/alarmack';
 import { createExplainers } from './game/explainers';
+import { setTextSize } from './ui/layout';
 import { createScreen, type PauseExtras } from './ui/screen';
 import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createMenuBackdrop, createTitleScreen, newsSince, type TitleView } from './ui/title';
@@ -1489,7 +1490,8 @@ async function boot(): Promise<void> {
     // Plain gauges (Settings, Display): style.css swaps the gauges' tints for plain ink.
     const gauges = session.settings.plainGauges ? 'plain' : 'own';
     if (document.documentElement.dataset.gauges !== gauges) document.documentElement.dataset.gauges = gauges;
-    // Gloves mode (Settings, Display): style.css makes the faders bigger, with − / + buttons.
+    setTextSize(session.settings.textSize);
+    // Gloves mode (Settings, Controls): style.css makes the faders bigger, with − / + buttons.
     const gloves = session.settings.gloves ? 'on' : 'off';
     if (document.documentElement.dataset.gloves !== gloves) document.documentElement.dataset.gloves = gloves;
     // Two taps in place of a hold (Settings, Controls): screen.ts asks for the second; a gamepad asks here.

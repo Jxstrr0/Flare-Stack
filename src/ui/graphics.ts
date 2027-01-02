@@ -5,10 +5,11 @@
 // from screen.ts like the Sound group, so the pause card can grow without
 // clashes.
 
-import { t, type StringKey } from '../data/strings';
+import { t, tDynamic, type StringKey } from '../data/strings';
 import type { Session } from '../game/session';
 import type { FrameCap, GraphicsChoice } from '../render/tiers';
 import { el, setAttr } from './dom';
+import { TEXT_SCALE, type TextSize } from './layout';
 import { switchRow } from './menu';
 import { canFillScreen, fillsScreen, toggleFullScreen } from './fullscreen';
 
@@ -79,7 +80,23 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     return { key, b };
   });
 
+  const sizes = (Object.keys(TEXT_SCALE) as TextSize[]).map((size) => {
+    const b = el('button', { class: 'choice', type: 'button' }, [tDynamic(`display.text.${size}`)]);
+    b.addEventListener('click', () => {
+      getSession().settings.textSize = size;
+      onChange();
+      // Everything above just grew or shrank: keep the button under the finger.
+      requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest' }));
+    });
+    return { size, b };
+  });
+
   const root = el('div', { class: 'graphics' }, [
+    el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('display.text') }, [
+      el('span', { class: 'choices__label' }, [t('display.text')]),
+      ...sizes.map((c) => c.b),
+    ]),
+    el('p', { class: 'overlay__fine' }, [t('display.textNote')]),
     el('div', { class: 'choices choices--grid', role: 'group', 'aria-label': t('graphics.title') }, [
       el('span', { class: 'choices__label' }, [t('graphics.title')]),
       ...choiceButtons.map((c) => c.b),
@@ -107,6 +124,7 @@ export function createGraphicsControls(getSession: () => Session, onChange: () =
     sync(session) {
       const g = session.settings.graphics;
       for (const c of choiceButtons) setAttr(c.b, 'aria-pressed', g.choice === c.choice ? 'true' : 'false');
+      for (const c of sizes) setAttr(c.b, 'aria-pressed', session.settings.textSize === c.size ? 'true' : 'false');
       for (const c of capButtons) setAttr(c.b, 'aria-pressed', g.fps === c.fps ? 'true' : 'false');
       const s = session.settings;
       setAttr(plain.on, 'aria-pressed', s.plainGauges ? 'true' : 'false');
