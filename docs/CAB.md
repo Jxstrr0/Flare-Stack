@@ -137,8 +137,10 @@ the full tier's budget.
 
 `src/ui/controls.ts` turns keys and gamepad readings into the same commands
 a finger gives, so the faders and the brake move, buttons press, and Shut
-in and Bit trip still need holding. The map is on the pause card under
-"Keyboard and gamepad" (hidden on touch-only phones).
+in and Bit trip still need holding. The map is in Settings, Controls
+(hidden on touch-only phones), where each key can be changed: a key that's
+taken swaps, and Esc, Tab and Enter are kept for the menus. The same tab has
+Two taps instead of a hold, which asks for a second tap.
 
 | Control | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -154,10 +156,18 @@ in and Bit trip still need holding. The map is on the pause card under
 | Bit trip | hold B | hold Y |
 | Rig, Hole, Kill view | 1, 2, 3 | |
 | Look around the doghouse | drag the window | right stick |
+| Acknowledge alarms | Z | right stick press |
+| Next speed | N | |
+| Mute, full screen | M, L | |
 | Pause | P or Esc | Menu (Start) |
 
 Keys go by their place on the keyboard (`code`), so the map stays put on
 any layout. Keys typed into a box, or meant for the focused button, slider
 or the kill sheet, are left alone. Gamepads use the browser's "standard"
 layout and are read every frame; the rates are in `tuning/controls.json`.
-Nothing moves while the pause card, the plan screen or a card is up.
+Nothing in the cab moves while the pause card, the plan screen or a card is
+up: there the gamepad works the menu instead (`src/ui/padmenu.ts`: d-pad or
+left stick moves, A presses, B goes back, bumpers change tab, right stick
+scrolls). Esc and B tap the top card's own way out, the button marked
+`data-back` (`src/ui/layer.ts`). A new card needs that mark on its Back or
+Close button. A gamepad that drops out pauses the tour.

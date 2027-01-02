@@ -107,7 +107,7 @@ export function createRigLookCard(): RigLookCard {
   const streakNote = el('p', { class: 'overlay__fine' });
   const note = el('p', { class: 'overlay__fine' }, [t('rigLook.note')]);
   const save = el('button', { class: 'big-button', type: 'button' }, [t('rigLook.save')]);
-  const cancel = el('button', { class: 'choice rig-look__cancel', type: 'button' }, [t('rigLook.cancel')]);
+  const cancel = el('button', { class: 'choice rig-look__cancel', type: 'button', 'data-back': true }, [t('rigLook.cancel')]);
 
   function refresh(): void {
     drawing.paint(paint);

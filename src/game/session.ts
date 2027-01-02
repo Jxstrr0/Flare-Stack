@@ -6,6 +6,7 @@
 // it autosaves as it runs, so reloading can't undo a bad call. The one way
 // back is all the way: Start this well over (startOver; Kelbo, 24 Dec 2026).
 
+import { cleanKeys, DEFAULT_KEYS, type KeyMap } from '../ui/controls';
 import { putAside, readAside } from './save/aside';
 import { withLook, type RigLook } from './rigLook';
 import { forgetSavedWells, useSavedWell, type RigId } from '../sim/data';
@@ -80,6 +81,10 @@ export interface Settings {
   awake: boolean;
   /** Gloves mode: bigger faders with − / + buttons (Settings, Display). */
   gloves: boolean;
+  /** The key for each thing a key can do (src/ui/controls.ts; Settings, Controls). */
+  keys: KeyMap;
+  /** Hold buttons (Shut in, Bit trip and the rest) take two taps instead (Settings, Controls). */
+  twoTaps: boolean;
   /** Auto-slow: the speed button drops to played speed when the crew starts a connection, trip or casing run (Settings, Game). */
   autoSlow: boolean;
   /** Cab shake: the view rattles and jolts with the top drive and the slips (Settings, Display; off with reduced motion). */
@@ -181,6 +186,8 @@ const DEFAULT_SETTINGS: Settings = {
   plainGauges: false,
   awake: true,
   gloves: false,
+  keys: { ...DEFAULT_KEYS },
+  twoTaps: false,
   autoSlow: false,
   shake: true,
   rigMoves: true,
@@ -816,7 +823,9 @@ export function loadSettings(): Settings {
   const rigMoves = saved.rigMoves !== false;
   const muted = saved.muted === true;
   const silentToo = saved.silentToo === true;
-  return { ...DEFAULT_SETTINGS, ...saved, silentToo, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
+  const keys = cleanKeys(saved.keys);
+  const twoTaps = saved.twoTaps === true;
+  return { ...DEFAULT_SETTINGS, ...saved, silentToo, keys, twoTaps, sound, graphics, well, assists, weight, haptics, speed, plainGauges, awake, gloves, autoSlow, shake, rigMoves, muted, pace };
 }
 
 // localStorage can be full, blocked (private mode) or hold junk. The game

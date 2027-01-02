@@ -4,6 +4,14 @@
   "brakePerSecond": 0.5,
   "faderPerSecond": 0.4,
   "lookDegPerSecond": 120,
+  "menu": {
+    "about": "A gamepad in the menus (src/ui/padmenu.ts). push: how far the left stick leans before it moves to the next button. Held, it moves again after repeatDelayS, then every repeatS. The right stick scrolls at up to scrollPxPerSecond.",
+    "push": 0.5,
+    "repeatDelayS": 0.4,
+    "repeatS": 0.14,
+    "scrollPxPerSecond": 900
+  },
+  "twoTapsS": 3,
   "fader": {
     "about": "Tactile faders (src/ui/fader.ts, Kelbo 21 Dec 2026). A drag clicks into whole steps. Slide the finger more than fineOffPx to the side of the track and the drag moves the fader fineScale as far. The − / + buttons repeat every repeatMs after being held repeatDelayMs. tickGapMs: the shortest gap between two detent ticks (buzz and click), so a fast drag doesn't buzz nonstop; tickBuzzMs is one tick's buzz.",
     "fineOffPx": 24,

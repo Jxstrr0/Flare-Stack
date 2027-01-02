@@ -56,8 +56,8 @@ import {
 import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
-import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, guideAim, guideWaits, guideWords, type GuideTarget } from '../game/guide';
+import { hintActions, keyCap, type HintTarget } from './controls';
+import { GUIDE_TARGET, guideAim, guideStops, guideWaits, guideWords, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { crewFirst, tipView } from './tips';
@@ -71,6 +71,8 @@ import { createTrendPanel } from './trendpanel';
 import { cabView, consoleView, casingAction, drillsOn, flowCheckAction, killRateGpm, killStep, tripAction, GAUGE_PAGES, GAUGES, gaugePages, RATE_BAR, type GaugeId, type RadioView } from './view';
 import { createCabWindow } from './window';
 import { createMuteButton, createSoundControls } from './sound';
+import controls from '../data/tuning/controls.json';
+import { createKeyControls } from './keys';
 import { createGraphicsControls } from './graphics';
 import { createAssistControls } from './assists';
 import { createDevControls } from './dev';
@@ -609,10 +611,19 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const actionButton = (id: string, onFire: () => void): HTMLButtonElement => {
     const fill = el('span', { class: 'action__fill', 'aria-hidden': 'true' });
     const label = el('span', { class: 'action__label' });
-    const button = el('button', { class: 'action', type: 'button', 'data-action': id }, [fill, label]);
+    const again = el('span', { class: 'action__again' }, [t('action.again')]);
+    const button = el('button', { class: 'action', type: 'button', 'data-action': id }, [fill, label, again]);
     let timer = 0;
+    // Two taps instead of a hold (Settings, Controls): the first asks, the second fires.
+    const twoTaps = (): boolean => button.dataset.hold === 'true' && getSession().settings.twoTaps;
+    let armed = 0;
+    const arm = (on: boolean): void => {
+      window.clearTimeout(armed);
+      armed = on ? window.setTimeout(() => arm(false), controls.twoTapsS * 1000) : 0;
+      setData(button, 'armed', on ? 'true' : 'false');
+    };
     const start = (): void => {
-      if (button.dataset.hold !== 'true') return;
+      if (button.dataset.hold !== 'true' || twoTaps()) return;
       setData(button, 'holding', 'true');
       timer = window.setTimeout(() => {
         setData(button, 'holding', 'false');
@@ -628,16 +639,18 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     button.addEventListener('pointerleave', stop);
     button.addEventListener('pointercancel', stop);
     button.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
-        e.preventDefault();
-        start();
-      }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      // (A held Enter would otherwise click over and over, and be its own second tap.)
+      if ((button.dataset.hold === 'true' && !twoTaps()) || e.repeat) e.preventDefault();
+      if (!e.repeat) start();
     });
     button.addEventListener('keyup', (e) => {
       if (e.key === 'Enter' || e.key === ' ') stop();
     });
     button.addEventListener('click', () => {
-      if (button.dataset.hold !== 'true') onFire();
+      if (twoTaps() && !armed) return arm(true);
+      arm(false);
+      if (button.dataset.hold !== 'true' || getSession().settings.twoTaps) onFire();
     });
     button.addEventListener('contextmenu', (e) => e.preventDefault());
     return button;
@@ -689,14 +702,21 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
 
   // Key hints for a mouse and keyboard: small key caps on the controls, shown
   // by the CSS only in the computer cab with a mouse (src/ui/controls.ts).
+  const keyCaps: (() => void)[] = []; // each writes its cap again, for when a key is changed
   const addKeys = (into: Element | null, target: HintTarget): void => {
-    const caps = hintKeys(target).map((code) => el('kbd', { class: 'key' }, [keyCap(code, t('keys.space'))]));
+    const caps = hintActions(target).map((action) => {
+      const cap = el('kbd', { class: 'key' });
+      keyCaps.push(() => setText(cap, keyCap(getSession().settings.keys[action], t('keys.space'))));
+      return cap;
+    });
     into?.append(el('span', { class: 'keys', 'aria-hidden': 'true' }, caps));
   };
   for (const [id, fader] of faders) addKeys(fader.root.querySelector('.fader__label'), id);
   addKeys(brake.root.querySelector('.brake__label'), 'brake');
   addKeys(brake.root.querySelector('.brake__set'), 'setBrake');
   for (const [id, button] of Object.entries(actions)) addKeys(button, id as HintTarget);
+  const showKeys = (): void => keyCaps.forEach((show) => show());
+  showKeys();
 
   // --- Pause and end-of-well overlays --------------------------------------------
   const unitsOilfield = el('button', { class: 'choice', type: 'button' }, [t('pause.unitsOilfield')]);
@@ -749,7 +769,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const graphics = createGraphicsControls(getSession, hooks.onSettings);
   const assists = createAssistControls(getSession, hooks.onSettings);
   const dev = createDevControls(getSession, hooks.onSettings);
-  const resume = el('button', { class: 'big-button', type: 'button' }, [t('pause.resume')]);
+  const resume = el('button', { class: 'big-button', type: 'button', 'data-back': true }, [t('pause.resume')]);
   resume.addEventListener('click', () => hooks.onPause(false));
   // The career screen: Sundog's numbers and the job board (src/ui/career.ts).
   // Next well: where "Hold to start again" (and Drill another) starts.
@@ -777,16 +797,25 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
     el('p', { class: 'overlay__note' }, [t('slots.elsewhere')]),
     reload,
   ]);
-  // The keyboard and gamepad map (src/ui/controls.ts), folded away; phones hide it.
-  const keyList = (head: StringKey, keys: readonly StringKey[]): HTMLElement[] => [
-    el('p', { class: 'keys-help__head' }, [t(head)]),
-    el('ul', { class: 'keys-help__list' }, keys.map((k) => el('li', {}, [t(k)]))),
-  ];
-  const keysHelp = el('details', { class: 'keys-help' }, [
-    el('summary', {}, [t('keys.title')]),
-    ...keyList('keys.keyboard', ['keys.k.brake', 'keys.k.setBrake', 'keys.k.faders', 'keys.k.buttons', 'keys.k.views']),
-    ...keyList('keys.gamepad', ['keys.g.brake', 'keys.g.faders', 'keys.g.buttons', 'keys.g.look']),
-  ]);
+  // The Controls tab: how a hand works the cab. The keys have their own file.
+  const keys = createKeyControls(getSession, () => {
+    hooks.onSettings();
+    showKeys();
+  });
+  // The Controls tab's switches.
+  const touchSwitches = (
+    [
+      ['twoTaps', 'controls.twoTaps', 'controls.twoTapsNote'],
+      ['gloves', 'display.gloves', 'display.glovesNote'],
+    ] as const
+  ).map(([id, name, note]) => {
+    const button = switchRow(t(name), t(note), () => {
+      const s = getSession().settings;
+      s[id] = !s[id];
+      hooks.onSettings();
+    });
+    return { id, button };
+  });
   const wellGroup = el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.next') }, [
     el('span', { class: 'choices__label' }, [t('pause.next')]),
     ...wellChoices,
@@ -836,12 +865,14 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
   const savesItem = menuItem(t('menu.saves'), () => menu.show('saves'), 'saves');
   const settingsItem = menuItem(t('menu.settings'), () => menu.show('settings'), 'settings');
   const helpItem = menuItem(t('menu.help'), () => menu.show('help'), 'help');
-  // The Help page: how a tour goes in four steps, then the keys.
+  // The Help page: how a tour goes in four steps, then the way to the keys.
+  const keysItem = menuItem(t('keys.title'), () => menu.showTab('controls'));
+  keysItem.button.classList.add('keys-help');
   const helpPage = [
     el('p', { class: 'overlay__note' }, [t('help.intro')]),
     el('ol', { class: 'help-steps' }, (['help.step1', 'help.step2', 'help.step3', 'help.step4'] as const).map((k) => el('li', {}, [t(k)]))),
     el('p', { class: 'overlay__fine' }, [t('help.more')]),
-    keysHelp,
+    keysItem.button,
   ];
   const mainMenuItem = menuItem(t('menu.mainMenu'), () => hooks.onMainMenu?.(), 'rig');
   mainMenuItem.button.hidden = !hooks.onMainMenu;
@@ -903,15 +934,22 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             unitsMetric,
           ]),
           assists.root,
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.speed') }, [
+            el('span', { class: 'choices__label' }, [t('pause.speed')]),
+            autoSlow,
+          ]),
+        ],
+        controls: [
+          el('div', { class: 'choices', role: 'group', 'aria-label': t('controls.touch') }, [
+            el('span', { class: 'choices__label' }, [t('controls.touch')]),
+            ...touchSwitches.map((x) => x.button),
+          ]),
           el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.weight') }, [
             el('span', { class: 'choices__label' }, [t('pause.weight')]),
             ...weightChoices,
           ]),
           el('p', { class: 'overlay__fine' }, [t('pause.weightNote')]),
-          el('div', { class: 'choices', role: 'group', 'aria-label': t('pause.speed') }, [
-            el('span', { class: 'choices__label' }, [t('pause.speed')]),
-            autoSlow,
-          ]),
+          keys.root,
         ],
         sound: [sound.root],
         display: [graphics.root],
@@ -1174,7 +1212,9 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           return;
         }
         case 'setBrake':
-          if (leverIs === 'brake' && layout === 'cab' && brake.root.dataset.disabled !== 'true') {
+          // With the toolpush's card up, the same press carries on from it.
+          if (guideStops(session.guide)) guideBox.click();
+          else if (leverIs === 'brake' && layout === 'cab' && brake.root.dataset.disabled !== 'true') {
             brake.set(0);
             moveBrake(session, 0);
           }
@@ -1198,6 +1238,10 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
             if (c.down) button.click();
             return;
           }
+          if (session.settings.twoTaps) {
+            if (c.down) button.click();
+            return;
+          }
           button.dispatchEvent(new Event(c.down ? 'pointerdown' : 'pointerup'));
           return;
         }
@@ -1205,11 +1249,21 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
           cab.tabs[c.view].click();
           return;
         case 'pause':
-          // Escape on a page of the pause card goes back to its menu first.
-          if (!pauseOverlay.hasAttribute('hidden') && menu.current() !== null) menu.back();
-          else hooks.onPause(pauseOverlay.hasAttribute('hidden'));
+          // (A card that's up has its own way out: src/ui/layer.ts.)
+          hooks.onPause(true);
+          return;
+        case 'speed': {
+          const at = SPEED_SEGMENTS.findIndex((s) => s.speed === session.settings.speed);
+          speedSegs[(at + 1) % speedSegs.length]?.click();
+          wakeSpeed();
+          return;
+        }
+        case 'mute':
+          session.settings.muted = !session.settings.muted;
+          hooks.onSettings();
           return;
         case 'look':
+        case 'fullScreen': // main.ts does these two
           return;
       }
     },
@@ -1474,7 +1528,7 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         button.disabled = !a.enabled;
         setData(button, 'hold', a.hold ? 'true' : 'false');
         setData(button, 'lit', a.lit ? 'true' : 'false');
-        setAttr(button, 'aria-description', a.hold ? t('action.hold') : null);
+        setAttr(button, 'aria-description', a.hold ? t(settings.twoTaps ? 'action.twoTaps' : 'action.hold') : null);
         // Red for shutting in or opening up live; plain once the well's dead.
         if (id === 'shutIn') setData(button, 'kind', killedAndDead(tour) ? 'calm' : 'danger');
       }
@@ -1524,6 +1578,8 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         mute.sync(session);
         sound.sync(session);
         graphics.sync(session);
+        keys.sync(session);
+        for (const x of touchSwitches) setAttr(x.button, 'aria-pressed', settings[x.id] ? 'true' : 'false');
         assists.sync(session);
         dev.sync(session);
         // The plan you spudded on, while its well is being drilled (the guided tour has none to show).

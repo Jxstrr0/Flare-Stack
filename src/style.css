@@ -4521,24 +4521,32 @@ a.studio__link {
   cursor: grab;
 }
 
-/* The keyboard and gamepad map on the pause card (src/ui/controls.ts).
-   A phone with no keyboard or mouse doesn't need it. */
-.keys-help {
-  font-size: 0.85rem;
-  color: var(--text-dim);
-}
-
-.keys-help summary {
-  min-height: var(--tap);
+/* The keys and the gamepad map on the Controls tab (src/ui/keys.ts), and
+   Help's way there. A phone with no keyboard or mouse doesn't need them. */
+.key-row {
   display: flex;
   align-items: center;
-  cursor: pointer;
+  gap: 8px;
+}
+
+.key-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.key-row__key {
+  min-width: 3.5rem;
+  text-align: center;
   font-weight: 600;
-  color: var(--text);
+}
+
+.key-row__key[data-waiting='true'] {
+  border-color: var(--accent);
+  background: var(--cab-3);
 }
 
 .keys-help__head {
-  margin: 6px 0 2px;
+  margin: 12px 0 2px;
   font-weight: 600;
   color: var(--text);
 }
@@ -4548,12 +4556,40 @@ a.studio__link {
   padding-left: 1.2em;
   display: grid;
   gap: 2px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }
 
 @media (hover: none) and (pointer: coarse) {
   .keys-help {
     display: none;
   }
+}
+
+/* Two taps instead of a hold (Settings, Controls): the button asks for the second. */
+.action__again {
+  display: none;
+}
+
+.action[data-armed='true'] .action__again {
+  display: inline;
+}
+
+.action[data-armed='true'] .action__label,
+.action[data-armed='true'] .keys {
+  display: none !important;
+}
+
+.action[data-armed='true'] {
+  outline: 3px solid var(--text);
+  outline-offset: -3px;
+}
+
+/* Where a gamepad is in a menu (src/ui/padmenu.ts): browsers only draw the
+   focus ring for a keyboard. */
+:root[data-pad='on'] :focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* --- The finale (src/ui/finale.ts) ------------------------------------------ */
@@ -4741,6 +4777,12 @@ a.studio__link {
     background: var(--cab-2);
     color: var(--text);
   }
+}
+
+/* Settings has five tabs: on a phone they share one row. */
+.menu-page--settings .menu-tab {
+  padding: 0 4px;
+  font-size: 0.9rem;
 }
 
 /* A wide screen or a phone on its side: Settings and Saves open the card up;
