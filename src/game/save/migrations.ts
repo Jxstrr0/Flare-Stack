@@ -536,6 +536,8 @@ function isGelBreak(gel: unknown): boolean {
 
 /** No number in a tour comes near this; a bent one this big can keep the clock busy for good. */
 const BIGGEST = 1e12;
+/** Past any depth in the game, whose deepest well is under 40,000 ft. */
+const DEEPEST_FT = 100_000;
 const inRange = (v: unknown, lo: number, hi: number): boolean => isNumber(v) && v >= lo && v <= hi;
 
 /** True if every number in a save is one the game could have reached. */
@@ -575,12 +577,14 @@ function check(raw: Raw): SaveData {
   if (typeof tour.wellId !== 'string' || typeof tour.seed !== 'string' || typeof tour.mode !== 'string') {
     throw new SaveFormatError('tour basics');
   }
-  for (const key of ['seconds', 'holeDepthFt'] as const) {
-    if (!isNumber(tour[key]) || (tour[key] as number) < 0) throw new SaveFormatError(`tour ${key}`);
-  }
+  // The sim walks the well's clock and its depth step by step, so neither may be far off (1e9 s is over 30 years).
+  if (!inRange(tour.seconds, 0, 1e9)) throw new SaveFormatError('tour seconds');
+  if (!inRange(tour.holeDepthFt, 0, DEEPEST_FT)) throw new SaveFormatError('tour holeDepthFt');
   for (const key of ['column', 'pit', 'mud', 'live', 'radio', 'truth', 'shoe', 'plan', 'assists', 'gas', 'flowCheck', 'crew', 'freeze', 'weather', 'water', 'string', 'h2s'] as const) {
     if (!isRecord(tour[key])) throw new SaveFormatError(`tour ${key}`);
   }
+  if (!isRecord(tour.radio) || !isRecord(tour.radio.quietUntil)) throw new SaveFormatError('tour radio');
+  if (!isRecord(tour.mud) || !inRange(tour.mud.ppg, 0, 100) || !inRange(tour.mud.targetPpg, 0, 100)) throw new SaveFormatError('tour mud');
   if (!isRecord(tour.crew) || !Array.isArray(tour.crew.incidents)) throw new SaveFormatError('tour crew');
   if (!isNumber(tour.crew.stars) || tour.crew.stars < 1 || tour.crew.stars > 5) throw new SaveFormatError('tour crew stars');
   const traits = tour.crew.traits;
@@ -611,9 +615,11 @@ function check(raw: Raw): SaveData {
   // Offshore (Grey Banks): the sea's blocks and the weather wait, only on a well with water under it.
   const sea = tour.sea;
   if (sea !== null) {
-    if (!isRecord(sea) || !isRecord(sea.sea) || !Array.isArray(sea.sea.x) || !Array.isArray(sea.sea.fc) || !isNumber(sea.sea.block) || !isNumber(sea.waitSeconds) || !isNumber(sea.craneBbl)) {
+    if (!isRecord(sea) || !isRecord(sea.sea) || !Array.isArray(sea.sea.x) || !Array.isArray(sea.sea.fc) || !isNumber(sea.waitSeconds) || !isNumber(sea.craneBbl)) {
       throw new SaveFormatError('tour sea');
     }
+    // The sea is drawn block by block up to the well's clock.
+    if (!inRange(sea.sea.block, 0, BIGGEST)) throw new SaveFormatError('tour sea block');
     if (sea.waitingFor !== null && sea.waitingFor !== 'casing' && sea.waitingFor !== 'drill') throw new SaveFormatError('tour sea wait');
     if (!(isRecord(well) && isNumber(well.waterDepthFt))) throw new SaveFormatError('tour sea without water');
   }
@@ -770,9 +776,10 @@ function check(raw: Raw): SaveData {
   if (!isRecord(well) || well.id !== tour.wellId || !Array.isArray(well.layers) || well.layers.length === 0) {
     throw new SaveFormatError('well');
   }
-  // The deepest well in the game is under 40,000 ft; the calendar is walked day by day.
+  // The calendar is walked day by day.
   const start = well.start;
-  if (!inRange(well.tdFt, 1, 100_000) || !isRecord(start) || !inRange(start.month, 1, 12) || !inRange(start.day, 1, 31) || !inRange(start.minute, 0, 1440)) {
+  if (!inRange(well.startDepthFt, 0, DEEPEST_FT) || !inRange(well.shoeFt, 0, DEEPEST_FT)) throw new SaveFormatError('well depths');
+  if (!inRange(well.tdFt, 1, DEEPEST_FT) || !isRecord(start) || !inRange(start.month, 1, 12) || !inRange(start.day, 1, 31) || !inRange(start.minute, 0, 1440)) {
     throw new SaveFormatError('well numbers');
   }
   if (!isRecord(faders)) throw new SaveFormatError('faders');

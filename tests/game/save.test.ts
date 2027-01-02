@@ -427,6 +427,9 @@ describe('the depth log (version 7)', () => {
     const stream = JSON.parse(fixture('v15.json'));
     delete stream.tour.rng.sea;
     expect(() => migrate(stream)).toThrow(SaveFormatError);
+    const behind = JSON.parse(fixture('v15.json'));
+    behind.tour.sea.sea.block = -1e12;
+    expect(() => migrate(behind)).toThrow(SaveFormatError);
   });
 
   it('loads v16.json stuck mid-jar, and the hit finishes where it left off', () => {
