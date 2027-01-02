@@ -709,6 +709,8 @@ export const en = {
   'news.digital': 'The Hole and Kill views now look like a control screen: dark glass, a grid and digital readings. Tap Rig to go back.',
   'news.pictures': 'Pictures on the career screen: every rig, every piece of kit in the shop and a face for each hand on the crew.',
   'news.crewVoices': 'Every crew has its own voices: fleet rigs and newly hired crews sound like different people.',
+  'trouble.start': 'Flare Stack couldn’t start. Your saves are still on this device. Reload to try again.',
+  'trouble.stuck': 'The game has stopped. Reload to pick up from your last save.',
   'update.reload': 'Reload',
   'update.later': 'Later',
   'pause.title': 'Paused',
@@ -1270,6 +1272,8 @@ export const en = {
 
   // Sound sliders on the pause card (src/ui/sound.ts)
   'sound.buzz': 'Buzz the phone on alarms',
+  'sound.silent': 'Play in silent mode',
+  'sound.silentNote': 'You hear the game with the iPhone’s silent switch on, and music from other apps stops while you play.',
   'sound.title': 'Sound',
   'sound.alarms': 'Alarms',
   'sound.radio': 'Radio',

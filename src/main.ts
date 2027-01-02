@@ -138,9 +138,10 @@ import { lookOf, showLook, shownRigName, type RigLook } from './game/rigLook';
 import { createMenuBackdrop, createTitleScreen, newsSince, type TitleView } from './ui/title';
 import { startTier } from './render/tiers';
 import { wellName } from './game/wellname';
-import { createSound, SILENT, type Bus } from './audio/synth';
+import { createSound, playSilenced, SILENT, type Bus } from './audio/synth';
 import { createHaptics } from './audio/haptics';
 import { quietGestures } from './ui/gestures';
+import { showTrouble, watchFrames } from './ui/trouble';
 import { wellIsQuiet, type MusicScene, type Stinger } from './audio/music';
 import type { MusicInput } from './audio/musicplayer';
 import { stoppedWork } from './sim/crew';
@@ -1362,7 +1363,8 @@ async function boot(): Promise<void> {
     showLook(look, uid || 1);
   }
 
-  function frame(now: number): void {
+  const frame = watchFrames(drawFrame, () => showTrouble(false));
+  function drawFrame(now: number): void {
     // Asked for first: one bad frame must not stop the ones after it.
     requestAnimationFrame(frame);
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
@@ -1476,6 +1478,7 @@ async function boot(): Promise<void> {
     // The machinery is shut down while the rig moves; the move has its own sounds (below).
     sound.update(session.tour, session.settings.muted ? SILENT : session.settings.sound, still || moving !== null);
     haptics.update(session.tour, session.settings.haptics && !session.scene, still || moving !== null, now);
+    playSilenced(session.settings.silentToo && !session.settings.muted);
     sound.music(musicInput(dt));
     screen.render(session, paused, stage?.holdingDone(session.tour) ?? false, moving);
     placeStage(dt);
@@ -1519,4 +1522,5 @@ async function boot(): Promise<void> {
 boot().catch((err: unknown) => {
   console.error(err);
   if (sceneFromUrl(location.search) === null && setWorkingAside()) location.reload();
+  else showTrouble(true);
 });

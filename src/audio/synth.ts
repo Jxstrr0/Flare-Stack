@@ -114,6 +114,39 @@ interface Hum {
   chokeGain: GainNode;
 }
 
+/**
+ * Starts the sound again after the phone stopped it. A hidden tab leaves it
+ * 'suspended'. On an iPhone a phone call, Siri or an alarm leaves it
+ * 'interrupted' instead, and that only clears if it is suspended first
+ * (WebKit bugs 261554 and 283419): before this the game stayed silent until
+ * it was reloaded.
+ */
+function rouse(ctx: AudioContext): void {
+  const state = ctx.state as AudioContextState | 'interrupted';
+  if (state === 'running' || state === 'closed') return;
+  const ready = state === 'interrupted' ? ctx.suspend().catch(() => undefined) : Promise.resolve();
+  void ready.then(() => ctx.resume()).catch(() => undefined);
+}
+
+/** Safari's say over how the page's sound gets on with the phone (the Audio Session API). */
+const audioSession = (): { type: string } | undefined => (typeof navigator === 'undefined' ? undefined : (navigator as { audioSession?: { type: string } }).audioSession);
+
+/** True on an iPhone or iPad that lets a page play through its silent switch. */
+export function canPlaySilenced(): boolean {
+  return audioSession() !== undefined && navigator.maxTouchPoints > 0;
+}
+
+/**
+ * Whether the game is heard with the iPhone's silent switch on. 'playback' is
+ * how a video or a music app plays (it also stops other apps' music); 'auto'
+ * is Safari's own way, which goes quiet with the switch.
+ */
+export function playSilenced(on: boolean): void {
+  const session = audioSession();
+  const type = on ? 'playback' : 'auto';
+  if (session && session.type !== type) session.type = type;
+}
+
 export function createSound(): Sound {
   let engine: Engine | null = null;
   let prev: SoundSnapshot | null = null;
@@ -122,6 +155,8 @@ export function createSound(): Sound {
   let lastHumAt = -Infinity;
   /** Paused last frame: the voice on air is cut once, as the pause starts. */
   let wasPaused = false;
+  /** When a frame last tried to start stopped sound again, ms. */
+  let rousedAt = -Infinity;
   /**
    * Thunder waiting for its delay after the flash, by performance.now
    * seconds. Held here rather than scheduled ahead in Web Audio, so a pause
@@ -166,7 +201,7 @@ export function createSound(): Sound {
       engine = start();
       engine?.music.unlock();
       if (engine) warm(engine);
-    } else if (engine.ctx.state === 'suspended') void engine.ctx.resume().catch(() => undefined);
+    } else rouse(engine.ctx);
   };
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(type, wake, { capture: true, passive: true });
@@ -299,7 +334,12 @@ export function createSound(): Sound {
         return;
       }
       const e = engine;
-      if (e.ctx.state === 'suspended') void e.ctx.resume().catch(() => undefined);
+      // (Once a second: a call still going keeps hold of the sound, and a tap always tries at once.)
+      const at = performance.now();
+      if (at - rousedAt > 1000) {
+        rousedAt = at;
+        rouse(e.ctx);
+      }
       const scene = sceneAmbient(performance.now() / 1000);
       sceneDrawing = scene !== null;
       // A repeat of a warning the driller acknowledged comes in quietly: no click, no voice.

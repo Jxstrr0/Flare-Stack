@@ -239,6 +239,24 @@ button {
   color: var(--text-dim);
 }
 
+/* Shows itself by CSS alone, since the script is what may be missing. */
+.boot__slow {
+  max-width: 20rem;
+  margin: 1rem auto 0;
+  padding: 0 1rem;
+  color: var(--text-dim);
+  visibility: hidden;
+  animation: boot-slow 0s 12s forwards;
+}
+.boot__slow a {
+  color: var(--text);
+}
+@keyframes boot-slow {
+  to {
+    visibility: visible;
+  }
+}
+
 /* --- The screen ------------------------------------------------------------- */
 .screen {
   height: 100dvh;

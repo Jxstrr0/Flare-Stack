@@ -3,7 +3,7 @@
 // level. Kept apart from screen.ts so the pause card can grow without clashes.
 
 import { t, type StringKey } from '../data/strings';
-import type { Bus } from '../audio/synth';
+import { canPlaySilenced, type Bus } from '../audio/synth';
 import type { Session } from '../game/session';
 import { canBuzz } from '../audio/haptics';
 import { el, setAttr, setText } from './dom';
@@ -79,6 +79,14 @@ export function createSoundControls(
   });
   buzz.hidden = !canBuzz();
 
+  // The iPhone's silent switch: shown only where Safari lets a page play through it.
+  const silent = switchRow(t('sound.silent'), t('sound.silentNote'), () => {
+    const s = getSession().settings;
+    s.silentToo = !s.silentToo;
+    onChange();
+  });
+  silent.hidden = !canPlaySilenced();
+
   const mute = switchRow(t('sound.muteAll'), '', () => {
     const s = getSession().settings;
     s.muted = !s.muted;
@@ -89,6 +97,7 @@ export function createSoundControls(
     ...rows.map((r) => r.row),
     mute,
     buzz,
+    silent,
   ]);
 
   return {
@@ -103,6 +112,7 @@ export function createSoundControls(
         r.input.setAttribute('aria-valuetext', levelText(v));
       }
       setAttr(buzz, 'aria-pressed', session.settings.haptics ? 'true' : 'false');
+      setAttr(silent, 'aria-pressed', session.settings.silentToo ? 'true' : 'false');
     },
   };
 }
