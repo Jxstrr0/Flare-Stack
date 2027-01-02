@@ -92,7 +92,7 @@ describe('the cab view', () => {
           for (const v of views(s, units)) checkWords(v, `${units} ${s.mode}`);
         }
         if (s.mode === 'casingPoint') {
-          expect(cabView(s, 'oilfield', GOOD, 'ecd').actions.casing).toEqual({ label: 'Run casing', enabled: true, hold: false });
+          expect(cabView(s, 'oilfield', GOOD, 'ecd').actions.casing).toEqual({ label: 'Run casing', enabled: true, hold: false, lit: true });
           act(s, 'runCasing');
         } else sawLeakOff = true;
       }

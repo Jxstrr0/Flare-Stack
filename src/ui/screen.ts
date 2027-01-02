@@ -57,7 +57,7 @@ import { createBrake } from './brake';
 import { createWeightIndicator } from './weight';
 import { currentLayout, gaugesStack, isDesk, type Layout } from './layout';
 import { hintKeys, keyCap, type HintTarget } from './controls';
-import { GUIDE_TARGET, guideWaits, guideWords, type GuideTarget } from '../game/guide';
+import { GUIDE_TARGET, guideAim, guideWaits, guideWords, type GuideTarget } from '../game/guide';
 import guideTuning from '../data/tuning/guide.json';
 import type { TipTarget } from '../game/tips';
 import { crewFirst, tipView } from './tips';
@@ -1433,8 +1433,12 @@ export function createScreen(getSession: () => Session, hooks: ScreenHooks): Scr
         fader.setDisabled(fv.disabled, fv.readout);
         if (!fv.disabled) fader.show(fv.readout, fv.spoken);
       }
+      // The dashed line: what a hands-on guide step asks for, and the mud the plan or the kill sheet does.
+      const aim = guideAim(showing);
       const planPpg = view.faders.mud.planPpg ?? null;
-      (faders.get('mud') as Fader).mark(planPpg === null ? null : positionsFor(tour, { ...inputs, mudTargetPpg: planPpg }).mud);
+      const aimAt = positionsFor(tour, { ...inputs, ...aim, ...(planPpg === null ? {} : { mudTargetPpg: planPpg }) });
+      for (const [id, asked] of [['wob', aim?.wobKlb], ['rotary', aim?.rpm], ['pumps', aim?.gpm], ['choke', aim?.chokeOpen], ['mud', planPpg]] as const)
+        (faders.get(id) as Fader).mark(asked === undefined || asked === null ? null : aimAt[id]);
 
       if (layout === 'cab') {
         weightDial.show(view.weight);

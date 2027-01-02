@@ -217,7 +217,19 @@ describe('the weight-up moment (driller\u2019s method)', () => {
     expect(s.kill?.phase).toBe('weightUp');
     showGuide(g, 'weightUp');
     expect(g.seen).not.toContain('dead'); // outside the order: it marks nothing else seen
-    g.showing = null;
+    // The card stays up, the clock running, until the mud is asked for at full kill weight.
+    expect(guideStops(g)).toBe(false);
+    const kmw = s.killSheet!.mixPpg;
+    for (let i = 0; i < 3000; i++) advance(s, { ...pumping(), mudTargetPpg: kmw - 0.1 }, 0.1, 'normal');
+    expect(clearDone(s, g, choke)).toBe(false);
+    expect(s.kill?.phase).toBe('weightUp');
+    // A tenth short: he says so, and the line under the gauges and the fader's dashed line give the weight.
+    expect(s.radio.calls.some((c) => c.key === 'radio.killMudShort')).toBe(true);
+    const view = cabView(s, 'oilfield', { ...pumping(), mudTargetPpg: kmw - 0.1 }, 'ecd');
+    expect(view.helper).toContain('10.00 ppg');
+    expect(view.faders.mud.planPpg).toBe(kmw);
+    advance(s, { ...pumping(), mudTargetPpg: kmw }, 0.1, 'normal');
+    expect(clearDone(s, g, choke)).toBe(true);
     expect(dueGuide(s, g)).toBeNull();
   });
 });
